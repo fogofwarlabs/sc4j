@@ -390,7 +390,8 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
 
     /**
      * Closes every scene: cancels the running pointer drag and closes the current scene, the covered scene and the retained scene. A requested
-     * scene is dropped without closing.
+     * scene is dropped without closing after them, so a scene that requested it still finds it requested ({@link #getPendingScene}) while it
+     * closes and can close it.
      */
     public void close() {
         this.pointerCapture.cancel();
@@ -398,8 +399,6 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
         T current = this.getScene();
         T covered = this.getCoveredScene();
         T retained = this.retainedScene;
-
-        this.clearPendingScene();
 
         if (current != null) {
             current.close();
@@ -412,6 +411,8 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
         if (retained != null && retained != current && retained != covered) {
             retained.close();
         }
+
+        this.clearPendingScene();
 
         this.scene         = null;
         this.coveringScene = null;

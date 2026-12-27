@@ -174,7 +174,7 @@ public class Container extends Widget {
      * @throws WidgetDrawException if a resource a child draws cannot be read
      */
     @Override
-    final void drawChildren(@NotNull Canvas canvas, @NotNull Theme theme, float left, float top) {
+    void drawChildren(@NotNull Canvas canvas, @NotNull Theme theme, float left, float top) {
         List<Widget> current = this.children;
 
         for (int index = 0; index < current.size(); index++) {
@@ -215,6 +215,15 @@ public class Container extends Widget {
         this.onDetached(layer);
     }
 
+    /**
+     * Called after a widget of the container's tree took the focus of its layer, on every container from the widget's parent up. A plain
+     * container does nothing.
+     *
+     * @param widget the focused widget
+     */
+    void onDescendantFocused(@NotNull Widget widget) {
+    }
+
     final void replaceChild(@NotNull Widget child, @NotNull Widget replacement) {
         this.children.set(this.children.indexOf(child), replacement);
         replacement.setParent(this);
@@ -239,7 +248,7 @@ public class Container extends Widget {
      * @param solid {@code true} to find a solid widget, {@code false} to find a solid or pressable one
      * @return the widget, or {@code null}
      */
-    final @Nullable Widget findWidgetAt(float x, float y, boolean solid) {
+    @Nullable Widget findWidgetAt(float x, float y, boolean solid) {
         List<Widget> current = this.children;
 
         for (int index = current.size() - 1; index >= 0; index--) {

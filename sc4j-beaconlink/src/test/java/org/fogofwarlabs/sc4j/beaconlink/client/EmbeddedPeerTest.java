@@ -30,7 +30,7 @@ import java.util.List;
  */
 final class EmbeddedPeerTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
-    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Embedded game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Embedded game", "Crossing", 1, 4);
 
     private static final long GOSSIP_MILLIS = 1_000L;
     private static final long FEDERATION_MILLIS = 30_000L;
@@ -66,8 +66,8 @@ final class EmbeddedPeerTest {
         NodeEndpoint peerEndpoint = new NodeEndpoint(peer.getKey(), endpoint.getLocalAddress());
         NodeEndpoint nodeEndpoint = new NodeEndpoint(node.getPeer().getKey(), node.getLocalAddress());
 
-        this.scenario.advanceUntil(() -> isRegistered(host) && node.getPeer().getLiveNodes().contains(peerEndpoint) &&
-                                         peer.getLiveNodes().contains(nodeEndpoint),
+        this.scenario.advanceUntil(() -> isRegistered(host) && node.getPeer().getLivePeers().contains(peerEndpoint) &&
+                                         peer.getLivePeers().contains(nodeEndpoint),
                                    FEDERATION_MILLIS, "the embedded peer and the node federate");
 
         return host;
@@ -83,7 +83,7 @@ final class EmbeddedPeerTest {
         Assertions.assertNotNull(peer);
         Assertions.assertNotEquals(host.getKey(), peer.getKey());
         Assertions.assertEquals(endpoint.getLocalAddress(), host.getObservedAddress());
-        Assertions.assertEquals(List.of(new NodeEndpoint(peer.getKey(), endpoint.getLocalAddress())), node.getPeer().getLiveNodes());
+        Assertions.assertEquals(List.of(new NodeEndpoint(peer.getKey(), endpoint.getLocalAddress())), node.getPeer().getLivePeers());
         Assertions.assertEquals(0, host.getDroppedCount());
         Assertions.assertEquals(0L, peer.getStatistics().getDroppedCount(DropReason.UNEXPECTED_REPLY));
     }

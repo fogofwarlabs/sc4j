@@ -4,6 +4,8 @@
 
 How to run a node that other players join the network through: the launcher's node on a desktop that stays on, or the headless node `sc4j-beaconlink-node` on a server. Every SC4J is a Beacon.Link peer; there is no central server. Wire details: [protocol reference](protocol.md).
 
+A node is a running SC4J program in the network as the user sees it: the launcher's node, a headless node, an entry of the node list. A peer is a participant as the protocol sees it (a node, or a game's embedded peer), or the other end of a connection: peer key, full peer, learned peers.
+
 ## What a full peer does
 
 A full peer is a peer that strangers can reach. It does the following:
@@ -96,7 +98,7 @@ journalctl -u sc4j-node -f                         # or /var/lib/sc4j-node/logs/
 - `MemoryMax=` caps the whole process; keep it well above the heap.
 - Bind the address of the interface with the public IP (`ip -4 addr`).
 - Firewall: inbound UDP only, for example `firewall-cmd --permanent --add-port=7455/udp && firewall-cmd --reload` or `ufw allow 7455/udp`.
-- Check from another computer with the launcher's peer check (Settings, Beacon.Link, Peers, Ping): it shows the round trip time, the version (`sc4j-beaconlink-peer 0.11`) and the observed external IP, or "No answer".
+- Check from another computer with the launcher's node check (Settings, Beacon.Link, Nodes, Ping): it shows the round trip time, the version (`sc4j-beaconlink-peer 0.11`) and the observed external IP, or "No answer".
 
 **Update**:
 
@@ -149,12 +151,12 @@ journalctl -u sc4j-node -f                         # or /var/lib/sc4j-node/logs/
 
 | Text | Meaning |
 |---|---|
-| "Connected", "Connecting...", "No peer answers", "No peers" | network state |
+| "Connected", "Connecting...", "No node answers", "No nodes" | network state |
 | "External access OK" | a passed self-test or a stranger's hello; the very first seed shows "External access not checked" until another peer connects |
 | "External access not checked" | no self-test result yet |
 | "No external access (UDP 7455)" | the self-test failed |
 | "Local IP ... \| External IP ..." | the local and the observed external address |
-| "Peers ... \| Known ..." | peer counts |
+| "Nodes ... \| Known ..." | node counts |
 | "Node runs in another launcher" | another launcher of the install holds the node |
 
 **Files** in `<install>/userdata/beaconlink/` ([formats](protocol.md#files)):
@@ -165,7 +167,7 @@ journalctl -u sc4j-node -f                         # or /var/lib/sc4j-node/logs/
 | `peer.key` | the node's key |
 | `node.lock` | held by the launcher that runs the node |
 | `peers.json` | learned peers |
-| `nodes.json` | the user's node list (Peers button of the panel); until saved, `<install>/launcher/seeds.json` stands in |
+| `nodes.json` | the user's node list (Nodes button of the panel); until saved, `<install>/launcher/seeds.json` stands in |
 
 ### Launcher and game log lines
 
@@ -201,7 +203,7 @@ sc4j-beaconlink-node --state <dir> --bind <ip>:<port> [--peer <host>:<port>]...
 | `1` | run failure, such as an address that cannot be bound or a state folder that cannot be written |
 | `2` | command line error |
 
-The node runs the launcher node's peer with the default limits until it is stopped. At stop it merges its learned peers into `peers.json` and logs its counts.
+The node runs like the launcher's node, with the default limits, until it is stopped. At stop it merges its learned peers into `peers.json` and logs its counts.
 
 | Environment variable | Meaning |
 |---|---|
@@ -225,10 +227,10 @@ The node writes nothing outside this folder and the cache folder.
 | `Node <key> listens at /<ip>:<port>.`, `Peer key: <64 hexadecimal digits>` | at every start; the hex key is for pinned-key seed entries |
 | `Joining the network through <n> seeds and learned peers.` | the start greets the seeds and learned peers |
 | `Network state: CONNECTED` | a peer answered; a first seed (`0 seeds`) logs it when the first peer arrives |
-| `Network state: NO_PEER_REACHABLE` | no peer answered within 30 s |
+| `Network state: NO_NODE_REACHABLE` | no node answered within 30 s |
 | `Reachable: an unrequested hello arrived from ...`, `Reachable: an unrequested probe arrived from ...` | the node is a full peer |
 | `Not reachable: the probe of a dial-back to ... did not arrive.` | check the forward, the firewall and the bind address |
-| `Peer counts: handled ..., dropped ...` | every hour ([Counters](#counters)) |
+| `Node counts: handled ..., dropped ...` | every hour ([Counters](#counters)) |
 | `Peer <key> stops: handled ..., dropped ...` | at stop |
 | `Graylisted the peer <key> at <address> for <time> ms.` | a peer reached its penalty limit ([Limits](#limits)) |
 

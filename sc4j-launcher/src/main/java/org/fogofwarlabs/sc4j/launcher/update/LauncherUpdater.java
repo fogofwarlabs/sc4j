@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;
 import org.fogofwarlabs.sc4j.catalog.github.*;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.PackagePlatform;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

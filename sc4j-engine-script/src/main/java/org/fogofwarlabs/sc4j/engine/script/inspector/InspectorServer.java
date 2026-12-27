@@ -22,8 +22,9 @@ import java.util.*;
  * {@code [::1]}) and a request with an {@code Origin} header other than that of DevTools ({@code devtools://}) or of a page on this machine
  * ({@code http://127.0.0.1} or {@code http://localhost}, any port). The target id is random; a client reads it from the discovery.
  * <p>
- * The server opens a work scope of its own, which its close closes: one task of the scope's blocking lane accepts connections, and each
- * connection runs as a task of its own on that lane.
+ * The server opens a work scope of its own in a parent scope, which its close closes: one task of the scope's blocking lane accepts
+ * connections, and each connection runs as a task of its own on that lane. The end of the accepting task stops the listening; the close of
+ * the parent scope ends the tasks and stops the listening, also before the accepting task has started.
  */
 final class InspectorServer implements Closeable {
     private static final @NotNull String WORK_SCOPE_NAME = "devtools";
@@ -109,7 +110,11 @@ final class InspectorServer implements Closeable {
         InspectorServer server = new InspectorServer(inspector, serverSocket, targetId, work);
 
         try {
-            work.getBlocking().execute(ACCEPT_LABEL, server::acceptConnections);
+            work.getBlocking().submit(ACCEPT_LABEL, () -> {
+                server.acceptConnections();
+
+                return null;
+            }).whenComplete((result, failure) -> server.stopListening());
         } catch (IllegalStateException exception) {
             server.close();
 

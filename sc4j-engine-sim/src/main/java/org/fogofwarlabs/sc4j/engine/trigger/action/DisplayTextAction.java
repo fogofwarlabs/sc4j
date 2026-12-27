@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.trigger.action;
 
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Displays a text to a player ({@link TriggerContext#requireMessages}). It does nothing when the player selector names no player of the game,
- * and always finishes.
+ * Displays a text to each selected player ({@link TriggerContext#requireMessages}). It does nothing when the player selector names no player of
+ * the game, and always finishes.
  */
 public final class DisplayTextAction implements TriggerAction {
     private final @NotNull PlayerSelector player;
@@ -15,7 +16,7 @@ public final class DisplayTextAction implements TriggerAction {
     /**
      * Creates a {@link DisplayTextAction} instance.
      *
-     * @param player the player the text is for
+     * @param player the players the text is for
      * @param text   the text
      */
     public DisplayTextAction(@NotNull PlayerSelector player, @NotNull String text) {
@@ -24,7 +25,7 @@ public final class DisplayTextAction implements TriggerAction {
     }
 
     /**
-     * @return the player the text is for
+     * @return the players the text is for
      */
     public @NotNull PlayerSelector getPlayer() {
         return this.player;
@@ -41,7 +42,7 @@ public final class DisplayTextAction implements TriggerAction {
     /**
      * Runs the action for the player whose triggers run.
      * <p>
-     * Displays the text to the player.
+     * Displays the text to each selected player.
      *
      * @param context the context of the evaluation
      * @param trigger the running trigger
@@ -50,11 +51,15 @@ public final class DisplayTextAction implements TriggerAction {
      */
     @Override
     public boolean execute(@NotNull TriggerContext context, @NotNull RunningTrigger trigger) {
+        Game game = context.getGame();
         TriggerMessages messages = context.requireMessages();
-        Player resolved = this.player.resolve(context);
 
-        if (resolved != null) {
-            messages.displayMessage(resolved, this.text);
+        for (int index = 0; index < game.getPlayerCount(); index++) {
+            Player recipient = game.getPlayer(index);
+
+            if (this.player.selects(context, recipient)) {
+                messages.displayMessage(recipient, this.text);
+            }
         }
 
         return true;

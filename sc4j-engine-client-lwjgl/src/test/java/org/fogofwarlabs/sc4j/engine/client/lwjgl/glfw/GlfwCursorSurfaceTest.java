@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
 
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -22,8 +22,8 @@ final class GlfwCursorSurfaceTest {
 
     @Test
     void create_pixels_should_scale_the_picture_or_take_the_detail_of_the_scale() {
-        Picture picture = new Picture(1, 1, PixelLayer.ofRgba(new int[]{RED}));
-        Picture detail = new Picture(DOUBLE, DOUBLE, PixelLayer.ofRgba(new int[]{GREEN, BLUE, WHITE, RED}));
+        Picture picture = new Picture(PixelStorage.ofRgba(1, 1, new int[]{RED}));
+        Picture detail = new Picture(PixelStorage.ofRgba(DOUBLE, DOUBLE, new int[]{GREEN, BLUE, WHITE, RED}));
         DetailSet<Picture> pictures = new DetailSet<>(picture, List.of(detail), new int[]{DOUBLE});
 
         Assertions.assertArrayEquals(new int[]{RED}, GlfwCursorSurface.createPixels(pictures, 1));

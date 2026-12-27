@@ -1,22 +1,25 @@
 package org.fogofwarlabs.sc4j.engine.client.render.image;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.Channel;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.Swizzle;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.image.BufferedImage;
-import java.nio.ByteBuffer;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Holds a {@link Texture} of an {@link ImageGraphicsDevice} as a Java2D picture. {@link TextureFormat#RGBA8}, {@link TextureFormat#RG8} and
- * {@link TextureFormat#R8} texels are kept as ARGB pixels ({@code R8} as gray, {@code RG8} with no blue). Tinted copies, team colour masked
- * copies and the distance field coverage are made once and kept until the texels change.
+ * Holds a {@link Texture} of an {@link ImageGraphicsDevice} as a Java2D picture of level {@code 0}. Stored {@link TexelFormat#RGBA8},
+ * {@link TexelFormat#RG8} and {@link TexelFormat#R8} texels are kept as ARGB pixels ({@code R8} as gray, {@code RG8} with no blue); writes of
+ * other levels are checked and not kept. A swizzle other than the identity is applied when the picture is drawn, to the channels a sampler reads
+ * ({@code R8} as red, {@code RG8} as red and green, the missing channels {@code 0} and alpha {@code 1}). Tinted copies, swizzled copies and the
+ * distance field coverage are made once and kept until the texels change.
  */
 final class ImageTexture implements Texture {
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
@@ -37,34 +40,20 @@ final class ImageTexture implements Texture {
     private static final int GREEN_OFFSET = 1;
     private static final int BLUE_OFFSET = 2;
     private static final int ALPHA_OFFSET = 3;
-
-    private static final long TINT_MASK = 0xFFFFFFFFL;
-
-    /**
-     * Holds the masked copies of a texture made with one mask, per team colour and tint, and the revision of the mask's texels they were made
-     * from.
-     */
-    private static final class MaskedImages {
-        private final @NotNull Map<@NotNull Long, @NotNull BufferedImage> images;
-
-        private int maskRevision;
-
-        private MaskedImages(int maskRevision) {
-            this.images = new HashMap<>();
-
-            this.maskRevision = maskRevision;
-        }
-    }
+    private static final int RGBA_BYTES = 4;
 
     private static int multiply(int value, int factor) {
         return (value * factor + CHANNEL_MASK / HALF_DIVISOR) / CHANNEL_MASK;
     }
 
-    private static int toArgb(int rgba) {
-        return (rgba & CHANNEL_MASK) << ARGB_ALPHA_SHIFT | rgba >>> RGBA_BLUE_SHIFT;
-    }
-
-    private static @NotNull BufferedImage tint(@NotNull BufferedImage image, int color) {
+    /**
+     * Multiplies a picture with a colour channel by channel, alpha included.
+     *
+     * @param image the picture, packed {@code 0xAARRGGBB}
+     * @param color the packed {@code 0xRRGGBBAA} colour
+     * @return the created tinted copy
+     */
+    static @NotNull BufferedImage tint(@NotNull BufferedImage image, int color) {
         int width = image.getWidth();
         int height = image.getHeight();
         int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);
@@ -88,31 +77,21 @@ final class ImageTexture implements Texture {
         return copy;
     }
 
-    private static @NotNull BufferedImage addTeamColor(@NotNull BufferedImage image, @NotNull BufferedImage mask, int teamColor) {
+    private static @NotNull BufferedImage swizzle(@NotNull BufferedImage image, @NotNull TexelFormat format, @NotNull Swizzle swizzle) {
         int width = image.getWidth();
         int height = image.getHeight();
-        int maskWidth = mask.getWidth();
-        int maskHeight = mask.getHeight();
         int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);
-        int[] weights = mask.getRGB(0, 0, maskWidth, maskHeight, null, 0, maskWidth);
-        int teamRed = teamColor >>> ARGB_RED_SHIFT & CHANNEL_MASK;
-        int teamGreen = teamColor >>> ARGB_GREEN_SHIFT & CHANNEL_MASK;
-        int teamBlue = teamColor & CHANNEL_MASK;
         BufferedImage copy = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Channel red = swizzle.getSource(Channel.RED);
+        Channel green = swizzle.getSource(Channel.GREEN);
+        Channel blue = swizzle.getSource(Channel.BLUE);
+        Channel alpha = swizzle.getSource(Channel.ALPHA);
 
-        for (int row = 0; row < height; row++) {
-            int maskRow = row * maskHeight / height;
+        for (int index = 0; index < pixels.length; index++) {
+            int sampled = toSampled(pixels[index], format);
 
-            for (int column = 0; column < width; column++) {
-                int index = row * width + column;
-                int pixel = pixels[index];
-                int weight = weights[maskRow * maskWidth + column * maskWidth / width] >>> ARGB_RED_SHIFT & CHANNEL_MASK;
-
-                pixels[index] = pixel & OPAQUE_ALPHA |
-                                addChannel(pixel >>> ARGB_RED_SHIFT & CHANNEL_MASK, teamRed, weight) << ARGB_RED_SHIFT |
-                                addChannel(pixel >>> ARGB_GREEN_SHIFT & CHANNEL_MASK, teamGreen, weight) << ARGB_GREEN_SHIFT |
-                                addChannel(pixel & CHANNEL_MASK, teamBlue, weight);
-            }
+            pixels[index] = readChannel(sampled, alpha) << ARGB_ALPHA_SHIFT | readChannel(sampled, red) << ARGB_RED_SHIFT |
+                            readChannel(sampled, green) << ARGB_GREEN_SHIFT | readChannel(sampled, blue);
         }
 
         copy.setRGB(0, 0, width, height, pixels, 0, width);
@@ -120,46 +99,65 @@ final class ImageTexture implements Texture {
         return copy;
     }
 
-    private static int addChannel(int value, int team, int weight) {
-        return Math.min(CHANNEL_MASK, value + multiply(team, weight));
+    /**
+     * Returns the channels a sampler reads from a kept pixel: {@code R8} as red, {@code RG8} as red and green, the missing colour channels
+     * {@code 0} and alpha {@code 1}.
+     *
+     * @param pixel  the kept ARGB pixel
+     * @param format the stored format
+     * @return the sampled ARGB pixel
+     */
+    private static int toSampled(int pixel, @NotNull TexelFormat format) {
+        return switch (format) {
+            case RGBA8 -> pixel;
+            case RG8 -> OPAQUE_ALPHA | pixel & (CHANNEL_MASK << ARGB_RED_SHIFT | CHANNEL_MASK << ARGB_GREEN_SHIFT);
+            default -> OPAQUE_ALPHA | pixel & CHANNEL_MASK << ARGB_RED_SHIFT;
+        };
+    }
+
+    private static int readChannel(int sampled, @NotNull Channel channel) {
+        return switch (channel) {
+            case RED -> sampled >>> ARGB_RED_SHIFT & CHANNEL_MASK;
+            case GREEN -> sampled >>> ARGB_GREEN_SHIFT & CHANNEL_MASK;
+            case BLUE -> sampled & CHANNEL_MASK;
+            case ALPHA -> sampled >>> ARGB_ALPHA_SHIFT;
+            case ZERO -> 0;
+            case ONE -> CHANNEL_MASK;
+        };
     }
 
 
     private final @NotNull ImageGraphicsDevice device;
-    private final @NotNull TextureFormat format;
+    private final @NotNull TextureLayout layout;
     private final @NotNull BufferedImage image;
 
     private final @NotNull Map<@NotNull Integer, @NotNull BufferedImage> tinted;
     private final @NotNull Map<@NotNull Integer, @NotNull BufferedImage> coverageTinted;
-    private final @NotNull Map<@NotNull ImageTexture, @NotNull MaskedImages> masked;
 
     private @NotNull TextureSampling sampling;
+    private @Nullable BufferedImage swizzled;
 
-    private int revision;
     private boolean closed;
 
     /**
      * Creates an {@link ImageTexture} instance with transparent texels.
      *
      * @param device   the device that created it
-     * @param width    the width in texels
-     * @param height   the height in texels
-     * @param format   the texel format
+     * @param layout   the layout, of a stored format the device takes natively
      * @param sampling the sampling
      */
-    ImageTexture(@NotNull ImageGraphicsDevice device, int width, int height, @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
+    ImageTexture(@NotNull ImageGraphicsDevice device, @NotNull TextureLayout layout, @NotNull TextureSampling sampling) {
         this.device = device;
-        this.format = format;
-        this.image  = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        this.layout = layout;
+        this.image  = new BufferedImage(layout.getSpec().getWidth(), layout.getSpec().getHeight(), BufferedImage.TYPE_INT_ARGB);
 
         this.tinted         = new HashMap<>();
         this.coverageTinted = new HashMap<>();
-        this.masked         = new IdentityHashMap<>();
 
         this.sampling = sampling;
+        this.swizzled = null;
 
-        this.revision = 0;
-        this.closed   = false;
+        this.closed = false;
     }
 
     /**
@@ -170,15 +168,15 @@ final class ImageTexture implements Texture {
     }
 
     /**
-     * @return the texel layout
+     * @return the format the texel data comes in; a texture or texture array may store it converted ({@link TextureLayout#getStoredFormat})
      */
     @Override
-    public @NotNull TextureFormat getFormat() {
-        return this.format;
+    public @NotNull TexelFormat getFormat() {
+        return this.layout.getRequestedFormat();
     }
 
     /**
-     * @return the width in texels
+     * @return the width of level {@code 0} in texels
      */
     @Override
     public int getWidth() {
@@ -186,11 +184,19 @@ final class ImageTexture implements Texture {
     }
 
     /**
-     * @return the height in texels
+     * @return the height of level {@code 0} in texels
      */
     @Override
     public int getHeight() {
         return this.image.getHeight();
+    }
+
+    /**
+     * @return how the device stores the texels
+     */
+    @Override
+    public @NotNull TextureLayout getLayout() {
+        return this.layout;
     }
 
     /**
@@ -226,17 +232,41 @@ final class ImageTexture implements Texture {
     }
 
     /**
-     * Returns the picture multiplied with a colour channel by channel, alpha included.
+     * Returns the picture as a sampler reads it, with the swizzle applied, multiplied with a colour channel by channel, alpha included.
      *
      * @param color the packed {@code 0xRRGGBBAA} colour
-     * @return the picture itself for opaque white, the kept tinted copy otherwise
+     * @return the sampled picture for opaque white, the kept tinted copy otherwise
      */
     @NotNull BufferedImage getImage(int color) {
+        BufferedImage sampled = this.getSampledImage();
+
         if (color == OPAQUE_WHITE) {
+            return sampled;
+        }
+
+        return this.tinted.computeIfAbsent(color, key -> tint(sampled, key));
+    }
+
+    /**
+     * Returns the picture as a sampler reads it.
+     *
+     * @return the picture itself for the identity swizzle, the kept swizzled copy otherwise
+     */
+    private @NotNull BufferedImage getSampledImage() {
+        Swizzle swizzle = this.layout.getSpec().getSwizzle();
+
+        if (swizzle.equals(Swizzle.IDENTITY)) {
             return this.image;
         }
 
-        return this.tinted.computeIfAbsent(color, key -> tint(this.image, key));
+        BufferedImage current = this.swizzled;
+
+        if (current == null) {
+            current       = swizzle(this.image, this.layout.getStoredFormat(), swizzle);
+            this.swizzled = current;
+        }
+
+        return current;
     }
 
     /**
@@ -264,87 +294,69 @@ final class ImageTexture implements Texture {
     }
 
     /**
-     * Returns the picture with a team colour added through a mask, multiplied with a colour channel by channel: the colour channels are
-     * {@code min(rgb + mask.red * team, 1)}, the alpha is the picture's; the mask is sampled at the same texture coordinates.
-     *
-     * @param mask      the mask texture of the same device, its red channel the weight of the team colour
-     * @param teamColor the team colour, packed {@code 0xRRGGBB}
-     * @param color     the packed {@code 0xRRGGBBAA} colour
-     * @return the kept masked copy of the mask, team colour and colour
-     */
-    @NotNull BufferedImage getMaskedImage(@NotNull ImageTexture mask, int teamColor, int color) {
-        MaskedImages images = this.masked.get(mask);
-
-        if (images == null) {
-            images = new MaskedImages(mask.revision);
-            this.masked.put(mask, images);
-        } else if (images.maskRevision != mask.revision) {
-            images.images.clear();
-            images.maskRevision = mask.revision;
-        }
-
-        long key = (long) teamColor << Integer.SIZE | color & TINT_MASK;
-        BufferedImage maskedImage = images.images.get(key);
-
-        if (maskedImage == null) {
-            BufferedImage added = addTeamColor(this.image, mask.image, teamColor);
-
-            maskedImage = color == OPAQUE_WHITE ? added : tint(added, color);
-            images.images.put(key, maskedImage);
-        }
-
-        return maskedImage;
-    }
-
-    /**
-     * Drops the tinted, masked and coverage copies after the texels changed.
+     * Drops the tinted, swizzled and coverage copies after the texels changed.
      */
     void invalidate() {
+        this.swizzled = null;
         this.tinted.clear();
         this.coverageTinted.clear();
-        this.masked.clear();
-        this.revision++;
     }
 
 
     /**
-     * Replaces a rectangle of texels.
+     * Replaces a rectangle of texels of one level with texels in the stored format ({@link TextureLayout#getStoredFormat}). A compressed format
+     * takes whole blocks: the rectangle starts on a block boundary and ends on one or at the level's edge.
+     * <p>
+     * Writes of levels above {@code 0} are checked and not kept.
      *
+     * @param level  the level, from {@code 0} below the spec's level count
      * @param x      the left texel
      * @param y      the top texel
      * @param width  the width in texels
      * @param height the height in texels
-     * @param texels the texels in the texture's format, from the buffer's position
-     * @throws IllegalArgumentException  if the buffer holds fewer bytes than the rectangle needs
-     * @throws IndexOutOfBoundsException if the rectangle is not inside the texture
+     * @param texels the texels in the stored format ({@link TexelFormat#getDataSize}), from the segment's start
+     * @throws IllegalArgumentException  if the segment holds fewer bytes than the rectangle needs
+     * @throws IndexOutOfBoundsException if the level is outside the levels or the rectangle is not inside the level
      * @throws IllegalStateException     if the texture is closed
      */
     @Override
-    public void write(int x, int y, int width, int height, @NotNull ByteBuffer texels) {
+    public void writeLevel(int level, int x, int y, int width, int height, @NotNull MemorySegment texels) {
         this.requireOpen();
-        this.requireInside(x, y, width, height);
 
-        int size = this.format.getDataSize(width, height);
+        TextureSpec spec = this.layout.getSpec();
+        int levelWidth = spec.getLevelWidth(level);
+        int levelHeight = spec.getLevelHeight(level);
 
-        if (texels.remaining() < size) {
-            throw Exceptions.newIllegalArgumentException("{0} texels of {1} by {2} need {3} bytes, not {4}.", this.format, width, height, size,
-                                                         texels.remaining());
+        if (x < 0 || y < 0 || width < 0 || height < 0 || x + width > levelWidth || y + height > levelHeight) {
+            throw Exceptions.newIndexOutOfBoundsException("The rectangle {0}, {1}, {2} by {3} is outside level {4}.", x, y, width, height, level);
+        }
+
+        TexelFormat format = this.layout.getStoredFormat();
+        long size = format.getDataSize(width, height);
+
+        if (texels.byteSize() < size) {
+            throw Exceptions.newIllegalArgumentException("{0} texels of {1} by {2} need {3} bytes, not {4}.", format, width, height, size,
+                                                         texels.byteSize());
+        }
+
+        if (level != 0 || width == 0 || height == 0) {
+            return;
         }
 
         int[] pixels = new int[width * height];
-        int position = texels.position();
-        int unitBytes = this.format.getUnitBytes();
+        int unitBytes = format.getUnitBytes();
 
         for (int index = 0; index < pixels.length; index++) {
-            int offset = position + index * unitBytes;
-            int red = texels.get(offset) & CHANNEL_MASK;
+            long offset = (long) index * unitBytes;
+            int red = texels.get(ValueLayout.JAVA_BYTE, offset) & CHANNEL_MASK;
 
-            pixels[index] = switch (this.format) {
-                case RGBA8 -> (texels.get(offset + ALPHA_OFFSET) & CHANNEL_MASK) << ARGB_ALPHA_SHIFT |
+            pixels[index] = switch (format) {
+                case RGBA8 -> (texels.get(ValueLayout.JAVA_BYTE, offset + ALPHA_OFFSET) & CHANNEL_MASK) << ARGB_ALPHA_SHIFT |
                               red << ARGB_RED_SHIFT |
-                              (texels.get(offset + GREEN_OFFSET) & CHANNEL_MASK) << ARGB_GREEN_SHIFT |
-                              texels.get(offset + BLUE_OFFSET) & CHANNEL_MASK;
-                case RG8 -> OPAQUE_ALPHA | red << ARGB_RED_SHIFT | (texels.get(offset + GREEN_OFFSET) & CHANNEL_MASK) << ARGB_GREEN_SHIFT;
+                              (texels.get(ValueLayout.JAVA_BYTE, offset + GREEN_OFFSET) & CHANNEL_MASK) << ARGB_GREEN_SHIFT |
+                              texels.get(ValueLayout.JAVA_BYTE, offset + BLUE_OFFSET) & CHANNEL_MASK;
+                case RG8 -> OPAQUE_ALPHA | red << ARGB_RED_SHIFT |
+                            (texels.get(ValueLayout.JAVA_BYTE, offset + GREEN_OFFSET) & CHANNEL_MASK) << ARGB_GREEN_SHIFT;
                 default -> OPAQUE_ALPHA | red << ARGB_RED_SHIFT | red << ARGB_GREEN_SHIFT | red;
             };
         }
@@ -354,57 +366,36 @@ final class ImageTexture implements Texture {
     }
 
     /**
-     * Replaces rows of an {@link TextureFormat#RGBA8} texture from packed {@code 0xRRGGBBAA} ints of the whole texture.
+     * Replaces rows of level {@code 0} of an {@link TexelFormat#RGBA8} texture from packed {@code 0xAARRGGBB} pixels of the whole level with
+     * straight alpha.
      *
      * @param top    the first row to replace
      * @param bottom the last row to replace; nothing is replaced when it is above the first
-     * @param pixels the whole texture's row-major texels, top row first
-     * @throws IllegalArgumentException if the texture is not {@link TextureFormat#RGBA8} or the pixels do not cover the rows
+     * @param argb   the whole level's row-major pixels, top row first
+     * @throws IllegalArgumentException if the texture is not {@link TexelFormat#RGBA8} or the pixels do not cover the rows
      * @throws IllegalStateException    if the texture is closed
      */
     @Override
-    public void writeRows(int top, int bottom, int @NotNull [] pixels) {
+    public void writeArgbRows(int top, int bottom, int @NotNull [] argb) {
         this.requireOpen();
 
         int width = this.image.getWidth();
         int rows = bottom - top + 1;
 
-        if (this.format != TextureFormat.RGBA8) {
-            throw Exceptions.newIllegalArgumentException("Packed pixels fill RGBA8 textures, not {0}.", this.format);
+        if (this.getFormat() != TexelFormat.RGBA8) {
+            throw Exceptions.newIllegalArgumentException("Packed pixels fill RGBA8 textures, not {0}.", this.getFormat());
         }
 
         if (rows <= 0) {
             return;
         }
 
-        if (top < 0 || bottom >= this.image.getHeight() || pixels.length < (bottom + 1) * width) {
-            throw Exceptions.newIllegalArgumentException("The texels do not cover rows {0} to {1}.", top, bottom);
+        if (top < 0 || bottom >= this.image.getHeight() || argb.length < (bottom + 1) * width) {
+            throw Exceptions.newIllegalArgumentException("The pixels do not cover rows {0} to {1}.", top, bottom);
         }
 
-        int[] argb = new int[width * rows];
-
-        for (int index = 0; index < argb.length; index++) {
-            argb[index] = toArgb(pixels[top * width + index]);
-        }
-
-        this.image.setRGB(0, top, width, rows, argb, 0, width);
+        this.image.setRGB(0, top, width, rows, argb, top * width, width);
         this.invalidate();
-    }
-
-    /**
-     * Replaces the texels from packed {@code 0xAARRGGBB} pixels, as {@link Canvas#uploadTexture} takes them.
-     *
-     * @param colors the row-major pixels, top row first
-     */
-    void writeArgb(int @NotNull [] colors) {
-        this.image.setRGB(0, 0, this.image.getWidth(), this.image.getHeight(), colors, 0, this.image.getWidth());
-        this.invalidate();
-    }
-
-    private void requireInside(int x, int y, int width, int height) {
-        if (x < 0 || y < 0 || width < 0 || height < 0 || x + width > this.image.getWidth() || y + height > this.image.getHeight()) {
-            throw Exceptions.newIndexOutOfBoundsException("The rectangle {0}, {1}, {2} by {3} is outside the texture.", x, y, width, height);
-        }
     }
 
     private void requireOpen() {
@@ -415,11 +406,17 @@ final class ImageTexture implements Texture {
 
 
     /**
-     * Disposes resources: drops the tinted, masked and coverage copies; a Java2D picture needs no release. Closing again does nothing.
+     * Disposes resources: drops the tinted, swizzled, masked and coverage copies and stops counting the texels in the device's memory; a Java2D
+     * picture needs no release. Closing again does nothing.
      */
     @Override
     public void close() {
+        if (this.closed) {
+            return;
+        }
+
         this.closed = true;
         this.invalidate();
+        this.device.releaseTexture(this.layout);
     }
 }

@@ -155,6 +155,18 @@ public final class DirectorySetting extends SettingDefinition<Path> {
     }
 
     /**
+     * Describes what the checks expect: the paths of {@code check.containsAny} for a problem of that check, else the paths of {@code check.contains}.
+     *
+     * @param code     the kind of the problem
+     * @param language the display language, such as {@code ko}
+     * @return the expectation
+     */
+    @Override
+    @NotNull String describeExpectation(@NotNull ProblemCode code, @NotNull String language) {
+        return String.join(LIST_SEPARATOR, code == ProblemCode.VALUE_CONTAINS_ANY ? this.anyContainedPaths : this.containedPaths);
+    }
+
+    /**
      * Converts a parsed JSON value to the Java value of this setting's type. A value of the wrong JSON type is not valid.
      *
      * @param json the parsed JSON value

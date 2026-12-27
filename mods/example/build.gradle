@@ -1,0 +1,20 @@
+plugins {
+    id 'org.fogofwarlabs.sc4j.mod'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// The example: a small real-time strategy game on the engine's standard systems and its default client. Its pack holds only content
+// definitions (no pictures, sounds or fonts), its maps are files of the engine map format. It depends on the engine only; the runtime provides
+// the engine when it loads mods/example.jar. The tests boot the example and its jar with the engine's mod host.
+dependencies {
+    // The engine's mod host of the tests, which boots the example in the test's process (org.fogofwarlabs.sc4j.engine.mod.test.TestModHost).
+    testImplementation testFixtures(project(':sc4j-engine'))
+}
+
+// The tests of the example boot the built jar (org.fogofwarlabs.sc4j.example.ExampleModTest).
+def modJar = tasks.named('jar')
+
+tasks.withType(Test).configureEach {
+    dependsOn modJar
+    systemProperty 'sc4j.example.jar', modJar.get().archiveFile.get().asFile.absolutePath
+}

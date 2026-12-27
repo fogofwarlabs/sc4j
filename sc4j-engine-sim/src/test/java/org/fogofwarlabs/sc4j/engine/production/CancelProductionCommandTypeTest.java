@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
@@ -17,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -70,7 +72,8 @@ final class CancelProductionCommandTypeTest {
     void read_should_return_the_command_that_write_encoded() throws IOException {
         Game game = this.createGame();
         Unit producer = this.createUnit(game, 0, this.barracks);
-        CancelProductionCommand command = this.cancel.create(game, producer, CancelProductionCommandType.MAXIMUM_SLOT);
+        CancelProductionCommand command = new CancelProductionCommand(game.getPool(Unit.KIND).createRef(producer),
+                                                                      CancelProductionCommandType.MAXIMUM_SLOT);
         CommandOutput output = new CommandOutput();
 
         this.cancel.write(command, output);
@@ -82,8 +85,7 @@ final class CancelProductionCommandTypeTest {
         Assertions.assertEquals(command.getProducer(), read.getProducer());
         Assertions.assertEquals(CancelProductionCommandType.MAXIMUM_SLOT, read.getSlot());
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> this.cancel.create(game, producer, CancelProductionCommandType.MAXIMUM_SLOT + 1));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> this.cancel.create(game, producer, -1));
+                                () -> this.cancel.create(game, new LooseEntry(producer, CancelProductionCommandType.MAXIMUM_SLOT + 1, this.soldier)));
     }
 
     @Test
@@ -91,23 +93,26 @@ final class CancelProductionCommandTypeTest {
         Game game = this.createGame();
         Player owner = game.getPlayer(0);
         ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        ActionRequest request = game.getPlayerActions().getRequest(owner);
         Unit producer = this.createUnit(game, 0, this.barracks);
 
-        production.enqueueUnit(producer, this.soldier);
-        production.enqueueUnit(producer, this.knight);
-        production.enqueueUnit(producer, this.soldier);
+        production.enqueue(request, producer, this.soldier, OrderTarget.NONE);
+        production.enqueue(request, producer, this.knight, OrderTarget.NONE);
+        production.enqueue(request, producer, this.soldier, OrderTarget.NONE);
 
-        this.cancel.execute(game, game.getPlayer(1), this.cancel.create(game, producer, 1));
+        CancelProductionCommand second = this.cancel.create(game, production.getQueueEntries(producer).get(1));
+
+        this.cancel.execute(game, game.getPlayer(1), second);
 
         Assertions.assertEquals(3, production.getQueueLength(producer));
 
-        this.cancel.execute(game, owner, this.cancel.create(game, producer, 1));
+        this.cancel.execute(game, owner, second);
 
         Assertions.assertEquals(2, production.getQueueLength(producer));
-        Assertions.assertSame(this.soldier, production.getQueuedType(producer, 1));
+        Assertions.assertSame(this.soldier, production.getQueueEntries(producer).get(1).getType());
         Assertions.assertEquals(GOLD - 2 * SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(owner, this.gold));
 
-        this.cancel.execute(game, owner, this.cancel.create(game, producer, 2));
+        this.cancel.execute(game, owner, new CancelProductionCommand(game.getPool(Unit.KIND).createRef(producer), 2));
 
         Assertions.assertEquals(2, production.getQueueLength(producer), "an empty slot cancels nothing");
     }
@@ -118,21 +123,56 @@ final class CancelProductionCommandTypeTest {
         Player owner = game.getPlayer(0);
         ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
         Unit worker = this.createUnit(game, 0, this.soldier);
-        Unit building = construction.requireSteps().placeBuilding(worker, this.tower, SITE_X, SITE_Y);
+        Unit building = construction.placeBuilding(worker, this.tower, SITE_X, SITE_Y);
 
         Assertions.assertNotNull(building);
         Assertions.assertTrue(building.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION);
         Assertions.assertEquals(GOLD - TOWER_COST, game.getSystem(EconomySystem.KEY).getAmount(owner, this.gold));
 
-        this.cancel.execute(game, game.getPlayer(1), this.cancel.create(game, building, 0));
+        this.cancel.execute(game, game.getPlayer(1), this.cancel.create(game, building));
 
         Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(building.getIndex()));
 
-        this.cancel.execute(game, owner, this.cancel.create(game, building, 0));
+        this.cancel.execute(game, owner, this.cancel.create(game, building));
 
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(building.getIndex()));
         Assertions.assertEquals(GOLD, game.getSystem(EconomySystem.KEY).getAmount(owner, this.gold), "the full refund of the mod");
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, owner, this.tower));
+    }
+
+    /**
+     * Names an entry of a producer's queue that no production system read.
+     */
+    private static final class LooseEntry implements QueueEntry {
+        private final @NotNull Unit producer;
+        private final int slot;
+        private final @NotNull UnitType type;
+
+        private LooseEntry(@NotNull Unit producer, int slot, @NotNull UnitType type) {
+            this.producer = producer;
+            this.slot     = slot;
+            this.type     = type;
+        }
+
+        @Override
+        public @NotNull Unit getProducer() {
+            return this.producer;
+        }
+
+        @Override
+        public int getSlot() {
+            return this.slot;
+        }
+
+        @Override
+        public @NotNull UnitType getType() {
+            return this.type;
+        }
+
+        @Override
+        public @NotNull OrderTarget getTarget() {
+            return OrderTarget.NONE;
+        }
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int playerIndex, @NotNull UnitType type) {
@@ -173,8 +213,8 @@ final class CancelProductionCommandTypeTest {
                                                                                  .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, null))
                 .build();
         Game game = Game.create(builder.build(), setup);
 

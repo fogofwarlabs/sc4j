@@ -29,22 +29,25 @@ import java.util.List;
  * Hosts a room on a {@link GameNetwork}: the engine's lobby host.
  * <p>
  * A guest whose first lobby message arrives on the network's lobby port ({@link GameNetwork#LOBBY_PORT}) is checked ({@link JoinCheck}) and
- * refused with its {@link JoinRefusal}, or becomes a member with the next peer number in the first open slot, or observes. The host
- * keeps the room ({@link RoomState}): it applies the changes of the guests and its own ({@link #request}) that its {@link RoomRules} allow, as
- * they resolve them, and announces the room to every member after each change. It offers the room's map to the members that miss it
- * ({@link MapExchange}), relays chat lines, removes a member on request ({@link #kick}) and tells every member the network addresses of the
- * others. The game starts only once the rules say the room is ready and every pair of members reach each other ({@link MeshCheck}); the
- * start sends every member the session id, the room key, the participants' addresses and the setup ({@link NetworkGameStart}).
+ * refused with its {@link JoinRefusal}, or joins with the next peer number as its {@link RoomRules} resolve its join ({@link RoomChange#join()};
+ * by default in the first open slot, or it observes); a join the rules refuse is refused as {@link JoinRefusal#ROOM_FULL}. The host keeps the
+ * room ({@link RoomState}): it keeps the room its rules resolve for each change of the guests and its own ({@link #request}) that they allow,
+ * and for each member that leaves ({@link RoomChange#leave()}), and announces the room to every member after each change. It offers the room's
+ * map to the members that miss it ({@link MapExchange}), relays chat lines, removes a member on request ({@link #kick}) and tells every member
+ * the network addresses of the others. The game starts only once the rules say the room is ready and every pair of members reach each other
+ * ({@link MeshCheck}); the start sends every member the session id, the room key, the participants' addresses and the setup
+ * ({@link NetworkGameStart}).
  * <p>
  * On a network that does not authenticate its datagrams itself ({@link GameNetwork#isAuthenticated()}), the room key is
  * {@value AuthenticatedDatagramLink#KEY_LENGTH} random bytes drawn at the start; every datagram of the game and message ports then carries a
  * tag of it ({@link AuthenticatedDatagramLink}). The lobby stream is not encrypted: the key keeps out machines that did not take part in the
  * lobby, not those that see its traffic.
  * <p>
- * A host may publish its room in a {@link RoomDirectory} ({@link #publish}). The host polls the directory, keeps the published description up
- * to date with the room and withdraws it at the start. A {@link RoomChange} that gives the room a description the directory does not take
- * ({@link PublishedRoom#update}) is refused; when a member joins or leaves and the directory does not take the new description, the last
- * taken one stays listed.
+ * A host may publish its room in a {@link RoomDirectory} ({@link #publish}). The host polls the directory, keeps the published description up to
+ * date with the room and withdraws it at the start. A {@link RoomChange} that gives the room a description the directory does not take
+ * ({@link PublishedRoom#update}) is refused; when a member joins or leaves and the directory does not take the new description, the last taken
+ * one stays listed. When the network of the published room checks the guests' password itself ({@link PublishedRoom#isCheckingPassword()}), the
+ * host does not check the greeting's password digest.
  * <p>
  * Wire format, every message framed on a {@link ReliableStream} ({@link MessageFraming}), big-endian, starting with its type (one byte); rooms,
  * changes, maps, factions and options as {@link LobbyCodec} writes them:
@@ -121,10 +124,12 @@ public final class LobbyHost<A> implements GameLobby<A> {
     private final @NotNull List<@NotNull Guest<A>> guests;
 
     private final @NotNull List<@NotNull LobbyChatLine> chat;
+    private final @NotNull LobbyListeners<A> listeners;
 
     private final @NotNull LockstepPeer localPeer;
     private @NotNull RoomState room;
     private boolean roomChanged;
+    private @NotNull RoomState announcedRoom;
 
     private @NotNull LobbyState state;
     private @Nullable NetworkGameStart<A> start;
@@ -185,11 +190,13 @@ public final class LobbyHost<A> implements GameLobby<A> {
 
         this.guests = new ArrayList<>();
 
-        this.chat = new ArrayList<>();
+        this.chat      = new ArrayList<>();
+        this.listeners = new LobbyListeners<>();
 
-        this.localPeer   = hostPeer;
-        this.room        = room.withJoined(new RoomMember(hostPeer, hostName, false, LobbyMapState.PRESENT));
-        this.roomChanged = false;
+        this.localPeer     = hostPeer;
+        this.room          = room.withJoined(new RoomMember(hostPeer, hostName, false, LobbyMapState.PRESENT));
+        this.roomChanged   = false;
+        this.announcedRoom = this.room;
 
         this.state = LobbyState.OPEN;
         this.start = null;
@@ -329,6 +336,26 @@ public final class LobbyHost<A> implements GameLobby<A> {
         return guest == null ? PeerReachability.UNKNOWN_ROUND_TRIP : guest.connection.getRoundTripMillis(this.network.getReachability());
     }
 
+    /**
+     * Adds a listener of the lobby. Listeners are called in the order they were added; a listener added during a notification hears the next one.
+     *
+     * @param listener the listener
+     */
+    @Override
+    public void addListener(@NotNull LobbyListener<A> listener) {
+        this.listeners.add(listener);
+    }
+
+    /**
+     * Removes a listener that {@link #addListener} added.
+     *
+     * @param listener the listener
+     */
+    @Override
+    public void removeListener(@NotNull LobbyListener<A> listener) {
+        this.listeners.remove(listener);
+    }
+
 
     /**
      * Publishes the room in a directory under a name. The description holds the host's name, the rules' map name
@@ -357,18 +384,23 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Asks for a change of the room. The host applies the change its rules resolve it into ({@link RoomRules#resolve}) at once and announces
-     * the room, if the rules allow it and the directory of the published room takes the changed description. A new map must be one of this
+     * Asks for a change of the room. The host keeps the room its rules resolve for the change ({@link RoomRules#resolve}) at once and announces
+     * it, if the rules allow the change and the directory of the published room takes the changed description. A new map must be one of this
      * machine's maps; the host offers it to the members that miss it.
      *
-     * @param change the change
+     * @param change the change, not a join or a leave
      * @return {@code true} if the host applied the change, {@code false} if the rules or the directory of the published room refused it
-     * @throws IOException           if a message cannot be written or the new map cannot be read
-     * @throws IllegalStateException if the room's game started
+     * @throws IOException              if a message cannot be written or the new map cannot be read
+     * @throws IllegalStateException    if the room's game started
+     * @throws IllegalArgumentException if the change is a join or a leave, which only the host makes for a guest
      */
     @Override
     public boolean request(@NotNull RoomChange change) throws IOException {
         this.requireOpen();
+
+        if (!change.isRequestable()) {
+            throw Exceptions.newIllegalArgumentException("The change {0} is made by the host for a guest.", change);
+        }
 
         if (!this.applyRequest(this.getLocalMember(), change)) {
             return false;
@@ -393,7 +425,8 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Removes a guest from the room: the guest is told and its connection closes; its slot opens.
+     * Removes a guest from the room: the guest is told and its connection closes; it leaves the room as the rules resolve its leave
+     * ({@link RoomChange#leave()}; by default its slot opens).
      *
      * @param peer the guest's participant
      * @return {@code true} if the room had the guest, {@code false} otherwise
@@ -422,8 +455,9 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Starts the game: builds the setup from the room ({@link RoomRules#createSetup}) and sends every member the session id, the participants'
-     * network addresses and the setup. Every machine plays the game in the session the room's rules name.
+     * Starts the game: builds the setup from the room ({@link RoomRules#createSetup}) and sends every member the session id, the start time
+     * (this machine's wall clock), the participants' network addresses and the setup. Every machine plays the game in the session the room's
+     * rules name.
      *
      * @param seed the seed of the game's random generator
      * @return the started game at this machine
@@ -451,9 +485,11 @@ public final class LobbyHost<A> implements GameLobby<A> {
         this.codec.getSetupCodec().write(setup, new DataOutputStream(setupBytes));
 
         int sessionId = new SecureRandom().nextInt();
+        long startMillis = System.currentTimeMillis();
         byte[] roomKey = this.network.isAuthenticated() ? null : AuthenticatedDatagramLink.createKey();
         byte[] message = this.codec.createMessage(LobbyCodec.MessageType.START, output -> {
             output.writeInt(sessionId);
+            output.writeLong(startMillis);
             this.codec.writeRoomKey(roomKey, output);
             this.codec.writeRoutes(routes, output);
             output.writeInt(setupBytes.size());
@@ -468,11 +504,15 @@ public final class LobbyHost<A> implements GameLobby<A> {
             }
         }
 
-        NetworkGameStart<A> started = new NetworkGameStart<>(sessionId, roomKey, this.room.getRules(), setup, this.room, routes, this.localPeer);
+        NetworkGameStart<A> started = new NetworkGameStart<>(sessionId, roomKey, this.room.getRules(), setup, this.room, routes, this.localPeer)
+                .withStartMillis(startMillis);
 
         this.start = started;
         this.state = LobbyState.STARTED;
         this.updatePublication();
+
+        this.listeners.notifyStart(started);
+        this.listeners.notifyState(LobbyState.OPEN, LobbyState.STARTED);
 
         return started;
     }
@@ -564,13 +604,24 @@ public final class LobbyHost<A> implements GameLobby<A> {
         return true;
     }
 
+    /**
+     * Removes a guest's reach report and, before the start, the guest's member as the rules resolve its leave: a resolved room that still has
+     * the member is replaced by the leave itself.
+     */
     private void removeMember(@NotNull Guest<A> guest, @Nullable LockstepPeer peer) {
+        RoomMember member = peer == null ? null : this.room.findMember(peer);
+
         this.mesh.removeReport(guest.connection.getRemote());
 
-        if (peer != null && this.state == LobbyState.OPEN) {
-            this.room        = this.room.withoutMember(peer);
-            this.roomChanged = true;
+        if (member == null || this.state != LobbyState.OPEN) {
+            return;
         }
+
+        RoomChange leave = RoomChange.leave();
+        RoomState resolved = this.rules.resolve(this.room, member, leave);
+
+        this.room        = resolved == null || resolved.findMember(member.getPeer()) != null ? leave.apply(this.room, member) : resolved;
+        this.roomChanged = true;
     }
 
     private void handleMessage(@NotNull Guest<A> guest, byte @NotNull [] message) throws IOException {
@@ -618,8 +669,8 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Applies the change a member asks for as the rules resolve it, if the rules allow it: a new map must be one of this machine's maps, and the
-     * host offers it to the members that miss it.
+     * Keeps the room the rules resolve for a change a member asks for, if the rules allow it: a new map must be one of this machine's maps, and
+     * the host offers it to the members that miss it. The host's own member keeps the map present.
      *
      * @return {@code true} if the change was applied, {@code false} otherwise
      */
@@ -628,32 +679,37 @@ public final class LobbyHost<A> implements GameLobby<A> {
             return false;
         }
 
-        RoomChange resolved = this.rules.resolve(this.room, member, change);
+        RoomState resolved = this.rules.resolve(this.room, member, change);
 
-        if (resolved == null || resolved instanceof RoomChange.SetMap setMap && !this.maps.hasMap(setMap.getMap())) {
+        if (resolved == null) {
             return false;
         }
 
-        if (!this.applyChange(member, resolved)) {
+        boolean mapChanged = !resolved.getMap().isSameMap(this.room.getMap());
+
+        if (mapChanged && !this.maps.hasMap(resolved.getMap()) || !this.applyChange(resolved)) {
             return false;
         }
 
-        if (resolved instanceof RoomChange.SetMap setMap) {
-            this.room = this.room.withMember(this.getLocalMember().withMapState(LobbyMapState.PRESENT));
-            this.mapExchange.offer(setMap.getMap());
+        RoomMember local = this.getLocalMember();
+
+        if (local.getMapState() != LobbyMapState.PRESENT) {
+            this.room = this.room.withMember(local.withMapState(LobbyMapState.PRESENT));
+        }
+
+        if (mapChanged) {
+            this.mapExchange.offer(resolved.getMap());
         }
 
         return true;
     }
 
     /**
-     * Applies a change of a member, unless it changes the room's description and the directory of the published room refuses the changed one.
+     * Keeps a resolved room, unless it changes the room's description and the directory of the published room refuses the changed one.
      *
-     * @return {@code true} if the change was applied, {@code false} otherwise
+     * @return {@code true} if the room was kept, {@code false} otherwise
      */
-    private boolean applyChange(@NotNull RoomMember member, @NotNull RoomChange change) {
-        RoomState changed = change.apply(this.room, member);
-
+    private boolean applyChange(@NotNull RoomState changed) {
         if (!this.updateDescription(changed) &&
             !this.createDescription(this.roomName, changed).equals(this.createDescription(this.roomName, this.room))) {
             return false;
@@ -681,10 +737,20 @@ public final class LobbyHost<A> implements GameLobby<A> {
             passwordDigest = new byte[0];
         }
 
-        JoinRefusal refusal = this.joinCheck.check(protocolVersion, identity, passwordDigest, this.room, this.state == LobbyState.OPEN);
+        PublishedRoom published = this.published;
+        boolean passwordChecked = published != null && published.isCheckingPassword();
+        JoinRefusal refusal = this.joinCheck.check(protocolVersion, identity, passwordDigest, passwordChecked, this.room,
+                                                   this.state == LobbyState.OPEN);
+        LockstepPeer peer = new LockstepPeer(this.nextPeerNumber);
+        RoomState joined = null;
 
         if (refusal == null && this.nextPeerNumber > LobbyCodec.MAXIMUM_PEER_NUMBER) {
             refusal = JoinRefusal.ROOM_FULL;
+        }
+
+        if (refusal == null) {
+            joined  = this.resolveJoin(new RoomMember(peer, name));
+            refusal = joined == null ? JoinRefusal.ROOM_FULL : null;
         }
 
         if (refusal != null) {
@@ -699,13 +765,30 @@ public final class LobbyHost<A> implements GameLobby<A> {
             return;
         }
 
-        LockstepPeer peer = new LockstepPeer(this.nextPeerNumber++);
+        this.nextPeerNumber++;
 
         guest.peer       = peer;
-        this.room        = this.room.withJoined(new RoomMember(peer, name));
+        this.room        = joined;
         this.roomChanged = true;
 
         guest.connection.send(this.codec.createMessage(LobbyCodec.MessageType.WELCOME, output -> output.writeShort(peer.getNumber())));
+    }
+
+    /**
+     * Resolves a guest's join by the rules.
+     *
+     * @return the room with the joining member, or {@code null} if the rules refuse the join or resolve a room without the member
+     */
+    private @Nullable RoomState resolveJoin(@NotNull RoomMember joining) {
+        RoomChange join = RoomChange.join();
+
+        if (!this.rules.allows(this.room, joining, join)) {
+            return null;
+        }
+
+        RoomState resolved = this.rules.resolve(this.room, joining, join);
+
+        return resolved == null || resolved.findMember(joining.getPeer()) == null ? null : resolved;
     }
 
     private void relayChat(@NotNull RoomMember member, @NotNull String text) throws IOException {
@@ -724,17 +807,21 @@ public final class LobbyHost<A> implements GameLobby<A> {
                 guest.connection.send(message);
             }
         }
+
+        this.listeners.notifyChat(line);
     }
 
     /**
-     * Sends every member the network addresses of the room's members, then the room.
+     * Sends every member the network addresses of the room's members, then the room, and tells the listeners the announced room.
      */
     private void sendRoom() throws IOException {
         List<PeerRoute<A>> routes = this.createRoutes();
         byte[] participants = this.codec.createMessage(LobbyCodec.MessageType.PARTICIPANTS, output -> this.codec.writeRoutes(routes, output));
         byte[] message = this.codec.createMessage(LobbyCodec.MessageType.ROOM, output -> this.codec.writeRoom(this.room, output));
+        RoomState previous = this.announcedRoom;
 
-        this.roomChanged = false;
+        this.roomChanged   = false;
+        this.announcedRoom = this.room;
 
         for (Guest<A> guest : this.guests) {
             if (guest.peer != null) {
@@ -742,6 +829,8 @@ public final class LobbyHost<A> implements GameLobby<A> {
                 guest.connection.send(message);
             }
         }
+
+        this.listeners.notifyRoom(previous, this.room);
     }
 
     /**
@@ -867,7 +956,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
 
     /**
      * Closes the lobby: every guest connection (the guests are told), the directory, the map exchange and the lobby port. Before the start the
-     * guests are disconnected; after the start the network game disconnects them
+     * guests are disconnected and the listeners hear the closed state; after the start the network game disconnects them
      * ({@link NetworkGame#close()}). A port that cannot be closed is logged and ignored; calling it again
      * does nothing.
      */
@@ -906,5 +995,9 @@ public final class LobbyHost<A> implements GameLobby<A> {
         IgnoreException.execute(
                 closers.toArray(IgnoreException.Callback[]::new)
         );
+
+        if (!started) {
+            this.listeners.notifyState(LobbyState.OPEN, LobbyState.CLOSED);
+        }
     }
 }

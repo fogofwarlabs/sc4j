@@ -80,6 +80,15 @@ public interface ParticipantChannel extends Closeable {
     int receive(@NotNull ByteBuffer buffer);
 
     /**
+     * Closes the channel of a participant whose join the session's room refused: an open channel tells the other participant the refusal, and
+     * the other participant's channel fails with {@link ChannelFailure#JOIN_REFUSED} and the refusal ({@link #getJoinRefusal()}). Calling it on
+     * a closed channel does nothing.
+     *
+     * @param refusal why the join is refused
+     */
+    void refuse(@NotNull JoinRefusal refusal);
+
+    /**
      * Closes the channel: an open channel tells the other participant. Calling it again does nothing.
      */
     @Override

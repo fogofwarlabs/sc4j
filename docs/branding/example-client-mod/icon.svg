@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512">
+  <title>SC4J example client mod icon</title>
+  <rect x="8" y="8" width="240" height="240" rx="40" fill="#1c2430"/>
+  <rect x="8" y="152" width="240" height="56" fill="#2a3646"/>
+  <rect x="104" y="60" width="48" height="48" fill="#b8a27a" stroke="#f0e6c8" stroke-width="4"/>
+  <path d="M64 124 L92 152 L64 180 L36 152 Z" fill="#d05a3c" stroke="#f0e6c8" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M192 124 L220 152 L192 180 L164 152 Z" fill="#3c7ad0" stroke="#f0e6c8" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M128 132 L148 152 L128 172 L108 152 Z" fill="#f0e6c8"/>
+</svg>

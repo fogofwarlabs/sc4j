@@ -11,9 +11,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Keeps the players' unit counts in the player table of the unit types. A unit counts towards its owner's unit count
  * ({@link PlayerProperties#UNIT_COUNT}) while in the game and towards the completed unit count ({@link PlayerProperties#COMPLETED_UNIT_COUNT})
- * while complete; a unit without owner or type counts towards nothing.
+ * while complete; a unit without owner or type counts towards nothing. The unit lifecycle calls it on each change, before it publishes the event
+ * of the change.
  */
-final class UnitProgressListener implements UnitLifecycleListener {
+final class UnitProgressListener {
     private final @NotNull PlayerTable<UnitType> progress;
 
     /**
@@ -26,27 +27,20 @@ final class UnitProgressListener implements UnitLifecycleListener {
     }
 
     /**
-     * Called when a unit is spawned: it has its owner, type and position and is
-     * {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
-     * <p>
-     * Counts the unit towards its owner's unit count.
+     * Counts a spawned unit towards its owner's unit count.
      *
      * @param unit the spawned unit
      */
-    @Override
-    public void onSpawned(@NotNull Unit unit) {
+    void onSpawned(@NotNull Unit unit) {
         this.addCounts(unit.getOwner(), unit.getType(), false, 1);
     }
 
     /**
-     * Called when a unit is complete ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#COMPLETE}).
-     * <p>
-     * Counts the unit towards its owner's completed unit count.
+     * Counts a completed unit towards its owner's completed unit count.
      *
      * @param unit the completed unit
      */
-    @Override
-    public void onCompleted(@NotNull Unit unit) {
+    void onCompleted(@NotNull Unit unit) {
         Player owner = unit.getOwner();
         UnitType type = unit.getType();
 
@@ -59,15 +53,11 @@ final class UnitProgressListener implements UnitLifecycleListener {
     }
 
     /**
-     * Called when a complete unit is under construction again ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}),
-     * for example one that morphs into a building: it no longer counts as completed nor provides its capacity.
-     * <p>
-     * Takes the unit out of its owner's completed unit count.
+     * Takes a unit under construction again out of its owner's completed unit count.
      *
      * @param unit the unit under construction again
      */
-    @Override
-    public void onConstructionRestarted(@NotNull Unit unit) {
+    void onConstructionRestarted(@NotNull Unit unit) {
         Player owner = unit.getOwner();
         UnitType type = unit.getType();
 
@@ -80,44 +70,32 @@ final class UnitProgressListener implements UnitLifecycleListener {
     }
 
     /**
-     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
-     * <p>
-     * Takes the unit out of its owner's counts.
+     * Takes a unit that leaves the game out of its owner's counts; it still has its owner, its type and the lifecycle state it had.
      *
-     * @param unit  the removed unit
-     * @param cause why the unit leaves the game
+     * @param unit the removed unit
      */
-    @Override
-    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+    void onRemoved(@NotNull Unit unit) {
         this.addCounts(unit.getOwner(), unit.getType(), unit.isComplete(), -1);
     }
 
     /**
-     * Called when a unit has a new owner: a player of the game, or none ({@link Unit#getOwner()} is {@code null}) for an owner the game has no
-     * player for.
-     * <p>
-     * Moves the unit's counts from the previous owner to the new one; no player has counts of a unit without owner.
+     * Moves the counts of a unit with a new owner from the previous owner to the new one; no player has counts of a unit without owner.
      *
      * @param unit          the unit with its new owner
      * @param previousOwner the owner the unit had before, or {@code null} if no player owned it
      */
-    @Override
-    public void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
+    void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
         this.addCounts(previousOwner, unit.getType(), unit.isComplete(), -1);
         this.addCounts(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
     }
 
     /**
-     * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
-     * ({@link UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
-     * <p>
-     * Moves the unit's counts from the previous type to the new one; a unit without type is counted under none.
+     * Moves the counts of a unit with a new type from the previous type to the new one; a unit without type is counted under none.
      *
      * @param unit         the unit with its new type
      * @param previousType the type the unit had before, or {@code null} if it had none
      */
-    @Override
-    public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
+    void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
         this.addCounts(unit.getOwner(), previousType, unit.isComplete(), -1);
         this.addCounts(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
     }

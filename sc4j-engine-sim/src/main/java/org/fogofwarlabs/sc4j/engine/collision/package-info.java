@@ -1,5 +1,5 @@
 /**
- * Defines the collision system: blocking between units, free positions for placing a unit, immovable units and the blocking hook point; the
+ * Defines the collision system: blocking between units, free positions for placing a unit, immovable units and the blocking event; the
  * engine default ({@link org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem}); and the system of a game that registers none, under
  * which units never block each other ({@link org.fogofwarlabs.sc4j.engine.collision.NoCollision}).
  */

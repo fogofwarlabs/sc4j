@@ -60,6 +60,7 @@ public final class SettingsFormView {
         FACTORIES.put(SettingType.DIRECTORY, PathControlFactory.DIRECTORY);
         FACTORIES.put(SettingType.FILE, PathControlFactory.FILE);
         FACTORIES.put(SettingType.CHOICE, ChoiceControlFactory.INSTANCE);
+        FACTORIES.put(SettingType.ENUM, ChoiceControlFactory.INSTANCE);
         FACTORIES.put(SettingType.BOOLEAN, BooleanControlFactory.INSTANCE);
         FACTORIES.put(SettingType.INTEGER, IntegerControlFactory.INSTANCE);
         FACTORIES.put(SettingType.STRING, StringControlFactory.INSTANCE);

@@ -16,20 +16,20 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
-import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
-import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
-import org.fogofwarlabs.sc4j.engine.rules.combat.TargetRelation;
-import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
+import org.fogofwarlabs.sc4j.engine.rules.combat.*;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
  * Holds what {@link StandardCombatSystem} reads from the content of one game: the weapon mounts of every unit type with their filters, the
- * filter and the splash profile of every weapon type, the unit and weapon tables, and the stat modifiers of the content. The mounts, filters
- * and splash profiles are resolved on creation and again on a read after one of their columns is written.
+ * filter, the splash profile and the splash targets of every weapon type, the unit and weapon tables, and the stat modifiers of the content.
+ * The mounts, filters and splash profiles are resolved on creation and again on a read after one of their columns is written; the splash
+ * targets are constant and resolved on creation.
  * <p>
  * A game may change the mounts of a unit type up to the largest mount count of the content's definitions, the width of the ready tick column.
  */
@@ -69,10 +69,12 @@ final class CombatTables {
     private final @NotNull IntColumn layers;
     private final @NotNull IntColumn tags;
 
+    private final @NotNull List<@NotNull List<@NotNull WeaponMount>> mounts;
     private final @NotNull WeaponType @NotNull [] @NotNull [] mountWeapons;
     private final TargetFilter.@Nullable Resolved @NotNull [] @NotNull [] mountFilters;
     private final TargetFilter.@NotNull Resolved @NotNull [] weaponFilters;
     private final @NotNull SplashProfile @NotNull [] splashProfiles;
+    private final @NotNull SplashTargets @NotNull [] splashTargets;
 
     private final int maximumMountCount;
 
@@ -107,10 +109,12 @@ final class CombatTables {
         this.layers      = this.unitTable.getColumn(UnitProperties.MOVEMENT_LAYER);
         this.tags        = this.unitTable.getColumn(UnitProperties.TAGS);
 
+        this.mounts         = new ArrayList<>(Collections.nCopies(this.unitTypes.getCount(), List.of()));
         this.mountWeapons   = new WeaponType[this.unitTypes.getCount()][];
         this.mountFilters   = new TargetFilter.Resolved[this.unitTypes.getCount()][];
         this.weaponFilters  = new TargetFilter.Resolved[this.weaponTypes.getCount()];
         this.splashProfiles = new SplashProfile[this.weaponTypes.getCount()];
+        this.splashTargets  = new SplashTargets[this.weaponTypes.getCount()];
 
         this.maximumMountCount = findMountCount(definition);
 
@@ -124,6 +128,10 @@ final class CombatTables {
         this.mountWriteCount  = -1L;
         this.filterWriteCount = -1L;
         this.splashWriteCount = -1L;
+
+        for (int weaponIndex = 0; weaponIndex < this.splashTargets.length; weaponIndex++) {
+            this.splashTargets[weaponIndex] = this.weaponTable.get(WeaponProperties.SPLASH_TARGETS, this.weaponTypes.get(weaponIndex));
+        }
 
         this.refresh();
     }
@@ -169,12 +177,33 @@ final class CombatTables {
 
     /**
      * @param typeIndex the content index of a unit type
-     * @return the number of weapon mounts of the unit type
+     * @return the weapon mounts of the unit type, unmodifiable
      */
-    int getMountCount(int typeIndex) {
+    @NotNull List<@NotNull WeaponMount> getMounts(int typeIndex) {
         this.refresh();
 
-        return this.mountWeapons[typeIndex].length;
+        return this.mounts.get(typeIndex);
+    }
+
+    /**
+     * Finds the index of a mount among the mounts of a unit type, by identity.
+     *
+     * @param typeIndex the content index of a unit type
+     * @param mount     the mount
+     * @return the mount index, or {@link #NO_MOUNT} if the mount is not one of the type's mounts
+     */
+    int findMountIndex(int typeIndex, @NotNull WeaponMount mount) {
+        this.refresh();
+
+        List<WeaponMount> typeMounts = this.mounts.get(typeIndex);
+
+        for (int mountIndex = 0; mountIndex < typeMounts.size(); mountIndex++) {
+            if (typeMounts.get(mountIndex) == mount) {
+                return mountIndex;
+            }
+        }
+
+        return NO_MOUNT;
     }
 
     /**
@@ -189,13 +218,6 @@ final class CombatTables {
     }
 
     /**
-     * @return the largest number of weapon mounts of a unit type
-     */
-    int getMaximumMountCount() {
-        return this.maximumMountCount;
-    }
-
-    /**
      * @param weaponIndex the content index of a weapon type
      * @return the splash profile of the weapon type, {@link SplashProfile#NONE} without splash
      */
@@ -205,20 +227,56 @@ final class CombatTables {
         return this.splashProfiles[weaponIndex];
     }
 
+    /**
+     * @param weaponIndex the content index of a weapon type
+     * @return which units around a hit the splash of the weapon type reaches
+     */
+    @NotNull SplashTargets getSplashTargets(int weaponIndex) {
+        return this.splashTargets[weaponIndex];
+    }
+
 
     /**
-     * Finds the first mount of a unit type whose weapon filter and mount filter select a target type and the relation of its owner.
+     * Finds the mount a unit type attacks a target type with: the first mount whose filters select the target type and the relation of its owner,
+     * or else the first mount whose filters select the target type.
+     *
+     * @param typeIndex       the content index of the attacking unit type
+     * @param targetTypeIndex the content index of the target unit type
+     * @param relation        how the target's owner stands to the attacker's owner, or {@code null} if either has no owner
+     * @return the mount index, or {@link #NO_MOUNT} if no mount selects the target type
+     */
+    int findTargetMount(int typeIndex, int targetTypeIndex, @Nullable TargetRelation relation) {
+        this.refresh();
+
+        int mountIndex = relation != null ? this.findAcquisitionMount(typeIndex, targetTypeIndex, relation) : NO_MOUNT;
+
+        if (mountIndex != NO_MOUNT) {
+            return mountIndex;
+        }
+
+        for (int index = 0; index < this.mountWeapons[typeIndex].length; index++) {
+            if (this.isMountTarget(typeIndex, index, targetTypeIndex)) {
+                return index;
+            }
+        }
+
+        return NO_MOUNT;
+    }
+
+    /**
+     * Finds the first mount of a unit type whose filters select a target type and the relation of its owner, the mount a unit acquires a target
+     * with on its own.
      *
      * @param typeIndex       the content index of the attacking unit type
      * @param targetTypeIndex the content index of the target unit type
      * @param relation        how the target's owner stands to the attacker's owner
      * @return the mount index, or {@link #NO_MOUNT} if no mount selects the target
      */
-    int findTargetMount(int typeIndex, int targetTypeIndex, @NotNull TargetRelation relation) {
+    int findAcquisitionMount(int typeIndex, int targetTypeIndex, @NotNull TargetRelation relation) {
         this.refresh();
 
         for (int mountIndex = 0; mountIndex < this.mountWeapons[typeIndex].length; mountIndex++) {
-            if (this.isMountTarget(typeIndex, mountIndex, targetTypeIndex, relation)) {
+            if (this.isMountRelation(typeIndex, mountIndex, relation) && this.isMountTarget(typeIndex, mountIndex, targetTypeIndex)) {
                 return mountIndex;
             }
         }
@@ -227,16 +285,33 @@ final class CombatTables {
     }
 
     /**
-     * Checks whether the weapon filter and the mount filter of one mount of a unit type select a target type and the relation of its owner. When
-     * neither filter lists relations, only enemies are selected.
+     * Checks whether the weapon filter and the mount filter of one mount of a unit type select a target type by its layer, tags and type.
      *
      * @param typeIndex       the content index of the attacking unit type
      * @param mountIndex      the mount index
      * @param targetTypeIndex the content index of the target unit type
-     * @param relation        how the target's owner stands to the attacker's owner
-     * @return {@code true} if both filters select the target, {@code false} otherwise
+     * @return {@code true} if both filters select the target type, {@code false} otherwise
      */
-    boolean isMountTarget(int typeIndex, int mountIndex, int targetTypeIndex, @NotNull TargetRelation relation) {
+    boolean isMountTarget(int typeIndex, int mountIndex, int targetTypeIndex) {
+        this.refresh();
+
+        int weaponIndex = this.weaponTypes.indexOf(this.mountWeapons[typeIndex][mountIndex]);
+        TargetFilter.Resolved mountFilter = this.mountFilters[typeIndex][mountIndex];
+
+        return this.isWeaponTarget(weaponIndex, targetTypeIndex) &&
+               (mountFilter == null || mountFilter.matches(this.layers.get(targetTypeIndex), this.tags, targetTypeIndex));
+    }
+
+    /**
+     * Checks whether the weapon filter and the mount filter of one mount of a unit type select the relation of a target's owner. When neither
+     * filter lists relations, only enemies are selected.
+     *
+     * @param typeIndex  the content index of the attacking unit type
+     * @param mountIndex the mount index
+     * @param relation   how the target's owner stands to the attacker's owner
+     * @return {@code true} if both filters select the relation, {@code false} otherwise
+     */
+    boolean isMountRelation(int typeIndex, int mountIndex, @NotNull TargetRelation relation) {
         this.refresh();
 
         int weaponIndex = this.weaponTypes.indexOf(this.mountWeapons[typeIndex][mountIndex]);
@@ -244,13 +319,8 @@ final class CombatTables {
         TargetFilter.Resolved mountFilter = this.mountFilters[typeIndex][mountIndex];
         boolean relationListed = weaponFilter.isRelationListed() || mountFilter != null && mountFilter.isRelationListed();
 
-        if (relationListed ? !weaponFilter.matchesRelation(relation) || mountFilter != null && !mountFilter.matchesRelation(relation)
-                           : relation != TargetRelation.ENEMY) {
-            return false;
-        }
-
-        return this.isWeaponTarget(weaponIndex, targetTypeIndex) &&
-               (mountFilter == null || mountFilter.matches(this.layers.get(targetTypeIndex), this.tags, targetTypeIndex));
+        return relationListed ? weaponFilter.matchesRelation(relation) && (mountFilter == null || mountFilter.matchesRelation(relation))
+                              : relation == TargetRelation.ENEMY;
     }
 
     /**
@@ -326,6 +396,8 @@ final class CombatTables {
             throw Exceptions.newIllegalStateException("The unit type {0} has {1} weapon mounts in this game; the content allows {2}.",
                                                       this.unitTypes.get(typeIndex), typeMounts.size(), this.maximumMountCount);
         }
+
+        this.mounts.set(typeIndex, List.copyOf(typeMounts));
 
         this.mountWeapons[typeIndex] = new WeaponType[typeMounts.size()];
         this.mountFilters[typeIndex] = new TargetFilter.Resolved[typeMounts.size()];

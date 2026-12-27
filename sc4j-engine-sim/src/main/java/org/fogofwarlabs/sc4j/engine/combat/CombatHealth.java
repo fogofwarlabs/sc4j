@@ -6,8 +6,9 @@ import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
+import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -20,8 +21,8 @@ import java.util.List;
 
 /**
  * Keeps the health of the units of the {@link StandardCombatSystem}: hit points and kill counts in unit columns, the damage layers of a spawned
- * unit, the damage of one hit through damage layers, armor, the damage scale hooks and the minimum damage, and the death of a unit through the
- * unit lifecycle.
+ * unit, the damage of one hit through damage layers, armor, the listeners of {@link UnitDamagingEvent} and the minimum damage, the announcement
+ * of the damage ({@link UnitDamagedEvent}) and the death of a unit through the unit lifecycle with the credit of the attacker.
  */
 final class CombatHealth {
     /**
@@ -37,9 +38,11 @@ final class CombatHealth {
     private final @NotNull IntColumn killCounts;
 
     private final @NotNull IntColumn armors;
-    private final @NotNull HookList<DamageScaleHook> damageScaleHooks;
+    private final @NotNull EventChannel<UnitDamagingEvent> damaging;
+    private final @NotNull EventChannel<UnitDamagedEvent> damaged;
 
     private final @NotNull DamageHit hit;
+    private final @NotNull DamageCredit credit;
 
     /**
      * Creates a {@link CombatHealth} instance over the unit columns of a game.
@@ -58,10 +61,12 @@ final class CombatHealth {
         this.hitPoints  = hitPoints;
         this.killCounts = killCounts;
 
-        this.armors           = tables.getUnitTable().getColumn(UnitProperties.ARMOR);
-        this.damageScaleHooks = game.getHooks(StandardCombatSystem.DAMAGE_SCALE);
+        this.armors   = tables.getUnitTable().getColumn(UnitProperties.ARMOR);
+        this.damaging = game.getEvents().getChannel(UnitDamagingEvent.TYPE);
+        this.damaged  = game.getEvents().getChannel(UnitDamagedEvent.TYPE);
 
-        this.hit = new DamageHit();
+        this.hit    = new DamageHit();
+        this.credit = new DamageCredit();
     }
 
     /**
@@ -130,38 +135,29 @@ final class CombatHealth {
     }
 
     /**
-     * Deals damage, ignoring armor and damage layers. A unit whose hit points run out is removed with {@link RemovalCause#DEATH}, and a living
-     * attacker counts the kill. A unit without hit points takes none.
+     * Deals damage, ignoring armor and damage layers: the listeners of {@link UnitDamagingEvent} change it, then {@link #applyDamage} deals it. A
+     * unit without hit points takes none.
      *
-     * @param targetUnit   the damaged unit
-     * @param amount       the damage in the engine's fixed-point format
-     * @param attackerUnit the attacking unit, or {@code null} without attacker
+     * @param targetUnit the damaged unit
+     * @param amount     the damage in the engine's fixed-point format
+     * @param credit     who is credited with the damage, or {@code null} for nobody
      */
-    void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable Unit attackerUnit) {
-        int targetHitPoints = this.getHitPoints(targetUnit);
-
-        if (targetHitPoints <= 0) {
+    void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable DamageCredit credit) {
+        if (this.getHitPoints(targetUnit) <= 0) {
             return;
         }
 
-        if (amount < targetHitPoints) {
-            this.setHitPoints(targetUnit, targetHitPoints - amount);
+        Unit attackerUnit = credit != null ? credit.getAttackerUnit() : null;
+        Player attackerPlayer = credit != null ? credit.getAttackerPlayer() : null;
+        WeaponType weapon = credit != null ? credit.getWeapon() : null;
+        int damage = this.askDamage(targetUnit, attackerUnit, attackerPlayer, weapon, null, amount);
 
-            return;
-        }
-
-        this.setHitPoints(targetUnit, 0);
-
-        if (attackerUnit != null && attackerUnit != targetUnit && this.getHitPoints(attackerUnit) > 0) {
-            this.killCounts.set(attackerUnit.getIndex(), this.killCounts.get(attackerUnit.getIndex()) + 1);
-        }
-
-        this.game.getUnitLifecycle().remove(targetUnit, RemovalCause.DEATH);
+        this.applyDamage(targetUnit, attackerUnit, attackerPlayer, weapon, null, damage, 0);
     }
 
     /**
      * Deals one hit's share of a weapon's damage to a unit: the weapon damage after the attacker's modifiers times the damage factor and the
-     * share, reduced by the unit's damage layers and armor, changed by the damage scale hooks and raised to the minimum damage.
+     * share, reduced by the unit's damage layers and armor, changed by the listeners of {@link UnitDamagingEvent} and raised to the minimum damage.
      *
      * @param weapon       the weapon
      * @param attackerUnit the attacking unit, or {@code null} if it no longer lives
@@ -206,18 +202,65 @@ final class CombatHealth {
         int armor = this.getArmor(targetUnit, targetTypeIndex) << FixedPointUtils.FRACTION_BITS;
 
         damage = damage > armor ? damage - armor : 0;
-
-        if (damageKind != null) {
-            for (int index = 0; index < this.damageScaleHooks.size(); index++) {
-                damage = this.damageScaleHooks.get(index).scaleDamage(damageKind, targetUnit, damage);
-            }
-        }
+        damage = this.askDamage(targetUnit, attackerUnit, attackerOwner, weapon, damageKind, damage);
 
         if (absorbed == 0 && damage < this.minimumDamage) {
             damage = this.minimumDamage;
         }
 
-        this.dealDamage(targetUnit, damage, attackerUnit);
+        this.applyDamage(targetUnit, attackerUnit, attackerOwner, weapon, damageKind, damage, absorbed);
+    }
+
+    /**
+     * Asks the listeners of {@link UnitDamagingEvent} for the damage to the hit points of a unit.
+     */
+    private int askDamage(@NotNull Unit targetUnit, @Nullable Unit attackerUnit, @Nullable Player attackerPlayer, @Nullable WeaponType weapon,
+                          @Nullable DamageKind damageKind, int damage) {
+        EventChannel<UnitDamagingEvent> channel = this.damaging;
+
+        if (!channel.isListened()) {
+            return damage;
+        }
+
+        UnitDamagingEvent event = channel.prepare();
+
+        this.credit.set(attackerUnit, attackerPlayer, weapon);
+        event.reset(targetUnit, this.credit, damageKind, damage);
+        channel.publish(event);
+
+        return event.getDamage();
+    }
+
+    /**
+     * Takes damage off the hit points of a unit and announces it ({@link UnitDamagedEvent}). A unit whose hit points run out is then removed with
+     * {@link RemovalCause#DEATH} and the credit of the attacking unit, its owner and the weapon, unless a listener already removed it, and a living
+     * attacker counts the kill.
+     */
+    private void applyDamage(@NotNull Unit targetUnit, @Nullable Unit attackerUnit, @Nullable Player attackerPlayer, @Nullable WeaponType weapon,
+                             @Nullable DamageKind damageKind, int damage, int absorbed) {
+        int targetHitPoints = this.getHitPoints(targetUnit);
+        boolean lethal = damage >= targetHitPoints;
+
+        this.setHitPoints(targetUnit, lethal ? 0 : targetHitPoints - damage);
+
+        if (lethal && attackerUnit != null && attackerUnit != targetUnit && this.getHitPoints(attackerUnit) > 0) {
+            this.killCounts.set(attackerUnit.getIndex(), this.killCounts.get(attackerUnit.getIndex()) + 1);
+        }
+
+        EventChannel<UnitDamagedEvent> channel = this.damaged;
+
+        if (channel.isListened()) {
+            UnitDamagedEvent event = channel.prepare();
+
+            this.credit.set(attackerUnit, attackerPlayer, weapon);
+            event.set(targetUnit, this.credit, damageKind, damage, absorbed, targetHitPoints, lethal);
+            channel.publish(event);
+        }
+
+        if (lethal && targetUnit.isInGame()) {
+            this.credit.set(attackerUnit, attackerPlayer, weapon);
+            this.game.getUnitLifecycle().remove(targetUnit, RemovalCause.DEATH, this.credit);
+        }
     }
 
     /**

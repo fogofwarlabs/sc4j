@@ -10,16 +10,18 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests that a {@link RecordingStart} keeps the session members, the rules and the start data, and rejects foreign players and mistyped values.
+ * Tests that a {@link RecordingStart} keeps the session members, the rules, the recording time and the start data, and rejects foreign players
+ * and mistyped values.
  */
 final class RecordingStartTest {
     private static final @NotNull StartDataKey<String> LOBBY_TITLE = StartDataKey.of("test:lobby-title", String.class);
     private static final @NotNull StartDataKey<Integer> LOBBY_SPEED = StartDataKey.of("test:lobby-speed", Integer.class);
+    private static final long RECORDING_MILLIS = 1_798_000_000_000L;
 
     private static @NotNull Game createGame() {
         MapReference map = new MapReference("empty", 0L, new byte[0]);
-        GameSetup setup = new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                    .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+        GameSetup setup = new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                                                    .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, null))
                                                     .build();
 
         return Game.create(new GameDefinition.Builder().build(), setup);
@@ -70,6 +72,20 @@ final class RecordingStartTest {
         Assertions.assertEquals("Morgan", copy.getMembers().getFirst().getName());
         Assertions.assertEquals(4, copy.with(LOBBY_SPEED, 4).get(LOBBY_SPEED));
         Assertions.assertThrows(IllegalArgumentException.class, () -> start.get(LOBBY_TITLE));
+    }
+
+    @Test
+    void a_copy_with_a_recording_time_keeps_the_start_and_the_time_stays_through_other_copies() {
+        Game game = createGame();
+        RecordingStart start = new RecordingStart.Builder(game).addMember("Morgan", game.getPlayer(0)).set(LOBBY_SPEED, 3).build();
+        RecordingStart timed = start.withRecordingMillis(RECORDING_MILLIS);
+
+        Assertions.assertEquals(GameFileSummary.NO_RECORDING_TIME, start.getRecordingMillis(),
+                                "a start has no recording time unless the app gives one");
+        Assertions.assertEquals(RECORDING_MILLIS, timed.getRecordingMillis());
+        Assertions.assertEquals(RECORDING_MILLIS, timed.with(LOBBY_TITLE, "Morgan's game").getRecordingMillis());
+        Assertions.assertEquals(3, timed.get(LOBBY_SPEED));
+        Assertions.assertEquals("Morgan", timed.getMembers().getFirst().getName());
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

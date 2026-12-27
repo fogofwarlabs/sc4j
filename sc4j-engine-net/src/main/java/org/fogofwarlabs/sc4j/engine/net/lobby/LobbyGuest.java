@@ -27,10 +27,11 @@ import java.util.*;
 /**
  * Joins a room on a {@link GameNetwork}: the engine's lobby guest ({@link LobbyHost} has the wire format).
  * <p>
- * The guest greets the host at the join's address once the host is reachable. A host the network cannot reach ends the join, with the
- * network's refusal if the network checks joins itself ({@link RoomJoin#getRefusal()}). Once welcomed, the guest takes the room the host
- * announces, downloads a missing map ({@link MapExchange}) and reports its map state, connects every other member the host names and reports
- * the ones it reaches ({@link MeshCheck}), and asks the host for changes of the room ({@link #request}).
+ * The guest greets the host at the join's address once the host is reachable. A host the network cannot reach ends the join, and so does a
+ * connection to the host that ends, with the network's refusal if the network checks joins itself ({@link RoomJoin#getRefusal()}). Once
+ * welcomed, the guest takes the room the host announces, downloads a missing map ({@link MapExchange}) and reports its map state, connects
+ * every other member the host names and reports the ones it reaches ({@link MeshCheck}), and asks the host for changes of the room
+ * ({@link #request}). Its listeners ({@link #addListener}) hear the announced rooms, the chat lines, the lobby's state and the start.
  * <p>
  * The guest connects the unreachable members again at most once per {@value #MEMBER_RETRY_MILLIS} ms. When a member of a lower peer
  * number stays unreachable for {@value #MEMBER_TIMEOUT_MILLIS} ms, the guest leaves the room ({@link LobbyFailureKind#MEMBER_UNREACHABLE}). A
@@ -69,6 +70,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     private long meshRetryMillis;
 
     private final @NotNull List<@NotNull LobbyChatLine> chat;
+    private final @NotNull LobbyListeners<A> listeners;
 
     private @Nullable LobbyConnection<A> connection;
 
@@ -120,7 +122,8 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         this.unreachableMillis = new HashMap<>();
         this.meshRetryMillis   = clock.getMillis() - MEMBER_RETRY_MILLIS;
 
-        this.chat = new ArrayList<>();
+        this.chat      = new ArrayList<>();
+        this.listeners = new LobbyListeners<>();
 
         this.connection = null;
 
@@ -245,17 +248,42 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         return address == null ? PeerReachability.UNKNOWN_ROUND_TRIP : reachability.getRoundTripMillis(address);
     }
 
+    /**
+     * Adds a listener of the lobby. Listeners are called in the order they were added; a listener added during a notification hears the next one.
+     *
+     * @param listener the listener
+     */
+    @Override
+    public void addListener(@NotNull LobbyListener<A> listener) {
+        this.listeners.add(listener);
+    }
+
+    /**
+     * Removes a listener that {@link #addListener} added.
+     *
+     * @param listener the listener
+     */
+    @Override
+    public void removeListener(@NotNull LobbyListener<A> listener) {
+        this.listeners.remove(listener);
+    }
+
 
     /**
      * Sends a change of the room to the host, whose rules decide.
      *
-     * @param change the change
+     * @param change the change, not a join or a leave
      * @return {@code true}: the change was sent
-     * @throws IOException           if the message cannot be written
-     * @throws IllegalStateException if this machine is not in an open room
+     * @throws IOException              if the message cannot be written
+     * @throws IllegalStateException    if this machine is not in an open room
+     * @throws IllegalArgumentException if the change is a join or a leave, which only the host makes for a guest
      */
     @Override
     public boolean request(@NotNull RoomChange change) throws IOException {
+        if (!change.isRequestable()) {
+            throw Exceptions.newIllegalArgumentException("The change {0} is made by the host for a guest.", change);
+        }
+
         this.requireConnection().send(this.codec.createMessage(LobbyCodec.MessageType.CHANGE, output -> this.codec.writeChange(change, output)));
 
         return true;
@@ -311,8 +339,10 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
         if ((this.state == LobbyState.JOINING || this.state == LobbyState.OPEN) && this.isEnded(current)) {
             boolean answered = this.state == LobbyState.OPEN || !current.isFailed();
+            JoinRefusal refused = this.join.getRefusal();
+            LobbyFailureKind kind = answered ? LobbyFailureKind.CONNECTION_LOST : LobbyFailureKind.HOST_UNREACHABLE;
 
-            this.fail(new LobbyFailure(answered ? LobbyFailureKind.CONNECTION_LOST : LobbyFailureKind.HOST_UNREACHABLE, null, null, null));
+            this.fail(new LobbyFailure(refused == null ? kind : LobbyFailureKind.REFUSED, refused, null, null));
         }
     }
 
@@ -358,7 +388,8 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
         if (type == LobbyCodec.MessageType.WELCOME && this.state == LobbyState.JOINING) {
             this.localPeer = this.getPeer(input.readUnsignedShort());
-            this.state     = LobbyState.OPEN;
+
+            this.changeState(LobbyState.OPEN);
         } else if (type == LobbyCodec.MessageType.REFUSAL && this.state == LobbyState.JOINING) {
             JoinRefusal refused = JoinRefusal.find(input.readUnsignedByte());
             SessionIdentity hostIdentity;
@@ -372,9 +403,11 @@ public final class LobbyGuest<A> implements GameLobby<A> {
             this.fail(new LobbyFailure(LobbyFailureKind.REFUSED, refused, hostIdentity, null));
         } else if (type == LobbyCodec.MessageType.ROOM && this.state == LobbyState.OPEN) {
             RoomState announced = this.codec.readRoom(input, this::getPeer);
+            RoomState previous = this.room;
             LockstepPeer local = this.localPeer;
 
             this.room = announced;
+            this.listeners.notifyRoom(previous, announced);
 
             if (local == null || announced.findMember(local) == null) {
                 this.fail(new LobbyFailure(LobbyFailureKind.CONNECTION_LOST, null, null, null));
@@ -387,12 +420,19 @@ public final class LobbyGuest<A> implements GameLobby<A> {
             LockstepPeer writer = this.getPeer(input.readUnsignedShort());
             String writerName = input.readUTF();
 
-            LobbyHost.addChatLine(this.chat, new LobbyChatLine(writer, writerName, input.readUTF()));
+            LobbyChatLine line = new LobbyChatLine(writer, writerName, input.readUTF());
+
+            LobbyHost.addChatLine(this.chat, line);
+            this.listeners.notifyChat(line);
         } else if (type == LobbyCodec.MessageType.KICK && this.state == LobbyState.OPEN) {
             this.fail(new LobbyFailure(LobbyFailureKind.KICKED, null, null, null));
         } else if (type == LobbyCodec.MessageType.START && this.state == LobbyState.OPEN) {
-            this.start = this.readStart(current, input);
+            NetworkGameStart<A> started = this.readStart(current, input);
+
+            this.start = started;
             this.state = LobbyState.STARTED;
+            this.listeners.notifyStart(started);
+            this.listeners.notifyState(LobbyState.OPEN, LobbyState.STARTED);
         }
     }
 
@@ -502,6 +542,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
     private @NotNull NetworkGameStart<A> readStart(@NotNull LobbyConnection<A> current, @NotNull DataInputStream input) throws IOException {
         int sessionId = input.readInt();
+        long startMillis = input.readLong();
         byte[] roomKey = this.codec.readRoomKey(input);
         List<PeerRoute<A>> named = this.codec.readRoutes(input, this::getPeer);
         List<PeerRoute<A>> routes = new ArrayList<>(named.size());
@@ -528,7 +569,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
             }
         }
 
-        return new NetworkGameStart<>(sessionId, roomKey, started.getRules(), setup, started, routes, local);
+        return new NetworkGameStart<>(sessionId, roomKey, started.getRules(), setup, started, routes, local).withStartMillis(startMillis);
     }
 
     /**
@@ -561,10 +602,12 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     }
 
     /**
-     * Ends the join: the lobby is refused or closed, and later polls do nothing.
+     * Ends the join: the lobby is refused or closed, the listeners hear it, and later polls do nothing.
      */
     private void fail(@NotNull LobbyFailure ended) {
         LobbyConnection<A> current = this.connection;
+
+        LobbyState previous = this.state;
 
         this.failure = ended;
         this.state   = ended.getKind() == LobbyFailureKind.REFUSED ? LobbyState.REFUSED : LobbyState.CLOSED;
@@ -572,19 +615,33 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         if (current != null) {
             current.close();
         }
+
+        this.listeners.notifyState(previous, this.state);
+    }
+
+    /**
+     * Changes the state of the lobby and tells the listeners.
+     */
+    private void changeState(@NotNull LobbyState changed) {
+        LobbyState previous = this.state;
+
+        this.state = changed;
+        this.listeners.notifyState(previous, changed);
     }
 
     /**
      * Closes the lobby: the connection to the host (the host is told), the map exchange and the lobby port. Before the start the host and the
-     * other members are disconnected and the guest leaves the room; after the start the network game disconnects them
-     * ({@link NetworkGame#close()}). A port that cannot be closed is logged and ignored; calling it again
-     * does nothing.
+     * other members are disconnected, the guest leaves the room and the listeners hear the closed state unless the join already ended; after
+     * the start the network game disconnects them ({@link NetworkGame#close()}). A port that cannot be closed is logged and ignored; calling it
+     * again does nothing.
      */
     @Override
     public void close() {
         PeerReachability<A> reachability = this.network.getReachability();
         LobbyConnection<A> current = this.connection;
-        boolean started = this.state == LobbyState.STARTED;
+        LobbyState previous = this.state;
+        boolean started = previous == LobbyState.STARTED;
+        boolean ended = started || previous == LobbyState.REFUSED || previous == LobbyState.CLOSED;
         List<IgnoreException.Callback> closers = new ArrayList<>();
 
         if (this.closed) {
@@ -592,6 +649,10 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         }
 
         this.closed = true;
+
+        if (!ended) {
+            this.state = LobbyState.CLOSED;
+        }
 
         if (current != null) {
             closers.add(current::close);
@@ -608,5 +669,9 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         IgnoreException.execute(
                 closers.toArray(IgnoreException.Callback[]::new)
         );
+
+        if (!ended) {
+            this.listeners.notifyState(previous, LobbyState.CLOSED);
+        }
     }
 }

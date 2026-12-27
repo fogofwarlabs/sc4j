@@ -8,13 +8,18 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
 
 /**
  * Draws the details of the one selected unit of a {@link SelectionPanel}: its type name, its portrait at the left, at most a third of the
  * panel's width, and beside it the hit points, damage layers, armour, weapon damage with kill count and the construction or research progress.
- * A unit without hit points shows no stats. Its current order and the resources it carries or holds follow beside the stats when the panel is
- * wide enough, else under them. The texts and bars take at most {@value SelectionPanel#DETAILS_WIDTH} logical units across.
+ * A unit without hit points shows no stats. Its current order, the resources it carries or holds and the slots of its passengers follow beside
+ * the stats when the panel is wide enough, else under them; the passengers show for a unit of the local player, or for every unit without one.
+ * The texts, bars and slots take at most {@value SelectionPanel#DETAILS_WIDTH} logical units across.
  */
 final class UnitDetails {
     private static final float PORTRAIT_SHARE = 3;
@@ -23,6 +28,10 @@ final class UnitDetails {
      */
     private static final float ACTIVITY_WIDTH = 160;
     private static final float PERCENT = 100;
+    /**
+     * The side of a passenger slot in lines of the font.
+     */
+    private static final float PASSENGER_LINES = 2;
 
     private final @NotNull SelectionPanel panel;
 
@@ -165,7 +174,7 @@ final class UnitDetails {
     }
 
     /**
-     * Draws what one unit does from a position down: its current order's text, then the resources it carries or holds.
+     * Draws what one unit does from a position down: its current order's text, then the resources it carries or holds, then its passengers.
      *
      * @param canvas   the canvas that draws
      * @param theme    the theme
@@ -188,14 +197,41 @@ final class UnitDetails {
             lineY += font.getLineHeight() + SelectionPanel.LINE_GAP;
         }
 
-        if (resources == null) {
-            return;
+        if (resources != null && carriedKind != null && resources.getCarriedAmount() > 0) {
+            font.draw(canvas, this.carryingText.formatValueFirst(resources.getCarriedAmount(), names.getName(carriedKind)), x, lineY, statColor);
+            lineY += font.getLineHeight() + SelectionPanel.LINE_GAP;
+        } else if (resources != null && heldKind != null && resources.getHeldAmount() > 0) {
+            font.draw(canvas, this.holdingText.formatValueFirst(resources.getHeldAmount(), names.getName(heldKind)), x, lineY, statColor);
+            lineY += font.getLineHeight() + SelectionPanel.LINE_GAP;
         }
 
-        if (carriedKind != null && resources.getCarriedAmount() > 0) {
-            font.draw(canvas, this.carryingText.formatValueFirst(resources.getCarriedAmount(), names.getName(carriedKind)), x, lineY, statColor);
-        } else if (heldKind != null && resources.getHeldAmount() > 0) {
-            font.draw(canvas, this.holdingText.formatValueFirst(resources.getHeldAmount(), names.getName(heldKind)), x, lineY, statColor);
+        CargoView cargo = unitView.find(UnitFacets.CARGO);
+        Player localPlayer = shown.getView().getLocalPlayer();
+
+        if (cargo != null && (localPlayer == null || unitView.getOwner() == localPlayer)) {
+            this.drawPassengers(canvas, theme, cargo, x, lineY);
+        }
+    }
+
+    /**
+     * Draws the slots of a unit's passengers from a position, in the order they boarded, row by row within the details width.
+     *
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param cargo  the unit's cargo facet
+     * @param x      the left edge of the first slot on the canvas
+     * @param y      the top edge of the first slot on the canvas
+     */
+    private void drawPassengers(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull CargoView cargo, float x, float y) {
+        SelectionPanel shown = this.panel;
+        GameView view = shown.getView();
+        List<Unit> passengers = cargo.getPassengers();
+        float size = shown.getFont().getLineHeight() * PASSENGER_LINES;
+        float step = size + SelectionPanel.LINE_GAP;
+        int columns = Math.max((int) ((SelectionPanel.DETAILS_WIDTH + SelectionPanel.LINE_GAP) / step), 1);
+
+        for (int index = 0; index < passengers.size(); index++) {
+            shown.drawSlot(canvas, theme, view.getUnitView(passengers.get(index)), x + index % columns * step, y + index / columns * step, size);
         }
     }
 }

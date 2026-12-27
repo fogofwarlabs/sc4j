@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.app.form;
 
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
@@ -20,7 +23,7 @@ import java.util.regex.Pattern;
 /**
  * Tests the options form in the client UI toolkit: a panel built from a settings schema shows a view of every setting type, the user's edits
  * reach the form, the first problem is shown, and applying the form sets the run's typed values; a panel hosted again binds its views again,
- * and a game's own view of one setting comes before the view of its type.
+ * a game's own view of one setting comes before the view of its type, and options, actions and integer values show by their labels.
  */
 final class SettingsFormPanelTest {
     private static final float ROW_HEIGHT = 20;
@@ -141,7 +144,9 @@ final class SettingsFormPanelTest {
         activate(layer, seeks.getAddButton());
         type(layer, seeks.getInput(), "20");
         activate(layer, seeks.getAddButton());
-        type(layer, keys.getInputs().getFirst(), KeyStroke.ofCharacter('s', KeyStroke.CONTROL).toString());
+        layer.setFocused(keys.getKeyFields().getFirst());
+        layer.handleKey(UiKey.ENTER);
+        layer.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.S, KeyModifier.CONTROL.getMask()));
 
         Assertions.assertEquals("", panel.getProblemText());
         Assertions.assertTrue(form.isValid());
@@ -155,7 +160,8 @@ final class SettingsFormPanelTest {
         Assertions.assertEquals(Speed.FAST, values.get(SettingKey.of("speed", Speed.class)));
         Assertions.assertFalse(values.get(SettingKey.of("sound", Boolean.class)));
         Assertions.assertEquals(List.of(10, 20), values.get(SettingKey.ofList("seeks", Integer.class)));
-        Assertions.assertEquals(KeyStroke.ofCharacter('s', KeyStroke.CONTROL), values.get(SettingKey.of("keys", KeyBindings.class)).find("save"));
+        Assertions.assertEquals(KeyStroke.of("S", KeyStroke.CONTROL), values.get(SettingKey.of("keys", KeyBindings.class)).find("save"),
+                                "the next key press after Enter is the action's key stroke");
         Assertions.assertEquals(new IntegerPair(640, 480), values.get(SettingKey.of("window", IntegerPair.class)), "an unchanged setting stays");
     }
 
@@ -197,8 +203,8 @@ final class SettingsFormPanelTest {
         SettingsForm form = SettingsForm.create(values, List.of(frames, gamma));
         FieldViewRegistry registry = FieldViewRegistry.createStandard();
 
-        registry.register(frames, (field, onChange) -> ChoiceFieldView.ofValues(field, new ComboBox(), List.of(30, 60, 120),
-                                                                                List.of("Low", "Normal", "High"), onChange));
+        registry.register(frames, (field, language, onChange) -> ChoiceFieldView.ofValues(field, new ComboBox(), List.of(30, 60, 120),
+                                                                                          List.of("Low", "Normal", "High"), onChange));
 
         SettingsFormPanel panel = new SettingsFormPanel(form, registry, "en", ROW_HEIGHT, LABEL_WIDTH, () -> {
         });
@@ -215,5 +221,62 @@ final class SettingsFormPanelTest {
 
         Assertions.assertEquals(120, values.get(frames));
         Assertions.assertEquals(2, form.getFields().size(), "the form holds the chosen settings only");
+    }
+
+    @Test
+    void the_views_show_the_labels_of_options_and_actions_and_the_problem_names_the_setting_and_the_options() throws SettingValuesException {
+        ChoiceSetting quality = new ChoiceSetting("quality", label("Quality"), null, false, "low", null, List.of("low", "high"), false)
+                .withOptionLabels(Map.of("low", label("Low")));
+        EnumSetting<Speed> speed = new EnumSetting<>("speed", label("Speed"), null, false, Speed.SLOW, null, Speed.class)
+                .withOptionLabels(Map.of(Speed.SLOW, label("Slow"), Speed.FAST, label("Fast")));
+        KeyBindingSetting keys = new KeyBindingSetting("keys", label("Keys"), null, false, KeyBindings.EMPTY, null, List.of("save", "load"), false)
+                .withActionLabels(Map.of("save", label("Save game")));
+        SettingsForm form = SettingsForm.create(SettingValues.ofDefaults(SettingsSchema.of(List.of(quality, speed, keys))));
+        SettingsFormPanel panel = new SettingsFormPanel(form, FieldViewRegistry.createStandard(), "en", ROW_HEIGHT, LABEL_WIDTH, () -> {
+        });
+        List<String> actionNames = new ArrayList<>();
+
+        for (Widget child : requireWidget(panel, keys.getKey(), Container.class).getChildren()) {
+            if (child instanceof Label name) {
+                actionNames.add(name.getText());
+            }
+        }
+
+        Assertions.assertEquals(List.of("Low", "high"), requireWidget(panel, quality.getKey(), ComboBox.class).getEntries());
+        Assertions.assertEquals(List.of("Slow", "Fast"), requireWidget(panel, speed.getKey(), ComboBox.class).getEntries());
+        Assertions.assertEquals(List.of("Save game", "load"), actionNames);
+
+        form.getFields().getFirst().setInput("medium");
+        panel.showValues();
+
+        Assertions.assertEquals("Quality: one of Low, high.", panel.getProblemText());
+    }
+
+    @Test
+    void an_integer_value_with_a_label_shows_as_its_label_and_the_label_typed_sets_the_value() throws SettingValuesException {
+        IntegerSetting delay = new IntegerSetting("delay", label("Delay"), null, false, 0, null, 0, 10)
+                .withValueLabels(Map.of(0, label("None")));
+        SettingValues values = SettingValues.ofDefaults(SettingsSchema.of(List.of(delay)));
+        SettingsForm form = SettingsForm.create(values);
+        SettingsFormPanel panel = new SettingsFormPanel(form, FieldViewRegistry.createStandard(), "en", ROW_HEIGHT, LABEL_WIDTH, () -> {
+        });
+        UiLayer layer = host(panel);
+        TextInput input = requireWidget(panel, delay.getKey(), TextInput.class);
+
+        Assertions.assertEquals("None", input.getText());
+
+        type(layer, input, "5");
+
+        Assertions.assertEquals(5L, form.getFields().getFirst().getValue());
+
+        type(layer, input, "None");
+
+        Assertions.assertEquals(0L, form.getFields().getFirst().getValue());
+        Assertions.assertEquals("", panel.getProblemText());
+
+        form.getFields().getFirst().setInput("0");
+        panel.showValues();
+
+        Assertions.assertEquals("None", input.getText(), "a value set by code shows as its label");
     }
 }

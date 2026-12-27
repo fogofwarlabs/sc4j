@@ -128,7 +128,7 @@ plugins.withType(JavaLibraryPlugin).configureEach {
 
     // javac reports every lint category; javac and javadoc print every warning, without their default limit of 100 per task.
     // Javadoc leaves out the doclint group "missing" (getters documented with @return only); -Psc4j.javadoc.doclint=all restores the full
-    // javadoc default. A javadoc warning fails the task.
+    // javadoc default. A javadoc warning fails the task. The pages leave out the web fonts and use the browser's fonts.
     tasks.withType(JavaCompile).configureEach {
         options.compilerArgs += ['-Xlint:all', '-Xmaxwarns', '100000']
     }
@@ -137,6 +137,7 @@ plugins.withType(JavaLibraryPlugin).configureEach {
         options.addBooleanOption('Werror', true)
         options.addStringOption('Xmaxwarns', '100000')
         options.addStringOption('Xmaxerrs', '100000')
+        options.addBooleanOption('-no-fonts', true)
         options.tags('apiNote:a:API Note:', 'implSpec:a:Implementation Requirements:')
     }
 

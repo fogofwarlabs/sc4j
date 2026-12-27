@@ -22,10 +22,10 @@ import java.util.List;
  * Every content starts with the engine kinds ({@link UnitType#KIND}, {@link WeaponType#KIND}, {@link MotionProfile#KIND},
  * {@link VisualType#KIND}, {@link UpgradeType#KIND}, {@link TechType#KIND}, {@link OrderType#KIND},
  * {@link SoundType#KIND}, {@link Faction#KIND}, {@link ResourceKind#KIND}, {@link DamageKind#KIND}, {@link Stat#KIND}, {@link UnitTag#KIND},
- * {@link MovementLayer#KIND}, {@link CapacityKind#KIND}, in this order), their engine properties ({@link UnitProperties} and the other
- * {@code *Properties} classes), the engine per-player properties ({@link PlayerProperties}), the engine stats ({@link Stat#getEngineStats()}),
- * the engine unit tags ({@link UnitTag#getEngineTags()}) and the engine movement layers ({@link MovementLayer#getEngineLayers()},
- * {@link MovementLayer#AIR} without pathing and collision). Indices follow registration order.
+ * {@link MovementLayer#KIND}, {@link CapacityKind#KIND}, {@link StatusType#KIND}, in this order), their engine properties
+ * ({@link UnitProperties} and the other {@code *Properties} classes), the engine per-player properties ({@link PlayerProperties}), the engine
+ * stats ({@link Stat#getEngineStats()}), the engine unit tags ({@link UnitTag#getEngineTags()}) and the engine movement layers
+ * ({@link MovementLayer#getEngineLayers()}, {@link MovementLayer#AIR} without pathing and collision). Indices follow registration order.
  */
 public final class ContentRegistry implements ContentSchema {
     @SuppressWarnings("unchecked")
@@ -67,6 +67,7 @@ public final class ContentRegistry implements ContentSchema {
         this.addEngineKind(UnitTag.KIND, List.of());
         this.addEngineKind(MovementLayer.KIND, MovementLayerProperties.getProperties());
         this.addEngineKind(CapacityKind.KIND, CapacityKindProperties.getProperties());
+        this.addEngineKind(StatusType.KIND, List.of());
 
         this.addPlayerProperty(UnitType.KIND, PlayerProperties.UNIT_AVAILABLE);
         this.addPlayerProperty(UnitType.KIND, PlayerProperties.UNIT_COUNT);

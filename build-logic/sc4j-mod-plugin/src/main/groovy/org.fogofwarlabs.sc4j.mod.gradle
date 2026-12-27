@@ -90,6 +90,24 @@ def writeManifestVersions = { File manifestFile, String version, String configur
 }
 def configuredModId = mod.id.orElse('')
 def engineModule = { String name -> engineGroup + ':' + name + ':' + engineVersion }
+// The Javadoc of a source set of the mod other than main: the task <source set>Javadoc (modJavadoc for the source set mod) in the project
+// that owns the source set, into build/docs/<task name>, which "check" runs. An owner that has a task of that name keeps its own.
+def registerSourceSetJavadoc = { Project owner, SourceSet sourceSet ->
+    def taskName = sourceSet.javadocTaskName
+    if (sourceSet.is(mainSourceSet) || owner.tasks.names.contains(taskName)) {
+        return
+    }
+    def javadoc = owner.tasks.register(taskName, Javadoc) { task ->
+        task.description = 'Generates the Javadoc of the ' + sourceSet.name + ' source set of the mod.'
+        task.group = JavaBasePlugin.DOCUMENTATION_GROUP
+        task.source = sourceSet.allJava
+        task.classpath = sourceSet.output + sourceSet.compileClasspath
+        task.destinationDir = owner.extensions.getByType(JavaPluginExtension).docsDir.dir(taskName).get().asFile
+    }
+    owner.tasks.named('check') {
+        dependsOn javadoc
+    }
+}
 // Every source set of the mod, in whichever project owns it, compiles against the mod API, which the mod jar does not hold.
 afterEvaluate {
     // Finds the owner of each source set by identity.
@@ -98,6 +116,7 @@ afterEvaluate {
             candidate.extensions.findByType(SourceSetContainer)?.any { candidateSourceSet -> candidateSourceSet.is(sourceSet) }
         }
         modApiModules.each { module -> owner.dependencies.add(sourceSet.implementationConfigurationName, engineModule(module)) }
+        registerSourceSetJavadoc(owner, sourceSet)
         owner.tasks.named(sourceSet.processResourcesTaskName, ProcessResources) { task ->
             task.inputs.property('sc4jModVersion', modVersion)
             task.inputs.property('sc4jEngineApiVersion', engineApiVersion)
@@ -303,6 +322,34 @@ tasks.register('run', JavaExec) {
     // The options of --args follow the mod and the install; mod arguments after "--" stay last.
     doFirst {
         args = ['--mod', jarFile.get().asFile.absolutePath, '--install', install.get().asFile.absolutePath] + args
+    }
+}
+
+// A Beacon.Link node of the plugin's engine on this machine, for tests of the mod's Beacon.Link rooms: a run with --seed 127.0.0.1:7455
+// reaches it. Its state (key, learned peers, logs) stays in build/sc4j-run/beaconlink-node. --args passes node options; a --state or --bind
+// there replaces the default one.
+def nodeRuntime = configurations.dependencyScope('sc4jBeaconLinkNode')
+dependencies.add('sc4jBeaconLinkNode', engineModule('sc4j-beaconlink-node'))
+def nodeClasspath = configurations.resolvable('sc4jBeaconLinkNodeClasspath') {
+    extendsFrom(nodeRuntime.get())
+    attributes(javaRuntime)
+}
+def nodeStateFolder = runFolder.get().dir('beaconlink-node').asFile.absolutePath
+def nodeAddress = '127.0.0.1:7455'
+tasks.register('runBeaconLinkNode', JavaExec) {
+    description = 'Runs a Beacon.Link node of the engine on ' + nodeAddress + ' for tests (--args passes node options).'
+    group = 'sc4j'
+    classpath = files(nodeClasspath)
+    mainClass = 'org.fogofwarlabs.sc4j.beaconlink.node.NodeMain'
+    doFirst {
+        def defaults = []
+        if (!args.contains('--state')) {
+            defaults += ['--state', nodeStateFolder]
+        }
+        if (!args.contains('--bind')) {
+            defaults += ['--bind', nodeAddress]
+        }
+        args = defaults + args
     }
 }
 

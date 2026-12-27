@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,6 +24,8 @@ import java.util.List;
  * Speeds, accelerations, exact positions and velocity components are fixed-point values with {@link FixedPointUtils#FRACTION_BITS} fraction
  * bits; map positions are world units; directions are steps of the resolution of the motion model ({@link #getDirectionResolution()}). Reads
  * and writes allocate nothing.
+ * <p>
+ * The setters are internal to the engine: a game changes motion through the change methods of the owning system.
  */
 public final class MotionState {
     private static final @NotNull ColumnKey<IntColumn> MOTION_PROFILE = ColumnKey.ofInt("motion.motion-profile", TypeRegistry.NO_INDEX,
@@ -191,6 +194,7 @@ public final class MotionState {
      * @param motionProfile the motion profile, registered in the game content, or {@code null} for none
      * @throws IllegalArgumentException if the motion profile is not registered
      */
+    @ApiStatus.Internal
     public void setMotionProfile(@NotNull Entity entity, @Nullable MotionProfile motionProfile) {
         this.motionProfile.set(entity.getIndex(), this.motionProfiles.requireIndex(motionProfile));
     }
@@ -211,6 +215,7 @@ public final class MotionState {
      * @param entity          the entity of the pool
      * @param movementControl what controls the speed of the entity
      */
+    @ApiStatus.Internal
     public void setMovementControl(@NotNull Entity entity, @NotNull MovementControl movementControl) {
         this.movementControl.set(entity.getIndex(), (byte) movementControl.ordinal());
     }
@@ -231,6 +236,7 @@ public final class MotionState {
      * @param entity        the entity of the pool
      * @param movementFlags the flags
      */
+    @ApiStatus.Internal
     public void setMovementFlags(@NotNull Entity entity, @NotNull MovementFlags movementFlags) {
         this.movementFlags.set(entity.getIndex(), movementFlags.getBits());
     }
@@ -251,6 +257,7 @@ public final class MotionState {
      * @param entity    the entity of the pool
      * @param direction the direction, of the resolution of this state
      */
+    @ApiStatus.Internal
     public void setHeading(@NotNull Entity entity, @NotNull Direction direction) {
         this.heading.set(entity.getIndex(), direction.getStep());
     }
@@ -279,6 +286,7 @@ public final class MotionState {
      * @param entity    the entity of the pool
      * @param direction the direction, of the resolution of this state
      */
+    @ApiStatus.Internal
     public void setTargetHeading(@NotNull Entity entity, @NotNull Direction direction) {
         this.targetHeading.set(entity.getIndex(), direction.getStep());
     }
@@ -307,6 +315,7 @@ public final class MotionState {
      * @param entity    the entity of the pool
      * @param direction the direction, of the resolution of this state
      */
+    @ApiStatus.Internal
     public void setMovementDirection(@NotNull Entity entity, @NotNull Direction direction) {
         this.movementDirection.set(entity.getIndex(), direction.getStep());
     }
@@ -335,6 +344,7 @@ public final class MotionState {
      * @param entity    the entity of the pool
      * @param direction the direction, of the resolution of this state
      */
+    @ApiStatus.Internal
     public void setDesiredMovementDirection(@NotNull Entity entity, @NotNull Direction direction) {
         this.desiredMovementDirection.set(entity.getIndex(), direction.getStep());
     }
@@ -363,6 +373,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the speed the entity accelerates up to, fixed-point
      */
+    @ApiStatus.Internal
     public void setTopSpeed(@NotNull Entity entity, int value) {
         this.topSpeed.set(entity.getIndex(), value);
     }
@@ -383,6 +394,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the speed of the current motion step, fixed-point
      */
+    @ApiStatus.Internal
     public void setCurrentSpeed(@NotNull Entity entity, int value) {
         this.currentSpeed.set(entity.getIndex(), value);
     }
@@ -403,6 +415,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the speed the next motion step accelerates from, fixed-point
      */
+    @ApiStatus.Internal
     public void setNextSpeed(@NotNull Entity entity, int value) {
         this.nextSpeed.set(entity.getIndex(), value);
     }
@@ -423,6 +436,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the change of speed per tick, fixed-point
      */
+    @ApiStatus.Internal
     public void setAcceleration(@NotNull Entity entity, int value) {
         this.acceleration.set(entity.getIndex(), value);
     }
@@ -443,6 +457,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the largest turn per tick in direction steps
      */
+    @ApiStatus.Internal
     public void setTurnRate(@NotNull Entity entity, int value) {
         this.turnRate.set(entity.getIndex(), value);
     }
@@ -463,6 +478,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the horizontal component of the velocity, fixed-point
      */
+    @ApiStatus.Internal
     public void setVelocityX(@NotNull Entity entity, int value) {
         this.velocityX.set(entity.getIndex(), value);
     }
@@ -483,6 +499,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the vertical component of the velocity, fixed-point
      */
+    @ApiStatus.Internal
     public void setVelocityY(@NotNull Entity entity, int value) {
         this.velocityY.set(entity.getIndex(), value);
     }
@@ -503,6 +520,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the exact horizontal position, fixed-point
      */
+    @ApiStatus.Internal
     public void setFixedPositionX(@NotNull Entity entity, int value) {
         this.fixedPositionX.set(entity.getIndex(), value);
     }
@@ -523,6 +541,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the exact vertical position, fixed-point
      */
+    @ApiStatus.Internal
     public void setFixedPositionY(@NotNull Entity entity, int value) {
         this.fixedPositionY.set(entity.getIndex(), value);
     }
@@ -543,6 +562,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the horizontal map position of the destination
      */
+    @ApiStatus.Internal
     public void setMovementDestinationX(@NotNull Entity entity, int value) {
         this.movementDestinationX.set(entity.getIndex(), value);
     }
@@ -563,6 +583,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the vertical map position of the destination
      */
+    @ApiStatus.Internal
     public void setMovementDestinationY(@NotNull Entity entity, int value) {
         this.movementDestinationY.set(entity.getIndex(), value);
     }
@@ -583,6 +604,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the horizontal map position of the waypoint the entity heads to
      */
+    @ApiStatus.Internal
     public void setMovementWaypointX(@NotNull Entity entity, int value) {
         this.movementWaypointX.set(entity.getIndex(), value);
     }
@@ -603,6 +625,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the vertical map position of the waypoint the entity heads to
      */
+    @ApiStatus.Internal
     public void setMovementWaypointY(@NotNull Entity entity, int value) {
         this.movementWaypointY.set(entity.getIndex(), value);
     }
@@ -623,6 +646,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the horizontal map position the entity faces while it stands on its waypoint
      */
+    @ApiStatus.Internal
     public void setDirectionTargetX(@NotNull Entity entity, int value) {
         this.directionTargetX.set(entity.getIndex(), value);
     }
@@ -643,6 +667,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @param value  the vertical map position the entity faces while it stands on its waypoint
      */
+    @ApiStatus.Internal
     public void setDirectionTargetY(@NotNull Entity entity, int value) {
         this.directionTargetY.set(entity.getIndex(), value);
     }
@@ -663,6 +688,7 @@ public final class MotionState {
      * @param entity    the entity of the pool
      * @param immovable whether pushing does not move the entity until it moves again by itself
      */
+    @ApiStatus.Internal
     public void setImmovable(@NotNull Entity entity, boolean immovable) {
         this.immovable.set(entity.getIndex(), immovable);
     }

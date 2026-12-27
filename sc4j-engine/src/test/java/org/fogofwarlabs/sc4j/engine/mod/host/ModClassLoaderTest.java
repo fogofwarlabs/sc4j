@@ -72,7 +72,7 @@ final class ModClassLoaderTest {
         Assertions.assertTrue(ModClassLoader.PROTECTED_PACKAGES.containsAll(MOD_API_PACKAGES));
         Assertions.assertTrue(ModClassLoader.isProtected("java.lang.String"));
         Assertions.assertTrue(ModClassLoader.isProtected("org.fogofwarlabs.sc4j.translate.service.TranslationService"));
-        Assertions.assertFalse(ModClassLoader.isProtected("org.fogofwarlabs.sc4j.demo.DemoMod"));
+        Assertions.assertFalse(ModClassLoader.isProtected("org.fogofwarlabs.sc4j.example.ExampleMod"));
         Assertions.assertFalse(ModClassLoader.isProtected("org.example.ExampleMod"));
     }
 

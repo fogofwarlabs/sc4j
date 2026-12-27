@@ -8,11 +8,15 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 
 /**
  * Holds the units a local player has selected, in selection order, each unit once and at most {@link #getCapacity} of them. It changes at once by
  * the client's own input.
+ * <p>
+ * Each call that counts a change ({@link #getChangeCount}) tells the listeners once, in the order they were added; a listener added or removed
+ * while they are called takes part from the next change on.
  */
 public final class OrderedSelection implements EditableSelection {
     /**
@@ -21,6 +25,7 @@ public final class OrderedSelection implements EditableSelection {
     public static final int UNBOUNDED_CAPACITY = Integer.MAX_VALUE;
 
     private final @NotNull List<@NotNull Unit> units;
+    private final @NotNull List<@NotNull Listener> listeners;
 
     private int capacity;
     private int changeCount;
@@ -36,7 +41,8 @@ public final class OrderedSelection implements EditableSelection {
             throw Exceptions.newIllegalArgumentException("Invalid selection capacity: {0}", capacity);
         }
 
-        this.units = new ArrayList<>();
+        this.units     = new ArrayList<>();
+        this.listeners = new CopyOnWriteArrayList<>();
 
         this.capacity    = capacity;
         this.changeCount = 0;
@@ -69,6 +75,8 @@ public final class OrderedSelection implements EditableSelection {
 
         this.units.subList(capacity, this.units.size()).clear();
         this.changeCount++;
+
+        this.notifyListeners();
     }
 
     /**
@@ -126,6 +134,29 @@ public final class OrderedSelection implements EditableSelection {
         return this.units.contains(unit);
     }
 
+
+    /**
+     * Adds a listener of the selection's changes, called after the listeners added before it.
+     *
+     * @param listener the listener
+     */
+    @Override
+    public void addListener(@NotNull Listener listener) {
+        this.listeners.add(listener);
+    }
+
+    /**
+     * Removes a listener of the selection's changes.
+     *
+     * @param listener the listener
+     * @return {@code true} if the selection held the listener, {@code false} otherwise
+     */
+    @Override
+    public boolean removeListener(@NotNull Listener listener) {
+        return this.listeners.remove(listener);
+    }
+
+
     /**
      * Selects one unit alone.
      *
@@ -136,6 +167,8 @@ public final class OrderedSelection implements EditableSelection {
         this.units.clear();
         this.units.add(unit);
         this.changeCount++;
+
+        this.notifyListeners();
     }
 
     /**
@@ -146,8 +179,14 @@ public final class OrderedSelection implements EditableSelection {
     @Override
     public void select(@NotNull Collection<? extends Unit> selected) {
         this.units.clear();
-        this.addAll(selected);
+
+        for (Unit unit : selected) {
+            this.append(unit);
+        }
+
         this.changeCount++;
+
+        this.notifyListeners();
     }
 
     /**
@@ -156,13 +195,13 @@ public final class OrderedSelection implements EditableSelection {
      * @param unit the unit
      * @return {@code true} if the unit was added, {@code false} if it is already selected or the selection is full
      */
+    @Override
     public boolean add(@NotNull Unit unit) {
-        if (this.isFull() || this.units.contains(unit)) {
+        if (!this.append(unit)) {
             return false;
         }
 
-        this.units.add(unit);
-        this.changeCount++;
+        this.notifyListeners();
 
         return true;
     }
@@ -173,8 +212,14 @@ public final class OrderedSelection implements EditableSelection {
      * @param added the units
      */
     public void addAll(@NotNull Collection<? extends Unit> added) {
+        int previousChangeCount = this.changeCount;
+
         for (Unit unit : added) {
-            this.add(unit);
+            this.append(unit);
+        }
+
+        if (this.changeCount != previousChangeCount) {
+            this.notifyListeners();
         }
     }
 
@@ -190,6 +235,8 @@ public final class OrderedSelection implements EditableSelection {
 
         if (removed) {
             this.changeCount++;
+
+            this.notifyListeners();
         }
 
         return removed;
@@ -220,6 +267,8 @@ public final class OrderedSelection implements EditableSelection {
 
         if (removed) {
             this.changeCount++;
+
+            this.notifyListeners();
         }
 
         return removed;
@@ -228,8 +277,34 @@ public final class OrderedSelection implements EditableSelection {
     /**
      * Removes every unit.
      */
+    @Override
     public void clear() {
         this.units.clear();
         this.changeCount++;
+
+        this.notifyListeners();
+    }
+
+    /**
+     * Adds a unit after the selected ones and counts the change, without telling the listeners.
+     *
+     * @param unit the unit
+     * @return {@code true} if the unit was added, {@code false} if it is already selected or the selection is full
+     */
+    private boolean append(@NotNull Unit unit) {
+        if (this.isFull() || this.units.contains(unit)) {
+            return false;
+        }
+
+        this.units.add(unit);
+        this.changeCount++;
+
+        return true;
+    }
+
+    private void notifyListeners() {
+        for (Listener listener : this.listeners) {
+            listener.onSelectionChanged(this);
+        }
     }
 }

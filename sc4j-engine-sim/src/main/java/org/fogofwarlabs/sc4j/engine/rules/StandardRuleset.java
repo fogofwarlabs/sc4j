@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.ProjectileVisualBinding;
 import org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding;
+import org.fogofwarlabs.sc4j.engine.cargo.CargoSystem;
+import org.fogofwarlabs.sc4j.engine.cargo.LoadBehavior;
+import org.fogofwarlabs.sc4j.engine.cargo.UnloadBehavior;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.*;
@@ -34,19 +37,19 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 
 /**
- * Defines a complete engine game on a game definition: the engine default systems in their canonical order with their default numbers, the
- * tick phases, the hooks, the pool capacities, the engine behaviors of the order types of {@link StandardOrders} and the start resources,
- * configured by {@link StandardRulesetSettings}. Registering a system key again after {@link #define} replaces the system at the same position:
+ * Defines a complete engine game on a game definition: the engine default systems in their canonical order with their default numbers, the tick
+ * phases, the pool capacities, the engine behaviors of the order types of {@link StandardOrders} and the start resources, configured by
+ * {@link StandardRulesetSettings}. Registering a system key again after {@link #define} replaces the system at the same position:
  * {@snippet :
  * StandardRuleset ruleset = new StandardRuleset(new StandardRulesetSettings.Builder(StandardOrders.find(schema, "my-mod")).build());
  *
@@ -55,29 +58,30 @@ import java.util.function.BiConsumer;
  *        .useSystem(ProjectileSystem.KEY, context -> new MyProjectileSystem());
  *}
  * <p>
- * The systems in registration order, which is also the order of the unit lifecycle listeners:
- * {@link StandardSpatialIndex}, {@link StandardPathfindingSystem}, {@link StandardMovementSystem}, {@link StandardCollisionSystem},
- * {@link StandardVisibilitySystem}, {@link StandardEconomySystem}, the {@link DeclarativeRequirementSystem} of the settings' requirements,
- * {@link StandardCombatSystem}, {@link StandardProjectileSystem}, {@link StandardRallyPoints} (moves to the rally point),
- * {@link StandardProductionSystem}, {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order),
- * {@link StandardHarvestSystem}, {@link StandardOrderSystem}, {@link StandardTriggerSystem} (the settings' triggers, then the map's, which move the
- * map's regions), {@link StandardComputerPlayerSystem} with {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and
- * projectile visuals, the engine default sound, movement and weapon effects). The harvest system is the collision system's
- * {@link CollisionSystem#BLOCKING} hook.
+ * The systems in registration order, which is also the order in which they listen to the unit lifecycle events: {@link StandardSpatialIndex},
+ * {@link StandardPathfindingSystem}, {@link StandardMovementSystem}, {@link StandardCollisionSystem}, {@link StandardVisibilitySystem},
+ * {@link StandardEconomySystem}, the {@link DeclarativeRequirementSystem} of the settings' requirements, {@link StandardCombatSystem},
+ * {@link StandardProjectileSystem}, {@link StandardRallyPoints} (moves to the rally point), {@link StandardProductionSystem},
+ * {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order), {@link StandardHarvestSystem},
+ * {@link StandardOrderSystem}, {@link StandardTriggerVariables} (the settings' variables, then the map's), {@link StandardTriggerSystem} (the
+ * settings' triggers, then the map's, which move the map's regions), {@link StandardComputerPlayerSystem} with
+ * {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and projectile visuals, the engine default sound, movement and
+ * weapon effects).
  * <p>
  * The tick phases, in order ({@link #getTickPhases()}): computer players, orders, construction, production, research, movement, collision,
  * projectiles, visibility, triggers, animations.
  * <p>
  * The behaviors ({@link StandardOrders}): guard ({@link GuardBehavior} with the attack order), move ({@link MoveBehavior}), stop
  * ({@link StopBehavior}), attack ({@link AttackBehavior}), attack-move ({@link AttackMoveBehavior}), patrol ({@link PatrolBehavior}), hold position
- * ({@link HoldPositionBehavior}), gather ({@link GatherBehavior} with the return order) and return resources ({@link ReturnResourcesBehavior} with
- * the gather order) for a harvest system with gathering trips ({@link HarvestSystem#findTrips()}), and build ({@link BuildBehavior}) for a
- * construction system with build-order steps ({@link ConstructionSystem#findSteps()}); moves and attack-moves end for a unit that arrives with its
- * group ({@link GroupArrival}) when the settings give a group arrival distance. The settings' own registrations run after them.
+ * ({@link HoldPositionBehavior}), gather ({@link GatherBehavior} with the return order), return resources ({@link ReturnResourcesBehavior} with
+ * the gather order) and build ({@link BuildBehavior}); moves and attack-moves end for a unit that arrives with its group ({@link GroupArrival})
+ * when the settings give a group arrival distance. A game that has a cargo system ({@link CargoSystem}, which the ruleset does not register)
+ * also gets load ({@link LoadBehavior} with {@link LoadBehavior#DEFAULT_REACH}) and unload ({@link UnloadBehavior} with the settings' arrival
+ * distance). The settings' own registrations run after them.
  * <p>
  * The commands are the settings' {@link StandardCommands} ({@link #getCommands()}).
  */
-public final class StandardRuleset {
+public class StandardRuleset {
     /**
      * The keys of the tick phases in their canonical order.
      */
@@ -120,8 +124,8 @@ public final class StandardRuleset {
 
 
     /**
-     * Defines the ruleset's games on an open game definition: the pool capacities, the systems, the hook, the tick phases and the initializer of
-     * the start resources. Content, maps and the tick rate are not set.
+     * Defines the ruleset's games on an open game definition: the pool capacities, the systems, the tick phases and the initializer of the start
+     * resources. Content, maps and the tick rate are not set.
      *
      * @param builder the open game definition builder
      * @throws IllegalStateException if the builder is closed
@@ -154,13 +158,12 @@ public final class StandardRuleset {
                .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder().setBuildOrder(orders.getBuild()).build())
                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(StandardHarvestSystem.DEFAULT_REACH))
                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
+               .useSystem(TriggerVariables.KEY, this::createVariables)
                .useSystem(TriggerSystem.KEY, this::createTriggers)
                .useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(
                        StandardComputerController.createFactory(ownSettings.getComputerSettings()), ownSettings.getDecisionInterval()
                ))
                .useSystem(AnimationSystem.KEY, context -> this.createAnimations());
-
-        builder.addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY);
 
         for (SystemKey<?> key : TICK_PHASES) {
             builder.addTickPhase(key);
@@ -170,7 +173,8 @@ public final class StandardRuleset {
     }
 
     /**
-     * Registers the engine behaviors of the order types of {@link StandardOrders}, then the settings' registrations.
+     * Registers the engine behaviors of the order types of {@link StandardOrders}, the load and unload behaviors only in a game with a cargo
+     * system, then the settings' registrations.
      *
      * @param game      the game
      * @param behaviors the behavior registry of the game's order system
@@ -191,19 +195,31 @@ public final class StandardRuleset {
         behaviors.register(orders.getAttackMove(), new AttackMoveBehavior(combat, arrivalDistance, groupArrival));
         behaviors.register(orders.getPatrol(), new PatrolBehavior(game, combat, arrivalDistance));
         behaviors.register(orders.getHoldPosition(), new HoldPositionBehavior(combat));
+        behaviors.register(orders.getGather(), new GatherBehavior(harvest, orders.getReturnResources(), this.settings.getResourceSearchRange()));
+        behaviors.register(orders.getReturnResources(), new ReturnResourcesBehavior(harvest, orders.getGather()));
+        behaviors.register(orders.getBuild(), new BuildBehavior(construction, this.settings.getBuildReach(), this.settings.isBuilderStaying()));
 
-        if (harvest.findTrips() != null) {
-            behaviors.register(orders.getGather(), new GatherBehavior(harvest, orders.getReturnResources(), this.settings.getResourceSearchRange()));
-            behaviors.register(orders.getReturnResources(), new ReturnResourcesBehavior(harvest, orders.getGather()));
-        }
+        CargoSystem cargo = game.findSystem(CargoSystem.KEY);
 
-        if (construction.findSteps() != null) {
-            behaviors.register(orders.getBuild(), new BuildBehavior(construction, this.settings.getBuildReach(), this.settings.isBuilderStaying()));
+        if (cargo != null) {
+            behaviors.register(orders.getLoad(), new LoadBehavior(cargo, LoadBehavior.DEFAULT_REACH));
+            behaviors.register(orders.getUnload(), new UnloadBehavior(cargo, arrivalDistance));
         }
 
         for (BiConsumer<Game, OrderRegistry<OrderBehavior<OrderContext>>> registration : this.settings.getBehaviors()) {
             registration.accept(game, behaviors);
         }
+    }
+
+    private @NotNull StandardTriggerVariables createVariables(@NotNull SystemContext context) {
+        MapModel map = context.findMap();
+        List<TriggerVariable> variables = new ArrayList<>(this.settings.getVariables());
+
+        if (map != null) {
+            variables.addAll(this.settings.getMapVariables().apply(map));
+        }
+
+        return new StandardTriggerVariables(variables);
     }
 
     private @NotNull StandardTriggerSystem createTriggers(@NotNull SystemContext context) {

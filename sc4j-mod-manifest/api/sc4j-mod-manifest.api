@@ -96,8 +96,10 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting extends
   public java.util.List<java.lang.String> getOptions();
   public java.util.Locale getLocale();
   public org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting withLocale(java.util.Locale);
+  public org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting withOptionLabels(java.util.Map<java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText>);
   public org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.util.List<java.lang.String>, boolean);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getOptionLabel(java.lang.String);
   public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
   public void check(java.lang.String, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
@@ -158,20 +160,31 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting exte
   public void check(java.nio.file.Path, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
+public final class org.fogofwarlabs.sc4j.manifest.settings.DisplayMode extends java.lang.Enum<org.fogofwarlabs.sc4j.manifest.settings.DisplayMode> {
+  public static final org.fogofwarlabs.sc4j.manifest.settings.DisplayMode BORDERLESS;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.DisplayMode FULLSCREEN;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.DisplayMode WINDOWED;
+  public static org.fogofwarlabs.sc4j.manifest.settings.DisplayMode valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.manifest.settings.DisplayMode[] values();
+}
+
 public final class org.fogofwarlabs.sc4j.manifest.settings.EngineSettings {
   public static boolean isEngineSetting(java.lang.String);
-  public static final java.util.List<java.lang.String> VSYNC_OPTIONS;
-  public static final java.util.List<java.lang.String> WINDOW_MODE_OPTIONS;
+  public static final java.util.List<org.fogofwarlabs.sc4j.manifest.settings.DisplayMode> WINDOW_MODE_OPTIONS;
+  public static final java.util.List<org.fogofwarlabs.sc4j.manifest.settings.VsyncMode> VSYNC_OPTIONS;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> DOUBLE_PRESS_INTERVAL;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> GAME_FRAME_LIMIT;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> GAME_SPEED;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> MENU_FRAME_LIMIT;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> MUSIC_VOLUME;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> SCROLL_SPEED;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> SOUND_VOLUME;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> UI_SCALE;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> WINDOW_HEIGHT;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> WINDOW_WIDTH;
-  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.String> VSYNC;
-  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.String> WINDOW_MODE;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.String> LAN_BIND_ADDRESS;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<org.fogofwarlabs.sc4j.manifest.settings.DisplayMode> WINDOW_MODE;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<org.fogofwarlabs.sc4j.manifest.settings.VsyncMode> VSYNC;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema SCHEMA;
 }
 
@@ -184,7 +197,9 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.EnumSetting<E extends
   public java.util.List<java.lang.String> getOptionNames();
   public org.fogofwarlabs.sc4j.manifest.settings.EnumSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, E, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.lang.Class<E>);
   public org.fogofwarlabs.sc4j.manifest.settings.EnumSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, E, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.lang.Class<E>, java.util.List<E>);
+  public org.fogofwarlabs.sc4j.manifest.settings.EnumSetting<E> withOptionLabels(java.util.Map<E, org.fogofwarlabs.sc4j.manifest.text.LocalizedText>);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getOptionLabel(E);
   public static java.lang.String getOptionName(java.lang.Enum<?>);
   public void check(E, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
   public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
@@ -219,8 +234,11 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting extend
   public java.lang.Object convert(java.lang.Object);
   public java.lang.Object toJson(java.lang.Integer);
   public java.lang.Object toJson(java.lang.Object);
+  public java.util.Map<java.lang.Integer, org.fogofwarlabs.sc4j.manifest.text.LocalizedText> getValueLabels();
+  public org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting withValueLabels(java.util.Map<java.lang.Integer, org.fogofwarlabs.sc4j.manifest.text.LocalizedText>);
   public org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.lang.Integer, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.lang.Integer, java.lang.Integer);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText findValueLabel(int);
   public void check(java.lang.Integer, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
   public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
@@ -231,9 +249,11 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.KeyBindingSetting ext
   public java.lang.Object toJson(java.lang.Object);
   public java.lang.Object toJson(org.fogofwarlabs.sc4j.manifest.settings.KeyBindings);
   public java.util.List<java.lang.String> getActions();
+  public org.fogofwarlabs.sc4j.manifest.settings.KeyBindingSetting withActionLabels(java.util.Map<java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText>);
   public org.fogofwarlabs.sc4j.manifest.settings.KeyBindingSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, org.fogofwarlabs.sc4j.manifest.settings.KeyBindings, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.util.List<java.lang.String>, boolean);
   public org.fogofwarlabs.sc4j.manifest.settings.KeyBindings convert(java.lang.Object);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getActionLabel(java.lang.String);
   public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
   public void check(org.fogofwarlabs.sc4j.manifest.settings.KeyBindings, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
@@ -307,6 +327,7 @@ public abstract class org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<
   public abstract void check(T, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
   public boolean isRequired();
   public final void validate(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public java.lang.String describeProblem(org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem, java.lang.String);
   public java.lang.String getName();
   public java.lang.String getSharedName();
   public org.fogofwarlabs.sc4j.manifest.settings.SettingKey<T> getKey();
@@ -372,6 +393,14 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.StringSetting extends
   public void check(java.lang.String, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
+public final class org.fogofwarlabs.sc4j.manifest.settings.VsyncMode extends java.lang.Enum<org.fogofwarlabs.sc4j.manifest.settings.VsyncMode> {
+  public static final org.fogofwarlabs.sc4j.manifest.settings.VsyncMode ADAPTIVE;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.VsyncMode OFF;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.VsyncMode ON;
+  public static org.fogofwarlabs.sc4j.manifest.settings.VsyncMode valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.manifest.settings.VsyncMode[] values();
+}
+
 public final class org.fogofwarlabs.sc4j.manifest.settings.form.FormField {
   public boolean isDefault();
   public boolean isValid();
@@ -434,6 +463,7 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues {
   public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues createEmpty();
   public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues ofDefaults(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
   public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues resolve(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues resolve(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
   public void addListener(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues$Listener);
   public void removeListener(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues$Listener);
 }
@@ -481,16 +511,19 @@ public final class org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader {
   public org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader readOptionalObject(java.lang.String);
   public org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder getProblems();
   public static org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader of(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void checkNoOtherFields();
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.validation.ProblemCode extends java.lang.Enum<org.fogofwarlabs.sc4j.manifest.validation.ProblemCode> {
   public java.lang.String getCode();
+  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getMessage();
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode ARCHIVE_UNREADABLE;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode ENGINE_SYNTAX;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode ENGINE_UNSUPPORTED;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode ENTRY_SYNTAX;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode FIELD_MISSING;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode FIELD_TYPE;
+  public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode FIELD_UNKNOWN;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode FIELD_VALUE;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode FORMAT_UNSUPPORTED;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode ID_SYNTAX;

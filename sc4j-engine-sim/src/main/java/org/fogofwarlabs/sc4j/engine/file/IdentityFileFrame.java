@@ -13,7 +13,8 @@ import java.util.zip.CRC32;
 /**
  * Writes and checks the frame of the engine file formats, big-endian: the magic (four bytes), the format version (two bytes), the writer's
  * session identity ({@link SessionIdentity#write}), the body and the CRC-32 of everything before it (four bytes). Reading checks length and
- * magic, format version, checksum and then the identity.
+ * magic, format version, checksum and then the identity ({@link #openBody}); a summary of the file reads the identity without checking it
+ * ({@link #openFrame}).
  */
 public final class IdentityFileFrame {
     /**
@@ -115,6 +116,26 @@ public final class IdentityFileFrame {
      * @throws IOException              if the contents are no file of the format, have another format version, or are truncated or damaged
      */
     public @NotNull DataInputStream openBody(byte @NotNull [] contents, @NotNull SessionIdentity local) throws IOException {
+        DataInputStream input = this.openFrame(contents);
+        SessionIdentity written = SessionIdentity.read(input);
+        SessionIdentityMismatch mismatch = local.findMismatch(written);
+
+        if (mismatch != null) {
+            throw SessionIdentityException.create(this.fileKind, mismatch, written, local);
+        }
+
+        return input;
+    }
+
+    /**
+     * Checks the frame of a file and opens what it holds between the format version and the checksum: the writer's identity, which the caller
+     * reads ({@link SessionIdentity#read}) and does not have to match, and then the body.
+     *
+     * @param contents the file contents
+     * @return the input of the writer's identity and the body
+     * @throws IOException if the contents are no file of the format, have another format version, or are truncated or damaged
+     */
+    public @NotNull DataInputStream openFrame(byte @NotNull [] contents) throws IOException {
         if (!this.matches(contents)) {
             throw Exceptions.newIOException("The file is not an {0}.", this.formatName);
         }
@@ -136,14 +157,6 @@ public final class IdentityFileFrame {
                                             this.formatName, Long.toHexString(stored), Long.toHexString(computed));
         }
 
-        DataInputStream input = new DataInputStream(new ByteArrayInputStream(contents, BODY_START, bodyEnd - BODY_START));
-        SessionIdentity written = SessionIdentity.read(input);
-        SessionIdentityMismatch mismatch = local.findMismatch(written);
-
-        if (mismatch != null) {
-            throw SessionIdentityException.create(this.fileKind, mismatch, written, local);
-        }
-
-        return input;
+        return new DataInputStream(new ByteArrayInputStream(contents, BODY_START, bodyEnd - BODY_START));
     }
 }

@@ -2,7 +2,7 @@
 
 **English** | [한국어](README.ko.md)
 
-The logos of Fog of War Labs and SC4J, and the launcher art (icon and banner) of the demo mod.
+The logos of Fog of War Labs and SC4J, and the launcher art (icon and banner) of the example mods.
 
 <p align="center">
   <img src="sc4j-logo-512.png" alt="SC4J logo" width="160">
@@ -20,14 +20,16 @@ The logos of Fog of War Labs and SC4J, and the launcher art (icon and banner) of
 | `sc4j-logo-512.png`, `sc4j-logo-1024.png` | SC4J logo, 512 and 1024 pixels square (repository social preview) |
 | `sc4j-banner.svg` | SC4J banner, source (950 x 150) |
 | `sc4j-banner-950x150.png`, `sc4j-banner-1900x300.png` | SC4J banner, 950 x 150 and 1900 x 300 pixels (repository and social banner) |
-| `demo-mod/icon.svg`, `demo-mod/banner.svg` | launcher icon and banner of the demo mod (Dawnhold and Cindermaw) |
+| `example-mod/icon.svg`, `example-mod/banner.svg` | launcher icon and banner of the example mod |
+| `example-client-mod/icon.svg`, `example-client-mod/banner.svg` | launcher icon and banner of the example client mod |
 
 Copies in the build:
 
 | Copy | Source |
 |---|---|
 | `sc4j-launcher/src/main/resources/.../ui/theme/images/sc4j-logo-512.png` and `fogofwarlabs-logo-512.png` | the 512 pixel PNG files here, unchanged |
-| `mods/demo/src/main/resources/meta/icon.png` and `banner.png` | `demo-mod/icon.svg` and `demo-mod/banner.svg` |
+| `mods/example/src/main/resources/meta/icon.png` and `banner.png` | `example-mod/icon.svg` and `example-mod/banner.svg` |
+| `mods/example-client/src/main/resources/meta/icon.png` and `banner.png` | `example-client-mod/icon.svg` and `example-client-mod/banner.svg` |
 
 ## Colours
 

@@ -262,6 +262,6 @@ final class LinkTranslatorTest {
     }
 
     private @NotNull LauncherLinkServer openServer() throws Exception {
-        return LauncherLinkServer.open(LauncherLinkAddress.create(this.folder.resolve(SOCKET_NAME)), VERSION);
+        return LauncherLinkServer.open(LauncherLinkAddress.create(this.folder.resolve(SOCKET_NAME)), VERSION, this.work.getRoot());
     }
 }

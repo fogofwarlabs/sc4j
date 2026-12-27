@@ -21,21 +21,30 @@ import java.util.List;
 public final class ChoiceFieldView implements FieldView {
     /**
      * Creates a {@link ChoiceFieldView} instance of a {@code choice} or {@code enum} field in a combo box of its own: the options, each shown by
-     * its name.
+     * its label ({@link ChoiceSetting#getOptionLabel}, {@link EnumSetting#getOptionLabel}).
      *
      * @param field    the field of a {@code choice} or {@code enum} setting
+     * @param language the display language of the labels, such as {@code ko}
      * @param onChange called after the view passed an edit to the field
      * @return the created {@link ChoiceFieldView} instance, showing the field's current value
      * @throws IllegalArgumentException if the field's setting is neither a {@code choice} nor an {@code enum} setting
      */
-    public static @NotNull ChoiceFieldView ofOptions(@NotNull FormField field, @NotNull Runnable onChange) {
-        List<String> options = switch (field.getDefinition()) {
-            case ChoiceSetting choice -> choice.getOptions();
-            case EnumSetting<?> enumeration -> enumeration.getOptionNames();
-            default -> throw Exceptions.newIllegalArgumentException("The setting {0} has no options.", field.getDefinition().getName());
-        };
+    public static @NotNull ChoiceFieldView ofOptions(@NotNull FormField field, @NotNull String language, @NotNull Runnable onChange) {
+        List<String> options = new ArrayList<>();
+        List<String> names = new ArrayList<>();
 
-        return new ChoiceFieldView(field, new ComboBox(), options, options, onChange);
+        switch (field.getDefinition()) {
+            case ChoiceSetting choice -> {
+                for (String option : choice.getOptions()) {
+                    options.add(option);
+                    names.add(choice.getOptionLabel(option).get(language));
+                }
+            }
+            case EnumSetting<?> enumeration -> addOptions(enumeration, language, options, names);
+            default -> throw Exceptions.newIllegalArgumentException("The setting {0} has no options.", field.getDefinition().getName());
+        }
+
+        return new ChoiceFieldView(field, new ComboBox(), options, names, onChange);
     }
 
     /**
@@ -59,6 +68,23 @@ public final class ChoiceFieldView implements FieldView {
         }
 
         return new ChoiceFieldView(field, box, jsonValues, names, onChange);
+    }
+
+    /**
+     * Adds each option of an enum setting with its label.
+     *
+     * @param <E>      the enum type of the setting's options
+     * @param setting  the enum setting
+     * @param language the display language of the labels, such as {@code ko}
+     * @param options  the list that receives each option's stored name
+     * @param names    the list that receives each option's label in the display language
+     */
+    private static <E extends Enum<E>> void addOptions(@NotNull EnumSetting<E> setting, @NotNull String language,
+                                                       @NotNull List<@NotNull String> options, @NotNull List<@NotNull String> names) {
+        for (E option : setting.getOptions()) {
+            options.add(EnumSetting.getOptionName(option));
+            names.add(setting.getOptionLabel(option).get(language));
+        }
     }
 
 

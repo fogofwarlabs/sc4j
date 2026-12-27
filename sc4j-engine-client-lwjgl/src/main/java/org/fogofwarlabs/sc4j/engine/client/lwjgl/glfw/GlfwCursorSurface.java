@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -36,7 +36,7 @@ public final class GlfwCursorSurface implements CursorSurface {
     /**
      * The blank cursor of {@link #hide}: one transparent pixel.
      */
-    private static final @NotNull DetailSet<Picture> BLANK_PICTURE = DetailSet.of(new Picture(1, 1, PixelLayer.ofRgba(new int[1])));
+    private static final @NotNull DetailSet<Picture> BLANK_PICTURE = DetailSet.of(new Picture(PixelStorage.ofRgba(1, 1, new int[1])));
 
     /**
      * Creates the pixels of the platform cursor of a picture at a scale, sampled from the detail picture of the scale.
@@ -51,12 +51,12 @@ public final class GlfwCursorSurface implements CursorSurface {
         int multiple = drawn.getWidth() / picture.getWidth();
         int width = picture.getWidth() * scale;
         int height = picture.getHeight() * scale;
-        PixelLayer color = drawn.getColor();
+        PixelStorage color = drawn.getColor();
         int[] pixels = new int[width * height];
 
         for (int row = 0; row < height; row++) {
             for (int column = 0; column < width; column++) {
-                pixels[row * width + column] = color.getValue(row * multiple / scale * drawn.getWidth() + column * multiple / scale);
+                pixels[row * width + column] = color.getValue(column * multiple / scale, row * multiple / scale);
             }
         }
 

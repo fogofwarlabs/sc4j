@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.install.records;
 
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,7 +12,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -42,14 +42,11 @@ final class WindowsInstallationRecords implements InstallationRecords {
     private static final @NotNull String LINE_SEPARATOR_PATTERN = "\\R";
     private static final @NotNull String QUOTE = "\"";
 
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String WINDOWS_NAME_PREFIX = "windows";
-
     /**
      * @return {@code true} if the program runs on Windows, {@code false} otherwise
      */
     static boolean isRunning() {
-        return System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_NAME_PREFIX);
+        return OperatingSystemUtils.isCurrentSystemWindows();
     }
 
     private static @Nullable Path parsePath(@NotNull String text) {

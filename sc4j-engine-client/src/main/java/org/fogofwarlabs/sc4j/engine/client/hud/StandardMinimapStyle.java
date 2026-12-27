@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  * Draws the minimap in the engine default look: unit dots in their owner's team colour, the world view's fog colours ({@link FogLayer}), a white
  * camera outline and pings that shrink from {@link #PING_START_SIZE} to {@link #PING_END_SIZE} pixels.
  */
-public final class StandardMinimapStyle implements MinimapStyle {
+public class StandardMinimapStyle implements MinimapStyle {
     /**
      * The side length of a ping's square at its first frame, in minimap pixels.
      */

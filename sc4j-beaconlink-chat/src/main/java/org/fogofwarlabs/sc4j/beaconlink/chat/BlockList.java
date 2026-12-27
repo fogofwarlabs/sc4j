@@ -18,7 +18,7 @@ import java.util.Locale;
  */
 final class BlockList {
     private final @NotNull CommunitySession community;
-    private final @NotNull Locale locale;
+    private final @NotNull ChatLanguage language;
 
     private final @NotNull ChatPlayers players;
     private final @NotNull ChatWhispers whispers;
@@ -28,15 +28,15 @@ final class BlockList {
      * Creates a {@link BlockList} instance.
      *
      * @param community the community session, whose ignore list holds the blocked players
-     * @param locale    the locale of the texts
+     * @param language  the language of the texts
      * @param players   the players of the chat
      * @param whispers  the whispers of the chat, whose target a blocked player stops being
      * @param history   the log of the chat
      */
-    BlockList(@NotNull CommunitySession community, @NotNull Locale locale,
+    BlockList(@NotNull CommunitySession community, @NotNull ChatLanguage language,
               @NotNull ChatPlayers players, @NotNull ChatWhispers whispers, @NotNull ChatHistory history) {
         this.community = community;
-        this.locale    = locale;
+        this.language  = language;
 
         this.players  = players;
         this.whispers = whispers;
@@ -67,7 +67,7 @@ final class BlockList {
         }
 
         this.community.ignore(player);
-        this.history.addInfo(CommunityText.BLOCKED.format(this.locale, this.players.getTaggedName(player)));
+        this.history.addInfo(CommunityText.BLOCKED.format(this.getLocale(), this.players.getTaggedName(player)));
     }
 
     /**
@@ -77,7 +77,7 @@ final class BlockList {
      */
     void unblock(@NotNull LinkPlayer player) {
         this.community.unignore(player);
-        this.history.addInfo(CommunityText.UNBLOCKED.format(this.locale, this.players.getTaggedName(player)));
+        this.history.addInfo(CommunityText.UNBLOCKED.format(this.getLocale(), this.players.getTaggedName(player)));
     }
 
     /**
@@ -91,7 +91,7 @@ final class BlockList {
         if (name.isEmpty()) {
             CommunityText usage = ignored ? CommunityText.HELP_IGNORE : CommunityText.HELP_UNIGNORE;
 
-            this.history.addError(CommunityText.USAGE.format(this.locale, usage.get(this.locale)));
+            this.history.addError(CommunityText.USAGE.format(this.getLocale(), usage.get(this.getLocale())));
 
             return;
         }
@@ -99,7 +99,7 @@ final class BlockList {
         PlayerPresence player = this.players.findPlayer(name);
 
         if (player == null || this.players.isSelf(player)) {
-            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, name));
+            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.getLocale(), name));
 
             return;
         }
@@ -114,7 +114,7 @@ final class BlockList {
             this.community.unignore(player.getPlayer());
         }
 
-        this.history.addInfo((ignored ? CommunityText.IGNORED : CommunityText.UNIGNORED).format(this.locale, player.getTaggedName()));
+        this.history.addInfo((ignored ? CommunityText.IGNORED : CommunityText.UNIGNORED).format(this.getLocale(), player.getTaggedName()));
     }
 
     /**
@@ -133,5 +133,9 @@ final class BlockList {
         }
 
         return unblocked;
+    }
+
+    private @NotNull Locale getLocale() {
+        return this.language.getLocale();
     }
 }

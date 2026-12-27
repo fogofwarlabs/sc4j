@@ -87,6 +87,8 @@ A protected body is encrypted with AES-256-GCM under the key PBKDF2 derives from
 
 ## Roles
 
+A node is a running SC4J program in the network as the user sees it: the launcher's node, a headless node, an entry of the node list. A peer is a participant as the protocol sees it (a node, or a game's embedded peer), or the other end of a connection: peer key, full peer, learned peers.
+
 | Role | Definition |
 |---|---|
 | full peer | Its self-test proved that strangers reach its socket. Only full peers enter routing tables, `PEERS` answers, the storing peers of topics and `peers.json`; they store topic announcements and form the topic meshes. |
@@ -95,9 +97,9 @@ A protected body is encrypted with AES-256-GCM under the key PBKDF2 derives from
 | home node | A peer where a client connection registered (`REGISTER`; up to 3, the client's first registered nodes). Reports the observed address, takes part in the client's topics, pushes their records, and relays signals and whispers to its registered connections. |
 | participant | One connection of a player in a room. Game traffic flows only on channels between participants. |
 
-| Process | Peer |
+| Process | Runs |
 |---|---|
-| game | Its Beacon.Link session is a client of its seeds and learned nodes, with an embedded leaf on the same socket. |
+| game | Its Beacon.Link session is a client of its seeds and learned peers, with an embedded leaf on the same socket. |
 | launcher | The computer's long-lived node on its own socket: the first launcher of an install holds `node.lock` and runs it with `peer.key`; another launcher takes it over after the first closes. |
 | headless node | A node on its own socket (`PeerSocket`, `PeerBootstrap.run`). |
 
@@ -265,7 +267,7 @@ Class: `MessageKind`. Code `11` is not used.
 - **Connections** (`RegistrationStore`): one registration per (key, connection number), at most 8 live per key. A further connection gets `TOO_MANY_CONNECTIONS` (an expired one yields first), so a crashed session's place frees within 300 s. The same connection at a new address moves; a connection that registers at the address of another connection of its key replaces it (one address is one socket). Lifetime `0` from the registered address removes only that connection.
 - A request that needs a registration is taken from the address of any registered connection of its sender key and acts for that connection: a published room must name it (`INVALID` otherwise), subscriptions are per connection, and a signal or whisper names its target connection, which alone gets it.
 - `REGISTER` carries the connection start. A node that holds a sign-out of the key ([Community](#community)) refuses with `SIGNED_OUT` every connection that started before the sign-out's timestamp, except the kept one; it removes such registrations, and drops them all when it takes the sign-out in. The client then registers nowhere again.
-- **More nodes**: a client asks its nodes for more nodes with a padded `FIND_PEERS` of a random target (no card) and records them in the shared peers file ([Files](#files)). It asks every node once after its first registration, and a listed node again while it knows fewer than 8 learned peers: 30 s after the last answer, the interval doubling, at most 8 times per session.
+- **More peers**: a client asks its nodes for more peers with a padded `FIND_PEERS` of a random target (no card) and records them in the shared peers file ([Files](#files)). It asks every node once after its first registration, and a listed node again while it knows fewer than 8 learned peers: 30 s after the last answer, the interval doubling, at most 8 times per session.
 - **Connectivity** (`LinkConnectivity`, `BeaconLinkSession.getConnectivity()`): the client compares the public addresses its registered nodes observed; local network and loopback addresses are not compared.
 
 | Value | When |
@@ -306,7 +308,7 @@ Classes: `PeerRouting`, `RoutingTable`, `PeerLookup`, `PeerBootstrap`, `KnownNod
 - The seeds and the 32 best learned peers are greeted together; the first answer connects.
 - Seeds: the seed rule of an install, a headless node's `--peer` options, a game's `--seeds` and `--seed`.
 - Best learned peers (`peers.json`): most recent success first, then longest known, at most 2 per /24 before the others.
-- The routing table's full peers are merged into `peers.json` every 5 minutes and at stop. A game's Beacon.Link session records the nodes that register it, its embedded peer's full peers and the nodes its listed nodes report.
+- The routing table's full peers are merged into `peers.json` every 5 minutes and at stop. A game's Beacon.Link session records the nodes that register it, its embedded peer's full peers and the peers its listed nodes report.
 - A learned peer is dropped after 3 starts in a row tried without answer, when another key answers at its address, or 30 days after its last success.
 
 ## Reachability self-test
@@ -378,7 +380,7 @@ Classes: `TopicKey`, `TopicSwarms`, `TopicDirectory`, `Swarm`.
 
 Classes: `RoomAdvertisement`, `RoomDescription`, `RoomKey`.
 
-**Advertisement** (record kind 1, in its mod topic, signed by the host); at most 545 bytes plus home nodes and coordinate (716 with three IPv6 entries):
+**Advertisement** (record kind 1, in its mod topic, signed by the host); at most 594 bytes plus home nodes and coordinate (765 with three IPv6 entries):
 
 | Field | Bytes | Meaning |
 |---|---|---|
@@ -400,6 +402,7 @@ Classes: `RoomAdvertisement`, `RoomDescription`, `RoomKey`.
 |---|---|---|
 | mod fingerprint | 1 + 1 to 192 | length byte and the mod identity's wire form: mod id, version and engine version |
 | room name | text | at most 48 bytes, not empty |
+| host name | text | at most 48 bytes, empty for none |
 | map name | text | at most 48 bytes |
 | players | 1 | at most the capacity |
 | capacity | 1 | at least 1 |
@@ -407,7 +410,7 @@ Classes: `RoomAdvertisement`, `RoomDescription`, `RoomKey`.
 | join key | 32 | private rooms only |
 | mod data | 1 + n | length byte and at most 64 bytes |
 
-- **Mod data** (`RoomDescription.getModData`, engine package `discovery`): defined and documented by the mod, carried unread by peers and clients. The demo mod publishes one byte, its turn rate (`DemoRoomRules.describe`).
+- **Mod data** (`RoomDescription.getModData`, engine package `discovery`): defined and documented by the mod, carried unread by peers and clients. The engine default room rules of a mod publish one byte, the turn rate (`ModGames.createRoomRules` with `NetworkGameSettings.createTurnRateData`); the example mod uses them.
 - **Room key** (`RoomKey`): host key, host connection and room number. A higher sequence replaces a lower one; a withdrawal stays until its expiry.
 - Hosts refresh every 40 s with a 120 s expiry. Peers check topic, signature, expiry and host rate, and list a topic's rooms.
 - A client lists the rooms of its own fingerprint apart from the mod's other versions (with the refusal their hosts would give) and shows each room's mod id and version.
@@ -444,7 +447,7 @@ Record kind 2, signed over `Beacon.Link presence 1\0` and every byte before it.
 | identity digest | 8 | the first 8 bytes of SHA-256 of the mod fingerprint; equal for players who can play together |
 | status | 1 | `1` available, `2` away, `3` in a room, `4` in a game |
 | away text | text | at most 32 bytes; empty unless away |
-| channel name | text | at most 32 bytes; empty for none |
+| channels | 1 + n | count (at most 4), then each channel name as text (1 to 32 bytes) |
 | whisper key | 32 | X25519, per session |
 | home nodes | n | as in a room |
 | coordinate | 1 or 17 | as in a room; renewed only with the 50 s refresh |
@@ -607,7 +610,7 @@ Classes: `ChannelDatagramUtils`, `ChannelCipher`, `ChannelFrame`.
 | 3 | `DATA` | payload, at most 1024 bytes |
 | 4 | `PING` | keepalive every 2.5 s, delay |
 | 5 | `PONG` | keepalive answer, delay |
-| 6 | `CLOSE` | closes the channel |
+| 6 | `CLOSE` | closes the channel; a room host's refusal of an open join channel adds the `JoinRefusal` code (1 byte) |
 | 7 | `RELAY_QUERY` | relay search |
 | 8 | `RELAY_STATUS` | relay search answer |
 | 9 | `RELAY_FORWARD` | to the relay |

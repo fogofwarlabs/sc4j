@@ -3,9 +3,11 @@ package org.fogofwarlabs.sc4j.engine.save;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityException;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame;
+import org.fogofwarlabs.sc4j.engine.file.SavedGame;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
@@ -16,6 +18,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Writes and reads the engine save format, the default saved-game {@link GameFileFormat} of a mod without its own: the session identity of
@@ -109,6 +112,36 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
+     * Saves a game between two ticks: writes the file of its setup and its current state.
+     * <p>
+     * The file is the saved game {@link #createSave} creates, written by {@link #write}.
+     *
+     * @param game the game
+     * @return the file contents
+     * @throws IllegalStateException    if the game cannot be snapshotted ({@link StateSnapshot#capture})
+     * @throws IllegalArgumentException if the setup names a faction or an option the setup codec cannot write ({@link GameSetupCodec#write})
+     */
+    @Override
+    public byte @NotNull [] writeSave(@NotNull Game game) {
+        return this.write(this.createSave(game));
+    }
+
+    /**
+     * Reads a saved game for loading.
+     * <p>
+     * The saved game is the one {@link #read} reads.
+     *
+     * @param contents the file contents
+     * @return the created saved game
+     * @throws SessionIdentityException if the game was saved by another session identity
+     * @throws IOException              if the contents are no engine saved game, have another format version, or are truncated or damaged
+     */
+    @Override
+    public @NotNull SavedGame readSave(byte @NotNull [] contents) throws IOException {
+        return this.read(contents);
+    }
+
+    /**
      * Tests whether file contents start like a file of this format; the contents may still be damaged.
      * <p>
      * The file starts with the magic {@code SC4S}.
@@ -163,21 +196,23 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
     /**
      * Reads the summary of a file: its map, its tick and its players.
      * <p>
-     * The tick is the tick the game was saved at; the players are those of the playing slots, not the neutral slot.
+     * The tick is the tick the game was saved at; the players are those of the playing slots, not the neutral slot. A game saved by another
+     * session identity is summarized too, with the first differing part ({@link GameFileSummary#findMismatch()}).
      *
      * @param contents the file contents
      * @return the created {@link GameFileSummary} instance
-     * @throws SessionIdentityException if the game was saved by another session identity
-     * @throws IOException              if the contents are no engine saved game, have another format version, or are truncated or damaged
+     * @throws IOException if the contents are no engine saved game, have another format version, or are truncated or damaged, or the setup codec cannot read their setup
      */
     @Override
     public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
-        DataInputStream input = FRAME.openBody(contents, this.identity);
+        DataInputStream input = FRAME.openFrame(contents);
+        SessionIdentityMismatch mismatch = this.identity.findMismatch(SessionIdentity.read(input));
 
         try {
             GameSetup setup = this.setupCodec.read(input);
 
-            return new GameFileSummary(setup.getMap().getName(), input.readInt(), GameFileSummary.findPlayingSlots(setup.getPlayers()));
+            return new GameFileSummary(setup.getMap().getName(), input.readInt(), GameFileSummary.findPlayingSlots(setup.getPlayers()), List.of(),
+                                       GameFileSummary.NO_RECORDING_TIME, mismatch);
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The engine saved game ends inside its header.");
         }

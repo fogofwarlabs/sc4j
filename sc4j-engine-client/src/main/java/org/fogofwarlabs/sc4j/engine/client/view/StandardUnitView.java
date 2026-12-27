@@ -1,10 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
+import org.fogofwarlabs.sc4j.engine.animation.AnimationClip;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
@@ -12,14 +13,17 @@ import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.QueuedOrder;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
- * Reads one unit as the engine default {@link UnitView}, through the game's {@link UnitBounds}, {@link OrderSystem}, movement and animation
- * systems. Without a movement system the unit faces up and stands.
+ * Reads one unit as the engine default {@link UnitView}, through the game's unit type table, {@link UnitBounds}, {@link OrderSystem}, movement and
+ * animation systems. Without a movement system the unit faces up and stands.
  */
 final class StandardUnitView implements UnitView {
     /**
@@ -30,6 +34,7 @@ final class StandardUnitView implements UnitView {
     private final @NotNull Game game;
     private final @NotNull Unit unit;
 
+    private final @NotNull TypeTable<UnitType> unitTypes;
     private final @NotNull UnitBounds bounds;
     private final @NotNull OrderSystem orders;
     private final @Nullable MotionState motion;
@@ -57,10 +62,11 @@ final class StandardUnitView implements UnitView {
         this.game = game;
         this.unit = unit;
 
-        this.bounds  = game.getUnitBounds();
-        this.orders  = game.getSystem(OrderSystem.KEY);
-        this.motion  = movement != null ? movement.getMotionState() : null;
-        this.visuals = animation != null ? animation.findVisuals(Unit.KIND) : null;
+        this.unitTypes = game.getContent().getTable(UnitType.KIND);
+        this.bounds    = game.getUnitBounds();
+        this.orders    = game.getSystem(OrderSystem.KEY);
+        this.motion    = movement != null ? movement.getMotionState() : null;
+        this.visuals   = animation != null ? animation.findVisuals(Unit.KIND) : null;
 
         this.facets    = facets;
         this.factories = factories;
@@ -91,6 +97,31 @@ final class StandardUnitView implements UnitView {
     @Override
     public @Nullable Player getOwner() {
         return this.unit.getOwner();
+    }
+
+    /**
+     * Checks whether the unit's type holds a tag ({@link UnitProperties#TAGS}).
+     *
+     * @param tag the tag
+     * @return {@code true} if the unit has a type that holds the tag, {@code false} otherwise
+     */
+    @Override
+    public boolean hasTag(@NotNull UnitTag tag) {
+        UnitType type = this.unit.getType();
+
+        return type != null && this.unitTypes.has(UnitProperties.TAGS, type, tag);
+    }
+
+    /**
+     * Finds the movement layer the unit moves on ({@link UnitProperties#MOVEMENT_LAYER}).
+     *
+     * @return the movement layer, or {@code null} for a free pool slot
+     */
+    @Override
+    public @Nullable MovementLayer findMovementLayer() {
+        UnitType type = this.unit.getType();
+
+        return type != null ? this.unitTypes.get(UnitProperties.MOVEMENT_LAYER, type) : null;
     }
 
     /**
@@ -166,6 +197,16 @@ final class StandardUnitView implements UnitView {
     }
 
     /**
+     * Returns the orders queued after the current order, first to last ({@link OrderSystem#getQueuedOrders}).
+     *
+     * @return the queued orders, empty if the unit has none
+     */
+    @Override
+    public @NotNull List<@NotNull QueuedOrder> getQueuedOrders() {
+        return this.orders.getQueuedOrderCount(this.unit) > 0 ? this.orders.getQueuedOrders(this.unit) : List.of();
+    }
+
+    /**
      * @return the direction the unit faces, in the resolution of the simulation's motion model, up if the game has no movement system
      */
     @Override
@@ -186,7 +227,7 @@ final class StandardUnitView implements UnitView {
     }
 
     /**
-     * @return the visual type the unit shows, or {@code null} for none (a unit drawn as its footprint)
+     * @return the visual type the unit shows, or {@code null} for none (a unit drawn as its shape)
      */
     @Override
     public @Nullable VisualType getVisualType() {
@@ -203,6 +244,18 @@ final class StandardUnitView implements UnitView {
         VisualState attachedVisuals = this.visuals;
 
         return attachedVisuals != null ? attachedVisuals.getFrame(this.unit) : 0;
+    }
+
+    /**
+     * Returns the animation kind the unit plays, which picks the clip whose sheet the frame is drawn from ({@link AnimationClip}).
+     *
+     * @return the kind of the running or last animation, or {@code null} for none or a kind the view does not know
+     */
+    @Override
+    public @Nullable AnimationKind getAnimationKind() {
+        VisualState attachedVisuals = this.visuals;
+
+        return attachedVisuals != null ? attachedVisuals.getAnimationKind(this.unit) : null;
     }
 
     /**

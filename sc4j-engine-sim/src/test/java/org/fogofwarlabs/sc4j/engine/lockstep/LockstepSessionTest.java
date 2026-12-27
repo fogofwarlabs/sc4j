@@ -8,6 +8,8 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.PlayerDepartedEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
@@ -29,8 +31,8 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Tests the engine lockstep session over the in-memory transport: equal state hashes, the all-turns barrier, desync reports, departures and
- * wrapped session inputs.
+ * Tests the engine lockstep session over the in-memory transport: equal state hashes, the all-turns barrier, desync reports, departures as
+ * commands of the departed player and wrapped session inputs.
  */
 final class LockstepSessionTest {
     private static final int FRAME_COUNT = 1500;
@@ -45,28 +47,36 @@ final class LockstepSessionTest {
     private static final int DEPARTURE_TICK = LEAVE_TICK + LockstepGameScenario.LATENCY_TURNS * LockstepGameScenario.TICKS_PER_TURN;
 
     /**
-     * Keeps the session commands a simulation records, each as its tick, its player and the command.
+     * Keeps the departure commands a simulation records, each as its tick and its player, and counts the session commands.
      */
-    private static final class SessionCommandLog implements TickRecorder {
+    private static final class DepartureCommandLog implements TickRecorder {
         private final @NotNull List<@NotNull String> lines;
 
-        private SessionCommandLog() {
+        private int tick;
+        private int sessionCommandCount;
+
+        private DepartureCommandLog() {
             this.lines = new ArrayList<>();
+
+            this.tick                = 0;
+            this.sessionCommandCount = 0;
         }
 
         @Override
         public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+            this.tick = tick;
         }
 
         @Override
         public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            if (type == DepartureCommandType.INSTANCE) {
+                this.lines.add(this.tick + " " + player);
+            }
         }
 
         @Override
         public <C> void recordSessionCommand(int tick, @Nullable Player player, @NotNull CommandType<C> type, @NotNull C command) {
-            Assertions.assertSame(DepartureCommandType.INSTANCE, type);
-
-            this.lines.add(tick + " " + player + " " + command);
+            this.sessionCommandCount++;
         }
     }
 
@@ -175,13 +185,14 @@ final class LockstepSessionTest {
         LockstepPeer second = new LockstepPeer(1);
         LockstepPeer third = new LockstepPeer(2);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second, third));
+        List<String> announced = new ArrayList<>();
         List<LockstepGameScenario.Machine> machines = List.of(
-                this.scenario.createMachine(first, network.getTransport(first), LockstepGameScenario.SEED, PATROL_TICK),
+                this.createAnnouncingMachine(first, network.getTransport(first), announced, PATROL_TICK),
                 this.scenario.createMachine(second, network.getTransport(second), LockstepGameScenario.SEED, MOVE_TICK),
                 this.scenario.createMachine(third, network.getTransport(third), LockstepGameScenario.SEED, THIRD_ORDER_TICK)
         );
 
-        SessionCommandLog recorded = new SessionCommandLog();
+        DepartureCommandLog recorded = new DepartureCommandLog();
         Player leaver = this.scenario.getScoutPlayer(machines.get(0).getGame());
 
         machines.get(0).setRecorder(recorded);
@@ -200,9 +211,12 @@ final class LockstepSessionTest {
         Assertions.assertEquals(List.of(DEPARTURE_TICK + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertEquals(List.of(), machines.get(1).getDepartures());
-        Assertions.assertEquals(3, machines.get(0).getExecuted());
-        Assertions.assertEquals(List.of(DEPARTURE_TICK + " " + leaver + " LEFT (" + LEAVE_REASON + ")"), recorded.lines,
-                                "the recorder keeps the departure as a session command with the leaver's player");
+        Assertions.assertEquals(4, machines.get(0).getExecuted(), "the departure runs as a command");
+        Assertions.assertEquals(machines.get(0).getExecuted(), machines.get(2).getExecuted());
+        Assertions.assertEquals(List.of(DEPARTURE_TICK + " " + leaver), recorded.lines,
+                                "the recorder keeps the departure as a command of the leaver's player at the departure tick");
+        Assertions.assertEquals(0, recorded.sessionCommandCount, "a player's departure is no session command");
+        Assertions.assertEquals(List.of(leaver.toString()), announced, "the game hears the departure once");
     }
 
     @Test
@@ -283,6 +297,25 @@ final class LockstepSessionTest {
         // Both participants play the scout's player, each machine's session with its own game's player object.
         return List.of(this.scenario.createMachine(first, network.getTransport(first), firstSeed, PATROL_TICK),
                        this.scenario.createMachine(second, network.getTransport(second), secondSeed, MOVE_TICK));
+    }
+
+    /**
+     * Creates a machine whose game adds the player of every announced departure to a list.
+     */
+    private @NotNull LockstepGameScenario.Machine createAnnouncingMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
+                                                                          @NotNull List<@NotNull String> announced, int orderTick) throws IOException {
+        GameDefinition definition = this.scenario.createDefinition()
+                                                 .addEventListeners((context, events) -> events.addListener(PlayerDepartedEvent.TYPE,
+                                                                                                            event -> announced.add(event.getPlayer().toString())))
+                                                 .build();
+        Game game = Game.create(definition, this.scenario.createSetup(LockstepGameScenario.SEED));
+        List<LockstepPeer> peers = transport.getPeers();
+        SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), this.scenario.getScoutPlayer(game)), peer);
+        TurnSchedule schedule = new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS);
+
+        return this.scenario.createMachine(game, listener -> new LockstepSession(game, transport, this.scenario.getCommands(), roster, schedule, null,
+                                                                                 listener),
+                                           orderTick);
     }
 
     /**

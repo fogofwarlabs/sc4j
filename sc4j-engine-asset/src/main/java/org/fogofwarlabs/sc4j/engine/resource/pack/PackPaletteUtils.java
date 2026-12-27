@@ -10,9 +10,10 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Reads a palette file of a pack, a JSON array of {@code "#RRGGBB"} or {@code "#AARRGGBB"} strings, into a {@link Palette}.
+ * Reads a palette file of a pack, a JSON array of {@code "#RRGGBB"} or {@code "#AARRGGBB"} strings, into a {@link Palette}, and the colours of
+ * other pack files in the same notation ({@link #parseColor}).
  */
-final class PackPaletteUtils {
+public final class PackPaletteUtils {
     /**
      * The prefix of a palette colour.
      */
@@ -59,7 +60,15 @@ final class PackPaletteUtils {
         return new Palette(colors);
     }
 
-    private static int parseColor(@NotNull String color, @NotNull String location) throws IOException {
+    /**
+     * Parses a colour of a pack file.
+     *
+     * @param color    the colour, {@code "#RRGGBB"} for an opaque one or {@code "#AARRGGBB"}
+     * @param location the location of the colour, for diagnostics
+     * @return the colour, packed {@code 0xAARRGGBB}
+     * @throws IOException if the text is not a colour
+     */
+    public static int parseColor(@NotNull String color, @NotNull String location) throws IOException {
         int digits = color.length() - COLOR_PREFIX.length();
 
         if (!color.startsWith(COLOR_PREFIX) || digits != OPAQUE_COLOR_DIGITS && digits != ALPHA_COLOR_DIGITS) {

@@ -6,15 +6,18 @@ import org.fogofwarlabs.sc4j.engine.combat.WeaponFire;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
- * Fires the weapons of animated units at the target unit of their order through the combat system
- * ({@link WeaponFire#fireWeapon(Unit, int, Unit)}), the engine default {@link WeaponEffects}. Fires nothing for an entity that is no unit, a
- * unit that is not in the game or has no target unit, or a game without combat system.
+ * Fires the weapons of animated units at the target unit of their order through the combat system ({@link WeaponFire#fireWeapon}), the engine
+ * default {@link WeaponEffects}. Fires nothing for an entity that is no unit, a unit that is not in the game, has no target unit or no mount of
+ * the index ({@link WeaponFire#getMounts}), or a game without combat system.
  */
-public final class StandardWeaponEffects implements WeaponEffects {
+public class StandardWeaponEffects implements WeaponEffects {
     private @Nullable CombatSystem combat;
     private @Nullable OrderSystem orders;
 
@@ -43,7 +46,7 @@ public final class StandardWeaponEffects implements WeaponEffects {
     /**
      * Fires a weapon of the unit an animated entity shows.
      * <p>
-     * Fires the mount at the unit's order target through the combat system.
+     * Fires the mount of the index among the unit's mounts in the combat system at the unit's order target.
      *
      * @param animated   the animated entity
      * @param mountIndex the index of the weapon mount among the unit's mounts ({@code UnitProperties.WEAPONS})
@@ -58,9 +61,10 @@ public final class StandardWeaponEffects implements WeaponEffects {
         }
 
         Unit target = attachedOrders.getOrderTargetUnit(unit);
+        List<WeaponMount> mounts = attachedCombat.getMounts(unit);
 
-        if (target != null) {
-            attachedCombat.fireWeapon(unit, mountIndex, target);
+        if (target != null && mountIndex < mounts.size()) {
+            attachedCombat.fireWeapon(unit, mounts.get(mountIndex), target);
         }
     }
 }

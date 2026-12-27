@@ -102,19 +102,19 @@ final class TypeRegistryTest {
 
     @Test
     void content_id_should_parse_and_validate_namespace_and_name() {
-        ContentId id = ContentId.parse("demo:units/tiller");
+        ContentId id = ContentId.parse("example:units/worker");
 
-        Assertions.assertEquals("demo", id.getNamespace());
-        Assertions.assertEquals("units/tiller", id.getName());
-        Assertions.assertEquals("demo:units/tiller", id.toString());
-        Assertions.assertEquals(id, ContentId.of("demo", "units/tiller"));
-        Assertions.assertEquals(id.hashCode(), ContentId.parse("demo:units/tiller").hashCode());
-        Assertions.assertEquals(ContentId.of("pack", "tiller"), ContentId.parse("tiller", "pack"));
-        Assertions.assertEquals(id, ContentId.parse("demo:units/tiller", "pack"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> ContentId.parse("tiller"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> ContentId.parse("Demo:tiller"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> ContentId.parse("demo:"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> ContentId.of("de/mo", "tiller"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> ContentId.of("demo", "gold mine"));
+        Assertions.assertEquals("example", id.getNamespace());
+        Assertions.assertEquals("units/worker", id.getName());
+        Assertions.assertEquals("example:units/worker", id.toString());
+        Assertions.assertEquals(id, ContentId.of("example", "units/worker"));
+        Assertions.assertEquals(id.hashCode(), ContentId.parse("example:units/worker").hashCode());
+        Assertions.assertEquals(ContentId.of("pack", "worker"), ContentId.parse("worker", "pack"));
+        Assertions.assertEquals(id, ContentId.parse("example:units/worker", "pack"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ContentId.parse("worker"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ContentId.parse("Example:worker"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ContentId.parse("example:"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ContentId.of("ex/ample", "worker"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ContentId.of("example", "gold mine"));
     }
 }

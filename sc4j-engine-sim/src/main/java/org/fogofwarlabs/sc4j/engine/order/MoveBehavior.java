@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class MoveBehavior implements OrderBehavior<OrderContext> {
+public class MoveBehavior implements OrderBehavior<OrderContext> {
     private final int arrivalDistance;
     private final @Nullable GroupArrival groupArrival;
 

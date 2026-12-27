@@ -4,10 +4,18 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Style keys of the engine world layers with the engine's default look: a green selection, a yellow rally line and marker, and green and red
- * placement cells and outlines.
+ * Style keys of the engine world layers with the engine's default look: grey resource holders, light yellow projectile dots, a green selection, a
+ * yellow rally line and marker, and green and red placement cells and outlines.
  */
 public final class WorldStyles {
+    /**
+     * The fill of a unit that holds resources, outlined darker ({@link UnitLayer}).
+     */
+    public static final @NotNull StyleKey<Integer> RESOURCE_COLOR = StyleKey.of("world-resource-color", 0xB4B4A0C0);
+    /**
+     * The colour of a projectile dot ({@link ProjectileLayer}).
+     */
+    public static final @NotNull StyleKey<Integer> PROJECTILE_COLOR = StyleKey.of("world-projectile-color", 0xFFF0A0FF);
     /**
      * The colour of the outlines of the selected units and of the dragged selection box ({@link SelectionLayer}).
      */

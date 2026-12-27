@@ -33,7 +33,7 @@ import java.util.List;
  * <p>
  * A session runs the runtime's embedded peer on its socket ({@link BeaconLinkClient#attachPeer}): a leaf with a key made for the run in
  * memory. While one open session runs it, a further session opens without a peer; one peer key is never at two addresses. The launcher's
- * sessions run no embedded peer ({@link #createWithoutPeer}): its node is this machine's peer.
+ * sessions run no embedded peer ({@link #createWithoutPeer}): its node already takes part in the network for this machine.
  * <p>
  * Every session is a connection of its own of the account: it registers with a random connection number, the nodes hold it beside the
  * account's other connections, and its participant ({@link BeaconLinkSession#getParticipant()}) differs from theirs.
@@ -65,8 +65,8 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
 
     /**
      * Creates a {@link ClientBeaconLink} instance whose sessions run no embedded peer, with the default timings, the system clock and a
-     * socket on any local address and port: the launcher's, whose node is this machine's peer. Each session checks the operating system's
-     * firewall for the process's executable ({@link InboundFirewall#createDefault}).
+     * socket on any local address and port: the launcher's, whose node already takes part in the network for this machine. Each session
+     * checks the operating system's firewall for the process's executable ({@link InboundFirewall#createDefault}).
      *
      * @param setup    the account, configured nodes and shared peers file
      * @param identity the participant identity the sessions show

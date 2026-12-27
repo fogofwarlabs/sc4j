@@ -17,8 +17,9 @@ import java.util.Map;
 public final class FieldViewRegistry {
     /**
      * Creates a {@link FieldViewRegistry} instance with the engine's view of every setting type: a text input for the types typed as text
-     * (directory, file, string, integer, decimal, pair and decimal pair), a check box for a {@code boolean}, a combo box of the options for a
-     * {@code choice} and an {@code enum}, the elements with an input for a {@code list}, and a row per action for {@code keyBindings}.
+     * (directory, file, string, integer, decimal, pair and decimal pair) that shows a labelled integer value by its label, a check box for a
+     * {@code boolean}, a combo box of the options' labels for a {@code choice} and an {@code enum}, the elements with an input for a
+     * {@code list}, and a row per action with its label for {@code keyBindings}.
      *
      * @return the created {@link FieldViewRegistry} instance
      */
@@ -28,9 +29,9 @@ public final class FieldViewRegistry {
         for (SettingType type : SettingType.values()) {
             FieldViewFactory factory = switch (type) {
                 case DIRECTORY, FILE, STRING, INTEGER, DECIMAL, PAIR, DECIMAL_PAIR -> TextFieldView::new;
-                case BOOLEAN -> CheckFieldView::new;
+                case BOOLEAN -> (field, language, onChange) -> new CheckFieldView(field, onChange);
                 case CHOICE, ENUM -> ChoiceFieldView::ofOptions;
-                case LIST -> ListFieldView::new;
+                case LIST -> (field, language, onChange) -> new ListFieldView(field, onChange);
                 case KEY_BINDINGS -> KeyBindingFieldView::new;
             };
 
@@ -76,11 +77,12 @@ public final class FieldViewRegistry {
      * Creates a {@link FieldView} instance of a field: by the factory of its setting, or of its setting's type.
      *
      * @param field    the field
+     * @param language the display language of the view's labels, such as {@code ko}
      * @param onChange called after the view passed an edit to the field
      * @return the created {@link FieldView} instance, showing the field's current value
      * @throws IllegalStateException if neither the setting nor its type has a factory
      */
-    public @NotNull FieldView create(@NotNull FormField field, @NotNull Runnable onChange) {
+    public @NotNull FieldView create(@NotNull FormField field, @NotNull String language, @NotNull Runnable onChange) {
         FieldViewFactory factory = this.settingFactories.get(field.getDefinition().getName());
 
         if (factory == null) {
@@ -92,6 +94,6 @@ public final class FieldViewRegistry {
                                                       field.getDefinition().getName());
         }
 
-        return factory.create(field, onChange);
+        return factory.create(field, language, onChange);
     }
 }

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.manifest.settings;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
@@ -76,6 +77,14 @@ final class SettingsSchemaTest {
         Assertions.assertFalse(result.isValid());
 
         return result;
+    }
+
+    private static @NotNull LocalizedText requireValueLabel(@NotNull IntegerSetting setting, int value) {
+        LocalizedText label = setting.findValueLabel(value);
+
+        Assertions.assertNotNull(label, "a label of " + value);
+
+        return label;
     }
 
     @Test
@@ -159,7 +168,43 @@ final class SettingsSchemaTest {
         Assertions.assertEquals("folder", contains.getSubject());
         Assertions.assertEquals("게임 폴더를 선택하세요.", contains.getDisplayText("ko"));
         Assertions.assertEquals("Use 1 to 12 letters.", result.getProblems().getLast().getDisplayText("ko"));
-        Assertions.assertTrue(result.getProblems().get(1).getDisplayText("en").contains("does not have one of the extensions"));
+        Assertions.assertTrue(result.getProblems().get(1).getText().contains("does not have one of the extensions"));
+        Assertions.assertEquals("Replay: sc4r file required.", schema.getDefinitions().get(1).describeProblem(result.getProblems().get(1), "en"));
+    }
+
+    @Test
+    void read_should_take_the_labels_of_options_and_values_which_problems_name() throws IOException {
+        SettingsSchema schema = readValid("""
+                                          [
+                                            {"key": "quality", "type": "choice", "options": ["low", "high"],
+                                             "label": {"en": "Quality", "ko": "품질"}, "optionLabels": {"low": {"en": "Low", "ko": "낮음"}}},
+                                            {"key": "frames", "type": "integer", "min": 0, "max": 240, "label": {"en": "Frames", "ko": "프레임"},
+                                             "valueLabels": {"0": {"en": "None", "ko": "없음"}}}
+                                          ]
+                                          """);
+        ChoiceSetting quality = (ChoiceSetting) schema.getDefinitions().getFirst();
+        IntegerSetting frames = (IntegerSetting) schema.getDefinitions().getLast();
+        ValidationResult result = schema.validate(Map.of("quality", "medium", "frames", 300L));
+
+        Assertions.assertEquals("낮음", quality.getOptionLabel("low").get("ko"));
+        Assertions.assertEquals("high", quality.getOptionLabel("high").get("ko"), "an option without a label shows itself");
+        Assertions.assertEquals("없음", requireValueLabel(frames, 0).get("ko"));
+        Assertions.assertNull(frames.findValueLabel(60));
+        Assertions.assertEquals("Quality: one of Low, high.", quality.describeProblem(result.getProblems().getFirst(), "en"));
+        Assertions.assertEquals("프레임: 범위 0 .. 240.", frames.describeProblem(result.getProblems().getLast(), "ko"));
+    }
+
+    @Test
+    void read_should_refuse_labels_of_no_option_or_value() throws IOException {
+        String choice = "[{\"key\": \"a\", \"type\": \"choice\", \"options\": [\"x\"], \"label\": {\"en\": \"A\"}," +
+                        " \"optionLabels\": %s}]";
+        String integer = "[{\"key\": \"a\", \"type\": \"integer\", \"min\": 0, \"max\": 9, \"label\": {\"en\": \"A\"}," +
+                         " \"valueLabels\": %s}]";
+
+        Assertions.assertTrue(readInvalid(choice.formatted("{\"y\": {\"en\": \"Y\"}}")).hasProblem(ProblemCode.SETTING_INVALID));
+        Assertions.assertTrue(readInvalid(choice.formatted("{\"x\": \"X\"}")).hasProblem(ProblemCode.FIELD_TYPE));
+        Assertions.assertTrue(readInvalid(integer.formatted("{\"10\": {\"en\": \"Ten\"}}")).hasProblem(ProblemCode.SETTING_INVALID));
+        Assertions.assertTrue(readInvalid(integer.formatted("{\"one\": {\"en\": \"One\"}}")).hasProblem(ProblemCode.SETTING_INVALID));
     }
 
     @Test

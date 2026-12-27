@@ -59,6 +59,23 @@ public final class SessionFactory {
     }
 
     /**
+     * Creates a {@link GameSession} instance of a local game without local player, such as a game of computer players that a person watches:
+     * only the computer players and the game's own rules act.
+     *
+     * @param parent   the parent of the session's work scope
+     * @param game     the game
+     * @param commands the command types of the game by id
+     * @return the created {@link GameSession} instance
+     * @throws IllegalStateException if the parent scope is closed
+     */
+    public static @NotNull GameSession createLocal(@NotNull WorkScope parent, @NotNull Game game,
+                                                   @NotNull CommandRegistry<? extends CommandType<?>> commands) {
+        SimulationDriver driver = new ConfirmingDriver(new Simulation(game, new LocalInputs()));
+
+        return new GameSession(GameSession.Kind.LOCAL, openWork(parent), driver, commands, null, null, null);
+    }
+
+    /**
      * Creates a {@link GameSession} instance of a local game whose local player's commands go to a {@link LocalInputs} queue.
      *
      * @param parent      the parent of the session's work scope

@@ -5,9 +5,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import org.fogofwarlabs.sc4j.install.runtime.RuntimeProcess;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.launch.RunReport;
-import org.fogofwarlabs.sc4j.launcher.launch.RuntimeProcess;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeRun;
 import org.fogofwarlabs.sc4j.launcher.ui.*;
 import org.jetbrains.annotations.NotNull;
@@ -234,7 +234,7 @@ public final class RunScreen {
     private @NotNull VBox createOutputPanel(@NotNull RuntimeRun shown) {
         TabPane tabs = new TabPane(
                 new Tab(this.texts.get("run.tab.log"), this.log),
-                new Tab(this.texts.get("run.tab.command"), TextAreaUtils.createCodeArea(shown.getCommandLine().describe(), "code-area")),
+                new Tab(this.texts.get("run.tab.command"), TextAreaUtils.createCodeArea(shown.getCommandLine().getCommand().describe(), "code-area")),
                 new Tab(this.texts.get("run.tab.settings"), TextAreaUtils.createCodeArea(shown.getSettingsText(), "code-area"))
         );
         VBox panel;
@@ -255,7 +255,7 @@ public final class RunScreen {
         String startFailure = shown.getStartFailure();
         StringBuilder text = new StringBuilder();
 
-        text.append(shown.getModName()).append(LINE_SEPARATOR).append(shown.getCommandLine().describe()).append(LINE_SEPARATOR);
+        text.append(shown.getModName()).append(LINE_SEPARATOR).append(shown.getCommandLine().getCommand().describe()).append(LINE_SEPARATOR);
 
         if (startFailure != null) {
             text.append(this.texts.get("run.start.failed")).append(LINE_SEPARATOR).append(startFailure);

@@ -117,11 +117,12 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
 
     /**
      * Grows the pool to a capacity: the added slots get new entities from the factory and the column defaults, and the policy links them into
-     * the free list ({@link SlotPolicy#append}). The pool's growth only decides whether the pool grows at all ({@link PoolGrowth#FIXED} does not).
+     * the free list ({@link SlotPolicy#append}). The pool's growth only decides whether the pool accepts the request
+     * ({@link PoolGrowth#acceptsRequests()}).
      *
      * @param capacity the capacity after the growth, above the current capacity, up to {@link EntityPool#MAXIMUM_CAPACITY}
      * @throws IllegalArgumentException if the capacity is not above the current capacity or exceeds {@link EntityPool#MAXIMUM_CAPACITY}
-     * @throws IllegalStateException    if the pool does not grow ({@link PoolGrowth#FIXED})
+     * @throws IllegalStateException    if the pool's growth accepts no requests ({@link PoolGrowth#acceptsRequests()})
      */
     public void grow(int capacity) {
         this.pool.grow(capacity);

@@ -102,6 +102,18 @@ public final class DecimalSetting extends SettingDefinition<Double> {
     }
 
     /**
+     * Describes what the checks expect: the range.
+     *
+     * @param code     the kind of the problem
+     * @param language the display language, such as {@code ko}
+     * @return the expectation
+     */
+    @Override
+    @NotNull String describeExpectation(@NotNull ProblemCode code, @NotNull String language) {
+        return describeRange(this.minimum, this.maximum);
+    }
+
+    /**
      * Reads the text form of a value.
      *
      * @param text the text, such as {@code 1.5}

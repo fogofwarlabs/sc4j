@@ -11,8 +11,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
  * Says which machines a part of the simulation state is the same on, and so which state hashes and which part of the state snapshot hold it: a
  * pool ({@link GameDefinition.Builder#setPoolScope}), a pool column
  * ({@link ColumnKey#withScope}), the column of a content property
- * ({@link TypeProperty#getScope()}) or the state hash part of a system
- * ({@link GameDefinition.Builder#setSystemScope}). A content property column is shared or machine.
+ * ({@link TypeProperty#getScope()}) or a registered part ({@link Game#addStateContributor}). A content property column is shared or machine.
  * <p>
  * Each scope leaves out of the hashes and the snapshot what the one before it leaves out and more, in declaration order. A column of a pool has
  * the later of the pool's scope and its own. A column that refers to the entities of a pool may refer to a pool of the same or an earlier scope
@@ -34,8 +33,7 @@ public enum StateScope {
     /**
      * The part is this machine's own, such as effects only this machine shows: both state hashes and the shared values of the snapshot leave it
      * out, and a restore of the shared values leaves it as it is. The system that owns it carries it in the local section of the snapshot
-     * ({@link LocalSnapshotContributor}) or rebuilds it after a restore
-     * ({@link LocalStateRebuilder}). A system's state hash part has no local scope.
+     * ({@link LocalSnapshotContributor}) or rebuilds it after a restore ({@link LocalStateRebuilder}).
      */
     LOCAL
 }

@@ -84,6 +84,16 @@
      // the state must be non zero
      if (ctx->random_state == 0)
          ctx->random_state = 1;
+@@ -3715,6 +3740,6 @@
+ {
+     JSValue val;
++    size_t units;
+ 
+-    if (len == 0 || !is_digit(*str)) {
+-        // TODO(chqrlie): this does not work if `str` has UTF-8 encoded contents
+-        // bug example: `({ "\u00c3\u00a9": 1 }).\u00e9` evaluates to `1`.
++    /* SC4J: the atom lookup compares raw 8-bit contents, so only ASCII text takes it */
++    if ((len == 0 || !is_digit(*str)) && utf8_scan(str, len, &units) == UTF8_PLAIN_ASCII) {
 @@ -8678,6 +8703,17 @@
      }
  }

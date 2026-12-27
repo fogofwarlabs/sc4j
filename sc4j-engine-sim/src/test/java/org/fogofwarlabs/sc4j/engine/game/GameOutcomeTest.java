@@ -87,13 +87,17 @@ final class GameOutcomeTest {
         Assertions.assertSame(PlayerOutcome.PLAYING, game.getOutcome().getOutcome(game.getPlayer(0)));
     }
 
+    private void recordDecision(@NotNull PlayerOutcomeDecidedEvent event) {
+        this.decisions.add(event.getPlayer() + " " + event.getOutcome());
+    }
+
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .addHook(GameOutcome.PLAYER_DECIDED, context -> (player, outcome) -> this.decisions.add(player + " " + outcome));
+                .addEventListeners((context, events) -> events.addListener(PlayerOutcomeDecidedEvent.TYPE, this::recordDecision));
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
-                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, Team.NONE, 2, null))
                 .build();
 
         return Game.create(builder.build(), setup);

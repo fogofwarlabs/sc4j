@@ -54,10 +54,14 @@ include 'sc4j-translate'
 include 'sc4j-translate-service'
 include 'sc4j-translate-link'
 
-// The demo, a mod made only of the engine: one module in mods/demo/ (project :mods:demo).
-include ':mods:demo'
+// The example, a mod on the engine's standard systems and its default client: one module in mods/example/ (project :mods:example).
+include ':mods:example'
+// The example of a mod with its own client: one module in mods/example-client/ (project :mods:example-client).
+include ':mods:example-client'
 
 // The API tools of the engine (apiDump, apiCheck; docs/api-policy.md).
 include ':tools:api-check'
 // The UTF-8 code page of the Windows programs of the user package.
 include ':tools:windows-manifest'
+// The determinism check of a mod jar across runtime JVMs (the root build's determinismCheck).
+include ':tools:determinism-check'

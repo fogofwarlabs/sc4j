@@ -54,15 +54,34 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
     }
 
     /**
-     * Finds the visual type an entity shows, usually the one its type names.
+     * Selects what an entity shows: its visual type, usually the one its type names, and the animation it plays. The selection comes reset (no
+     * visual type, no animation kind, no restart); an entity left without visual type shows nothing and plays no animation.
      * <p>
-     * Returns the visual of the projectile's motion profile.
+     * Selects the visual of {@link #findVisualType} and {@link AnimationKind#IDLE}.
      *
-     * @param projectile the allocated projectile
-     * @return the visual type, or {@code null} for a projectile without motion profile, visual or motion state
+     * @param projectile the allocated or retired projectile
+     * @param selection  receives the visual type and the animation kind
      * @throws IllegalStateException if the binding is not attached
      */
     @Override
+    public void bind(@NotNull Projectile projectile, @NotNull VisualSelection selection) {
+        VisualType visual = this.findVisualType(projectile);
+
+        if (visual == null) {
+            return;
+        }
+
+        selection.setVisualType(visual);
+        selection.setAnimationKind(AnimationKind.IDLE);
+    }
+
+    /**
+     * Finds the visual type a projectile shows: the visual of its motion profile.
+     *
+     * @param projectile the allocated or retired projectile
+     * @return the visual type, or {@code null} for a projectile without motion profile, visual or motion state
+     * @throws IllegalStateException if the binding is not attached
+     */
     public @Nullable VisualType findVisualType(@NotNull Projectile projectile) {
         TypeTable<MotionProfile> attachedMotionProfiles = this.motionProfiles;
         ProjectileSystem attachedProjectiles = this.projectiles;
@@ -80,19 +99,5 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
         MotionProfile motionProfile = motion.getMotionProfile(projectile);
 
         return motionProfile != null ? attachedMotionProfiles.get(MotionProperties.VISUAL, motionProfile) : null;
-    }
-
-    /**
-     * Selects the animation an entity plays. The system starts it when it differs from the running one, and plays {@link AnimationKind#IDLE}
-     * when the entity's set lacks it.
-     * <p>
-     * Selects {@link AnimationKind#IDLE}.
-     *
-     * @param projectile the allocated projectile with a visual
-     * @return the kind
-     */
-    @Override
-    public @NotNull AnimationKind selectAnimation(@NotNull Projectile projectile) {
-        return AnimationKind.IDLE;
     }
 }

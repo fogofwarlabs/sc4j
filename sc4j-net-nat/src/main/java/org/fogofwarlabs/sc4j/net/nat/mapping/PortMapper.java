@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit;
  * takes another one if the router gives it, asks for the configured lease, renews each mapping after half its granted lease and releases them when it
  * is closed; a mapping left by a process that ended expires with its lease.
  * <p>
- * No mapping is offered before the owner reports the public address a node observes ({@link #checkObservedAddress}): then the mapper keeps
+ * No mapping is offered before the owner reports the public address a peer observes ({@link #checkObservedAddress}): then the mapper keeps
  * the mapping whose external address equals it, of the preferred protocol if several do, and releases the others; it keeps none if no mapped
  * address equals it. A mapped external address that is not public (a private network or carrier-grade NAT address) is skipped and released
  * at once.
@@ -264,9 +264,9 @@ public final class PortMapper implements Closeable {
     }
 
     /**
-     * Returns the mapping kept for the public address a node observed. May be called from any thread.
+     * Returns the mapping kept for the public address a peer observed. May be called from any thread.
      *
-     * @return the mapping, or {@code null} until a node observed its external address, when no router mapped, when the mappings were skipped or lost, and after the close
+     * @return the mapping, or {@code null} until a peer observed its external address, when no router mapped, when the mappings were skipped or lost, and after the close
      */
     public @Nullable PortMapping getMapping() {
         return this.mapping;
@@ -288,7 +288,7 @@ public final class PortMapper implements Closeable {
 
 
     /**
-     * Hands the mapper the public address a node observed for the mapped socket. The first address chooses the mapping to keep, at once or
+     * Hands the mapper the public address a peer observed for the mapped socket. The first address chooses the mapping to keep, at once or
      * once the routers answered: the one whose external address equals it, the others are released. A later address that differs from the
      * kept mapping's external address skips and releases that mapping too. Addresses that are not public are ignored. May be called from any
      * thread.

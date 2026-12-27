@@ -24,10 +24,10 @@ public interface BeaconLink {
 
 
     /**
-     * Opens a session: reads the account's key, opens one UDP socket and starts registering at the run's seeds and at the nodes learned in
-     * earlier sessions. Other participants see the account's name ({@value #GUEST_NAME} for a run without an account). Every session is a
-     * connection of the account of its own ({@link BeaconLinkSession#getParticipant()}), beside the account's other connections. The session
-     * belongs to the caller, who polls and closes it.
+     * Opens a session: reads the account's key, opens one UDP socket and starts registering at the run's seeds and at the learned peers. Other
+     * participants see the account's name ({@value #GUEST_NAME} for a run without an account). Every session is a connection of the account of its
+     * own ({@link BeaconLinkSession#getParticipant()}), beside the account's other connections. The session belongs to the caller, who polls and
+     * closes it.
      *
      * @return the opened session
      * @throws IOException              if the key cannot be read or the socket cannot be opened

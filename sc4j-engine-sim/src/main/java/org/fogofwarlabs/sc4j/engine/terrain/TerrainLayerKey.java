@@ -13,8 +13,8 @@ import java.util.regex.Pattern;
 /**
  * Names one layer of a terrain with the grid its cells lie on and the largest value a cell holds. A game declares its own keys as constants and
  * registers them in its definition ({@link GameDefinition.Builder#addTerrainLayer}). Every terrain has the
- * engine layers {@link #BUILDABILITY}, {@link #ELEVATION}, {@link #TILE} and one passability layer per movement layer ({@link #ofPassability}).
- * Keys compare by identity.
+ * engine layers {@link #BUILDABILITY}, {@link #ELEVATION}, {@link #TILE} and one passability layer per movement layer ({@link #ofPassability});
+ * the terrain of a map that stores final tiles has the engine layer {@link #FINAL_TILE} as well. Keys compare by identity.
  */
 public final class TerrainLayerKey {
     /**
@@ -40,9 +40,15 @@ public final class TerrainLayerKey {
      */
     public static final @NotNull TerrainLayerKey ELEVATION = new TerrainLayerKey("sc4j.elevation", Grid.WALK_CELLS, TerrainLayer.MAXIMUM_VALUE);
     /**
-     * The layer over the tiles that holds the tile code each cell shows, initialized from the map's tiles.
+     * The layer over the tiles that holds what the map format fills: the tile code of each cell on an engine JSON map, or a game's final tiles.
      */
     public static final @NotNull TerrainLayerKey TILE = new TerrainLayerKey("sc4j.tile", Grid.TILES, LARGEST_MAXIMUM_VALUE);
+    /**
+     * The layer over the tiles that holds the final tile of each cell, the index of its picture in the tileset with its variant and boundary
+     * included ({@link BoundaryTileSelector}). A terrain has the layer only if its map stores final tiles, such as an engine JSON map with the
+     * field {@code terrain.tiles}, or its game adds it.
+     */
+    public static final @NotNull TerrainLayerKey FINAL_TILE = new TerrainLayerKey("sc4j.final-tile", Grid.TILES, LARGEST_MAXIMUM_VALUE);
 
     /**
      * The passability layers by their names.

@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -133,6 +134,7 @@ final class TimelineTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(STEP_KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -164,6 +166,7 @@ final class TimelineTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(SLOW_CAPTURE_KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override

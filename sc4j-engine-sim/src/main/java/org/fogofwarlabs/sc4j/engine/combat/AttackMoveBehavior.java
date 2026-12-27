@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
  * When the order starts, the target point becomes the unit's destination and the order has no target unit. Each update keeps the engaged enemy
  * as the order's target unit: an enemy the unit cannot attack ({@link CombatSystem#canAttack}) is dropped and the unit heads for the target
  * point again; without an engaged enemy the unit acquires one ({@link CombatSystem#findTarget}). An engaged enemy is pursued
- * ({@link CombatSystem#pursueTarget}) and fired at when the weapon is ready ({@link CombatSystem#fireWeapon}); when the pursuit ends, the enemy
+ * ({@link TargetPursuit#pursue}) and fired at when the weapon is ready ({@link CombatSystem#fireWeapon}); when the pursuit ends, the enemy
  * is dropped and the unit heads for the target point again.
  * <p>
  * Without an enemy, the order ends and the unit stops when the unit is within the arrival distance of the target point, arrived with its
@@ -28,10 +29,11 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
+public class AttackMoveBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull CombatSystem combat;
     private final int arrivalDistance;
     private final @Nullable GroupArrival groupArrival;
+    private final @NotNull TargetPursuit pursuit;
 
     /**
      * Creates an {@link AttackMoveBehavior} instance without group arrival.
@@ -44,16 +46,30 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
     }
 
     /**
-     * Creates an {@link AttackMoveBehavior} instance.
+     * Creates an {@link AttackMoveBehavior} instance with the engine default pursuit.
      *
      * @param combat          the combat system of the game
      * @param arrivalDistance the distance in world units from the target point within which the order ends, at least {@code 0}
      * @param groupArrival    the rule of a unit that arrives with its group, or {@code null} for none
      */
     public AttackMoveBehavior(@NotNull CombatSystem combat, int arrivalDistance, @Nullable GroupArrival groupArrival) {
+        this(combat, arrivalDistance, groupArrival, new TargetPursuit());
+    }
+
+    /**
+     * Creates an {@link AttackMoveBehavior} instance.
+     *
+     * @param combat          the combat system of the game
+     * @param arrivalDistance the distance in world units from the target point within which the order ends, at least {@code 0}
+     * @param groupArrival    the rule of a unit that arrives with its group, or {@code null} for none
+     * @param pursuit         the pursuit of an engaged enemy
+     */
+    public AttackMoveBehavior(@NotNull CombatSystem combat, int arrivalDistance, @Nullable GroupArrival groupArrival,
+                              @NotNull TargetPursuit pursuit) {
         this.combat          = combat;
         this.arrivalDistance = arrivalDistance;
         this.groupArrival    = groupArrival;
+        this.pursuit         = pursuit;
     }
 
     /**
@@ -122,13 +138,17 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
             context.getOrders().setOrderTargetUnit(unit, target);
         }
 
-        if (!this.combat.pursueTarget(unit, target)) {
+        if (!this.pursuit.pursue(context.getGame(), unit, target)) {
             this.resume(context, movement, unit);
 
             return false;
         }
 
-        this.combat.fireWeapon(unit, target);
+        WeaponMount mount = this.combat.findTargetMount(unit, target);
+
+        if (mount != null) {
+            this.combat.fireWeapon(unit, mount, target);
+        }
 
         return true;
     }

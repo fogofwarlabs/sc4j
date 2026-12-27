@@ -27,11 +27,11 @@ SC4J (Simulation Core for Java) is an engine for real-time strategy games. A gam
 - Mod runtime that runs one mod per session in its own class loader.
 - Engine API listed per module and checked by the build ([API policy](docs/api-policy.md)).
 
-This repository holds the engine, the runtime, the launcher, Beacon.Link and the demo mod [`mods/demo/`](mods/demo/) (id `demo`, "SC4J Demo: Dawnhold and Cindermaw"). The StarCraft: Remastered mod and SC:R Crossover have their own repositories: [sc4j-scr](https://github.com/fogofwarlabs/sc4j-scr), [sc4j-scr-crossover](https://github.com/fogofwarlabs/sc4j-scr-crossover).
+This repository holds the engine, the runtime, the launcher, Beacon.Link and two example mods: [`mods/example/`](mods/example/) (id `example`), a small game on the engine's default client, and [`mods/example-client/`](mods/example-client/) (id `example-client`), a mod with its own client. The examples are for mod authors and are not in the user package. The StarCraft: Remastered mod and SC:R Crossover have their own repositories: [sc4j-scr](https://github.com/fogofwarlabs/sc4j-scr), [sc4j-scr-crossover](https://github.com/fogofwarlabs/sc4j-scr-crossover).
 
 ## Install
 
-Each GitHub release has one user package per platform: `SC4J-<version>-<platform>.zip`, with `<platform>` one of `windows-x64`, `linux-x64`, `linux-arm64` and `macos-arm64` (Apple silicon). It holds the launcher, the runtime, the demo and a Java runtime for that platform. The game window needs OpenGL 3.3.
+Each GitHub release has one user package per platform: `SC4J-<version>-<platform>.zip`, with `<platform>` one of `windows-x64`, `linux-x64`, `linux-arm64` and `macos-arm64` (Apple silicon). It holds the launcher, the runtime and a Java runtime for that platform, and no mod. The game window needs OpenGL 3.3.
 
 - **Windows**: unpack the zip and start `SC4J.exe` (or `SC4J.bat`).
 - **Linux**: unpack the zip with `unzip`, which keeps the program modes, and start `./SC4J`. The launcher needs GTK 3.
@@ -39,7 +39,7 @@ Each GitHub release has one user package per platform: `SC4J-<version>-<platform
 
 SC4J keeps its user files in `userdata/` of the install folder, created at the first start.
 
-The launcher updates itself from the SC4J releases of its own platform. An update also replaces the mod jars the package ships (listed in `launcher/package-mods.txt`); `userdata/` and the other jars of `mods/` stay, and a shipped jar the player deleted is not added again.
+The launcher updates itself from the SC4J releases of its own platform. An update also replaces the mod jars the package ships (listed in `launcher/package-mods.txt`) and removes the jars an older package shipped but the new one does not; `userdata/` and the other jars of `mods/` stay, and a shipped jar the player deleted is not added again.
 
 The launcher installs a mod from the latest release of a GitHub repository (`owner/name`), typed in or chosen from the mod catalog [`fogofwarlabs/sc4j-mods`](https://github.com/fogofwarlabs/sc4j-mods).
 
@@ -52,13 +52,13 @@ Building from source needs JDK 25; the Gradle wrapper fetches Gradle. Run the co
 | Command | Result |
 |---|---|
 | `.\gradlew.bat build` | compiles, runs the unit tests and the checks |
-| `.\gradlew.bat devInstall` | development install in `build/dev-install/` (launcher, runtime, `mods/demo.jar`) |
+| `.\gradlew.bat devInstall` | development install in `build/dev-install/` (launcher, runtime, `mods/example.jar`, `mods/example-client.jar`) |
 | `.\gradlew.bat runDevLauncher` | opens the launcher of the development install |
-| `.\gradlew.bat runDevInstall -Psc4j.mod=<id>` | runs `mods/<id>.jar` of the development install (default `demo`) |
+| `.\gradlew.bat runDevInstall -Psc4j.mod=<id>` | runs `mods/<id>.jar` of the development install (default `example`) |
 | `.\gradlew.bat distribution` | user package of this platform in `build/distributions/SC4J-<version>-<platform>.zip` |
 | `.\gradlew.bat :sc4j-beaconlink-node:installDist` | headless Beacon.Link node in `sc4j-beaconlink-node/build/install/sc4j-beaconlink-node/` |
 
-The launcher of the development install lists every jar in `build/dev-install/mods/`. A mod of another repository installs there with `installMod -Psc4j.install=<this repository>\build\dev-install`; `devInstall` keeps that jar.
+The launcher of the development install lists every jar in `build/dev-install/mods/`. A mod of another repository installs there with `installMod -Psc4j.install=<this repository>\build\dev-install`; `devInstall` keeps that jar and removes the mod jars an older package shipped.
 
 ## Documentation
 
@@ -78,5 +78,4 @@ The launcher of the development install lists every jar in `build/dev-install/mo
 
 | Material | Licence | Details |
 |---|---|---|
-| Demo pictures: renders of KayKit models and Poly Haven textures | CC0 1.0 | [`mods/demo/THIRD-PARTY.md`](mods/demo/THIRD-PARTY.md) |
 | Libraries of the distributions (LWJGL, JavaCPP, FFmpeg, OpenJFX and others) | their own licences | [NOTICE](NOTICE), [`licenses/`](licenses/) |

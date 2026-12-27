@@ -11,9 +11,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds the HUD of a game screen as one {@link UiLayer} with one {@link HudPart} per role, drawn and routed in this order: the console plate,
- * the {@link ResourceDisplay}, the {@link MinimapDisplay}, the {@link SelectionDisplay}, a queue region that hosts the {@link ReplayControls} or
- * else the {@link QueueDisplay}, the {@link CommandDisplay} and the {@link MessageDisplay}. A role may stay empty. A {@link HudLayout} places the
- * parts and sets the view insets ({@link #layOut}); the default is the {@link StandardHudLayout}.
+ * the {@link ResourceDisplay}, the {@link MinimapDisplay}, the {@link SelectionDisplay}, a queue region that hosts the {@link QueueDisplay} while
+ * the HUD has no replay controls, the {@link ReplayControls}, the {@link CommandDisplay} and the {@link MessageDisplay}. A role may stay empty.
+ * A {@link HudLayout} places the parts and sets the view insets ({@link #layOut}); the default is the {@link StandardHudLayout}.
  * <p>
  * The HUD owns its parts: a part a setter replaces leaves the layer and is closed, and {@link #close} cancels the press a part holds and closes
  * every part.
@@ -29,8 +29,9 @@ public class HudLayer extends UiLayer {
     private static final int MINIMAP_DISPLAY_ORDER = 2;
     private static final int SELECTION_DISPLAY_ORDER = 3;
     private static final int QUEUE_REGION_ORDER = 4;
-    private static final int COMMAND_DISPLAY_ORDER = 5;
-    private static final int MESSAGE_DISPLAY_ORDER = 6;
+    private static final int REPLAY_CONTROLS_ORDER = 5;
+    private static final int COMMAND_DISPLAY_ORDER = 6;
+    private static final int MESSAGE_DISPLAY_ORDER = 7;
 
     private static void closePart(@Nullable HudPart part) {
         if (part != null) {
@@ -182,7 +183,9 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * @return the region that hosts the replay controls or the queue display, in the theme's {@link HudStyles#QUEUE_PANEL} box while it has room
+     * Returns the queue region, drawn in the theme's {@link HudStyles#QUEUE_PANEL} box while it has room.
+     *
+     * @return the region that hosts the queue display while the HUD has no replay controls
      */
     public final @NotNull Panel getQueueRegion() {
         return this.queueRegion;
@@ -221,27 +224,17 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * Sets the replay controls, hosted in the queue region in place of the queue display; the replaced controls leave the HUD and are closed.
+     * Sets the replay controls, which the layout places; the queue display leaves the queue region while the HUD has them. The replaced controls
+     * leave the HUD and are closed.
      *
      * @param replayControls the controls, or {@code null} for none
      */
     public final void setReplayControls(@Nullable ReplayControls replayControls) {
         ReplayControls previous = this.replayControls;
 
-        if (previous == replayControls) {
-            return;
-        }
-
         this.replayControls = replayControls;
+        this.replacePart(previous, replayControls, REPLAY_CONTROLS_ORDER);
         this.hostRegionPart();
-        closePart(previous);
-    }
-
-    /**
-     * @return the part the queue region hosts: the replay controls, else the queue display, or {@code null} for none
-     */
-    public final @Nullable HudPart findQueueRegionPart() {
-        return this.replayControls != null ? this.replayControls : this.queueDisplay;
     }
 
     /**
@@ -440,6 +433,7 @@ public class HudLayer extends UiLayer {
             case RESOURCE_DISPLAY_ORDER -> this.resourceDisplay;
             case MINIMAP_DISPLAY_ORDER -> this.minimapDisplay;
             case SELECTION_DISPLAY_ORDER -> this.selectionDisplay;
+            case REPLAY_CONTROLS_ORDER -> this.replayControls;
             case COMMAND_DISPLAY_ORDER -> this.commandDisplay;
             case MESSAGE_DISPLAY_ORDER -> this.messageDisplay;
             default -> null;
@@ -449,10 +443,10 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * Hosts the part the queue region shows ({@link #findQueueRegionPart}) as the region's only widget.
+     * Hosts the queue display as the queue region's only widget while the HUD has no replay controls, else nothing.
      */
     private void hostRegionPart() {
-        HudPart shown = this.findQueueRegionPart();
+        HudPart shown = this.replayControls == null ? this.queueDisplay : null;
         Widget hosted = this.queueRegion.getChildren().isEmpty() ? null : this.queueRegion.getChildren().getFirst();
         Widget shownWidget = shown != null ? shown.getWidget() : null;
 

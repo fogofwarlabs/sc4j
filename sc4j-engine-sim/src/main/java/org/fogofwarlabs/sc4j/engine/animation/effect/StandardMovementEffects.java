@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
  * Moves nothing for an entity of another kind, a unit that is not in the game or of a game without movement system, or a projectile whose
  * projectile system has no motion state ({@link ProjectileSystem#getMotionState()}).
  */
-public final class StandardMovementEffects implements MovementEffects {
+public class StandardMovementEffects implements MovementEffects {
     private final @NotNull MotionModel motionModel;
 
     private @Nullable MovementSystem movement;

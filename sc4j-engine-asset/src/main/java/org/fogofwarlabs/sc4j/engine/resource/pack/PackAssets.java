@@ -3,24 +3,33 @@ package org.fogofwarlabs.sc4j.engine.resource.pack;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.resource.*;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.RoleKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Provides the resources of an engine standard data pack, a folder, a zip archive or the resources of a class loader: each resource type
  * the pack offers reads the resources listed in one section of the manifest with its loader. The package description gives the file format.
  * <p>
- * An opened pack offers every engine type ({@link ResourceTypes}) but texture sheets, in the sections {@value #SPRITE_SHEETS}, {@value #PALETTES},
+ * An opened pack offers every engine type ({@link ResourceTypes}), in the sections {@value #SPRITE_SHEETS}, {@value #PALETTES},
  * {@value #TILESETS} (tile graphics and tileset legends), {@value #PICTURES}, {@value #SOUNDS}, {@value #STRING_TABLES}, {@value #FONTS} and
  * {@value #FILES}; a mod adds the types of its own formats with {@link #addType}. The pack reads its manifest when it is opened and every
  * other file when a resource is loaded; it keeps nothing.
+ * <p>
+ * The layers of a sprite sheet name their roles by name: the pack knows the engine standard roles ({@link LayerRoles}) and a mod adds its
+ * own with {@link #addLayerRole}.
+ * <p>
+ * A mod adds its types and roles right after opening the pack, before the first read ({@link #load}, {@link #contains}, {@link #getKeys},
+ * {@link #findPath}); from then on the pack is read on any number of threads at once.
  */
 public final class PackAssets implements ResourceProvider, Closeable {
     /**
@@ -118,14 +127,24 @@ public final class PackAssets implements ResourceProvider, Closeable {
     private final @NotNull PackManifest manifest;
 
     private final @NotNull Map<@NotNull ResourceType<?>, @NotNull TypeEntry<?>> types;
+    private final @NotNull Map<@NotNull String, @NotNull LayerRole> layerRoles;
+
+    private volatile boolean read;
 
     private PackAssets(@NotNull PackSource source, @NotNull PackManifest manifest) {
         this.source   = source;
         this.manifest = manifest;
 
-        this.types = new HashMap<>();
+        this.types      = new ConcurrentHashMap<>();
+        this.layerRoles = new ConcurrentHashMap<>();
 
-        this.addType(ResourceTypes.SPRITE_SHEET, SPRITE_SHEETS, PackSpriteSheetUtils::read);
+        this.read = false;
+
+        this.addLayerRole(LayerRoles.COLOR);
+        this.addLayerRole(LayerRoles.TEAM_MASK);
+        this.addLayerRole(LayerRoles.SHADOW);
+
+        this.addType(ResourceTypes.SPRITE_SHEET, SPRITE_SHEETS, (files, path) -> PackSpriteSheetUtils.read(files, path, this.layerRoles));
         this.addType(ResourceTypes.PALETTE, PALETTES, PackPaletteUtils::read);
         this.addType(ResourceTypes.TILE_GRAPHICS, TILESETS, PackTilesetUtils::readGraphics);
         this.addType(ResourceTypes.TILESET_LEGEND, TILESETS, PackTilesetUtils::readLegend);
@@ -160,10 +179,31 @@ public final class PackAssets implements ResourceProvider, Closeable {
      * @param section the name of the manifest section that lists the resources of the type
      * @param loader  the loader of the resources, which receives the pack files and the pack path of each resource
      * @throws IllegalArgumentException if the pack already offers the type
+     * @throws IllegalStateException    if the pack was read already
      */
     public <T> void addType(@NotNull ResourceType<T> type, @NotNull String section, @NotNull ResourceLoader<T> loader) {
+        this.requireUnread();
+
         if (this.types.putIfAbsent(type, new TypeEntry<>(section, loader)) != null) {
             throw Exceptions.newIllegalArgumentException("The pack already offers the resource type {0}.", type);
+        }
+    }
+
+    /**
+     * Adds a layer role that the layers of the pack's sprite sheets may name, by its name ({@link LayerRole#getName}). A layer of a scalar role
+     * ({@link RoleKind#SCALAR}) that names no {@code "channel"} reads the red channel of its picture, whatever the role.
+     *
+     * @param role the role
+     * @throws IllegalArgumentException if the pack already knows another role of the role's name
+     * @throws IllegalStateException    if the pack was read already
+     */
+    public void addLayerRole(@NotNull LayerRole role) {
+        this.requireUnread();
+
+        LayerRole known = this.layerRoles.putIfAbsent(role.getName(), role);
+
+        if (known != null && known != role) {
+            throw Exceptions.newIllegalArgumentException("The pack already knows a layer role named {0}.", role.getName());
         }
     }
 
@@ -174,7 +214,7 @@ public final class PackAssets implements ResourceProvider, Closeable {
      * @return the keys in manifest order, empty if the pack does not offer the type
      */
     public @NotNull List<@NotNull ResourceKey> getKeys(@NotNull ResourceType<?> type) {
-        TypeEntry<?> entry = this.types.get(type);
+        TypeEntry<?> entry = this.findType(type);
 
         return entry != null ? this.manifest.getKeys(entry.section) : List.of();
     }
@@ -187,7 +227,7 @@ public final class PackAssets implements ResourceProvider, Closeable {
      * @return the pack path, or {@code null} if the pack does not offer the type or has no resource of it under the key
      */
     public @Nullable String findPath(@NotNull ResourceType<?> type, @NotNull ResourceKey key) {
-        TypeEntry<?> entry = this.types.get(type);
+        TypeEntry<?> entry = this.findType(type);
 
         return entry != null ? this.manifest.findPath(entry.section, key) : null;
     }
@@ -216,7 +256,7 @@ public final class PackAssets implements ResourceProvider, Closeable {
      */
     @Override
     public <T> @NotNull T load(@NotNull ResourceType<T> type, @NotNull ResourceKey key) throws IOException {
-        TypeEntry<?> entry = this.types.get(type);
+        TypeEntry<?> entry = this.findType(type);
         String path = entry != null ? this.manifest.findPath(entry.section, key) : null;
 
         if (entry == null || path == null) {
@@ -224,6 +264,18 @@ public final class PackAssets implements ResourceProvider, Closeable {
         }
 
         return type.cast(entry.loader.load(this.source, path));
+    }
+
+    private @Nullable TypeEntry<?> findType(@NotNull ResourceType<?> type) {
+        this.read = true;
+
+        return this.types.get(type);
+    }
+
+    private void requireUnread() {
+        if (this.read) {
+            throw Exceptions.newIllegalStateException("The pack was read already; add types and layer roles before the first read.");
+        }
     }
 
 

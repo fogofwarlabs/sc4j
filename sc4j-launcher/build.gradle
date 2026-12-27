@@ -6,19 +6,20 @@ plugins {
     id 'org.fogofwarlabs.sc4j.natives'
 }
 
-// The launcher: lists the mod jars of the install, edits their pre-run settings and starts the runtime as a
-// separate process. It reads mod jars only through the manifest module (never loading a mod class) and depends on no
-// runtime or mod module; the Beacon.Link protocol module gives it the shared node list file and the node Ping, the Beacon.Link
-// peer library the node it runs while it is open, the Beacon.Link client (the one the games use, with the Beacon.Link interfaces it
-// implements) the session of the logged-in account, the channel chat of the community (sc4j-beaconlink-chat), the port mapping and firewall
-// check of its node (sc4j-net-nat), the catalog reader its updates, the mod catalog and mod releases, the
-// launcher link the local channel to the runtimes it starts, and the translation service the chat translation it hosts for itself and those
-// runtimes; JavaFX (OpenJFX) is its only other dependency.
+// The launcher: lists the mod jars of the install, edits their pre-run settings and starts the runtime as a separate process. It reads mod
+// jars only through the manifest module (never loading a mod class) and depends on no runtime or mod module; the Beacon.Link protocol
+// module gives it the shared node list file and the node Ping, the Beacon.Link peer library and node core (sc4j-beaconlink-node) the node
+// it runs while it is open, the Beacon.Link client (the one the games use, with the Beacon.Link interfaces it implements) the session of
+// the logged-in account, the channel chat of the community (sc4j-beaconlink-chat), the port mapping and firewall check of its node
+// (sc4j-net-nat), the catalog reader its updates, the mod catalog and mod releases, the launcher link the local channel to the runtimes it
+// starts, and the translation service the chat translation it hosts for itself and those runtimes; JavaFX (OpenJFX) is its only other
+// dependency.
 dependencies {
     implementation project(':sc4j-install')
     implementation project(':sc4j-mod-manifest')
     implementation project(':sc4j-beaconlink-protocol')
     implementation project(':sc4j-beaconlink-peer')
+    implementation project(':sc4j-beaconlink-node')
     implementation project(':sc4j-beaconlink')
     implementation project(':sc4j-beaconlink-chat')
     implementation project(':sc4j-net-nat')
@@ -40,6 +41,8 @@ dependencies {
     testImplementation testFixtures(project(':sc4j-catalog'))
     // The direct work service of the tests (org.fogofwarlabs.sc4j.base.work.DirectWorkService).
     testImplementation testFixtures(project(':sc4j-base'))
+    // The manual clock of the tests (org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock).
+    testImplementation testFixtures(project(':sc4j-beaconlink-protocol'))
 }
 
 javafx {

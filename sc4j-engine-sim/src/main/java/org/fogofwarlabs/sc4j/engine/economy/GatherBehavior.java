@@ -9,31 +9,32 @@ import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Gathers resources from the target container of the current order: the default behavior of a worker's gather order. The harvest system must
- * carry out the gathering trips ({@link HarvestSystem#requireTrips()}).
+ * carry out the gathering trips ({@link HarvestSystem#setGatherTarget}, {@link HarvestSystem#gather}).
  * {@snippet :
  * HarvestSystem harvest = game.getSystem(HarvestSystem.KEY);
  * behaviors.register(gather, new GatherBehavior(harvest, returnResources, 320));
  * behaviors.register(returnResources, new ReturnResourcesBehavior(harvest, gather));
  *}
  * <p>
- * When the order starts, its target unit becomes the worker's container ({@link HarvestTrips#setGatherTarget}). Each update:
+ * When the order starts, its target unit becomes the worker's container ({@link HarvestSystem#setGatherTarget}). Each update:
  * <ul>
+ *     <li>a worker off the map ({@link Unit#isInWorld()}) waits;</li>
  *     <li>a worker that carries resources gets the return order;</li>
  *     <li>a worker without container takes the nearest container within the search range of the order's target point, or ends the order;</li>
  *     <li>a worker out of reach walks to its container ({@link MovementSystem#setDestination}), and ends the order if the container is
  *     unreachable ({@link PathfindingSystem#isReachable}) or it stopped out of reach;</li>
- *     <li>a worker in reach stops and gathers ({@link HarvestTrips#gather}), and gets the return order once its trip is complete.</li>
+ *     <li>a worker in reach stops and gathers ({@link HarvestSystem#gather}), and gets the return order once its trip is complete.</li>
  * </ul>
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class GatherBehavior implements OrderBehavior<OrderContext> {
+public class GatherBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull HarvestSystem harvest;
-    private final @NotNull HarvestTrips trips;
 
     private final @NotNull OrderType returnOrder;
     private final int searchRange;
@@ -44,11 +45,9 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
      * @param harvest     the harvest system of the game
      * @param returnOrder the order type a worker gets to bring what it gathered to a drop-off
      * @param searchRange the distance in world units from the order's target point within which a worker looks for another container
-     * @throws IllegalStateException if the harvest system carries out no gathering trips
      */
     public GatherBehavior(@NotNull HarvestSystem harvest, @NotNull OrderType returnOrder, int searchRange) {
         this.harvest = harvest;
-        this.trips   = harvest.requireTrips();
 
         this.returnOrder = returnOrder;
         this.searchRange = searchRange;
@@ -67,7 +66,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
      */
     @Override
     public void start(@NotNull OrderContext context, @NotNull Unit unit) {
-        this.trips.setGatherTarget(unit, context.getOrders().getOrderTargetUnit(unit));
+        this.harvest.setGatherTarget(unit, context.getOrders().getOrderTargetUnit(unit));
     }
 
     /**
@@ -80,6 +79,10 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
         Game game = context.getGame();
 
+        if (!unit.isInWorld()) {
+            return;
+        }
+
         if (this.harvest.getCarriedAmount(unit) > 0) {
             context.getOrders().assignOrder(unit, this.returnOrder, context.getScratchTarget().setNone());
 
@@ -91,7 +94,8 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
         if (container == null) {
             OrderSystem orders = context.getOrders();
 
-            container = this.harvest.findResourceContainer(null, orders.getOrderTargetX(unit), orders.getOrderTargetY(unit), this.searchRange);
+            container = this.harvest.findResourceContainer(null, orders.getOrderTargetX(unit), orders.getOrderTargetY(unit), this.searchRange,
+                                                           UnitFilter.ANY);
 
             if (container == null) {
                 context.getOrders().finishOrder(unit);
@@ -100,7 +104,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
             }
 
             context.getOrders().setOrderTargetUnit(unit, container);
-            this.trips.setGatherTarget(unit, container);
+            this.harvest.setGatherTarget(unit, container);
         }
 
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
@@ -123,7 +127,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
             movement.stop(unit);
         }
 
-        if (this.trips.gather(unit, container)) {
+        if (this.harvest.gather(unit, container)) {
             context.getOrders().assignOrder(unit, this.returnOrder, context.getScratchTarget().setNone());
         }
     }

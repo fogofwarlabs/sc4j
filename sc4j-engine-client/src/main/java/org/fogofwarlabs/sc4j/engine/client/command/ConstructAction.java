@@ -1,10 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -19,8 +21,9 @@ import org.jetbrains.annotations.Nullable;
  * Constructs a building with a selected worker. The action targets the building's site and submits one {@link ConstructBuildingCommandType}
  * command for the first selected unit of the local player the game's rules let construct the type ({@link PlayerActions#checkConstruction}).
  * <p>
- * It refuses a site the preview of the build action refuses ({@link PlayerActions#build}). That preview checks the site only when
- * {@link ConstructionSystem#isSiteCheckedOnOrder()} is {@code true}; otherwise the game checks it when the worker places the building.
+ * It refuses a site the preview of the build action refuses ({@link PlayerActions#build(ActionRequest, Unit, UnitType, int, int, OrderType,
+ * boolean)}), which checks the site ({@link ConstructionSystem#checkConstruction(Unit, UnitType, int, int)}). A queued construction is appended
+ * after the worker's orders.
  */
 public final class ConstructAction implements CommandAction {
     private final @NotNull Game game;
@@ -119,7 +122,8 @@ public final class ConstructAction implements CommandAction {
      * refuses the target, it keeps waiting for another.
      * <p>
      * Submits one construction command at the target's position for the first selected unit of the local player that may construct the type,
-     * if the preview of the build action allows it ({@link PlayerActions#build}).
+     * queued after its orders or in place of them, if the preview of the build action allows it ({@link PlayerActions#build(ActionRequest, Unit,
+     * UnitType, int, int, OrderType, boolean)}).
      *
      * @param issuer the issuer with the local player, the selection and the command sink
      * @param target the target the player pointed at, or {@code null} for an action without a target
@@ -137,11 +141,11 @@ public final class ConstructAction implements CommandAction {
         int x = target.getX();
         int y = target.getY();
 
-        if (!this.actions.build(this.commandRequest.getPreview(issuer.requirePlayer()), worker, this.buildingType, x, y).isAllowed()) {
+        if (!this.actions.build(this.commandRequest.getPreview(issuer.requirePlayer()), worker, this.buildingType, x, y, null, queued).isAllowed()) {
             return false;
         }
 
-        issuer.submit(this.commandType, this.commandType.create(this.game, worker, this.buildingType, x, y));
+        issuer.submit(this.commandType, this.commandType.create(this.game, worker, this.buildingType, x, y, queued));
 
         return true;
     }

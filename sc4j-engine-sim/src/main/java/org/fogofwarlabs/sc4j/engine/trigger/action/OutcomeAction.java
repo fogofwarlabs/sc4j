@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.trigger.action;
 
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -10,8 +11,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides a player's outcome ({@link GameOutcome#decide}); an already decided player keeps its outcome. It does nothing when the player
- * selector names no player of the game, and always finishes.
+ * Decides the outcome of each selected player ({@link GameOutcome#decide}); an already decided player keeps its outcome. It does nothing when the
+ * player selector names no player of the game, and always finishes.
  */
 public final class OutcomeAction implements TriggerAction {
     private final @NotNull PlayerSelector player;
@@ -20,7 +21,7 @@ public final class OutcomeAction implements TriggerAction {
     /**
      * Creates an {@link OutcomeAction} instance.
      *
-     * @param player  the player decided about
+     * @param player  the players decided about
      * @param outcome the outcome, {@link PlayerOutcome#VICTORY}, {@link PlayerOutcome#DEFEAT} or {@link PlayerOutcome#DRAW}
      */
     public OutcomeAction(@NotNull PlayerSelector player, @NotNull PlayerOutcome outcome) {
@@ -29,7 +30,7 @@ public final class OutcomeAction implements TriggerAction {
     }
 
     /**
-     * @return the player decided about
+     * @return the players decided about
      */
     public @NotNull PlayerSelector getPlayer() {
         return this.player;
@@ -46,7 +47,7 @@ public final class OutcomeAction implements TriggerAction {
     /**
      * Runs the action for the player whose triggers run.
      * <p>
-     * Decides the outcome of the player.
+     * Decides the outcome of each selected player.
      *
      * @param context the context of the evaluation
      * @param trigger the running trigger
@@ -54,10 +55,14 @@ public final class OutcomeAction implements TriggerAction {
      */
     @Override
     public boolean execute(@NotNull TriggerContext context, @NotNull RunningTrigger trigger) {
-        Player resolved = this.player.resolve(context);
+        Game game = context.getGame();
 
-        if (resolved != null) {
-            context.getGame().getOutcome().decide(resolved, this.outcome);
+        for (int index = 0; index < game.getPlayerCount(); index++) {
+            Player decided = game.getPlayer(index);
+
+            if (this.player.selects(context, decided)) {
+                game.getOutcome().decide(decided, this.outcome);
+            }
         }
 
         return true;

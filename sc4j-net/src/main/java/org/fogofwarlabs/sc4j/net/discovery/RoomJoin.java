@@ -36,7 +36,7 @@ public interface RoomJoin<A> {
     @NotNull String getPassword();
 
     /**
-     * @return why the host refused the join on the network before its lobby answered, or {@code null} if it did not
+     * @return why the host refused the join on the network, apart from its lobby's answer, or {@code null} if it did not
      */
     @Nullable JoinRefusal getRefusal();
 }

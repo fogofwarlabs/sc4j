@@ -64,8 +64,7 @@ final class StateHashPartsRecorder {
     }
 
     private final @Nullable KeptPart @NotNull [] parts;
-
-    private @NotNull StateScope keepingScope;
+    private final @NotNull StateScope keepingScope;
 
     private boolean recording;
     private int recordedCount;
@@ -75,14 +74,15 @@ final class StateHashPartsRecorder {
     private boolean kept;
 
     /**
-     * Creates a {@link StateHashPartsRecorder} instance of a game without machine state that keeps no pass yet.
+     * Creates a {@link StateHashPartsRecorder} instance that keeps no pass yet. A game with machine state ({@link Game#hasMachineState()}) keeps
+     * the parts of its shared pass only, a game without keeps the parts of both passes.
      *
-     * @param capacity the largest number of parts a pass that keeps its parts ends
+     * @param capacity     the largest number of parts a pass that keeps its parts ends
+     * @param keepingScope the widest scope of a pass that keeps its parts, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
      */
-    StateHashPartsRecorder(int capacity) {
-        this.parts = new KeptPart[capacity];
-
-        this.keepingScope = StateScope.MACHINE;
+    StateHashPartsRecorder(int capacity, @NotNull StateScope keepingScope) {
+        this.parts        = new KeptPart[capacity];
+        this.keepingScope = keepingScope;
 
         this.recording     = false;
         this.recordedCount = 0;
@@ -104,17 +104,6 @@ final class StateHashPartsRecorder {
      */
     @NotNull List<@NotNull KeptPart> getKeptParts() {
         return Arrays.asList(this.parts).subList(0, this.keptCount);
-    }
-
-    /**
-     * Sets the widest scope of a pass that keeps its parts, which the game sets once its systems are attached ({@link Game#hasMachineState()}),
-     * and drops the parts kept so far.
-     *
-     * @param scope {@link StateScope#SHARED} for a game with machine state, {@link StateScope#MACHINE} for a game without
-     */
-    void setKeepingScope(@NotNull StateScope scope) {
-        this.keepingScope = scope;
-        this.kept         = false;
     }
 
 

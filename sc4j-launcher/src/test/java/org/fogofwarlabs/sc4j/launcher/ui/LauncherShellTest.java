@@ -68,7 +68,7 @@ final class LauncherShellTest {
                                                            }
                                                            """.formatted(EngineVersion.CURRENT);
     private static final @NotNull String LONG_FOLDER_NAME = "a-folder-with-a-rather-long-name-for-the-launcher-install";
-    private static final @NotNull String TAGGED_NAME = "Raynor#60bf07";
+    private static final @NotNull String TAGGED_NAME = "Rachel#60bf07";
 
     private static final @NotNull String APP_BAR_SELECTOR = ".app-bar";
     private static final @NotNull String NAVIGATION_SELECTOR = ".nav-button";

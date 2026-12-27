@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,8 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the animations of one visual: for each {@link AnimationKind} it has, the program and the position the animation starts at. A lookup
- * by kind scans the kinds of the set linearly.
+ * Holds the animations of one visual: for each {@link AnimationKind} it has, a clip ({@link AnimationClip}) with the program and the position
+ * the animation starts at, and the sprite sheet of its frames if the clip has its own. A lookup by kind scans the kinds of the set linearly.
  */
 public final class AnimationSet extends ContentType {
     /**
@@ -32,9 +33,7 @@ public final class AnimationSet extends ContentType {
     public static final class Builder {
         private final @NotNull ContentId id;
 
-        private final @NotNull List<@NotNull AnimationKind> kinds;
-        private final @NotNull List<@NotNull AnimationProgram> programs;
-        private final @NotNull List<@NotNull Integer> startPositions;
+        private final @NotNull List<@NotNull AnimationClip> clips;
 
         /**
          * Creates a {@link Builder} instance of a set without animations.
@@ -44,13 +43,11 @@ public final class AnimationSet extends ContentType {
         public Builder(@NotNull ContentId id) {
             this.id = id;
 
-            this.kinds          = new ArrayList<>();
-            this.programs       = new ArrayList<>();
-            this.startPositions = new ArrayList<>();
+            this.clips = new ArrayList<>();
         }
 
         /**
-         * Sets the animation of a kind.
+         * Sets the animation of a kind whose frames are drawn from the sheet of the visual.
          *
          * @param kind          the kind
          * @param program       the program of the animation
@@ -59,20 +56,27 @@ public final class AnimationSet extends ContentType {
          * @throws IllegalArgumentException if the start position lies outside the program or the kind is already set
          */
         public @NotNull Builder setAnimation(@NotNull AnimationKind kind, @NotNull AnimationProgram program, int startPosition) {
-            if (!program.contains(startPosition)) {
-                throw Exceptions.newIllegalArgumentException("The animation {0} of set {1} starts outside program {2}: {3}",
-                                                             kind, this.id, program, startPosition);
+            return this.addClip(new AnimationClip(kind, program, startPosition, null, 0));
+        }
+
+        /**
+         * Sets the animation of a kind whose frames are drawn from its own sprite sheet.
+         *
+         * @param kind          the kind
+         * @param program       the program of the animation
+         * @param startPosition the position the animation starts at
+         * @param sheet         the resource key of the sprite sheet of the frames
+         * @param facings       the number of facing rows of the sheet, at least {@code 1}
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the start position lies outside the program, the facings are below {@code 1} or the kind is already set
+         */
+        public @NotNull Builder setAnimation(@NotNull AnimationKind kind, @NotNull AnimationProgram program, int startPosition,
+                                             @NotNull ResourceKey sheet, int facings) {
+            if (facings < 1) {
+                throw Exceptions.newIllegalArgumentException("The animation {0} of set {1} has no facing rows: {2}", kind, this.id, facings);
             }
 
-            if (this.kinds.contains(kind)) {
-                throw Exceptions.newIllegalArgumentException("The animation {0} of set {1} is set twice.", kind, this.id);
-            }
-
-            this.kinds.add(kind);
-            this.programs.add(program);
-            this.startPositions.add(startPosition);
-
-            return this;
+            return this.addClip(new AnimationClip(kind, program, startPosition, sheet, facings));
         }
 
 
@@ -82,34 +86,40 @@ public final class AnimationSet extends ContentType {
          * @return the built {@link AnimationSet} instance
          */
         public @NotNull AnimationSet build() {
-            int[] starts = new int[this.startPositions.size()];
+            return new AnimationSet(this.id, this.clips.toArray(new AnimationClip[0]));
+        }
 
-            for (int position = 0; position < starts.length; position++) {
-                starts[position] = this.startPositions.get(position);
+        private @NotNull Builder addClip(@NotNull AnimationClip clip) {
+            if (!clip.getProgram().contains(clip.getStartPosition())) {
+                throw Exceptions.newIllegalArgumentException("The animation {0} of set {1} starts outside program {2}: {3}",
+                                                             clip.getKind(), this.id, clip.getProgram(), clip.getStartPosition());
             }
 
-            return new AnimationSet(this.id, this.kinds.toArray(new AnimationKind[0]), this.programs.toArray(new AnimationProgram[0]), starts);
+            for (AnimationClip added : this.clips) {
+                if (added.getKind() == clip.getKind()) {
+                    throw Exceptions.newIllegalArgumentException("The animation {0} of set {1} is set twice.", clip.getKind(), this.id);
+                }
+            }
+
+            this.clips.add(clip);
+
+            return this;
         }
     }
 
-    private final @NotNull AnimationKind @NotNull [] kinds;
-    private final @NotNull AnimationProgram @NotNull [] programs;
-    private final int @NotNull [] startPositions;
+    private final @NotNull AnimationClip @NotNull [] clips;
 
-    private AnimationSet(@NotNull ContentId id,
-                         @NotNull AnimationKind @NotNull [] kinds, @NotNull AnimationProgram @NotNull [] programs, int @NotNull [] startPositions) {
+    private AnimationSet(@NotNull ContentId id, @NotNull AnimationClip @NotNull [] clips) {
         super(id);
 
-        this.kinds          = kinds;
-        this.programs       = programs;
-        this.startPositions = startPositions;
+        this.clips = clips;
     }
 
     /**
      * @return the number of animations of the set
      */
     public int getAnimationCount() {
-        return this.kinds.length;
+        return this.clips.length;
     }
 
     /**
@@ -120,7 +130,18 @@ public final class AnimationSet extends ContentType {
      * @throws IndexOutOfBoundsException if the set has no animation at the position
      */
     public @NotNull AnimationKind getKind(int animation) {
-        return this.kinds[animation];
+        return this.clips[animation].getKind();
+    }
+
+    /**
+     * Returns an animation of the set.
+     *
+     * @param animation the position of the animation in the set, in the order the animations were added
+     * @return the clip of the animation
+     * @throws IndexOutOfBoundsException if the set has no animation at the position
+     */
+    public @NotNull AnimationClip getClip(int animation) {
+        return this.clips[animation];
     }
 
     /**
@@ -130,7 +151,23 @@ public final class AnimationSet extends ContentType {
      * @return {@code true} if the set has the animation, {@code false} otherwise
      */
     public boolean contains(@NotNull AnimationKind kind) {
-        return this.find(kind) >= 0;
+        return this.findClip(kind) != null;
+    }
+
+    /**
+     * Finds the animation of a kind.
+     *
+     * @param kind the kind
+     * @return the clip of the animation, or {@code null} if the set has no animation of the kind
+     */
+    public @Nullable AnimationClip findClip(@NotNull AnimationKind kind) {
+        for (AnimationClip clip : this.clips) {
+            if (clip.getKind() == kind) {
+                return clip;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -140,9 +177,9 @@ public final class AnimationSet extends ContentType {
      * @return the program, or {@code null} if the set has no animation of the kind
      */
     public @Nullable AnimationProgram getProgram(@NotNull AnimationKind kind) {
-        int animation = this.find(kind);
+        AnimationClip clip = this.findClip(kind);
 
-        return animation >= 0 ? this.programs[animation] : null;
+        return clip != null ? clip.getProgram() : null;
     }
 
     /**
@@ -152,19 +189,9 @@ public final class AnimationSet extends ContentType {
      * @return the start position, or {@link #NO_START_POSITION} if the set has no animation of the kind
      */
     public int getStartPosition(@NotNull AnimationKind kind) {
-        int animation = this.find(kind);
+        AnimationClip clip = this.findClip(kind);
 
-        return animation >= 0 ? this.startPositions[animation] : NO_START_POSITION;
-    }
-
-    private int find(@NotNull AnimationKind kind) {
-        for (int animation = 0; animation < this.kinds.length; animation++) {
-            if (this.kinds[animation] == kind) {
-                return animation;
-            }
-        }
-
-        return -1;
+        return clip != null ? clip.getStartPosition() : NO_START_POSITION;
     }
 
 

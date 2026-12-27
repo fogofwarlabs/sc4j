@@ -78,7 +78,7 @@ public final class ChatAlerts {
         for (int index = readEntry == null ? 0 : entries.lastIndexOf(readEntry) + 1; index < entries.size(); index++) {
             ChatEntryView entry = entries.get(index);
 
-            arrived |= Conversations.isOtherLine(entry, self) && (shownChannel == null || !shownChannel.equals(entry.getChannel()));
+            arrived |= Conversations.isNewOtherLine(entry, self) && (shownChannel == null || !shownChannel.equals(entry.getChannel()));
         }
 
         for (int index = readWhisper == null ? 0 : whispers.lastIndexOf(readWhisper) + 1; index < whispers.size(); index++) {

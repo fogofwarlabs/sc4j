@@ -9,7 +9,8 @@ import org.jetbrains.annotations.NotNull;
  */
 public interface CommunityListener {
     /**
-     * Called when a joined channel got a new line, the session's own lines included; lines of ignored players are not handed out.
+     * Called when a joined channel got a line, the session's own lines included; lines of ignored players are not handed out. The lines of
+     * the channel's first content come before the channel is loaded ({@link ChatChannel#isLoaded()}).
      *
      * @param channel the channel
      * @param line    the line
@@ -18,7 +19,8 @@ public interface CommunityListener {
     }
 
     /**
-     * Called when a player came into a joined channel, left it, or its presence changed (status, mod, name).
+     * Called when a player came into a joined channel, left it, or its presence changed (status, mod, name). The members of the channel's
+     * first content come before the channel is loaded ({@link ChatChannel#isLoaded()}).
      *
      * @param channel the channel
      */

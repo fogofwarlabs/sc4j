@@ -13,7 +13,7 @@ import java.util.Locale;
  */
 final class ChatWhispers {
     private final @NotNull CommunitySession community;
-    private final @NotNull Locale locale;
+    private final @NotNull ChatLanguage language;
 
     private final @NotNull ChatPlayers players;
     private final @NotNull ChatHistory history;
@@ -31,13 +31,13 @@ final class ChatWhispers {
      * Creates a {@link ChatWhispers} instance without a target.
      *
      * @param community the community session
-     * @param locale    the locale of the texts
+     * @param language  the language of the texts
      * @param players   the players of the chat
      * @param history   the log of the chat
      */
-    ChatWhispers(@NotNull CommunitySession community, @NotNull Locale locale, @NotNull ChatPlayers players, @NotNull ChatHistory history) {
+    ChatWhispers(@NotNull CommunitySession community, @NotNull ChatLanguage language, @NotNull ChatPlayers players, @NotNull ChatHistory history) {
         this.community = community;
-        this.locale    = locale;
+        this.language  = language;
 
         this.players = players;
         this.history = history;
@@ -116,7 +116,7 @@ final class ChatWhispers {
         String text = space < 0 ? "" : arguments.substring(space + 1).strip();
 
         if (text.isEmpty()) {
-            this.history.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_WHISPER.get(this.locale)));
+            this.history.addError(CommunityText.USAGE.format(this.getLocale(), CommunityText.HELP_WHISPER.get(this.getLocale())));
 
             return;
         }
@@ -125,7 +125,7 @@ final class ChatWhispers {
         PlayerPresence found = this.players.findPlayer(name);
 
         if (found == null) {
-            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, name));
+            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.getLocale(), name));
 
             return;
         }
@@ -142,13 +142,13 @@ final class ChatWhispers {
         LinkPlayer replied = this.replyTarget;
 
         if (replied == null) {
-            this.history.addError(CommunityText.NO_REPLY.get(this.locale));
+            this.history.addError(CommunityText.NO_REPLY.get(this.getLocale()));
 
             return;
         }
 
         if (text.isEmpty()) {
-            this.history.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_REPLY.get(this.locale)));
+            this.history.addError(CommunityText.USAGE.format(this.getLocale(), CommunityText.HELP_REPLY.get(this.getLocale())));
 
             return;
         }
@@ -165,13 +165,13 @@ final class ChatWhispers {
      */
     void send(@NotNull LinkPlayer receiver, @NotNull String text) {
         if (receiver.equals(this.community.getSelf().getPlayer())) {
-            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, this.community.getSelf().getTaggedName()));
+            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.getLocale(), this.community.getSelf().getTaggedName()));
 
             return;
         }
 
         if (ChannelChat.isTextTooLong(text)) {
-            this.history.addError(CommunityText.TOO_LONG.get(this.locale));
+            this.history.addError(CommunityText.TOO_LONG.get(this.getLocale()));
 
             return;
         }
@@ -193,7 +193,7 @@ final class ChatWhispers {
         this.replyTarget = whisper.getOther();
         this.players.rememberName(whisper.getOther(), whisper.getTaggedOtherName());
 
-        String prefix = CommunityText.WHISPER_FROM.format(this.locale, whisper.getTaggedOtherName());
+        String prefix = CommunityText.WHISPER_FROM.format(this.getLocale(), whisper.getTaggedOtherName());
 
         this.history.add(ChatEntry.createWhisper(prefix, whisper.getText(), whisper.getOther(), whisper.getTaggedOtherName(), false));
     }
@@ -209,19 +209,23 @@ final class ChatWhispers {
         String name = whisper.getTaggedOtherName();
 
         if (result != WhisperResult.DELIVERED) {
-            this.history.addError(CommunityText.NOT_ONLINE.format(this.locale, name), whisper.getOther(), name);
+            this.history.addError(CommunityText.NOT_ONLINE.format(this.getLocale(), name), whisper.getOther(), name);
 
             return;
         }
 
-        String prefix = CommunityText.WHISPER_TO.format(this.locale, name);
+        String prefix = CommunityText.WHISPER_TO.format(this.getLocale(), name);
         PlayerPresence receiver = this.community.getPresence(whisper.getOther());
 
         this.history.add(ChatEntry.createWhisper(prefix, whisper.getText(), whisper.getOther(), name, true));
 
         if (receiver != null && receiver.getStatus() == PlayerStatus.AWAY) {
-            this.history.addInfo(receiver.getAwayText().isEmpty() ? CommunityText.IS_AWAY.format(this.locale, name)
-                                                                  : CommunityText.IS_AWAY_TEXT.format(this.locale, name, receiver.getAwayText()));
+            this.history.addInfo(receiver.getAwayText().isEmpty() ? CommunityText.IS_AWAY.format(this.getLocale(), name)
+                                                                  : CommunityText.IS_AWAY_TEXT.format(this.getLocale(), name, receiver.getAwayText()));
         }
+    }
+
+    private @NotNull Locale getLocale() {
+        return this.language.getLocale();
     }
 }

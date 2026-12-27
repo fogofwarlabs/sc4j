@@ -2,6 +2,9 @@ package org.fogofwarlabs.sc4j.engine.rollback;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.lockstep.CommandTurn;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommand;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.fogofwarlabs.sc4j.engine.session.Participant;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.jetbrains.annotations.NotNull;
@@ -9,14 +12,15 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Holds the inputs of one tick of a rollback session, one reusable decoded input per participant with its state (filled, predicted, received),
- * and the tick's state hash. An {@link InputHistory} keeps a ring of slots.
+ * Holds the inputs of one tick of a rollback session, one reusable decoded input per participant with its state (filled, predicted, received)
+ * and whether the participant's departure takes effect at the tick, and the tick's state hash. An {@link InputHistory} keeps a ring of slots.
  */
 final class TickInputSlot {
     private final @NotNull CommandTurn @NotNull [] inputs;
     private final boolean @NotNull [] filled;
     private final boolean @NotNull [] predicted;
     private final boolean @NotNull [] received;
+    private final boolean @NotNull [] departing;
 
     private int tick;
 
@@ -36,6 +40,7 @@ final class TickInputSlot {
         this.filled    = new boolean[count];
         this.predicted = new boolean[count];
         this.received  = new boolean[count];
+        this.departing = new boolean[count];
 
         for (int index = 0; index < count; index++) {
             Participant participant = roster.getParticipant(index);
@@ -137,6 +142,17 @@ final class TickInputSlot {
     }
 
     /**
+     * Sets whether the participant's departure takes effect at the tick: the departure follows the participant's commands
+     * ({@link DepartureCommandType}).
+     *
+     * @param index     the participant's index in execution order
+     * @param departing whether the departure takes effect at the tick
+     */
+    void setDeparting(int index, boolean departing) {
+        this.departing[index] = departing;
+    }
+
+    /**
      * Starts a run of the tick and clears its state hash.
      *
      * @param speculative {@code true} if the run starts before the tick's inputs are confirmed, {@code false} otherwise
@@ -147,14 +163,22 @@ final class TickInputSlot {
     }
 
     /**
-     * Hands the commands of every filled input to a sink, in execution order.
+     * Hands the commands of every filled input to a sink, in execution order, each followed by the departure of the participant's player if it
+     * takes effect at the tick.
      *
      * @param sink the sink of the commands
      */
     void submitTo(@NotNull CommandSink sink) {
         for (int index = 0; index < this.inputs.length; index++) {
+            CommandTurn input = this.inputs[index];
+            Player player = input.getPlayer();
+
             if (this.filled[index]) {
-                this.inputs[index].submitTo(sink);
+                input.submitTo(sink);
+            }
+
+            if (this.departing[index] && player != null) {
+                sink.submit(player, DepartureCommandType.INSTANCE, DepartureCommand.INSTANCE);
             }
         }
     }
@@ -172,6 +196,7 @@ final class TickInputSlot {
         Arrays.fill(this.filled, false);
         Arrays.fill(this.predicted, false);
         Arrays.fill(this.received, false);
+        Arrays.fill(this.departing, false);
 
         this.tick = tick;
 

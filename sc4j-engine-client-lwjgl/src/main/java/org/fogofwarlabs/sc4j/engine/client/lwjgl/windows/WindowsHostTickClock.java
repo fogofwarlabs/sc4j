@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.windows;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -8,15 +9,12 @@ import org.jetbrains.annotations.Nullable;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
-import java.util.Locale;
 
 /**
  * Reads the Windows uptime clock through {@code GetTickCount} of {@code kernel32.dll}.
  */
 @ApiStatus.Internal
 public final class WindowsHostTickClock implements HostTickClock {
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String WINDOWS_PREFIX = "windows";
     private static final @NotNull String KERNEL_LIBRARY = "kernel32.dll";
     private static final @NotNull String GET_TICK_COUNT_FUNCTION = "GetTickCount";
 
@@ -27,7 +25,7 @@ public final class WindowsHostTickClock implements HostTickClock {
      */
     @SuppressWarnings("restricted")
     public static @Nullable WindowsHostTickClock create() {
-        if (!System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_PREFIX)) {
+        if (!OperatingSystemUtils.isCurrentSystemWindows()) {
             return null;
         }
 

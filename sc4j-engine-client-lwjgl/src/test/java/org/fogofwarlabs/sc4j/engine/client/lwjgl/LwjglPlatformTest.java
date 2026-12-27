@@ -1,14 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl;
 
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsHostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-
-import java.util.Locale;
 
 /**
  * Tests that the LWJGL platform without a window offers the Windows extras on Windows, the given video decoder and the OpenGL context version.
@@ -19,15 +17,12 @@ final class LwjglPlatformTest {
      */
     private static final int CLOCK_TOLERANCE_MILLISECONDS = 10_000;
 
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String WINDOWS_PREFIX = "windows";
-
     private static final int LATER_MAJOR_VERSION = 4;
     private static final int LATER_MINOR_VERSION = 6;
     private static final int EARLIER_MINOR_VERSION = 2;
 
     private static boolean isWindows() {
-        return System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_PREFIX);
+        return OperatingSystemUtils.isCurrentSystemWindows();
     }
 
     @Test

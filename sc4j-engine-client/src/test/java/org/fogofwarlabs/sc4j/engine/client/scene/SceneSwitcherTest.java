@@ -322,6 +322,7 @@ final class SceneSwitcherTest {
         switcher.close();
 
         Assertions.assertEquals(List.of("open game", "switched - game", "close game", "close title"), EVENTS);
+        Assertions.assertNull(switcher.getPendingScene(), "the closed switcher drops the requested scene");
     }
 
     @Test

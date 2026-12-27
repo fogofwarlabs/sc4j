@@ -47,27 +47,27 @@ final class AccountMenuTest {
     private static final @NotNull String COMPACT_LIST_STYLE_CLASS = "compact";
     private static final @NotNull String WARNING_MARKER = "status-marker-warning";
 
-    private static final @NotNull String TAGGED_NAME = "Raynor#60bf07";
+    private static final @NotNull String TAGGED_NAME = "Rachel#60bf07";
     private static final @NotNull String AWAY_TEXT = "Back at 9";
     private static final @NotNull String TOO_LONG_AWAY_TEXT = "x".repeat(40);
     private static final @NotNull String GAME_MOD_ID = "test-game";
     private static final @NotNull String GAME_NAME = "Test game";
 
     private static final @NotNull FriendCode OWN_CODE = createCode(1);
-    private static final @NotNull FriendCode KERRIGAN = createCode(2);
-    private static final @NotNull FriendCode ZERATUL = createCode(3);
-    private static final @NotNull FriendCode ARTANIS = createCode(4);
-    private static final @NotNull FriendCode FENIX = createCode(5);
+    private static final @NotNull FriendCode KRISTINA = createCode(2);
+    private static final @NotNull FriendCode ZACHARY = createCode(3);
+    private static final @NotNull FriendCode ANNABEL = createCode(4);
+    private static final @NotNull FriendCode FELIX = createCode(5);
     private static final @NotNull FriendCode NEW_FRIEND = createCode(6);
     private static final @NotNull List<@NotNull FriendView> FRIENDS = List.of(
-            new FriendView(KERRIGAN, "Kerrigan#a1b2c3", FriendState.IN_GAME, GAME_MOD_ID, "", 2, false),
-            new FriendView(ZERATUL, "Zeratul#d4e5f6", FriendState.AWAY, null, "brb", 1, false),
-            new FriendView(ARTANIS, "Artanis#0a0b0c", FriendState.IN_LAUNCHER, null, "", 1, true),
-            new FriendView(FENIX, "Fenix#112233", FriendState.OFFLINE, null, "", 0, false),
-            new FriendView(createCode(7), "Tassadar#998877", FriendState.IN_LAUNCHER, null, "", 1, false),
-            new FriendView(createCode(8), "Nova#445566", FriendState.IN_GAME, GAME_MOD_ID, "", 1, false),
-            new FriendView(createCode(9), "Swann#778899", FriendState.AWAY, null, "", 1, false),
-            new FriendView(createCode(10), "Stukov#aabbcc", FriendState.OFFLINE, null, "", 0, false)
+            new FriendView(KRISTINA, "Kristina#a1b2c3", FriendState.IN_GAME, GAME_MOD_ID, "", 2, false),
+            new FriendView(ZACHARY, "Zachary#d4e5f6", FriendState.AWAY, null, "brb", 1, false),
+            new FriendView(ANNABEL, "Annabel#0a0b0c", FriendState.IN_LAUNCHER, null, "", 1, true),
+            new FriendView(FELIX, "Felix#112233", FriendState.OFFLINE, null, "", 0, false),
+            new FriendView(createCode(7), "Theodore#998877", FriendState.IN_LAUNCHER, null, "", 1, false),
+            new FriendView(createCode(8), "Nora#445566", FriendState.IN_GAME, GAME_MOD_ID, "", 1, false),
+            new FriendView(createCode(9), "Susan#778899", FriendState.AWAY, null, "", 1, false),
+            new FriendView(createCode(10), "Stuart#aabbcc", FriendState.OFFLINE, null, "", 0, false)
     );
 
     /**
@@ -289,7 +289,7 @@ final class AccountMenuTest {
             Assertions.assertEquals(List.of(OWN_CODE.getText()), actions.copied);
 
             // Add friend: a text that is no code, the account's own code and a known friend are refused; a new code is added.
-            addFriend(shell, texts, "Kerrigan#a1b2c3");
+            addFriend(shell, texts, "Kristina#a1b2c3");
 
             Assertions.assertTrue(showsText(friends, texts.get("session.friends.invalid")));
 
@@ -297,7 +297,7 @@ final class AccountMenuTest {
 
             Assertions.assertTrue(showsText(friends, texts.get("session.friends.own")));
 
-            addFriend(shell, texts, KERRIGAN.getText().toLowerCase(Locale.ROOT));
+            addFriend(shell, texts, KRISTINA.getText().toLowerCase(Locale.ROOT));
 
             Assertions.assertTrue(showsText(friends, texts.get("session.friends.known")));
             Assertions.assertTrue(session.getCommands().isEmpty(), "nothing refused reaches the session");
@@ -316,21 +316,21 @@ final class AccountMenuTest {
             lay(shell);
             LauncherFxScenario.findButton(friends, texts.get("session.friends.unignore")).fire();
 
-            Assertions.assertEquals(List.of("add " + NEW_FRIEND.getText(), "ignore " + KERRIGAN.getText(), "remove " + KERRIGAN.getText(),
-                                            "unignore " + ARTANIS.getText()), session.getCommands());
+            Assertions.assertEquals(List.of("add " + NEW_FRIEND.getText(), "ignore " + KRISTINA.getText(), "remove " + KRISTINA.getText(),
+                                            "unignore " + ANNABEL.getText()), session.getCommands());
 
             // Whisper: an offline friend cannot be whispered to; the selected friend goes to the window and the panel closes.
             getFriendList(friends).getSelectionModel().select(3);
             lay(shell);
 
-            Assertions.assertTrue(LauncherFxScenario.findButton(friends, texts.get("session.friends.whisper")).isDisabled(), "Fenix is offline");
+            Assertions.assertTrue(LauncherFxScenario.findButton(friends, texts.get("session.friends.whisper")).isDisabled(), "Felix is offline");
 
             getFriendList(friends).getSelectionModel().select(0);
             lay(shell);
             LauncherFxScenario.findButton(friends, texts.get("session.friends.whisper")).fire();
             lay(shell);
 
-            Assertions.assertEquals(List.of(KERRIGAN.getText() + " Kerrigan#a1b2c3"), actions.whispered);
+            Assertions.assertEquals(List.of(KRISTINA.getText() + " Kristina#a1b2c3"), actions.whispered);
             Assertions.assertNull(shell.getRoot().lookup(DIALOG_SELECTOR), "Whisper closes the panel");
 
             openMenu(shell);
@@ -433,57 +433,57 @@ final class AccountMenuTest {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
 
         try (LauncherSessionScenario scenario = new LauncherSessionScenario(directory.resolve("node"))) {
-            Account kerrigan = LauncherSessionScenario.createAccount(directory.resolve("kerrigan"), "Kerrigan");
-            Account raynor = LauncherSessionScenario.createAccount(directory.resolve("raynor"), "Raynor");
-            Account zeratul = LauncherSessionScenario.createAccount(directory.resolve("zeratul"), "Zeratul");
-            LauncherSession kerriganSession = scenario.startSession(kerrigan, Runnable::run);
-            LauncherSession raynorSession = scenario.startSession(raynor, Platform::runLater);
-            LauncherSession zeratulSession = scenario.startSession(zeratul, Runnable::run);
-            FriendCode kerriganCode = kerriganSession.getFriendCode();
-            FriendCode raynorCode = raynorSession.getFriendCode();
-            FriendCode zeratulCode = zeratulSession.getFriendCode();
+            Account kristina = LauncherSessionScenario.createAccount(directory.resolve("kristina"), "Kristina");
+            Account rachel = LauncherSessionScenario.createAccount(directory.resolve("rachel"), "Rachel");
+            Account zachary = LauncherSessionScenario.createAccount(directory.resolve("zachary"), "Zachary");
+            LauncherSession kristinaSession = scenario.startSession(kristina, Runnable::run);
+            LauncherSession rachelSession = scenario.startSession(rachel, Platform::runLater);
+            LauncherSession zacharySession = scenario.startSession(zachary, Runnable::run);
+            FriendCode kristinaCode = kristinaSession.getFriendCode();
+            FriendCode rachelCode = rachelSession.getFriendCode();
+            FriendCode zacharyCode = zacharySession.getFriendCode();
 
             try {
-                LauncherShell shell = LauncherFxScenario.run(() -> createShell(texts, directory, raynor.getTaggedName(), raynorSession,
+                LauncherShell shell = LauncherFxScenario.run(() -> createShell(texts, directory, rachel.getTaggedName(), rachelSession,
                                                                                new RecordingActions()));
 
-                LauncherSessionScenario.await(() -> kerriganSession.getSelf().getState() == SessionState.CONNECTED &&
-                                                    raynorSession.getSelf().getState() == SessionState.CONNECTED &&
-                                                    zeratulSession.getSelf().getState() == SessionState.CONNECTED, "the three launchers connect");
-                kerriganSession.addFriend(raynorCode);
-                zeratulSession.addFriend(raynorCode);
+                LauncherSessionScenario.await(() -> kristinaSession.getSelf().getState() == SessionState.CONNECTED &&
+                                                    rachelSession.getSelf().getState() == SessionState.CONNECTED &&
+                                                    zacharySession.getSelf().getState() == SessionState.CONNECTED, "the three launchers connect");
+                kristinaSession.addFriend(rachelCode);
+                zacharySession.addFriend(rachelCode);
 
                 // The shown account adds the other two accounts in the Friends panel by their friend codes; the first friend shows in the launcher.
                 LauncherFxScenario.run(() -> {
                     openEntry(shell, texts.get("session.menu.friends"));
-                    addFriend(shell, texts, kerriganCode.getGroupedText());
-                    addFriend(shell, texts, zeratulCode.getGroupedText());
+                    addFriend(shell, texts, kristinaCode.getGroupedText());
+                    addFriend(shell, texts, zacharyCode.getGroupedText());
 
                     return null;
                 });
                 LauncherFxScenario.await(() -> {
                     lay(shell);
 
-                    return showsText(getDialog(shell), kerrigan.getTaggedName()) &&
+                    return showsText(getDialog(shell), kristina.getTaggedName()) &&
                            showsText(getDialog(shell), texts.get("session.friend.in_launcher"));
-                }, "Raynor's panel shows Kerrigan in the launcher");
+                }, "Rachel's panel shows Kristina in the launcher");
 
                 // The first friend goes away with a text.
-                kerriganSession.setStatus(SelfStatus.AWAY, AWAY_TEXT);
+                kristinaSession.setStatus(SelfStatus.AWAY, AWAY_TEXT);
                 LauncherFxScenario.await(() -> {
                     lay(shell);
 
                     return showsText(getDialog(shell), AWAY_TEXT);
-                }, "Raynor's panel shows Kerrigan away");
+                }, "Rachel's panel shows Kristina away");
                 LauncherFxScenario.run(() -> {
                     LauncherFxScenario.findButton(getDialog(shell), texts.get("session.close")).fire();
 
                     return null;
                 });
             } finally {
-                raynorSession.close();
-                zeratulSession.close();
-                kerriganSession.close();
+                rachelSession.close();
+                zacharySession.close();
+                kristinaSession.close();
             }
         }
     }

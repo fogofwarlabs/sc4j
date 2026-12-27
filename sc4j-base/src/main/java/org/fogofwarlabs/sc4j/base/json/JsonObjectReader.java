@@ -16,6 +16,8 @@ import java.util.*;
  * The location of an object is the path of its fields: a file name for a file root, an empty string for a root without a name. A field path
  * joins it and the field name with a dot, an array element path appends {@code [index]}. A field whose value is {@code null} counts as
  * absent.
+ * <p>
+ * The reader keeps the names of the fields it was asked for, so that {@link #checkNoOtherFields} can refuse the fields nobody reads.
  */
 public final class JsonObjectReader {
     private static final char PATH_SEPARATOR = '.';
@@ -141,6 +143,28 @@ public final class JsonObjectReader {
     }
 
     /**
+     * Converts a parsed number to a {@code float}.
+     *
+     * @param value    the parsed value
+     * @param location the location of the value, for diagnostics
+     * @return the nearest {@code float} to the value
+     * @throws JsonFieldException if the value is not a number of the {@code float} range
+     */
+    public static float toFloat(@Nullable Object value, @NotNull String location) throws JsonFieldException {
+        if (!(value instanceof Number number)) {
+            throw newTypeException(location, "a number", value);
+        }
+
+        float converted = number.floatValue();
+
+        if (!Float.isFinite(converted)) {
+            throw JsonFieldException.create(JsonFieldProblem.VALUE, location, "expected a number of the float range, found {0}.", number);
+        }
+
+        return converted;
+    }
+
+    /**
      * Converts a parsed value to a string.
      *
      * @param value    the parsed value
@@ -195,9 +219,13 @@ public final class JsonObjectReader {
     private final @NotNull Map<?, ?> object;
     private final @NotNull String location;
 
+    private final @NotNull Set<@NotNull String> readNames;
+
     private JsonObjectReader(@NotNull Map<?, ?> object, @NotNull String location) {
         this.object   = object;
         this.location = location;
+
+        this.readNames = new HashSet<>();
     }
 
     /**
@@ -225,13 +253,30 @@ public final class JsonObjectReader {
     }
 
     /**
+     * @return the names of the fields no read of this reader asked for, in file order
+     */
+    public @NotNull List<@NotNull String> getUnreadNames() {
+        List<String> names = new ArrayList<>();
+
+        for (Object key : this.object.keySet()) {
+            String name = String.valueOf(key);
+
+            if (!this.readNames.contains(name)) {
+                names.add(name);
+            }
+        }
+
+        return names;
+    }
+
+    /**
      * Checks whether the object has a field that is not {@code null}.
      *
      * @param name the field name
      * @return {@code true} if the field is present, {@code false} otherwise
      */
     public boolean has(@NotNull String name) {
-        return this.object.get(name) != null;
+        return this.get(name) != null;
     }
 
     /**
@@ -241,6 +286,8 @@ public final class JsonObjectReader {
      * @return the value, or {@code null} if the field is absent
      */
     public @Nullable Object get(@NotNull String name) {
+        this.readNames.add(name);
+
         return this.object.get(name);
     }
 
@@ -252,7 +299,7 @@ public final class JsonObjectReader {
      * @throws JsonFieldException if the field is absent, not an integer or outside the {@code int} range
      */
     public int getInt(@NotNull String name) throws JsonFieldException {
-        return toInt(this.object.get(name), this.getLocation(name));
+        return toInt(this.get(name), this.getLocation(name));
     }
 
     /**
@@ -275,7 +322,7 @@ public final class JsonObjectReader {
      * @throws JsonFieldException if the field is absent or not an integer
      */
     public long getLong(@NotNull String name) throws JsonFieldException {
-        return toLong(this.object.get(name), this.getLocation(name));
+        return toLong(this.get(name), this.getLocation(name));
     }
 
     /**
@@ -290,6 +337,29 @@ public final class JsonObjectReader {
     }
 
     /**
+     * Returns a number field of the {@code float} range.
+     *
+     * @param name the field name
+     * @return the nearest {@code float} to the value
+     * @throws JsonFieldException if the field is absent, not a number or outside the {@code float} range
+     */
+    public float getFloat(@NotNull String name) throws JsonFieldException {
+        return toFloat(this.get(name), this.getLocation(name));
+    }
+
+    /**
+     * Returns an optional number field of the {@code float} range.
+     *
+     * @param name         the field name
+     * @param defaultValue the value of an absent field
+     * @return the nearest {@code float} to the value
+     * @throws JsonFieldException if the field is present but not a number of the {@code float} range
+     */
+    public float getFloat(@NotNull String name, float defaultValue) throws JsonFieldException {
+        return this.has(name) ? this.getFloat(name) : defaultValue;
+    }
+
+    /**
      * Returns a boolean field.
      *
      * @param name the field name
@@ -297,7 +367,7 @@ public final class JsonObjectReader {
      * @throws JsonFieldException if the field is absent or not a boolean
      */
     public boolean getBoolean(@NotNull String name) throws JsonFieldException {
-        Object value = this.object.get(name);
+        Object value = this.get(name);
 
         if (!(value instanceof Boolean flag)) {
             throw newTypeException(this.getLocation(name), "true or false", value);
@@ -337,7 +407,7 @@ public final class JsonObjectReader {
      * @throws JsonFieldException if the field is absent or not a string
      */
     public @NotNull String getText(@NotNull String name) throws JsonFieldException {
-        return toText(this.object.get(name), this.getLocation(name));
+        return toText(this.get(name), this.getLocation(name));
     }
 
     /**
@@ -359,7 +429,7 @@ public final class JsonObjectReader {
      * @throws JsonFieldException if the field is absent or not an object
      */
     public @NotNull JsonObjectReader getObject(@NotNull String name) throws JsonFieldException {
-        return of(this.object.get(name), this.getLocation(name));
+        return of(this.get(name), this.getLocation(name));
     }
 
     /**
@@ -394,7 +464,7 @@ public final class JsonObjectReader {
      * @throws JsonFieldException if the field is present but not an array
      */
     public @Nullable List<?> findArray(@NotNull String name) throws JsonFieldException {
-        return this.has(name) ? toArray(this.object.get(name), this.getLocation(name)) : null;
+        return this.has(name) ? toArray(this.get(name), this.getLocation(name)) : null;
     }
 
     /**
@@ -438,5 +508,19 @@ public final class JsonObjectReader {
         }
 
         return Collections.unmodifiableMap(texts);
+    }
+
+
+    /**
+     * Checks that the object has no field that no read of this reader asked for. Call it after every field of the object was read.
+     *
+     * @throws JsonFieldException if the object has such a field; the exception names the first one in file order
+     */
+    public void checkNoOtherFields() throws JsonFieldException {
+        List<String> names = this.getUnreadNames();
+
+        if (!names.isEmpty()) {
+            throw JsonFieldException.create(JsonFieldProblem.UNKNOWN, this.getLocation(names.getFirst()), "unknown field.");
+        }
     }
 }

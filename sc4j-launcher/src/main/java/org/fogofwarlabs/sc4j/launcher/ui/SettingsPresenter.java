@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.launcher.app.LauncherServices;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherUpdates;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodePingResult;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodePingResult;
 import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettings;
 import org.fogofwarlabs.sc4j.launcher.ui.options.OptionsScreen;
 import org.fogofwarlabs.sc4j.launcher.ui.options.UpdateView;
@@ -172,7 +172,7 @@ final class SettingsPresenter {
         return new OptionsScreen(this.window.getShell(), texts, settings.getLanguage(), settings.isChatSoundMuted(),
                                  settings.isHighPerformanceGpu(), this.services.getGraphicsPreference().isSupported(), shownUpdate,
                                  this.controller.getNodes(), this.controller.getNodesProblem(), this.services.getNodeRunner(),
-                                 this.services.getTranslation(), actions);
+                                 this.services.getTranslation(), this.services.getBackgroundLane(), actions);
     }
 
     /**
@@ -217,6 +217,7 @@ final class SettingsPresenter {
     void openLauncherUpdate(@NotNull LauncherRelease available) {
         new LauncherUpdateDialog(this.window.getShell(), this.window.getTexts(), this.window.getImageScale(), this.services.getLauncherUpdater(),
                                  available, this.services.getVersion(), this.window.getRunning(),
-                                 () -> this.controller.getUpdates().skip(available), this.window::closeForUpdate).open();
+                                 () -> this.controller.getUpdates().skip(available), this.window::closeForUpdate,
+                                 this.services.getBackgroundLane()).open();
     }
 }

@@ -36,7 +36,7 @@ public final class PeerConfiguration {
     private static final int DEFAULT_MAXIMUM_LEAF_CONTACTS = 256;
     private static final int DEFAULT_MAXIMUM_CANDIDATES = 32;
     private static final long DEFAULT_GOSSIP_INTERVAL_MILLIS = 5_000L;
-    private static final long DEFAULT_DEAD_NODE_MILLIS = 60_000L;
+    private static final long DEFAULT_DEAD_PEER_MILLIS = 60_000L;
     private static final int DEFAULT_HELLOS_PER_ROUND = 2;
 
     private static final int DEFAULT_PROOF_DIFFICULTY = PeerId.DEFAULT_PROOF_DIFFICULTY;
@@ -129,7 +129,7 @@ public final class PeerConfiguration {
         private int maximumLeafContacts;
         private int maximumCandidates;
         private long gossipIntervalMillis;
-        private long deadNodeMillis;
+        private long deadPeerMillis;
         private int hellosPerRound;
 
         private int proofDifficulty;
@@ -224,7 +224,7 @@ public final class PeerConfiguration {
             this.maximumLeafContacts  = DEFAULT_MAXIMUM_LEAF_CONTACTS;
             this.maximumCandidates    = DEFAULT_MAXIMUM_CANDIDATES;
             this.gossipIntervalMillis = DEFAULT_GOSSIP_INTERVAL_MILLIS;
-            this.deadNodeMillis       = DEFAULT_DEAD_NODE_MILLIS;
+            this.deadPeerMillis       = DEFAULT_DEAD_PEER_MILLIS;
             this.hellosPerRound       = DEFAULT_HELLOS_PER_ROUND;
 
             this.proofDifficulty = DEFAULT_PROOF_DIFFICULTY;
@@ -307,7 +307,7 @@ public final class PeerConfiguration {
         }
 
         /**
-         * Sets the longest registration lifetime the node grants, in seconds.
+         * Sets the longest registration lifetime the peer grants, in seconds.
          *
          * @param maximumRegistrationSeconds the value
          * @return this instance for chaining
@@ -379,7 +379,7 @@ public final class PeerConfiguration {
         }
 
         /**
-         * Sets the largest difference between a message timestamp and the node clock, in milliseconds.
+         * Sets the largest difference between a message timestamp and the peer's clock, in milliseconds.
          *
          * @param replayWindowMillis the value
          * @return this instance for chaining
@@ -514,11 +514,11 @@ public final class PeerConfiguration {
         /**
          * Sets the time after which a peer outside the routing table that was not heard from is dropped, in milliseconds.
          *
-         * @param deadNodeMillis the value
+         * @param deadPeerMillis the value
          * @return this instance for chaining
          */
-        public @NotNull Builder setDeadNodeMillis(long deadNodeMillis) {
-            this.deadNodeMillis = deadNodeMillis;
+        public @NotNull Builder setDeadPeerMillis(long deadPeerMillis) {
+            this.deadPeerMillis = deadPeerMillis;
 
             return this;
         }
@@ -1166,7 +1166,7 @@ public final class PeerConfiguration {
     private final int maximumLeafContacts;
     private final int maximumCandidates;
     private final long gossipIntervalMillis;
-    private final long deadNodeMillis;
+    private final long deadPeerMillis;
     private final int hellosPerRound;
 
     private final int proofDifficulty;
@@ -1254,7 +1254,7 @@ public final class PeerConfiguration {
         checkPositive("maximumLeafContacts", builder.maximumLeafContacts);
         checkPositive("maximumCandidates", builder.maximumCandidates);
         checkPositive("gossipIntervalMillis", builder.gossipIntervalMillis);
-        checkPositive("deadNodeMillis", builder.deadNodeMillis);
+        checkPositive("deadPeerMillis", builder.deadPeerMillis);
         checkPositive("hellosPerRound", builder.hellosPerRound);
         checkPositive("proofDifficulty", builder.proofDifficulty);
         checkPositive("bucketSize", builder.bucketSize);
@@ -1326,7 +1326,7 @@ public final class PeerConfiguration {
         this.maximumLeafContacts  = builder.maximumLeafContacts;
         this.maximumCandidates    = builder.maximumCandidates;
         this.gossipIntervalMillis = builder.gossipIntervalMillis;
-        this.deadNodeMillis       = builder.deadNodeMillis;
+        this.deadPeerMillis       = builder.deadPeerMillis;
         this.hellosPerRound       = builder.hellosPerRound;
 
         this.proofDifficulty = builder.proofDifficulty;
@@ -1404,7 +1404,7 @@ public final class PeerConfiguration {
     }
 
     /**
-     * @return the longest registration lifetime the node grants, in seconds
+     * @return the longest registration lifetime the peer grants, in seconds
      */
     public int getMaximumRegistrationSeconds() {
         return this.maximumRegistrationSeconds;
@@ -1446,7 +1446,7 @@ public final class PeerConfiguration {
     }
 
     /**
-     * @return the largest difference between a message timestamp and the node clock, in milliseconds
+     * @return the largest difference between a message timestamp and the peer's clock, in milliseconds
      */
     public long getReplayWindowMillis() {
         return this.replayWindowMillis;
@@ -1525,8 +1525,8 @@ public final class PeerConfiguration {
     /**
      * @return the time after which a peer outside the routing table that was not heard from is dropped, in milliseconds
      */
-    public long getDeadNodeMillis() {
-        return this.deadNodeMillis;
+    public long getDeadPeerMillis() {
+        return this.deadPeerMillis;
     }
 
     /**

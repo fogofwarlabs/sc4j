@@ -2,7 +2,7 @@
 
 **English** | [한국어](mod-guide.ko.md)
 
-A mod is a game for the SC4J engine: one jar with the manifest `sc4j-mod.json`. Chapter 1 builds a first mod, chapter 2 shows how to do each task, chapter 3 explains the concepts and chapter 4 holds the reference tables. Each how-to names the demo classes ([`mods/demo/`](../mods/demo/)) that implement it.
+A mod is a game for the SC4J engine: one jar with the manifest `sc4j-mod.json`. Chapter 1 builds a first mod, chapter 2 shows how to do each task, chapter 3 explains the concepts and chapter 4 holds the reference tables. Each how-to names the example classes ([`mods/example/`](../mods/example/)) that implement it; [`mods/example-client/`](../mods/example-client/) is a mod with a client of its own.
 
 ## 1. Getting started
 
@@ -187,8 +187,8 @@ To install a jar by hand, put it into `<install>/mods/`.
 Result: the run ends with exit code 0, and the last log lines are:
 
 ```text
-... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.3, content ..., data ...)
-... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.3, content ..., data ...)
+... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.4, content ..., data ...)
+... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.4, content ..., data ...)
 ... INFO  [main] RuntimeSession - RUNTIME END: exit code 0 (SUCCESS)
 ```
 
@@ -247,7 +247,7 @@ registration.registerResourceProvider(assets);
 
 Result: the content's types are registered for every game of the mod, and the client loads the pack's pictures, sounds and fonts. `PackAssets` is `Closeable`; the mod closes it in `close()`.
 
-Demo: [pack](../mods/demo/src/main/resources/demo/pack/), [`DemoContent`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/content/DemoContent.java).
+Example: [pack](../mods/example/src/main/resources/example/pack/), [`ExampleContent`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/content/ExampleContent.java).
 
 #### 2.1.1 Declare units in content.json
 
@@ -257,32 +257,42 @@ Demo: [pack](../mods/demo/src/main/resources/demo/pack/), [`DemoContent`](../mod
 - A weapon's `targets` filter names the movement layers it hits (`{"layers": ["ground"]}`).
 - A `cost` needs `resourceKinds` and a start amount (`StandardRulesetSettings.Builder.setStartResources`, set before the map's units are placed).
 - A `capacityUsed` (`{"supply": 2}`) needs a `capacityKinds` section and a unit with `capacityProvided`.
-- `requirements` such as `"spearman": [{"actor": "keep"}]` let a building train a unit.
+- `requirements` such as `"north-soldier": [{"actor": "north-barracks"}]` let a building train a unit; `{"completed": "north-hall"}` needs a completed unit of that type.
 - A `sightRange` is in world units.
+- A `detector` detects cloaked units within its `detectionRange` (world units), its sight range without one.
+- In a game with a cargo system, a unit with a `cargoCapacity` carries units whose `cargoSize` fits in its free space; both are `0` without a value.
+- A unit type's `transformations` list the types its units turn into in place (`[{"target": "north-tower", "time": 120, "cost": {"ore": 50}}]`, `time` and `cost` optional); a game with a transformation system starts them.
 
-Part of the demo's `content.json`:
+Part of the example's `content.json`:
 
 ```json
 {
   "format": 1,
   "resourceKinds": {
-    "gold": {"gatherAmount": 8, "gatherTime": 24}
+    "ore": {"gatherAmount": 8, "gatherTime": 24}
   },
   "capacityKinds": {
-    "supply": {"perFaction": true}
+    "food": {"perFaction": true}
   },
   "weapons": {
-    "pike": {"damage": 7, "cooldown": 22, "maximumRange": 20, "targets": {"layers": ["ground"]}}
+    "sword": {"damage": 7, "cooldown": 22, "maximumRange": 20, "targets": {"layers": ["ground"]}}
   },
   "factions": {
-    "dawnhold": {"worker": "tiller", "townHall": "hearthstead", "capacityProvider": "larder", "resourceKinds": ["gold"], "startUnits": ["tiller", "tiller", "tiller", "tiller"]}
+    "north": {"worker": "north-worker", "townHall": "north-hall", "capacityProvider": "north-house", "resourceKinds": ["ore"],
+              "startUnits": ["north-worker", "north-worker", "north-worker", "north-worker"]}
   },
   "units": {
-    "hearthstead": {"faction": "dawnhold", "hitPoints": 600, "armor": 1, "sightRange": 256, "cost": {"gold": 400}, "buildTime": 600, "capacityProvided": {"supply": 10}, "collision": {"left": 47, "up": 47, "right": 47, "down": 47}, "footprint": {"width": 3, "height": 3}, "tags": ["structure", "resource-depot"], "visual": "hearthstead", "dyingTime": 240, "trains": ["tiller"]},
-    "pikeward": {"faction": "dawnhold", "motionProfile": "steady-stride", "hitPoints": 70, "armor": 1, "sightRange": 224, "targetAcquisitionRange": 160, "weapons": ["pike"], "cost": {"gold": 50}, "buildTime": 150, "capacityUsed": {"supply": 2}, "collision": {"left": 7, "up": 7, "right": 7, "down": 7}, "idleOrder": "guard", "visual": "pikeward", "dyingTime": 64}
+    "north-hall": {"faction": "north", "hitPoints": 600, "armor": 1, "sightRange": 256, "cost": {"ore": 400}, "buildTime": 600,
+                   "capacityProvided": {"food": 10}, "collision": {"left": 47, "up": 47, "right": 47, "down": 47},
+                   "footprint": {"width": 3, "height": 3}, "tags": ["structure", "resource-depot"], "trains": ["north-worker"]},
+    "north-soldier": {"faction": "north", "motionProfile": "walk", "hitPoints": 70, "armor": 1, "sightRange": 224, "targetAcquisitionRange": 160,
+                      "weapons": ["sword"], "cost": {"ore": 50}, "buildTime": 150, "capacityUsed": {"food": 2},
+                      "collision": {"left": 7, "up": 7, "right": 7, "down": 7}, "idleOrder": "guard"}
   },
   "requirements": {
-    "tiller": [{"actor": "hearthstead"}]
+    "north-worker": [{"actor": "north-hall"}],
+    "north-barracks": [{"actor": "north-worker"}, {"completed": "north-hall"}],
+    "north-soldier": [{"actor": "north-barracks"}]
   }
 }
 ```
@@ -302,6 +312,7 @@ The engine content describes any RTS without engine changes.
   - A weapon's `targets` filter (`TargetFilter`) names `layers`, required `tags` and `excludedTags`.
   - A filter may also name `anyTags` (at least one of them), `relations` (`own`, `ally`, `neutral`, `enemy` of the attacker's owner; enemies only when none is listed) and `positions` (the weapon may target a ground position).
   - `splash` is a list of rings (`[{"radius": 6, "percent": 100}, ...]`).
+  - `splashTargets` names the units the splash reaches, a constant: the `enemies` of the attacker (the default) or `all` units.
 - Per-game values: `weapons`, `targets`, `splash` and the upgrade `cost` and `time` are value properties (`ValueProperty` with a `ValueCodec`).
   - A game changes them in its own tables (`table.set(UnitProperties.WEAPONS, type, mounts)`); they are hashed and snapshotted, and the systems see the change.
   - A mod declares its own value properties the same way.
@@ -316,7 +327,10 @@ A bare id that the pack's namespace does not have names the engine's (`"structur
 
 Value objects without a column (weapon mounts, filters, splash, level curves) are constant properties (`ConstantProperty`): every game of the content has the same value.
 
-The engine has no energy or mana pool; an ability system declares its own pools.
+Abilities and energy ([section 2.2.12](#2212-abilities-and-energy)):
+
+- A unit type lists the order types it uses as abilities (`abilities`) and has `maximumEnergy` and `startEnergy` (whole points) and `energyRegeneration` (per tick, in 1/256 points).
+- An ability order type has `energyCost` (whole points), `cooldown` (ticks), `castRange` (world units) and a `targets` filter (`TargetFilter`, relations as for weapons; the default without relations selects enemies).
 
 #### 2.1.3 Kinds and properties of your own
 
@@ -328,11 +342,20 @@ The engine has no energy or mana pool; an ability system declares its own pools.
 
 - A mod with a format of its own declares a type and a `ResourceLoader` and adds them to the pack, `pack.addType(PORTRAIT_ANIMATION, "portraitAnimations", PortraitLoader::read)`, then loads it like an engine type.
 - A mod with its own storage implements `ResourceProvider` over its own files (`ResourceFiles`) with the same loaders.
+- `load` and `contains` run on several threads at once, for example in upload preparations, so a provider is thread-safe; how it blocks is its choice, such as reading one archive one thread at a time.
+- A mod adds its types and roles to the pack right after opening it; `addType` and `addLayerRole` fail after the first read.
+- `ResourceFiles.open(path)` opens a file for reads from any offset: `ResourceInput.getSize()` and `openChannel(offset)`, one channel per call, from any thread. By default it reads the whole file (`read`); files that can seek override it. `readAllBytes()` gives the whole file.
+- The pack sources seek in folder files and in stored zip or jar entries. A compressed entry is read in order from its start, so reads of parts of a big file are fast only when the jar stores it uncompressed (STORED). The mod's build chooses how each file is stored.
 - Files the engine does not read, such as dialog definitions, are raw files (`ResourceTypes.FILE`) that the client reads itself.
 - A `RawFile` gives its contents as a copy (`getContents()`) or as read-only views without a copy (`getContentBuffer()`, `openStream()`).
 - A JSON file is parsed from the view (`JsonReader.parse(file.getContentBuffer())`, `JsonObjectReader.parse(buffer, location)`, as the engine's `JsonDialogFormat` does), which leaves the buffer's position as it is.
 - A provider that read a file into an array of its own hands it over with `RawFile.ofOwnedContents(location, bytes)`.
 - An optional resource is checked with `provider.contains(type, key)`: by default it loads the resource and answers `false` on `ResourceNotFoundException`; other read failures still throw. `PackAssets` answers from its manifest without loading.
+- A sprite sheet is a layout and layers: `SpriteLayout` holds the frame box, the anchor and the frames (`SpriteFrame`, a rectangle relative to the box and its place in the atlas), and each `SheetLayer` is a role (`LayerRole`) with its texels (`LayerStorage`).
+- The engine roles are `LayerRoles.COLOR`, `TEAM_MASK` and `SHADOW`; a mod declares its own, `new LayerRole("glow", RoleKind.SCALAR)`, and adds it to the pack before the first load, `pack.addLayerRole(GLOW)`.
+- Texels are uncompressed (`PixelStorage`: palette indices, 8-bit values or RGBA colours) or block-compressed (`BlockStorage`); each level is a `ByteContent`, resident or a range of a file read at each use (`ByteContent.ofResource`). `ContentReadContext.openShared(files, path)` opens a file once per context, so a loader that parses the file shares it with the reads of its levels.
+- A loader that cuts frames from whole pictures builds the sheet with `SpriteSheetBuilder`: it cuts frames to their visible box if asked, stores equal frames once and packs them with an `AtlasPacker`.
+- Per-frame values of the mod are `FrameProperty` values of the layout (`SpriteLayout.Builder.setValue`, `layout.getValues(property)`).
 
 ### 2.2 Add rules and systems
 
@@ -356,15 +379,15 @@ registration.getGameDefinition()
 
 Result: every game of the mod runs the standard systems and tick phases, with the mod's combat system in the position of the standard one. The mod's games use `ruleset.getCommands().getRegistry()` as their commands.
 
-Demo: [`DemoRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/rules/DemoRules.java).
+Example: [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ExampleRules.java).
 
 #### 2.2.1 Start from the standard ruleset
 
-- `StandardRuleset.define(builder)` registers the engine's standard systems in their canonical order: spatial index, path finding, movement, collision, visibility, economy, requirements, combat, projectiles, rally points, production, research, construction, harvest, orders, triggers, computer players, animations.
-- It also registers the harvest blocking hook, the tick phases (computer players, orders, construction, production, research, movement, collision, projectiles, visibility, triggers, animations), the pool capacities, the engine behaviors of the `StandardOrders` and an initializer of the start resources.
-- `StandardRulesetSettings` gives what several parts share: pools, motion model, requirements, build reach, arrival and group arrival, resource search range, computer settings and decision interval, trigger interval and timers, extra triggers, how a map's triggers are found, start resources.
+- `StandardRuleset.define(builder)` registers the engine's standard systems in their canonical order: spatial index, path finding, movement, collision, visibility, economy, requirements, combat, projectiles, rally points, production, research, construction, harvest, orders, trigger variables, triggers, computer players, animations.
+- It also registers the tick phases (computer players, orders, construction, production, research, movement, collision, projectiles, visibility, triggers, animations), the pool capacities, the engine behaviors of the `StandardOrders` and an initializer of the start resources.
+- `StandardRulesetSettings` gives what several parts share: pools, motion model, requirements, build reach, arrival and group arrival, resource search range, computer settings and decision interval, trigger interval and timers, extra triggers and trigger variables, how a map's triggers and variables are found, start resources.
 - It also takes the mod's own behaviors (`addBehaviors`) and commands (`StandardCommands.Builder.addCommand`, ids from `StandardCommands.FIRST_MOD_ID`).
-- The mod replaces any part after the call by key: `useSystem(CombatSystem.KEY, ...)` keeps the position, and phases and hooks name keys.
+- The mod replaces any part after the call by key: `useSystem(CombatSystem.KEY, ...)` keeps the position, and phases name keys.
 
 #### 2.2.2 The game definition
 
@@ -375,8 +398,8 @@ Demo: [`DemoRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/rules/
   - A command changes it with `setTickRate` at the tick it runs at on every machine; it is part of the state hash and the snapshot.
   - Clients show game time by the nominal tick rate.
 - The entity kinds and their pool capacities: `setPoolCapacity(Unit.KIND, 400)`, `setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 800)` ([section 3.4](#34-the-game-model-entities-and-pools)).
-- One system per slot with `useSystem(KEY, factory)`. The engine's are the `Standard*` classes: spatial index, path finding, movement, collision, visibility, economy, harvest, requirements, combat, projectiles, production, research, construction, rally points, orders, triggers, computer players, animations. Any can be replaced by a class of the same interface.
-- Hooks (`addHook`) and tick phases in order (`addTickPhase`).
+- One system per slot with `useSystem(KEY, factory)`. The engine's are the `Standard*` classes: spatial index, path finding, movement, collision, visibility, economy, harvest, requirements, combat, projectiles, production, research, construction, rally points, orders, trigger variables, triggers, computer players, animations. Any can be replaced by a class of the same interface.
+- Event listeners (`addEventListeners`) and tick phases in order (`addTickPhase`).
 - The maps the games are played on (`setMaps(MapSource)`, for example a `MapCatalog`).
 - How a map is put into a new game (`setMapPopulator`, default `StandardMapPopulator`).
 - The unit bounds every system shares (`setUnitBounds(game -> ...)`): created once the game's systems exist, default `TableUnitBounds` over the unit table, read with `game.getUnitBounds()`.
@@ -424,54 +447,112 @@ Everything one engine part asks of another is on the system interface, so a mod'
 
 Roles:
 
-- Combat has a targeting role (`Targeting`: `canAttack`, `isInRange`, `getTargetMount`, `findTarget`) and a weapon role (`WeaponFire`: mounts, `getRemainingCooldown`, `fireWeapon(unit, target)`, and `fireWeapon(unit, mountIndex, target)` for an animation that names its mount).
-- Projectiles tell their weapon (`ProjectileSystem.getWeapon`) and end through the `ProjectileSystem.PROJECTILE_ENDED` hooks (hit or vanished).
-- Harvest is a read-only view: resource kinds and amounts, `findResourceContainer`, `findDropOff`, `isInReach`, `getGatherTarget`; each implementation names the order its searches visit units in.
-  - It has the map fill `setResources`.
-  - It has the optional trip steps of the worker behaviors: `findTrips()`, a `HarvestTrips` with `setGatherTarget`, `gather`, `deliver`.
-  - A game whose workers gather by orders of its own returns `null`, and the standard ruleset then registers no gather and return behaviors.
-- Construction is a view with its checks and orders: `isNearSite`, `checkConstruction`, `orderConstruction(request, worker, type, x, y, orderType)`, whose target carries the building type as operand, and `isSiteCheckedOnOrder()` (whether the order checks the site, `StandardConstructionSystem.Builder.setSiteCheckedOnOrder`).
-  - A game whose commands build by different orders passes each command's order with `PlayerActions.build(request, worker, type, x, y, orderType)`; `null` or the form without order takes the order the system chooses.
+- Combat has a targeting role (`Targeting`: `canAttack`, `isInRange`, `findTargetMount`, `findTarget`) and a weapon role (`WeaponFire`: `getMounts`, `getRemainingCooldown` and `setRemainingCooldown` per mount, `fireWeapon(unit, mount, target)`).
+  - A mount is a `WeaponMount` object of the unit type's `weapons`, compared by identity; an animation that names a mount index takes it from `getMounts(unit)`.
+  - `canAttack` does not look at relations: an attack order may target any unit the weapon selects, own units included.
+  - `findTarget` (guard, attack-move, hold position) takes only units the owner sees, with a mount that selects the relation (enemies unless a filter lists relations), between the weapon's minimum range and the acquisition range.
+  - The engine default right click (`StandardSmartAction`) attacks enemy units only and moves on others.
+  - The attack and attack-move behaviors pursue a target out of range with a `TargetPursuit`; a behavior created with another pursuit closes in by its rule.
+  - `dealDamage(target, amount, credit)` takes a `DamageCredit` (or `null`), the same credit the removal events carry.
+- Projectiles: `launch` returns the `Projectile` or `null`; `launch(weapon, source, x, y)` flies at a point (optional, `UnsupportedOperationException`); `remove(projectile)` ends one without a hit; `findWeapon`, `findSourceUnit`, `findSourcePlayer`, `findTargetUnit` read one in flight.
+- Units in the game off the map (`Unit.isInWorld()` false) neither attack, launch nor are targets.
+- A player sees a unit when any part of its ground is in sight: the map cell of its position or any map cell its bounds overlap (`isUnitVisible`).
+- Economy holds each player's amounts (`setAmount`, `spend`, `refund`) and capacities; `setCapacityLimit(player, kind, faction, limit)` caps a capacity, and the provided capacity counts up to it (`getCapacityProvided`, `hasCapacityFor`). Every change of an amount publishes `ResourceAmountChangedEvent` (player, kind, previous and new amount); `spend` and `refund` change every amount of the cost before the first event.
+- Harvest holds what containers hold and workers carry: resource kinds and amounts, `findResourceContainer(kind, x, y, range, filter)` with a `UnitFilter`, `findDropOff`, `isInReach`, `getGatherTarget`; each implementation names the order its searches visit units in, and units off the map take no part.
+  - Its changes are the map fill `setResources` and the trip steps of the worker behaviors: `setCarried`, `setGatherTarget`, `gather`, `deliver(worker, dropOff)`; `gather` and `deliver` publish `ResourcesGatheredEvent` and `ResourcesDeliveredEvent`.
+  - A game whose workers gather by orders of its own throws `UnsupportedOperationException` from the trip steps and registers its own gather and return behaviors after the standard ruleset's.
+  - `StandardHarvestSystem` listens to `UnitBlockingEvent` itself and lets two harvesting workers pass each other.
+- Construction is an ordinary order: `isNearSite`, `checkConstruction`, `orderConstruction(request, worker, type, x, y, orderType, queued)`, whose target carries the building type as operand (`findConstructionType`, `setConstructionType`). The order checks the site as the worker's owner knows it when it is given; with `queued` it waits after the worker's orders.
+  - A game whose commands build by different orders passes each command's order with `PlayerActions.build(request, worker, type, x, y, orderType, queued)`; `null` or the form without order takes the order the system chooses.
   - The standard system gives the build orders of its settings (`setBuildOrder`, `addBuildOrder`) and refuses any other.
-  - The optional steps of `BuildBehavior`: `findSteps()`, a `ConstructionSteps` with `placeBuilding`, `setConstructedBuilding`, `clearConstruction`; `null` registers no build behavior.
-  - Its `PlacementRules`: footprint, `checkSite` with a `PlacementVerdict`, placement blockers, the site step of searches.
+  - `BuildBehavior` checks the site again, as the owner knows it, when the order starts and places the building through the system's steps: `placeBuilding`, `attachBuilder`, `detachBuilder`. Only `placeBuilding` counts units the owner does not see.
+  - A site refused when the order starts or when the building is placed ends the order with `OrderRefusedEvent`, which carries the site's verdict.
+  - `setConstructionRemainingTime(building, time)` changes the time left; `ConstructionAdvancingEvent` sets how far a tick advances a building (`setAmount`, cancel = no progress).
+  - Events: `ConstructionStartedEvent`, `ConstructionCompletedEvent`, `ConstructionCancelledEvent`.
+  - Its `PlacementRules`: footprint, `checkSite` with an `ActionVerdict` (`ALLOWED`, `NOT_BUILDABLE`, `BLOCKED` or a game's own refusal), placement blockers, the site step of searches. Units off the map block no site.
 - A site check names its builder (`checkSite(builder, type, x, y, viewer)`, `checkCell(builder, ...)`).
   - A builder that goes to the site or becomes the building, such as a worker, does not block it; one that stays, such as a building, does.
-  - The rules may give a footprint that comes with the site, such as an add-on: `findAttachedFootprint(builder, type)`, an `AttachedFootprint` of a type at an offset, which the client's placement layer draws with the site.
+  - `SiteCheckingEvent` adds a game's own refusals to a site the standard rules find placeable (`setRefusal(verdict)`); previews ask it too, so its listeners change nothing.
   - The standard construction system checks with the rules the game supplies (`StandardConstructionSystem.Builder.setPlacementRulesFactory(game -> ...)`, `StandardPlacementRules` by default).
-  - A game's own refusal is a `PlacementVerdict.ofRefusal(name)` constant, reported as `ActionVerdict.Reason.INVALID_SITE` with `getPlacement()`; the client shows the text the game's `ContentNames.findSiteRefusalText(refusal)` gives for it.
+  - A game's own refusal is an `ActionVerdict.ofSiteRefusal(name)` constant with the reason `ActionVerdict.Reason.INVALID_SITE` (`findSiteRefusalName()`); the client shows the text the game's `ContentNames.findSiteRefusalText(refusal)` gives for it.
 - A rally point is a point or a unit (`RallyPoints.setRallyTarget(producer, target)`, `findRallyTarget(producer)`, `PlayerActions.setRallyTarget`, `SetRallyPointCommandType.create(game, producer, target)`).
-  - Made units get the rally order on the target unit, and a target that left the game leaves the point where it was last set.
+  - Made units get the rally order on the target unit (`StandardRallyPoints` listens to `UnitProducedEvent`), and a target that left the game leaves the point where it was last set.
+- Production and research:
+  - A queue holds `QueueEntry` objects, read front to back with `getQueueEntries(producer)` (`getProducer`, `getSlot`, `getType`, `getTarget`); a reader keeps an entry until its queue changes, and the standard system keeps an entry the same entry while it is queued (two reads are equal, an entry that left the queue is refused).
+  - `enqueue(request, producer, type, target)` adds an entry with the `OrderTarget` it is made for (`OrderTarget.NONE` for none), `cancelTraining(request, entry)` removes one and `moveQueueEntry(entry, slot)` moves one (optional, `UnsupportedOperationException`); the standard system stops a started front entry that a move takes from the front.
+  - `isOffered(producer, type)` tells whether a producer offers a unit type: owner, queue, `TRAINS` and a requirement that can be met. The command card and the rally action read it.
+  - `setQueueRemainingTime(producer, time)` and `setResearchRemainingTime(producer, time)` change the time left of the started entry and the research.
+  - `ProductionAdvancingEvent` and `ResearchAdvancingEvent` set how far a tick advances them (`setAmount`, cancel = no progress).
+  - Events: `QueueEntryAddedEvent`, `QueueEntryClearedEvent` with its `ClearCause` (`PRODUCED`, `CANCELLED` or a game's own), `QueueEntryMovedEvent`, `UnitProducedEvent`, `ResearchCompletedEvent`, and `ProductionWaitStartedEvent` (producer and verdict) once when a front entry starts to wait, such as for supply.
+  - The standard production places a made unit at a free position around its producer. Producers off the map hold their queue and research.
   - The client shows a rally point on a unit only while the producer's owner sees the unit, else where the owner last saw it.
+- Cargo is optional: a game that carries units registers a cargo system (`builder.useSystem(CargoSystem.KEY, context -> new StandardCargoSystem.Builder().build())`); others find none (`game.findSystem(CargoSystem.KEY)`).
+  - It holds the passengers of each container: `getCapacity`, `getLoad`, `getPassengerCount`, `getPassengers` (boarding order).
+  - `checkLoad(unit, container)` returns an `ActionVerdict` (`NO_ROOM` for a full container); `load(unit, container)` puts the unit inside (`UnitLifecycle.enterContainer`).
+  - `unload(unit)` sets one passenger down around its container, `unloadAll(container, x, y)` all of them around a point; each exit takes the collision system's free position around the container.
+  - `UnitLoadingEvent` adds a game's own refusals to a load the standard rules allow (`setRefusal(verdict)`); previews ask it too, so its listeners change nothing. Boarding and leaving are the lifecycle's `UnitEnteredContainerEvent` and `UnitExitedContainerEvent`.
+  - The standard system reads the capacity and size as the `CARGO_CAPACITY` and `CARGO_SIZE` stats of the types' `cargoCapacity` and `cargoSize`, keeps 8 passenger slots per container (`Builder.setSlotCount`), loads only complete units of the container's owner on the map and gives a passenger its idle order before `UnitEnteredContainerEvent`, so a listener may give it another.
+  - Removing a container removes its passengers; a container that sets them down first does so in a `UnitRemovingEvent` listener.
+  - With a cargo system the standard ruleset gives the `load` order (the unit takes its target in, or boards it) and the `unload` order (all passengers at a point) their behaviors.
+  - With a cargo system the default command card shows load (`L`) and unload (`U`) for units with cargo capacity, and the selection panel shows the passengers of the local player's selected container (`UnitFacets.CARGO`).
 - The interfaces carry the read-only queries the client and computer players read: queue length and capacity, remaining and total time of a queue entry, a research and a construction, waiting for capacity, costs, cooldowns, kill counts, maximum hit points.
 - They carry the checks they share with the systems: `checkTraining`, `checkWaiting`, `checkResearch`, `checkUpgrade`, `checkConstruction` and `checkRallyPoint` return an `ActionVerdict` (allowed, or why not: owner, completion, requirement, resource, capacity, full queue, busy, target, site), and the actions apply the same check.
 - The standard systems share their requirement, cost and capacity rules in `ProductionRules`.
+- Status effects (optional, `StatusSystem`): a unit holds a status of a kind for a time, with a strength and the player that applied it.
+  - A status kind is a `StatusType` the mod declares as a constant and registers in its content (`content.register(new StatusType(ContentId.of("my-mod", "slow")))`); data files cannot declare one.
+  - `apply(unit, status, strength, time, source)`, `remove`, `isActive`, `getStrength`/`setStrength`, `getRemainingTime`/`setRemainingTime` (`0` ends the status), `findSource`. The time counts down once per tick, also inside a container and after a type change. A unit that left the game keeps its statuses as they are: they stop, do not end, and the changing calls do nothing.
+  - `StandardStatusSystem`: an apply to an active status keeps the larger strength and the longer time and takes the source of the apply; a `StatusAppliedEvent` listener changes that with the setters (the event has the apply's values and the previous ones).
+  - A `StatusBehavior` per kind (`StandardStatusSystem.Builder.setBehavior(kind, behavior)`) is called when an apply makes the status active (`start`), each tick while it is active (`update`, before the count down) and when it ends (`end`); a kind without behavior only keeps its values.
+  - A game registers the system and its phase: `useSystem(StatusSystem.KEY, context -> new StandardStatusSystem.Builder().setBehavior(burning, new BurningBehavior()).build())` and `addTickPhaseAfter(OrderSystem.KEY, StatusSystem.KEY)`; others find it with `game.findSystem(StatusSystem.KEY)`.
+  - Stat effects stay with the mod: a `StatModifier` reads the status of `query.getUnit()`, and a listener of `StatusAppliedEvent` and `StatusEndedEvent` calls `MovementSystem.recalculateSpeed` for a speed stat.
+- Transformation is an optional system: a game that uses it registers `TransformationSystem.KEY` (`new StandardTransformationSystem()`, listed as a tick phase); the standard ruleset does not, and without it the player actions answer `UNSUPPORTED`.
+  - `checkTransformation(unit, type)`, `startTransformation(unit, type)` (spends the cost), `cancelTransformation(unit)` (back to the previous type, refund), `isTransforming`, `findRunningTransformation`, `getRemainingTime` and `setRemainingTime`.
+  - `StandardTransformationSystem` checks the owner, completion, the type's `transformations`, the requirement (`BUILD_UNIT` of the target with the unit as actor; `checkRequirement` in a subclass asks something else) and the cost; `new StandardTransformationSystem(refundPercent)` sets the refund share.
+  - A unit that becomes a structure checks its site, where it does not block itself, and takes the target type at the start; any other unit takes it at the end. A game whose structures line up differently overrides `findSitePosition` (the unit's position by default), and one whose collision boxes do not lie around the center of the footprint `findUnitPosition` (the center of the site by default).
+  - A transforming unit stays complete; it loses its orders (`releaseOrders` in a subclass keeps some, such as the queued ones) and stops where it is. A unit without order when its transformation completes or is cancelled gets the idle order of its type.
+  - `TransformationStartingEvent` adds a game's own refusals (`setRefusal(verdict)`); previews ask it too, so its listeners change nothing. Events: `TransformationStartedEvent`, `TransformationCompletedEvent`, `TransformationCancelledEvent`.
 
 Phases:
 
 - A system interface that runs per tick is a `TickPhase` (orders, production, research, construction, movement, collision, projectiles, visibility, triggers, computer players), only by its standard implementation.
   - The interfaces do not force a phase: `addTickPhase(KEY)` lists a system whose instance is a `TickPhase` (checked when a game is created), and a game that runs these steps inside its own sequence implements the interface alone.
   - A system with several points of the tick offers each as a phase on its interface, which a selector picks (`addTickPhase(KEY, selector)`).
+  - `addTickPhaseBefore(anchor, ...)` puts a phase right before the first phase of a listed system, `addTickPhaseAfter(anchor, ...)` after its last phase and the phases put after it before, for example a mod phase between two phases of `StandardRuleset`.
 - A `PhaseSchedule` names the tick kinds (running, paused, setup) and a period: `PhaseSchedule.RUNNING.withPeriod(8, 0)` runs in the ticks whose game time is a multiple of 8, which is how the computer players' decision interval and the trigger interval work.
 - Setup ticks (`Simulation.setupTick()`, before the first tick) run the phases whose schedule names them, such as `PhaseSchedule.RUNNING_AND_SETUP`.
   - The simulation's tick listeners hear each one (`TickListener.onSetupTick(game)`, a default that does nothing).
-  - A listener added before the setup ticks submits the effects a setup tick raised with the tick `TickEffects.SETUP_TICK`, which the journal never keeps for a rollback and plays at its next play step like any tick's effects (`SoundEffectListener` and `ProductionWaitListener` do so).
-- `MovementSystem.getMotionState()` is `null` for a system with its own motion model; the standard behaviors use `requireMotionState()`.
-- `ProjectileSystem.getMotionState()` is `null` the same way for a projectile system with its own motion model, and for `InstantHitProjectiles`, which flies none.
+  - A listener added before the setup ticks submits the effects a setup tick raised with the tick `TickEffects.SETUP_TICK`, which the journal never keeps for a rollback and plays at its next play step like any tick's effects (`SoundEffectListener` does so).
+- The motion state of a movement system (`MotionState`, `MovementSystem.getMotionState()`) is internal to the engine; a game changes motion with the `MovementSystem` change methods.
+- `MovementSystem` changes motion at once with `translate(unit, dx, dy)` (position, destination and waypoint together), `setHeading(unit, direction)` and `setSpeed(unit, speed)`; a system that cannot throws `UnsupportedOperationException`.
+- `MovementSystem.setImmovable(unit, true)` stops a unit where it is and makes it hold its position (`isImmovable`): the standard collision does not push it and the standard placement counts it as a blocker; a destination or `setImmovable(unit, false)` ends it.
+- `PathfindingSystem.hasRoom(unit, x, y)` and `isClear(unit, fromX, fromY, toX, toY)` answer for the unit's size and movement layer; `StraightLinePathfinding` answers `true`.
+- A unit in the game off the map (`Unit.isInWorld()` is `false`) runs no order behavior and is no path obstacle.
+- The motion state of the projectiles (`ProjectileSystem.getMotionState()`) is internal to the engine the same way, `null` by default: a projectile system with its own motion model gives none, and so does `InstantHitProjectiles`, which flies none.
   - The projectile visual binding then gives its projectiles no visual, `StandardMovementEffects` moves none of them and `StandardGameView` shows none, so the game draws and moves them itself.
   - `StandardProjectileSystem` also runs beside a movement system without motion state: a projectile that starts on its target from such a source faces up, the heading a new motion state starts with.
 
 Systems with resources:
 
 - A system that holds resources outside the game, such as a script machine, implements `AutoCloseable`.
-- When `Game.create` fails once the attach of the systems began, it closes every system whose attach was called (the failed one and the hooks that are systems included) in reverse attach order, each once, and adds a failure while closing to the thrown one as suppressed.
+- When `Game.create` fails once the attach of the systems began, it closes every system whose attach was called (the failed one included) in reverse attach order, each once, and adds a failure while closing to the thrown one as suppressed.
 - A created game closes none of its systems, so its owner releases what they hold.
 
-#### 2.2.5 Hooks
+#### 2.2.5 Events
 
-- A hook point declared on a system interface is called by every implementation.
-- A point only one implementation calls (`StandardCombatSystem.DAMAGE_SCALE`, `MISS`, `StandardTriggerSystem.MESSAGE`) is declared on it.
-- A system that implements a hook interface is registered by its key: `addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY)`.
+- A system publishes what happens as events on the game's event bus (`game.getEvents()`): a post event says what happened, a pre event asks before it happens.
+- A system adds its listeners in its `attach` (`game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved)`); other listeners come from `GameDefinition.Builder.addEventListeners((context, events) -> ...)`, after the systems.
+- Listeners run in registration order; a pre event calls every listener, also after one cancelled it, so a listener that cares checks `isCancelled()` and a later listener may change the answer.
+- A system interface says which events an implementation publishes at the points where its rules have them; a Standard system's class description names those it publishes.
+- Engine events of the simulation: the unit lifecycle (below), `UnitBlockingEvent` (`setBlocking`, also asked by searches and previews), `UnitConcealingEvent` (`setConcealed`, `setDetectingPlayers`), `PlayerOutcomeDecidedEvent`, `PlayerRelationChangedEvent`, `PlayerDepartedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `TriggerMessageSentEvent` and the combat events:
+  - `WeaponRangingEvent` (`setRange`, also asked by range previews), `WeaponFiringEvent` (cancel = no shot, no cooldown), `WeaponFiredEvent` (after the launch, with the projectile or `null` for a hit at once), `WeaponHittingEvent` (cancel = miss);
+  - `UnitDamagingEvent` (`setDamage`, every damage with its credit and damage kind or `null`), `UnitDamagedEvent` (damage, absorbed damage, previous hit points, lethal; before a lethal hit removes the unit);
+  - `ProjectileLaunchedEvent` and `ProjectileEndedEvent` (hit or vanished, with its last position), both with the credit of source unit, source player and weapon.
+- Orders, movement, collision and paths: `OrderIssuingEvent` (`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderStartedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent` (`setPosition`, cancel = the unit stays), `UnitPushingEvent` (`setPush` with a `PushKind`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`) and `PathFailedEvent`.
+- Production, research and construction have their own events (above), and so has the status system (`StatusAppliedEvent`, `StatusEndedEvent`).
+- Without a listener every Standard system behaves the same and fills no event.
+- A post event that the client may present has a copier and compares by value: `EventType.post(name, Event.class, Event::new, Event::copy)`, with `copy(source, target)` filling the target from the source's getters and `equals`/`hashCode` over the event's values (`PostEvent.combineHash`). Every engine post event has both; a type without a copier is not presentable.
+
+Example: [`ProductionPause`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ProductionPause.java) cancels the `ProductionAdvancingEvent` of a paused producer and resumes a producer at its `UnitOwnerChangedEvent`.
 
 #### 2.2.6 Unit lifecycle
 
@@ -480,30 +561,36 @@ Systems with resources:
 - `spawn(owner, type, x, y)`, or with a `UnitPlacement`, such as the collision system, for the free position nearest to the point.
 - `complete(unit)`, `beginConstruction(unit)`.
 - `restartConstruction(unit)`: a complete unit under construction again, such as a unit that morphs into a building. It leaves the completed counts and provided capacity until it is completed again; the standard construction system builds it for its type's build time.
-- `remove(unit, RemovalCause)`: `DEATH`, `CANCELLED`, `DEPLETED`, `REMOVED`, or a cause of the mod's own.
+- `remove(unit, RemovalCause)`: `DEATH`, `CANCELLED`, `DEPLETED`, `REMOVED`, or a cause of the mod's own; `remove(unit, cause, credit)` also names who is credited (`DamageCredit`: attacking unit, its owner, weapon).
 - `transfer(unit, newOwner)`: `null` for an owner the game has no player for, such as a neutral or raw owner slot; the unit then counts towards no player.
-- `setType(unit, type)`: `null` moves the unit to no type, for a game whose own type value of a unit leaves the content; the listeners hear it with `onTypeChanged`, whose previous type may be `null`.
+- `setType(unit, type)`: `null` moves the unit to no type, for a game whose own type value of a unit leaves the content; the listeners hear it with `UnitTypeChangedEvent`, whose previous type may be `null`.
 
 Dying units:
 
 - A unit that dies stays `DYING` for its type's `dyingTime` (or the dying time of `remove(unit, cause, ticks)`) to play its death.
-- Every listener heard its removal and its slot is retired (`EntityAllocator.retire`), so no gameplay iteration and no reference sees it, while the animation system plays `AnimationKind.DEATH` and the client draws it (`GameView.getDyingUnits()`).
-- The slot is freed at the end of the tick its release time is reached, or by `release(unit)`.
+- Every listener heard its removal (`UnitRemovedEvent`) and its slot is retired (`EntityAllocator.retire`), so no gameplay iteration and no reference sees it, while the animation system plays `AnimationKind.DEATH` and the client draws it (`GameView.getDyingUnits()`).
+- The slot is freed at the end of the tick its release time is reached, or by `release(unit)`; `UnitReleasedEvent` announces it just before, as it does for a unit removed without dying time.
 - A unit removed with `removeUntilReleased(unit, cause)` has no release time and stays dying until the game calls `release(unit)`, for example when the death animation it runs ends.
 
 Listeners and counts:
 
 - A game whose own sequence allocates units in two steps (with the allocator its pool layout gets) announces each one with `announceSpawn(unit, owner, type)` (`null` owner for an owner the game has no player for), then completes it or begins its construction; the listeners and the player actions see it like a spawned unit.
-- Every system that implements `UnitLifecycleListener` (`onSpawned`, `onCompleted`, `onConstructionRestarted`, `onRemoved`, `onOwnerChanged` with a previous owner that may be `null`, `onTypeChanged`) hears each step in registration order and keeps its own per-unit state: the economy counts the capacity a unit uses and provides, the spatial index inserts and removes the unit, the orders give the idle order, production clears its queue.
+- The lifecycle publishes each step: `UnitSpawnedEvent`, `UnitCompletedEvent`, `UnitConstructionRestartedEvent`, `UnitOwnerChangedEvent` (previous owner, may be `null`), `UnitTypeChangedEvent`, `UnitRemovedEvent` (cause, credit) and `UnitReleasedEvent`.
+- Before a removal it asks `UnitRemovingEvent`; a cancelled removal keeps the unit in the game as the listeners left it, and no `UnitRemovedEvent` follows.
+- Systems listen in registration order and keep their own per-unit state: the economy counts the capacity a unit uses and provides, the spatial index inserts and removes the unit, the orders give the idle order, production clears its queue.
 - The lifecycle keeps the unit counts of the players (`PlayerProperties.UNIT_COUNT`, `COMPLETED_UNIT_COUNT`), unless the game keeps them under its own rules (`GameDefinition.Builder.setCountingUnits(false)`) and writes the two columns itself.
 - Triggers, map placement and production spawn through it, so a mod that replaces a default system keeps spawning, removal, counts and victory, and its own system listens the same way.
 
 #### 2.2.7 Players and outcome
 
 - `game.getRelations()` (`PlayerRelations`) says how players treat each other: `isAlly`, `isEnemy`, `sharesVision`, and `getAllies`/`getEnemies`/`getVisionRecipients` as `PlayerSet`s.
-- The game sets them from the setup (one team: allies sharing vision; other teams: enemies; neutral slots: neutral), and triggers or the mod's rules change them with `setRelation` and `setSharedVision`.
+- The game sets them from the setup (one team: allies sharing vision; other teams and slots without team: enemies; neutral and observer slots: neutral), and triggers or the mod's rules change them with `setRelation` and `setSharedVision`.
+- Each change of a pair is announced with `PlayerRelationChangedEvent` (the player, the other player, the relation and the shared vision after it); the setup's relations are not.
 - Combat, visibility, triggers and computer players read them; no system keeps a copy.
-- `game.getOutcome()` (`GameOutcome`) holds each player's `PlayerOutcome`, `decide(player, outcome)` and `isGameOver()`; its `GameOutcome.PLAYER_DECIDED` hooks hear each decision.
+- `game.getOutcome()` (`GameOutcome`) holds each player's `PlayerOutcome`, `decide(player, outcome)` and `isGameOver()`; each decision is announced with `PlayerOutcomeDecidedEvent`.
+  - The game is over when every participant is decided: the slots a person or a computer plays (`ControllerKind.isPlaying()`), not a neutral or an observer slot.
+- When the participant who plays a player leaves a network game, the game hears `PlayerDepartedEvent` at the tick every machine agreed on, and a replay hears it again; the engine decides nothing, a listener of the game does (such as `decide(player, PlayerOutcome.DEFEAT)`).
+  - A listener that needs the game is added by an initializer (`GameDefinition.Builder.addInitializer`, `game.getEvents().addListener(...)`), as [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ExampleRules.java) defeats a leaver.
 
 #### 2.2.8 Animations and effects
 
@@ -511,11 +598,16 @@ Visual state:
 
 - Every entity of an animated kind has the visual component (`VisualState`, columns the animation system declares): the visual type it shows, its frame and its running animation, hashed and snapshotted with the pool.
 - The engine default `StandardAnimationSystem` is built with `new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding()).addBinding(new ProjectileVisualBinding()).setServices(services).build()` and runs as its own tick phase (`addTickPhase(AnimationSystem.KEY)`, usually last).
-- A `VisualBinding` names a kind and tells the system which visual an entity shows and which animation it plays.
+- A `VisualBinding` names a kind and fills one `VisualSelection` per entity and tick (`bind(entity, selection)`): the visual it shows, the animation it plays and whether that animation starts again (`setRestarted(true)`).
   - Units show their type's `visual` and play `death` while dying, `construct` under construction, `attack` while their order target is in range, `walk` while they move and `idle` otherwise.
+  - `new UnitVisualBinding(attackTime)` plays `attack` only for that many ticks after each weapon shot of the unit and `idle` between shots; the default (`UnitVisualBinding.NO_ATTACK_TIME`) plays it while the target is in range.
+  - `UnitVisualBinding` is a class a game extends: it overrides `getAttackTime(unit)` (such as one time per unit type), `findVisualType(unit)` or `selectAnimation(unit)` to change one rule and keep the others.
   - Projectiles show the `visual` of their motion profile.
+  - A binding that keeps values of its own declares their columns (`VisualBinding.declareColumns(registrar)`).
 - A binding chooses per kind whether the visual columns reset when a slot is allocated or keep their values until the game initializes the slot (`VisualBinding.getColumnReset()`), and whether a visual type change keeps the animation (`isAnimationKeptOnVisualChange()`).
-- The client draws each entity from `UnitView.getVisualType()`/`getVisualFrame()` (`UnitSpriteLayer` over `VisualSprites.load(resources, definition)`); it picks only the facing row.
+- The client draws each entity from `UnitView.getVisualType()`/`getAnimationKind()`/`getVisualFrame()` (`UnitSpriteLayer` over `VisualSprites.open(resources, definition, pool, MaterialSelector.STANDARD)`); it picks only the facing row.
+  - An animation of a set can have its own sprite sheet and facing rows (`AnimationSet.Builder.setAnimation(kind, program, start, sheet, facings)`, an `AnimationClip`); `VisualSprites.findSprite(visual, kind)` gives the sprite of that sheet, or the visual's sprite.
+  - A game picks the shown frame itself by overriding `UnitSpriteLayer.selectFrame(unitView, sprite, projection)`, such as by progress over the frames and start ticks of one pass of an animation (`AnimationClip.findTimeline()`, a `ClipTimeline`), and the frame of a remembered unit by overriding `selectSightingFrame(sighting, sprite, projection)`.
 - A sprite's anchor goes on the projected world position of its entity; the anchor and the frame offsets are pixels of the picture.
 
 Interpreters:
@@ -538,7 +630,7 @@ Effects:
 - Instructions act on the animated entity through the context (`context.getAnimated()`, an `Animated`: entity, visual type, frame, `showFrame`; `context.getCallStack()`).
 - They reach the rest of the game through effect services they look up by interface (`context.require(SoundEffects.class)`).
 - The engine services are `SoundEffects`, `MovementEffects` and `WeaponEffects` (`FireWeapon` takes a weapon mount index of the unit), with the defaults `StandardSoundEffects`, `StandardMovementEffects(motionModel)` and `StandardWeaponEffects`.
-- `StandardWeaponEffects` fires the named mount through the combat system (`fireWeapon(unit, mountIndex, target)`, which checks its cooldown and range).
+- `StandardWeaponEffects` fires the mount of the index in `getMounts(unit)` through the combat system (`fireWeapon(unit, mount, target)`, which checks its cooldown and range).
 - Overlays and other child visuals are entities of a game's own kind, with its own instruction and service.
 - A game adds an effect by declaring its own `AnimationService` interface, registering an implementation in `new AnimationServices.Builder().add(TorchEffects.class, torches)` and calling it from its own instruction; no engine interface changes.
 
@@ -562,22 +654,52 @@ Sounds:
 - When the new run of a tick no longer has a sound that played, the listener stops its playback (`SoundPlayback.stop()`) while at least the listener's minimum of it is left, a quarter second unless set otherwise (`SoundEffectListener.DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS`, `new SoundEffectListener(journal, player, minimumStoppedRemainderNanos)`), so a short sound and the end of a longer one finish.
 - `new StandardSoundEffects(valueTaker)` takes those values with a `SoundValueTaker` when an animation raises the sound (`takeValues(game, animated, sound)`, which reads the game of that tick, its systems included); a game's own `SoundEffects` gives them through `getValues(index)`, which is `null` by default.
 
+Presentation events:
+
+- The client hears the post events of the shown simulation on a presentation bus (`PresentationEventBus`, default `StandardPresentationEventBus`), not on the game's event bus: `scene.getPresentationEvents().addListener(UnitCompletedEvent.TYPE, listener, Delivery.PREDICTED)` returns a `Subscription` that only closes.
+- A `PresentationListener` has `onEvent(event)`, `onRetracted(event)` and `onResync()`; the events come at the journal's play step (`TickEffects.play()`), in publish order, read-only and with the values of their tick.
+- `Delivery.PREDICTED` delivers an event right after its tick ran. A tick that runs again keeps a delivered event whose values the run publishes again, and retracts one it no longer publishes or publishes with other values (`onRetracted`, before the new ones of that tick). The key is the tick, the type, the values and the count of equal events of the type before it in the tick.
+- `Delivery.CONFIRMED` delivers an event once its tick is confirmed (`Simulation.confirm`, `confirmEffects` in a replay), with the values of the tick's last run, and never retracts it.
+- A subscription hears the events of ticks from its subscription tick on, delivery and retraction alike: the setup ticks for a game that did not start, the current tick while a replay runs confirmed ticks again, or else the frontier.
+- `onResync()` comes after ticks that ran without presenting (a seek), after a restore to a confirmed tick and after the bus moved to another simulation; the listener then reads the current state again instead of waiting for missed events.
+- A delivered event keeps its values while a rollback can still retract it, and `onRetracted` gets the same object. Once its tick is confirmed the bus reuses the object for a later event of its type, so a listener that keys what it shows by the event object drops that key when the object comes again.
+- The default session scene attaches its bus to the shown session's simulation at each opened screen and hands it to the screen's parts (`GameScreen.Builder.setPresentationEvents(bus)`, read with `PartContext.findPresentationEvents()`); the subscriptions stay when it shows another session. A client of its own creates a `StandardPresentationEventBus`, attaches it (`attach(simulation)`) on the thread that plays the effects and detaches it at the end.
+- `ProjectileSpriteLayer` takes the bus (`new ProjectileSpriteLayer(canvas, view, bus, sprites, impacts)`): a launch adds a flight, an end plays the impact, and closing the layer closes its subscriptions.
+- Example: the example client's `WatchScene` names the winner from the confirmed `PlayerOutcomeDecidedEvent`s of its scene's bus.
+- A copy of a type is made only while the type has a subscription, and the copies are reused, so a steady game allocates nothing to present. Presentation code never rebuilds events from differences of the state.
+
 #### 2.2.9 New games
 
 - `GameSetup`: map `MapReference`, `PlayerSlot`s with slot, controller kind, team, colour, faction, and the seed.
+- A team is a `Team` value: `Team.of(number)`, or `Team.NONE` for a slot that plays for itself; `team.isAlliedWith(other)` holds for the same team other than `NONE`. The teams a slot can choose are the game's own rules (`RoomRules.allows`).
 - The player count, the size of the per-player tables, is the highest slot plus one, or a fixed `setPlayerCount` for rules with fixed slots.
 - `Game.create(definition, setup)` resolves the map, creates and attaches the systems, runs the initializers (start resources, available units) and then the map populator.
 - The map populator places the map's content settings, its preplaced units (resource containers with their resources) and each faction's town hall and start units at the start locations, all through the unit lifecycle.
 
-Demo: [`DemoGames`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/game/DemoGames.java).
+Example: [`ExampleGames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/game/ExampleGames.java).
 
 #### 2.2.10 Triggers
 
 - The standard ruleset's trigger system runs the triggers of the game's map (`StandardMapData`) after the settings' own (`addTriggers`).
 - It decides in the game's outcome; `game.getOutcome().isGameOver()` and `game.getOutcome().getOutcome(player)` (`VICTORY`, `DEFEAT`, `DRAW`) end the loops.
-- A `Trigger` holds its players, `TriggerCondition` and `TriggerAction` objects with their own typed fields, and whether it repeats.
-- Engine conditions (`engine.trigger.condition`): `ConstantCondition`, `ElapsedTimeCondition`, `UnitCountCondition` (a `TriggerUnitFilter` of player, unit type, tag and `WorldRegion`; with a region it tells whether units are in it), `OpponentsDefeatedCondition`, `TimerCondition`, `ResourceAmountCondition`.
-- Engine actions (`engine.trigger.action`): `OutcomeAction` (victory, defeat or draw in `GameOutcome`; JSON `victory`, `defeat`, `draw`), `DisplayTextAction`, `SetTimerAction`, `WaitAction`, `RepeatTriggerAction`, `CreateUnitsAction`, `RemoveUnitsAction`, `GiveUnitsAction` (all through `UnitLifecycle`), `MoveRegionAction` and `SetRelationAction` (`PlayerRelations`).
+- A `Trigger` holds its players (some slots, or every participant with `forAllPlayers`), `TriggerCondition` and `TriggerAction` objects with their own typed fields, and whether it repeats.
+- Engine conditions (`engine.trigger.condition`): `ConstantCondition`, `ElapsedTimeCondition`, `UnitCountCondition` (a `TriggerUnitFilter` of players, unit type, tag and `WorldRegion`; with a region it tells whether units are in it), `OpponentsDefeatedCondition`, `TimerCondition`, `ResourceAmountCondition`, `VariableCondition`.
+- Engine actions (`engine.trigger.action`): `OutcomeAction` (victory, defeat or draw in `GameOutcome`; JSON `victory`, `defeat`, `draw`), `DisplayTextAction`, `SetTimerAction`, `PauseTimerAction`, `WaitAction`, `RepeatTriggerAction`, `SetVariableAction`, `SetResourceAction` (`EconomySystem`), `CreateUnitsAction`, `RemoveUnitsAction` (with a `RemovalCause`; JSON `remove-units`, `kill-units`), `GiveUnitsAction` (all through `UnitLifecycle`), `OrderUnitsAction` (`OrderSystem.assignOrder`, aimed at the center of a region or at nothing), `MoveRegionAction` and `SetRelationAction` (`PlayerRelations`).
+- An action on the units of a filter extends `UnitAction`, the engine's and a mod's alike: it implements `apply(context, unit)`, which `UnitAction` calls for each unit in pool order up to the limit, also when units leave the game meanwhile.
+- `Comparison` compares a value with an amount in a condition, `ValueOperation` (`SET`, `ADD`, `SUBTRACT`) changes a value by an amount in an action.
+
+Players:
+
+- A `PlayerSelector` names the players of a condition or action: `CURRENT` (whose triggers run), `ALL` (the participants), `ALLIES` and `ENEMIES` (by the current relations), `NEUTRAL`, `ofSlot(index)`, `ofTeam(team)`.
+- A mod names others by implementing `selects(context, player)`: `PlayerSelector leader = (context, player) -> player == ranking.findLeader(context.getGame())`.
+- Every condition and action works on each selected player: counts and amounts are summed, an outcome, a message, units or a resource amount go to each. A receiver, such as the target of `GiveUnitsAction`, is the first selected player.
+- A condition whose selector names no player of the game does not hold.
+
+Variables:
+
+- A `TriggerVariable` is an `int` the triggers keep, such as a wave counter or a switch: a name, a `TriggerVariableScope` (`GAME`: one value, `PLAYER`: one value per player) and a start value.
+- `game.getSystem(TriggerVariables.KEY)` holds the values, hashed and snapshotted; any system, command or HUD reads them there: `get(variable)`, `get(player, variable)`, and `set` for the simulation.
+- The standard ruleset takes the variables of `StandardRulesetSettings.Builder.addVariables`, then those of the map (`setMapVariables`, by default `StandardMapData.getVariables()`).
 
 Context and timers:
 
@@ -585,6 +707,7 @@ Context and timers:
 - A game's own trigger system implements only `getGame` and `getCurrentPlayer`; the engine timer and message conditions and actions (`requireTimers`, `requireMessages`) fail on a context without them.
 - The standard trigger system has `setTimerCount` standard timers (`StandardTriggerTimers`, in ticks) or the game's own `TriggerTimers` (`setTimers`, for example timers in the game's own memory, hashed and snapshotted with it), and `setInterval`.
 - Timers count in their own time unit, such as game seconds: they convert the ticks of `countDown(ticks)` and give the elapsed time in that unit (`getElapsedTime(game)`, game ticks by default), which `ElapsedTimeCondition` compares; `TimerCondition` and `SetTimerAction` use the same unit.
+- A paused timer (`setPaused`, `PauseTimerAction`) keeps its time until it is resumed; setting it does not resume it.
 - Waits count in the game's wait unit (`setWaitUnit`, a `TriggerWaitUnit` that converts the ticks of the interval, ticks by default).
   - The system counts every wait down once per update by `TriggerContext.getWaitCountdown()`, and `WaitAction` waits in that unit.
   - A wait of `TriggerWait.WITHOUT_EXPIRY` runs until the game ends it.
@@ -599,7 +722,9 @@ Records and running triggers:
 - The wait of a running trigger is a `TriggerWait` (`getWait()`): its own in `StandardRunningTrigger`, or, in the game's own running triggers, one that an owner wider than the trigger shares, such as all triggers of a player.
   - `canStartWait()` tells whether a wait action can start a wait now, so the owner's wait blocks the wait actions of its other triggers.
   - The system counts a shared wait down once (it takes each wait once at attach, by identity).
-- A game's own condition or action is a class implementing the interface; its map format builds it by name: `JsonTriggerTypes.createStandardBuilder().addCondition("switch", fields -> new SwitchCondition(fields.getInt("switch", 0)))`, `new JsonMapLoader(schema, types)`.
+- A game's own condition or action is a class implementing the interface; its map format reads and writes it by name: `JsonTriggerTypes.createStandardBuilder().addCondition("daytime", fields -> new DaytimeCondition(fields.getInt("hour", 0)), writer)`, where the writer writes the fields of a `DaytimeCondition` and declines other conditions, then `new JsonMapLoader(schema, types, sections)`.
+  - A game's own player selector joins the map format the same way (`addPlayerSelector`), and every condition and action takes it.
+  - Readers and writers reach the data of the map, such as a mod section, with `fields.findMapData(key)` and `requireMapData(key)`.
 
 Regions:
 
@@ -628,7 +753,31 @@ Regions:
 - A whole entity kind of the mod's own (`addEntityKind`) with its columns and systems; systems read the used slots in allocation order with `EntityPool.getFirstUsed`/`getNextUsed`.
 - Damage layers before hit points (shields, armour plates): a `DamageLayer` added per unit type with `ContentRegistry.addDamageLayer`, shared by every game and given the game at each call. The standard combat system asks layers in chain order, and the HUD shows a bar per layer.
 - Terrain kinds: a `MovementLayer` of the mod's own (`content.register(naval)`, `MovementLayerProperties.PATHING`, `COLLISION`) whose units pass the walk cells the map names in its legend (`"passable": ["my-mod:naval"]`). The path finding keeps one clearance per layer with pathing, so a naval unit paths over water only.
-- Movement: own code over `MotionModel` and a `MotionState` (the motion columns of a kind, `MotionState.declareColumns`), an own algorithm over the same state that may move the prospective `MotionStep`, or an own movement system.
+- Movement: a subclass of `StandardMovementSystem` (its motion step over `MotionModel` and `MotionStep`), a `UnitSteppingEvent` listener that moves or cancels the prospective step, or an own movement system.
+
+#### 2.2.12 Abilities and energy
+
+An ability is an order type that a unit type lists in `abilities`; its values are order type properties (`OrderProperties.ENERGY_COST`, `COOLDOWN`, `CAST_RANGE`, `TARGETS`). Both systems are optional and the standard ruleset registers neither.
+
+```java
+registration.getGameDefinition()
+        .useSystem(EnergySystem.KEY, context -> new StandardEnergySystem())
+        .useSystem(AbilitySystem.KEY, context -> new StandardAbilitySystem.Builder().setEffect(heal, new HealEffect()).build())
+        .addTickPhaseAfter(ProductionSystem.KEY, EnergySystem.KEY);
+settings.addBehaviors((game, behaviors) -> behaviors.register(heal, new CastBehavior(game.getSystem(AbilitySystem.KEY))));
+```
+
+- `EnergySystem` holds the energy of the units in the engine's fixed-point format (`FixedPointUtils.ONE` is one point): `getEnergy`, `getMaximumEnergy`, `setEnergy` (clamped to the maximum) and `spend` (`false` when the unit has less). It publishes no events.
+  - The maximum is the type's `maximumEnergy` after the owner's `Stat.MAXIMUM_ENERGY` modifiers, such as a `TechResearchedModifier`.
+  - `StandardEnergySystem` gives a spawned unit its type's `startEnergy`; its tick phase adds `energyRegeneration` to complete units, also inside containers, and lowers energy above the maximum, such as after a type change.
+- `AbilitySystem` answers `check(caster, ability, target)` and `cast(caster, ability, target)` with an `ActionVerdict`, plus `isInRange`, `getCooldown` and `setCooldown`.
+  - Refusals: `NOT_OWNED`, `UNSUPPORTED` (the type does not list the ability), `NOT_COMPLETE`, `NOT_ENOUGH_ENERGY`, `COOLING_DOWN`, `INVALID_TARGET`, then the effect's own check.
+  - A `cast` spends the cost, starts the cooldown, applies the ability's `AbilityEffect` and publishes `AbilityCastEvent`; there is no pre event. An ability without effect only pays and starts its cooldown, and a listener of the event may act on it.
+  - `AbilityEffect.check(cast)` and `apply(cast)` read an `AbilityCast`: caster, ability, target, target point and `affects(unit)` (the ability's `targets` filter seen from the caster's owner).
+  - The range is the gap between the unit bounds for a unit target and the distance to a point target; an ability of target kind `none` is aimed at the caster and always in range.
+  - The standard system keeps one cooldown per listed ability; a unit whose type changes keeps the cooldowns of the abilities both types list.
+- `CastBehavior` moves the unit into range, uses the ability there and ends the order; it ends the order when the check refuses. An ability of target kind `none` is used at once.
+- An issued ability order passes the `ISSUE_ORDER` requirement like any order; a game that refuses it earlier, such as out of energy, asks `check` in its client and computer players or in an `OrderIssuingEvent` listener.
 
 ### 2.3 Add commands and orders
 
@@ -647,12 +796,12 @@ sink.submit(player, train, train.create(game, building, type));
 
 Result: the command travels with the tick inputs, runs at the same tick on every machine and trains the unit through the player actions.
 
-Demo: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order/DemoOrders.java).
+Example: [`ExampleOrders`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/order/ExampleOrders.java) and the example's own command [`SetTickRateCommandType`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/order/SetTickRateCommandType.java).
 
 #### 2.3.1 Orders
 
-- The standard order types (`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`) are declared in the `orders` section of `content.json` with their `targetKind` (`none`, `point`, `unit`, `point-or-unit`), or created and registered with `StandardOrders.create("my-mod").register(content)`. The ruleset gives them their engine behaviors.
-- An `OrderType` is content with `interruptible`, `queueable` (both default `true`) and a `targetKind` (`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, `POINT_OR_UNIT`, the default).
+- The standard order types (`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`, `load`, `unload`) are declared in the `orders` section of `content.json` with their `targetKind` (`none`, `point`, `unit`, `point-or-unit`), or created and registered with `StandardOrders.create("my-mod").register(content)`. The ruleset gives them their engine behaviors.
+- An `OrderType` is content with `interruptible`, `queueable` (both default `true`) and a `targetKind` (`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, `POINT_OR_UNIT`, the default), and as an ability `energyCost`, `cooldown`, `castRange` and `targets` ([section 2.2.12](#2212-abilities-and-energy)).
 - Its `OrderBehavior` (`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...) is registered per game, by the ruleset or with `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))` (arrival distance 16 world units).
 - An order is aimed at an `OrderTarget`: `NONE`, `ofPoint`, `ofUnit`, `of(x, y, unit)`; a `MutableOrderTarget` is kept for hot paths, and `OrderContext.getScratchTarget()` in behaviors.
 - A target may carry a content operand, such as the building type of a build order (`of(x, y, unit, operand)`, `ofOperand`, `MutableOrderTarget.setOperand`, read with `getOperand()` or `findOperand(UnitType.KIND)`; `IssueOrderCommandType` carries it).
@@ -660,6 +809,10 @@ Demo: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order
   - A behavior reads it with `OrderSystem.findOrderOperand(unit)` (`null` from a system that keeps none).
 - `OrderSystem.issue(request, unit, type, target, queued)` runs the system's `OrderValidator` (default `StandardOrderValidator`: target kind, queueable, interruptible, the `ISSUE_ORDER` requirement) and returns the `ActionVerdict`: `QUEUE_FULL` for a queued order, a preview too, when no queued order is left.
 - Commands and computer players reach it through `PlayerActions.issueOrder`, which checks the owner first.
+- The standard order system asks `OrderIssuingEvent` for an order the validator allowed and gives the order as the listeners left it, without a second check; a preview asks no listener.
+- It announces a given order with `OrderIssuedEvent` (issued or assigned; a replacing order once it started) and an order not given with `OrderRefusedEvent` (validator, listener or `QUEUE_FULL`); a behavior that finds its current order cannot be carried out announces it the same way before the order ends.
+- `OrderStartedEvent` tells each order that became current, before its start: a replacing order, a queued order when its turn comes, or the idle order.
+- `OrderSystem.getQueuedOrders(unit)` reads the orders after the current one, first to last, as read-only `QueuedOrder`s (`getType`, `getTargetX`, `getTargetY`, `findTargetUnit`, `findOperand`).
 - A behavior or system moves a unit to its next order unchecked with `assignOrder(unit, type, target)` and appends an order unchecked with `assignOrder(unit, type, target, true)`.
 - `checkAssignment(unit, type, target, queued)` answers the same without giving the order (the standard system: `QUEUE_FULL` for a queued order when no queued order is left).
 - A game's own order system implements the form with `queued`, which the form without it calls (an override of the form without it gives the same result), and overrides `checkAssignment` when it refuses an assigned order.
@@ -667,7 +820,7 @@ Demo: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order
 
 #### 2.3.2 Player actions
 
-`game.getPlayerActions()` (`PlayerActions`) is what a player does: `issueOrder`, `issueGroupOrder`, `assignOrder`, `train`, `research`, `upgrade`, `build`, `cancel`, `cancelResearch`, `setRallyPoint`, `surrender`, each returning the `ActionVerdict` of what it did, and the `check*` methods without action.
+`game.getPlayerActions()` (`PlayerActions`) is what a player does: `issueOrder`, `issueGroupOrder`, `assignOrder`, `train`, `research`, `upgrade`, `build`, `cancel`, `cancelResearch`, `transform`, `cancelTransformation`, `setRallyPoint`, `surrender`, each returning the `ActionVerdict` of what it did, and the `check*` methods without action.
 
 Requests:
 
@@ -679,10 +832,12 @@ Requests:
 
 Production actions:
 
-- `train`, `research`, `upgrade`, `cancel` and `cancelResearch` hand the request on to the production, research and construction systems, as `build` does: `ProductionSystem.enqueueUnit(request, producer, type)` and `cancel(request, producer, slot)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)` and `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
+- `train`, `research`, `upgrade`, `cancelTraining`, `cancelConstruction` and `cancelResearch` hand the request on to the production, research and construction systems, as `build` does: `ProductionSystem.enqueue(request, producer, type, target)` and `cancelTraining(request, entry)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)` and `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
 - `checkTraining`, `checkResearch` and `checkUpgrade` hand them the request's preview.
+- `transform` and `cancelTransformation` hand the request on to the transformation system (`TransformationSystem.startTransformation(request, unit, type)`, `cancelTransformation(request, unit)`), `checkTransformation` its preview; `getTransformationOffers(unit)` lists the transformations of the unit's type.
 - A game whose production rules depend on the command, such as its own command checks or separate commands that cancel a tech and an upgrade, overrides these forms and needs no path of its own beside the player actions.
-- Their defaults answer a preview with the system's check (`checkTraining`, `checkResearch`, `checkUpgrade`; for a cancel, whether there is something to cancel) and run the form without request for an executing request.
+- The production system takes the request in every change; it answers a preview with its check (`checkTraining`; for a cancel, whether the entry is in the queue).
+- The research and construction defaults answer a preview with the system's check (`checkResearch`, `checkUpgrade`; for a cancel, whether there is something to cancel) and run the form without request for an executing request.
 
 Group orders:
 
@@ -702,6 +857,7 @@ Trusted orders:
 - Every player action is a command of a `CommandRegistry` of `CommandType`s with fixed ids, sent through a `CommandSink` and applied by the game's `Simulation` from its `TickInputs` before the tick phases.
 - `StandardCommands` holds the engine ones at ids 0 to 8: `IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, `CancelProductionCommandType`, `SetRallyPointCommandType`, `ResearchTechCommandType`, `ResearchUpgradeCommandType`, `CancelResearchCommandType`, `SurrenderCommandType`. They act through the player actions.
 - The mod's own command types get ids from `StandardCommands.FIRST_MOD_ID` (`StandardCommands.Builder.addCommand`).
+- A game with a transformation system adds `TransformUnitCommandType` and `CancelTransformationCommandType` as its own command types; they act through `PlayerActions.transform` and `cancelTransformation`.
 - Training, construction, cancel, rally point, research, upgrade, research cancel and surrender: send `commands.getTrainCommand().create(game, building, type)` and the others through a `CommandSink`. The ruleset's production, construction, research and rally point systems run them.
 - A command names units by `EntityRef` (`EntityPool.createRef`, `resolve`: a reference to a freed or reused slot resolves to nothing; commands, columns, hashes and snapshots carry it as one 64-bit value) and content by its index in the definition.
 - Replays and network turns carry commands: change ids or encoding only with a new mod version.
@@ -718,7 +874,7 @@ Goal: maps for the mod's games, available in the storage from the first run.
 
 Result: the map is in `userdata/mods/<id>/maps/` and every game of the mod can be played on it.
 
-Demo: [`DemoMaps`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/map/DemoMaps.java).
+Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/map/ExampleMaps.java), [`crossing.json`](../mods/example/src/main/resources/example/maps/crossing.json).
 
 #### 2.4.1 Map model and grids
 
@@ -737,8 +893,9 @@ Demo: [`DemoMaps`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/map/Dem
   - Passability per walk cell for each `MovementLayer` the map names (ground over land, naval over water). A layer without pathing (the air) ignores the terrain.
 - Building the map model seals its terrain. A game changes its own copy while it runs (`Game.getTerrain()`, `GameTerrain.setBuildable`/`setPassable`/`setElevation`, hashed and snapshotted), and every system reads that copy.
 - A map names its neutral slots (`MapModel.Builder.addNeutralSlot`, `getNeutralSlots()`), which a setup gives neutral players.
-- Layers have keys (`TerrainLayerKey`: grid and largest value). The engine layers are `BUILDABILITY`, `ELEVATION`, `TILE` and one passability per movement layer.
-  - `TILE` is the tile a cell shows, so a game changes the look of the map; the engine map format fills it with the tile codes of its rows.
+- Layers have keys (`TerrainLayerKey`: grid and largest value). The engine layers are `BUILDABILITY`, `ELEVATION`, `TILE`, `FINAL_TILE` and one passability per movement layer.
+  - `TILE` holds what the map format fills: the tile codes of the rows on an engine map, or a game's final tiles.
+  - `FINAL_TILE` holds the final tiles of an engine map that stores them (`terrain.tiles`); the terrain of another map does not have the layer.
   - A mod adds its own layers (`GameDefinition.Builder.addTerrainLayer`, such as creep).
 - A game changes a cell, a rectangle, a cell set or a whole layer (`set`, `fill`, `setCells`, `fillLayer`).
 - A `TerrainChangeListener` (a system of the game, or `addListener` for the presentation) hears each change with its layer and cell rectangle; the standard pathfinding (walk clearance) and visibility recompute only the rectangles they hear.
@@ -748,13 +905,38 @@ Demo: [`DemoMaps`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/map/Dem
   - The game reports the writes of its own code (`GameTerrain.reportChange(key, firstColumn, firstRow, lastColumn, lastRow)`) so the listeners, the hash and the snapshot cover them.
   - A storage that is game state of its own (`isGameState()`) is left out of the terrain's hash and snapshot.
 - The engine layers have the same key on every map, so a game puts them into its storage as well: `TerrainLayerKey.ELEVATION` and the passability of a movement layer, `TerrainLayerKey.ofPassability(layer)` (one key per movement layer content id, for every map whose terrain has the movement layer).
-- The client draws the game's terrain (`GameView.getTerrain()`): `TilesetLayer` the pictures of the `TILE` codes, `TerrainLayer` the colours of the elevations and the ground passability (`TerrainColors.getColorLayers`).
+- The client draws the game's terrain (`GameView.getTerrain()`): `TilesetLayer` the final tiles of a tile layer, `TerrainLayer` the colours of the elevations and the ground passability (`TerrainColors.getColorLayers`).
+  - A final tile is the index of the cell's picture in the tileset (`TileGraphics`), variant and boundary tile included. The map or the game places it; `TilesetLayer(canvas, view, graphics, tiles, pool)` draws the tiles of the layer `tiles` as they are. A tile past the last picture stays undrawn.
+  - A game on the engine map format passes `TerrainLayerKey.FINAL_TILE`, which holds the final tiles of the map file; `TILE` holds the legend codes there. A game with its own map format passes the layer its map reader writes the final tiles into.
+  - `BoundaryTileSelector` selects the final tiles from the grounds on the cell corners; `StandardBoundaryTileSelector` is the corner rule over a `TilesetLegend` (legend order, the lowest ground first). An editor or a map generator writes the tiles into the terrain it builds (`selector.selectTiles(grounds, terrain.addLayer(TerrainLayerKey.FINAL_TILE))`), and `JsonMapWriter` stores them in the map file. A game that changes its grounds writes them with `GameTerrain.set`.
+  - Where the cells show as rectangles, a picture fills the cell's rectangle. Where they show as diamonds (diamond cells, or square cells in an `IsometricProjection`), a `TileShape.DIAMOND` picture is drawn into the box of the diamond and a `TileShape.SQUARE` picture is transformed to fill the diamond, its top-left corner on the diamond's top corner.
+  - A game colours its terrain its own way by overriding `TerrainColors.getColor` and `getColorLayers`, set with `GameScreen.Builder.setTerrainColors`.
 - Both draw through a `TerrainTileCache` that hears the terrain from its first read and computes the tiles of a heard rectangle again (a walk-cell rectangle marks the tiles that hold its cells), so a change in game shows at the next frame.
 
 #### 2.4.3 Map format
 
-- One JSON file (`"format": "sc4j-map"`, version 1): name, tileset, `grid` (`shape` `square` or `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), terrain rows of one-character codes with a legend (`passable` movement layers, `buildable`, `elevation`), neutral slot, start locations, units, resource containers, locations, victory rule, triggers (condition and action types by name).
+- One JSON file (`"format": "sc4j-map"`, version 1): name, tileset, `grid` (`shape` `square` or `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), terrain rows of one-character codes with a legend (`passable` movement layers, `buildable`, `elevation`), neutral slot, start locations, units, resource containers, locations, trigger variables, victory rule, triggers (condition, action and player selector types by name).
 - Fields: the Javadoc of [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/format/json/JsonMapLoader.java).
+- A field that nothing reads is an error in every object of the file, so a misspelled name is reported with its place.
+- `terrain.tiles` (optional) stores the final tile of every cell beside the codes: one string per grid row with one number per column, spaces between them.
+  - The rules read only the codes and their legend; the numbers only choose the pictures.
+  - A number is the index of the picture in the map's tileset, `row * columns + column` in the picture of a pack's tileset. To change a cell by hand, change its number.
+  - The writer aligns the columns and puts each row on a line of its own, unless all rows fit one line. Square and isometric grids use the same form: the string is the grid row, the number the column.
+
+```json
+"terrain": {
+  "legend": {".": {"passable": ["sc4j:ground"], "buildable": true}, "~": {}},
+  "rows": [
+    "..~~",
+    "...~"
+  ],
+  "tiles": [
+    "  0  14 100 101",
+    "  1   0 108 100"
+  ]
+}
+```
+
 - A map names unit types and resource kinds by content id (`"type": "my-mod:gold-mine"`).
 - A map may also replace initial table values: `content` (kind, type id, property name, value) and `playerContent` (per slot).
 - The victory rule is `"victory": "annihilation"` (a player without units loses) or `"elimination"` (a player without buildings loses).
@@ -764,12 +946,35 @@ Demo: [`DemoMaps`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/map/Dem
   - A `create-units` action names its `unitType` and `location`.
   - A `move-location` action names its `destination` and the unit filter of the unit it centers on.
   - A `set-relation` action names its `otherPlayer` and `relation` (`ally`, `neutral`, `enemy`).
+  - An `order-units` action names its `order` (the content id of an order type) and, for an order aimed at a place, its `destination`.
+  - `set-variable`, `set-resource` and `set-timer` take an `operation`: `set` (the default), `add` or `subtract`.
+  - A player (`player`, `otherPlayer`, `targetPlayer`) is a slot index, a name (`"current"`, the default, `"all"`, `"allies"`, `"enemies"`, `"neutral"`) or an object with a `type` and its fields (`{"type": "team", "team": 1}`).
+- `variables` declares the numbers the triggers keep: `name`, `scope` (`game`, the default, or `player`) and `value`, the start value. Conditions and actions name them.
+
+```json
+"variables": [{"name": "wave"}, {"name": "kills", "scope": "player"}],
+"triggers": [
+  {"players": [0], "repeating": true,
+   "conditions": [{"type": "timer", "timer": 1, "comparison": "exactly", "amount": 0}],
+   "actions": [
+     {"type": "set-variable", "variable": "wave", "operation": "add", "amount": 1},
+     {"type": "order-units", "player": "enemies", "order": "my-mod:attack-move", "destination": "gate"},
+     {"type": "set-timer", "timer": 1, "amount": 1200}
+   ]}
+]
+```
+
+- A mod adds its own top-level fields as sections: `new JsonMapSections.Builder().addSection("decorations", reader, writer).build()`, passed to `JsonMapLoader` and `JsonMapWriter`.
+  - The reader runs after the engine fields and before the triggers, whose readers may use its data: it stores its data with `MapModel.Builder.set(MapDataKey, value)` and may change the terrain, such as the passability under a decoration (`TerrainGrid.setPassable`, `setBuildable`).
+  - The writer returns the section's JSON value from the map, or `null` to leave it out.
+- Write maps with `new JsonMapWriter(types, sections).write(map, file)`; `JsonMapLoader` reads the file back into an equal map. Victory rules are written as triggers; content settings are not written.
+  - The written legend is the legend the map was read with (`StandardMapData.getLegend()`); the sections change the terrain again when the file is read.
 
 #### 2.4.4 Projection
 
 The client shows the world plane with `SquareProjection` (as it is; an isometric map's diamonds show as diamonds) or `IsometricProjection` (a square map turned into diamonds; its cell size is the map topology's cell width) and outlines cells by the topology's corners.
 
-Demo: [`DemoWorldUtils`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/DemoWorldUtils.java).
+Example: [`ExampleWorld`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleWorld.java) of the example client; the default client's [`StandardGameWorld`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/app/scene/StandardGameWorld.java).
 
 #### 2.4.5 First-run content
 
@@ -802,7 +1007,7 @@ private static void copySeeds(ModContext context) throws IOException {
 - Then the mod reads every `*.json` of `maps/` in file name order and skips invalid maps with a warning.
 - A new map gets a unique `name`, goes under `src/main/resources/<id>/seed/maps/` and into the list (`"maps/second-field.json"`).
 - A changed seed does not replace an existing copy: delete the copy or run with another `--storage`.
-- The demo reads its maps from the jar and keeps received maps beside them.
+- The example reads its maps from the jar and keeps received maps in its map folders (`FolderLobbyMaps`).
 
 ### 2.5 Client screens
 
@@ -816,7 +1021,9 @@ Example code: `FirstScene` in [section 1.3](#13-the-mods-files).
 
 Result: a window run opens the first screen; `client.requestQuit()` ends the run.
 
-Demo: [client package](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/) (`MainMenuScene`, `GameSetupScene`, `DemoGameScene`, `DemoGameScreen`, `ReplayViewerScene` over `GameFileListScene`, `NetworkScene`, `BeaconLinkScene`, ...).
+A mod with games may take the engine default client instead ([section 2.5.13](#2513-the-engine-default-client)).
+
+Example: an own client in the [example client package](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/) (`ExampleClientFactory`, `TitleScene`, `WatchScene`).
 
 #### 2.5.1 Client shell and scenes
 
@@ -829,14 +1036,18 @@ Demo: [client package](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/cli
   - The switches made meanwhile (`switchTo`, `replace`, `clearPendingScene`) change the covered scene, which is current again after `uncover()`.
   - A covering scene that passes input on hands the event to `getCoveredScene().handleInput(event)`.
 - A scene that renders with its own render passes returns a `FrameRenderer` from `findFrameRenderer()`: it renders into the window's target (`client.getGraphicsDevice()`) before the canvas drawing, and the client draws no background under it.
-- A scene that loads for longer than a frame calls `client.presentFrame()` between its steps to show its progress.
+- A scene that loads for longer than a frame calls `client.presentFrame()` between its steps to show its progress; streamed sounds such as the music keep playing.
+- A scene loads before it shows in `prepare(LoadingService)`: it queues `LoadingTask`s, which the engine loading scene (`StandardLoadingScene`) advances once a frame and shows with their progress (`getQueueProgress()`) before it hands over. `open` takes what the tasks loaded and loads it itself when the scene was not prepared. The default queues nothing; a game with its own loading scene may leave it unused.
+- A mod's own loading scene extends `LoadingScene` and draws it. Covering an open scene (`cover`), for example after its graphics changed, it prepares that scene, advances its tasks, prepares it again until it queues none, and takes itself off; a scene therefore queues only what it still has to load. `findLoadedScene`, `advanceLoading`, `finishLoading` and `cancelLoading` change which scene loads, how its tasks run, what follows and whether its tasks end when another scene loads in its place or the loading scene closes.
 - A scene with a draw throttle of its own calls `client.skipFrame()` in its update: that frame is neither drawn nor presented nor paced, and the next frame polls the window events and runs at once (the last frame is always drawn).
 - The window input pairs presses with `client.getDoublePresses()` and stamps them with `client.readInputTime()` (`setInputClock` sets another clock, for example the platform's tick clock).
+- Two presses of a button within `setTimeLimit` milliseconds and `setDistanceLimit` pixels of each other across and down are a double press; `client.getDoublePresses().setDistanceLimit(0)` needs the same pixel.
 - Client-wide input handlers (`client.addInputHandler(handler)`, `removeInputHandler`, an `InputHandler`) see every input event before the layers and the scene, in the order they were added, the pointer in logical units.
   - A handler that returns `true` takes the event and ends its route: no later handler, layer, layer drag or scene sees it.
   - One that returns `false` only follows the input, for example the pointer and button state, client-wide hotkeys or the key states a game records.
   - The handlers stay across scene switches until they are removed.
-- A mod with games and no client gets the engine default client (`StandardClientFactory`, `engine.app.scene`): main menu, skirmish setup, game, replay and options scenes in the look of a `ClientLook`, with the session commands `/speed`, `/pause`, `/resume` and `/leave` (`SessionCommands`). It records replays in the first replay format and plays any replay format that plays back.
+- Frame listeners (`client.addFrameListener(listener)`, `removeFrameListener`, a `FrameListener` with `onFrame(time)`) run every frame in the order they were added, after the scene switch and the mixer and music updates and before the scene update, and stay across scene switches until they are removed.
+- A mod with games and no client gets the engine default client ([section 2.5.13](#2513-the-engine-default-client)).
 
 #### 2.5.2 Display and audio
 
@@ -863,14 +1074,18 @@ Demo: [client package](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/cli
 Widgets:
 
 - The toolkit is built in code first. One widget base: `Widget` (id, name, bounds, shown, enabled, hover, press, focus, text, alignment, hotkey, default and cancel flags) and `Container` with a `Layout` (`GridLayout`, `LinearLayout`, or own bounds).
-- Controls: `Panel`, `Label`, `Button` (press-activated, selected, latched, unavailable, icon), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`, over the models of `ui.model`.
+- Controls: `Panel`, `Label`, `Button` (press-activated, selected, latched, unavailable, icon), `CheckBox`, `ListBox`, `TableBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`, over the models of `ui.model`.
+- `ListBox` (texts) and `TableBox` (columns, optional header) are `ListWidget`s and share one contract: `onChanged` when a press or a key changes the selected row, `onActivated` when a double press hits the row that is already selected. Empty space and the header do neither, and Enter stays with the default widget. A widget reads `UiLayer.isDoublePress()` beside `getModifiers()` while it handles input.
+- `Slider` holds a whole number between a minimum and a maximum in steps (`setRange`, `setStep`). `TabBar` selects one of its tabs, and `TabPane` shows the page of the selected tab under its bar (`addTab`). `ScrollPane` scrolls its content (`getContent`, `setContentHeight`, `setStep`), keeps the clips its children set within its bounds, and scrolls a focused widget of its content into view. `KeyCaptureField` waits after a press or Enter and takes the next key press with its modifiers as its key (`getCapturedKey`); Escape stops the wait, Backspace clears the key.
+- Their looks are style keys like those of the other controls: `Slider.SKIN`, `Slider.THUMB_WIDTH`, `Slider.TRACK_HEIGHT`, `TabBar.SKIN`, `TabBar.STYLE`, `TabPane.BAR_HEIGHT`, `ScrollPane.BAR_WIDTH`, `KeyCaptureField.SKIN`, `KeyCaptureField.TEXT_INSET`.
 - Widgets have only this code API; they know no dialog file.
-- Building in code: `UiLayer layer = new UiLayer("menu", theme, false)`, add widgets with `setBounds`, `setId`/`setName`, `setText`, `setDefault`/`setCancel`/`setHotkey`, then bind their handlers (engine: `GameFileListScene`, `WaitingDialog`; the demo menus bind handlers to the widgets of their dialog files).
+- Building in code: `UiLayer layer = new UiLayer("menu", theme, false)`, add widgets with `setBounds`, `setId`/`setName`, `setText`, `setDefault`/`setCancel`/`setHotkey`, then bind their handlers (engine: `GameFileListScene`, `WaitingDialog`, and the default scenes through `MenuLayerBuilder`).
 
 Layers:
 
 - A `UiLayer` is the root of a widget tree (a dialog, a popup, the HUD): pointer, focus, Tab, Enter, Escape, hotkeys; placement `FIXED`, `CENTERED` or `FILL`.
 - The `UiLayerStack` is the one place of layering and modality and holds the `PointerCapture` of drags: modal layers take all input; the client draws the layers over the scene and routes input to them first.
+- A drag may keep the pointer in a rectangle (`PointerDrag.findClip()`, none by default). While the capture holds such a drag, the `SceneClient` sets the rectangle as the window's pointer clip. A clip set on the window before or during the drag stays in force: the drag's rectangle is cut to it (the window's clip holds alone where the two do not overlap), and it comes back when the drag ends. The engine's selection box keeps the pointer in the world view and the engine minimap's drag in the map area.
 - A layer may live in a coordinate space of its own (`layer.setSpace(space)`, a `UiSpace` such as `ScaledUiSpace` of a fixed-size compose target the scene's renderer scales into the window, `setPlacement(left, top, scaleX, scaleY)`).
   - The stack places it in the space's size, maps the pointer into the space and keeps it in its order and modality.
   - The scene's renderer draws it into its target with `client.getLayers().draw(canvas, space)`.
@@ -905,7 +1120,7 @@ Presses and hover:
 Behavior:
 
 - Each layer has a `LayerController` (`layer.getController()`), the same for layers built in code and from files.
-- `bind(widget)`, `bind(id)`, `bind(name)` (typed: `bind(id, ComboBox.class)`) or `bindAll()` return a binding with `onActivated`, `onChanged` (a value the user changed: check box, list, combo box, scroll bar, text input) and `onHovered` handlers; `onCancelled` hears Escape without a cancel widget.
+- `bind(widget)`, `bind(id)`, `bind(name)` (typed: `bind(id, ComboBox.class)`) or `bindAll()` return a binding with `onActivated`, `onChanged` (a value the user changed: check box, list, table, combo box, scroll bar, slider, tab bar, scroll pane, text input, key capture field) and `onHovered` handlers; `onCancelled` hears Escape without a cancel widget. A layer without either leaves Escape to the layers below, unless it is modal.
 - `get(id, Button.class)` and `get(name, Button.class)` give typed access.
 - A widget binding ends when the widget leaves the layer.
 - `replaceWidget` is the replaced tree leaving and the replacement's tree joining: the widget bindings of the replaced tree end, while id and name bindings hold for the replacement.
@@ -915,11 +1130,13 @@ Options forms:
 
 - `SettingsForm` (`manifest.settings.form`) is the headless form model of a settings schema that the launcher's pre-run form and in-game options share: one validated `FormField` per setting, created from saved values or from typed values (`SettingsForm.create(values)`, or `create(values, keys)` for some settings), applied back with `applyTo(values)` (the changed settings only).
 - `SettingsFormPanel` (`engine.app.form`) shows it in the toolkit: a row per setting with its label and the view of a `FieldViewRegistry`, and a problem row.
-  - `createStandard()`: a text input for the text-typed settings, a check box, a combo box of options, a list with an input, a row per key binding.
-  - `register(SettingType, FieldViewFactory)` and `register(SettingKey<?>, FieldViewFactory)` for a game's own view; `findView(key)`.
+  - `createStandard()`: a text input for the text-typed settings, a check box, a combo box of the options' labels, a list with an input, a row per key binding with the action's label and a `KeyCaptureField`.
+  - `register(SettingType, FieldViewFactory)` and `register(SettingKey<?>, FieldViewFactory)` for a game's own view; a factory gets the field, the display language and the change callback; `findView(key)`.
+  - The problem row shows `SettingDefinition.describeProblem(problem, language)`, the same text as the launcher's form.
 - A view binds when the panel joins a layer, passes each edit to its field, and `readValue()` reads what a widget shows; `ChoiceFieldView.ofValues` shows offered values in a combo box of a dialog file.
-- A dialog with widgets of its own holds its form in a `SettingsFormBinding`: `attachChoice(controller, box, key, values, names)` shows a field in a combo box of the dialog, and `apply(values)` reads every view and applies the form.
-- The demo's and the default options popups use it.
+- A dialog with widgets of its own holds its form in a `SettingsFormBinding`: `attachChoice(controller, box, key, values, names)` shows a field in a combo box of the dialog, `attachSlider(controller, slider, key)` a field of whole numbers in a slider of the dialog (`attachSlider(controller, slider, key, values)` over offered values, a `SliderFieldView`), and `apply(values)` reads every view and applies the form.
+- The default options popup (`StandardOptionsPopup`) shows a `SettingsFormPanel` of the mod's in-game options (`ModRun.getOptions()`) in schema order, then one of the engine settings the manifest lists in `engineSettings`, the same as the launcher's form (none by default), in a `ScrollPane`; the box of its panels is `StandardOptionsPopup.FORM_STYLE`, none by default.
+- A game that needs tabs or another layout writes its own window in code with these widgets and a `SettingsFormBinding`.
 
 #### 2.5.7 Dialog files and control kinds
 
@@ -949,10 +1166,13 @@ Control kinds of a game:
 Look:
 
 - Look is data: a `Theme` holds values by `StyleKey` (font, colours, sizes, boxes, `ButtonStyle`s and the `WidgetSkin` of each widget class); keys a theme does not set give the plain engine look.
+- A skin draws thin frames and lines with `FieldSkinUtils.drawFrame` and `drawLine`: they lie on whole pixels and stay at least one pixel thick when the surface is scaled down. `Canvas.drawRectangle` draws the exact rectangle.
 - A game's own look is its theme and skins, never a widget subclass.
 - `ThemeTable` chooses a theme per faction.
 - Content pictures live in an `IconCatalog` (`IconKind`, `HudIcons`); a faction's theme holds its faction's icons, for example its capacity icons.
 - List rows take the theme's `Widget.ROW_HEIGHT` (else the font's line height), the queue region the theme's `HudStyles.QUEUE_PANEL_WIDTH`.
+- A `Tooltip` draws its lines in a box next to an anchor (`draw(canvas, theme, left, top, bottom)`): above it, below it when it does not fit above, kept on the canvas. Its looks are `Tooltip.STYLE`, `Tooltip.PADDING`, `Tooltip.GAP` and `Tooltip.MAXIMUM_WIDTH` (wider lines wrap; none by default). A line feed starts a new line, and each line is as high as `Font.getLineHeight(text)` says. A line is a text in one colour or a `StyledText` (`addLine(text, color)`), whose spans keep their colours when it wraps. A subclass can override `drawRow`, which gets the width of the widest row, to draw rows with a shadow or aligned. The code that draws tooltips decides when and how many show.
+- A line with spans in colours of their own is a `StyledText` (`StyledText.builder().append(name, color).append(text).build()`, `StyledText.of(text)`). `draw(canvas, font, x, y, color)` draws the text outside the spans in the line colour and each span in its own colour at the line colour's alpha; colour codes work inside each part.
 
 HUD roles:
 
@@ -960,6 +1180,8 @@ HUD roles:
 - The engine widgets fill them by default: `ResourceBar`, `Minimap`, `SelectionPanel`, `CommandCard`, `ProductionQueuePanel`, `ReplayPanel`, `MessagePanel` over a `Console`, `ConsolePlate`.
 - A game puts a widget of its own in a role (`hud.setMinimapDisplay(part)`, `setResourceDisplay`, `setSelectionDisplay`, `setCommandDisplay`, `setQueueDisplay`, `setReplayControls`, `setMessageDisplay`, `setConsolePlate`; a role may stay empty) or extends `HudLayer` for a HUD of its own.
 - The `HudLayout` places whatever fills the roles (`StandardHudLayout` by default). The HUD draws the roles in a fixed order, closes a part it replaces and closes every part when it closes.
+- `StandardHudLayout` covers the top bar only for a resource display and the console only for a console part (plate, minimap, selection, commands, queue region part). A game's own layout places the selection display and the queue region side by side with `StandardHudLayout.placeSelection(hud, left, top, width, height, gap)`.
+- The queue region hosts the queue display while the HUD has no replay controls; the replay controls are a role of their own that the layout places. `StandardHudLayout` puts them over the queue region, whose box backs them.
 - The screen works the part that fills a role at the time, so a part set later gets the command buttons and the viewed player.
 
 HUD areas:
@@ -980,13 +1202,16 @@ HUD widgets:
 - The content drawing of `SelectionPanel`, `ResourceBar` and `Minimap` is a `WidgetSkin` under their `SKIN` key, so a game draws its own portraits or minimap terrain in its theme.
 - Command card hotkeys come from `CommandHotkeys` (`setHotkey(type, hotkey)` for unit types, techs and upgrades, `setRallyHotkey`, `setCancelHotkey`, from the game's key bindings).
 - Minimap ping counts and their frame interval are constructor values.
+- The engine `Minimap` follows the terrain's changes and rewrites only the rows of its terrain image that changed. A game draws over its map area with a `MinimapOverlay` (`minimap.addOverlay(overlay)`, `removeOverlay`), after the units and pings; `worldToMinimapX`, `worldToMinimapY` and `outlineOnMinimap` convert world positions. The camera outline stays inside the map area, also where the camera shows its margins beyond the map.
+- A game that swaps in its own `Minimap.SKIN` calls `minimap.drawOverlays(canvas, theme)` where the overlays belong.
+- The engine `CommandCard` draws the icons in the team colour of the issuer's player.
 - A ping is of a kind (`MinimapDisplay.addPing(x, y, kind)`; the engine's `MinimapPingKind.ALERT`, or a game's own `MinimapPingKind.of(name, color)` constant, compared by identity) or in a player's colour (`addPing(x, y, player)`). The engine `Minimap` draws a kind in its colour, and a game's own minimap display shows each kind its own way.
 
 #### 2.5.9 Command buttons and hotkeys
 
 Command buttons:
 
-- `CommandButton.builder(label, action)` with `setHotkey(hotkey)`, `setIcon(lookup)`, `setCell(column, row)` and `setEnabled(false)`, then `build()`.
+- `CommandButton.builder(label, action)` with `setDescription(styledText)` (a `StyledText` line the button's tooltip shows under the cost), `setHotkey(hotkey)`, `setIcon(lookup)`, `setCell(column, row)` and `setEnabled(false)`, then `build()`.
 - The `CommandDisplay` shows its buttons in a grid (`setGrid(columns, rows)`): a button with a cell shows there, so a card may have gaps, and the others take the free cells row by row.
 - `setButtons` refuses buttons that do not fit (two in one cell, a cell outside the grid, more buttons than cells), and a grid they no longer all fit drops them all.
 - `CommandDisplay.findCells(buttons, columns, rows)` gives the cell of each button by this rule (row times the columns plus the column), or `null` if they do not fit, so a game's own `CommandDisplay` places and checks its buttons as the engine card does.
@@ -1000,6 +1225,8 @@ Hotkeys:
 - The game screen's command keys compare Control, Alt and Super only (`StandardCommandIssuer.COMPARED_MODIFIERS`), so Shift queues the command of a hotkey.
 - The engine card source shows a button without hotkey when an earlier button of the card binds the same key as those keys compare it (a character as the key that types it on a US layout).
 - Slash commands and key bindings: `ConsoleCommandRegistry`, `KeyBindingTable`.
+- `ConsoleCommandRegistry.register(command)` adds a command or replaces one of the same name; `unregister(command)` removes that command only (`false` once another replaced it), so one registry can outlive the screens whose commands come and go.
+- The engine `Console` bundles two models without drawing: a `MessageLog` (the latest message lines and their ages) and a `CommandLine` (the typed line, the input method composition, submit on Enter). It draws them, runs a submitted slash line in its registry and hands any other line to its chat handler.
 
 #### 2.5.10 Showing a game
 
@@ -1021,31 +1248,57 @@ Camera:
 - A HUD that covers part of the screen gives the camera view insets (`setViewInsets(left, top, right, bottom)`): the free part of the screen stays inside the map's bounds and `centerOn` centers it, while `getViewWidth` and `getViewHeight` stay the whole screen.
 - `getShownX`, `getShownY`, `getShownWidth` and `getShownHeight` give the free part in projected units (world units with the square projection; the minimap outlines it).
 - On an axis on which the map is shorter than the free part, the free part is centered over the map (`MapAlignment.CENTER`, the default) or starts at the map's left or top edge (`camera.setMapAlignment(MapAlignment.START)`).
+- `camera.setMargins(left, top, right, bottom)` lets the free part show room beyond the map's projected bounds, in projected pixels (screen pixels at zoom 1); the center of the free part still stays over the map. There are none by default.
+- `camera.setZoom(zoom, anchorX, anchorY)` zooms about a point of the screen area, for example the pointer of a wheel zoom: the projected point under it stays there as far as the bounds allow. `setZoom(zoom)` zooms about the center of the free part.
 - The game screen sets the insets at each frame from the edges its HUD covers (`HudLayer.setViewInsets(left, top, right, bottom)`, which its `HudLayout` sets; none by default), so a game on the `GameScreen` sets them there; `Camera.setViewInsets` alone serves a camera without the game screen.
 - `screen.layOut(width, height)` runs that layout without drawing (screen size, HUD layout, view insets, waiting dialog, placement footprint at the pointer), for a game whose own renderer draws the world and the HUD; `drawContent` runs it before it draws.
 
 World view:
 
-- `world.layer`: a `WorldView` of `WorldLayer`s drawn through the camera's transform: `TerrainLayer` and `UnitLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`).
+- `world.layer`: a `WorldView` of `WorldLayer`s drawn through the camera's transform: `TerrainLayer`, `UnitLayer` and `ProjectileLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`).
 - The terrain layers hear the game's terrain from their first draw until they are closed (`TerrainTileCache`, which a mod's own terrain layer uses the same way); the game screen creates the colour layer only for its own world view without a terrain layer.
-- A layer with timed visuals, for example a colour cycle that steps at interface ticks or an indicator that fades on the frame time, overrides `update(milliseconds, interfaceTicks)` (by default it updates nothing). `WorldView.update` runs the layers in order, and the game screen calls it at its parts step, so the layer needs no loop of its own.
-- `world.sprite` (`VisualSprite`, `VisualSprites`, `ImpactSprite`) and `world.pick` (`WorldPicker`, `SelectionBox`).
-- Team colours follow one rule, `TeamColorTextures`, for every drawer: through the mask on a canvas that draws masks (`Canvas.supportsTeamColorMask()`, `drawTexture(texture, mask, teamColor, ...)`), composed once per colour otherwise.
+- A layer with timed visuals, for example a colour cycle that steps at interface ticks or an indicator that fades on the frame time, overrides `update(FrameTime)` (by default it updates nothing). `WorldView.update` runs the layers in order, and the game screen calls it at its parts step, so the layer needs no loop of its own.
+- `FrameTime` is one object the screen fills every frame (`GameScreen.getFrameTime()`): the real milliseconds, the interface ticks due, the game ticks the shown game ran in the frame, `isPaused()` and `hasJumped()`. A visual that follows the game moves while the game runs, stops while it is paused or its ticks stay 0, and starts over after a jump. The scene that paces the game sets `GameScreen.setPaused`; a replay seek calls `reportTimeJump()`, and a game time that went back counts as a jump.
+- `world.sprite` (`VisualSprite`, `VisualSprites`, `ImpactSprite`, `SpriteDrawer`) and `world.pick` (`WorldPicker`, `SelectionBox`).
+- Sprites are drawn with materials (`render.material`): `StandardMaterials.COLOR`, `teamColor(TeamColorRule.LERP)` (or `MULTIPLY`, `ADD`), `shadowed(body)` (the sheet's shadow layer) and `silhouetteShadowed(body)` (the body's outline in the shadow colour).
+- `MaterialSelector.STANDARD` picks a material by the sheet's layers. Where the canvas does not draw a material (`Canvas.supportsMaterial`) or a layer it needs is missing, its fallback is drawn.
+- A `MaterialSlot(role, required, defaultArgb)` that is not required lets a sheet without that layer draw the material; the pass then reads `defaultArgb` in place of the layer.
+- `SpriteDrawer(canvas, stages)` draws the sheets of a pool at world positions: every `DrawStage.SHADOW` pass before every `DrawStage.BODY` pass (`flushStages()`); `attach(pool)` flushes it before the pool commits.
+- `draw` returns `false` while the sheet is not resident or when its colour layer is indexed and the draw has no palette; the engine layers then draw the unit's shape.
+- `VisualSprites` samples its sheets with `TextureSampling.LINEAR`; `VisualSprites.open(..., options)` and `trackSheets(pool, sheets, options)` take other `SheetTextureOptions`, such as `SheetTextureOptions.of(TextureSampling.PICTURE)` for pixel art.
+- `VisualSprites` owns the pool entries of its sheets: its owner closes it (`close()`) when the sprites are no longer drawn, after the layers that draw them.
+- `world.particle`: particles of the client, outside the game's state, hashes and snapshots. A `ParticleSystem` (default `StandardParticleSystem(budget, seed)`, one per world view) keeps the emitters, lets at most its budget of particles live, moves them on the frame time and draws them; `ParticleLayer(canvas, particles)` puts it into a world view's layer list, usually before the fog layer. A game that does not create one has no particles.
+- `ParticleStyle.Builder` says how particles are let out (`setBurst`, `setRate`, `setDistanceRate` for trails, `setDuration`, `setShape`), born (`setLife`, `setSpeed`, `setRise`, `setAngle`, `setSpin`, `setSize`, `setGrowth`), change over their life (`setColors(ColorRamp)`, `setGrowthCurve(LifeCurve)`, `addForce`, `setCeiling`, `setGroundKilling`, `addDeathBurst(style, count)`) and look (`setSheet(ParticleSheet)`, `setFrameCycles` to play the frames, `setBlendMode`, for example `BlendMode.ADDITIVE` for fire and sparks, `setStretch` for streaks, `setDrawOrder`). Without a sheet a particle is a soft white dot (`ParticleSheet.SOFT_DOT`).
+- The open parts are interfaces a game adds to: `EmitterShape` (engine `PointShape`, `CircleShape`, `RectangleShape`) and `ParticleForce` (engine `AccelerationForce` for gravity or buoyancy, `DragForce` toward the system's wind, `setWind`). A game that wants another model implements `ParticleSystem` or draws its own layer; its emitters can keep their particles in a `ParticleBuffer` (`add`, `move`, `truncate`) and run the engine shapes and forces on it. A `StandardParticleEmitter` subclass can override `draw`, which reads every particle's look from the buffer (`getStartSize`, `getEndSize`, `getAngle`, `getFrame`).
+- `createEmitter(style, seed)` gives an emitter the game keeps and moves (`setPosition`, `setRate`, `emit(count)`, `setTint`, `setOpacity`, `stop`); `play(style, x, y, height)` plays a style once at a point and the system drops the emitter when its particles died. A presentation listener starts effects: it plays a style where a post event happened and removes the returned emitter in `onRetracted` (`removeEmitter`). An emitter that follows a unit is moved every frame and stopped when the unit leaves.
+- `ImpactParticles(view, bus, particles, definition, styles)` is such a listener for projectile impacts: where a projectile ends (`ProjectileEndedEvent`), it plays the style that the function `styles` gives for its motion profile, for example the style whose id the game's own motion profile property names (`null` = no particles). It plays only what the viewed player sees and removes the emitter of a retracted end. A subclass overrides `play(event)`, for example for another style when the projectile did not hit (`event.isHit()`). Closing it closes its subscription.
+- A pack defines styles in its `particles` section ([section 3.3.1](#331-pack-parts-and-resources)).
+- The default system holds the particles while the game is paused or ran no tick for its hold time, and clears them, with the played emitters, after a jump. The hold time is 150 ms; a game whose ticks come further apart sets a longer one (`setHoldMilliseconds`).
+- `FogLayer` covers the tiles the viewed player has not explored and those out of sight. Its shades are one `CellFieldTexture` over the map: a value per cell that fades to its target (`setFadeMilliseconds`), is smoothed over the neighbouring cells (`setSmoothingPasses`) and turns into texels through a `TexelPainter` (`TexelPainter.gradient(colors)`); a drawing writes only the changed texel rows into the same texture. By default the fog is one sharp texel per tile; `setTexelsPerCell`, `setSmoothingPasses`, `setFadeMilliseconds` and `setSampling(TextureSampling.LINEAR)` make it soft. The minimap draws its fog the same way.
+- A game's own field, for example smog over the map, uses `CellFieldTexture` directly: `FogLayer.writeSight` writes a player's sight into a field, `VisibleCellRange.writeCellTransform` gives the transform from cell coordinates to the world, and `draw(Affine2)` draws the field on square and isometric grids. A `TexelPainter` returns texels packed `0xAARRGGBB`; `gradient` takes drawing colours packed `0xRRGGBBAA`. A subclass of `CellFieldTexture` replaces the smoothing pass (`smooth`) or the sampling of the texels (`sample`) with its own filter.
 
 Game view:
 
 - `GameView` reads the game through its system interfaces and spatial index (`StandardGameView.Builder(game)`: local player, resource kinds, team colours, facets).
+- The local player (`getLocalPlayer()`) is the player who commands, fixed for the session. The viewed player (`findViewedPlayer()`) is whose sight the view shows: the fog, the minimap, the unit layers, the selectable units, the resource bar and the sighting memory follow it. It starts as the local player; `setViewedPlayer(player)` changes it, and `null` shows every unit without fog. A `GameView` of a game's own shows its local player only unless it implements both methods.
 - `getPlayerView(player)` gives faction, team, colour and controller; `getRelations()` gives allies and enemies; `findPlacementRules()` gives the construction rules, or `null`.
 - Placement rules and facets are optional: a game whose construction and unit state are its own implements `GameView` and `UnitView` itself, with its own `PlacementRules` or none and its own facets or none (`UnitView.find` gives none by default). Without rules the client shows no footprint and the build command takes the picked target.
-- A `UnitView` has the core of every unit (type, owner, position, bounds, order, heading as the simulation's `Direction`, motion, visual) and facets found with `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES` while the unit has them.
+- A `UnitView` has the core of every unit (type, owner, position, bounds, order, heading as the simulation's `Direction`, motion, visual) and facets found with `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES`, `CARGO` while the unit has them.
+- `UnitView.getQueuedOrders()` reads the orders after the current one (none by default); the placement layer shows the sites of the queued construction orders of the selected units.
+- The production facet reads the queue as entries (`ProductionView.getQueueEntries()`); the queue panel cancels the pressed entry (`CancelAction.cancelEntry`).
 - A game adds its own `ViewFacet` or replaces an engine facet's factory with `setFacet(facet, factory)`.
+  - The engine factories are public (`StandardCombatView::create`, `StandardProductionView`, `StandardResearchView`, `StandardConstructionView`, `StandardRallyPointView`, `StandardResourceView`, `StandardCargoView`), so a game's factory reuses or wraps them.
 - `getUnits()` gives the units in the game and `getDyingUnits()` the dying ones. The unit layers draw both in one depth order (`UnitDrawOrder`), a dying unit at the frame of its death animation; selection, picking and targets never see a dying unit.
 
 Client actions:
 
 - Rules stay in the simulation: the actions (`OrderAction`, `TrainAction`, `ConstructAction`, `ResearchAction`, `RallyAction`, `CancelAction`) refuse with the `ActionVerdict` of `PlayerActions.check*`.
 - `OrderAction` checks each unit's order with its target (`checkOrder(request, unit, type, target, queued)`, with the preview of the action's command), and before a target is known (the command card, a refusal) with the unit and its own position, a target every target kind takes.
-- `StandardCommandCardSource` (`Builder`) offers what the selected unit's type lists (`PlayerActions.getConstructionOffers`, `getTrainingOffers`, `getResearchOffers`, `getUpgradeOffers`, from `UnitProperties.BUILDS`, `TRAINS`, `RESEARCHES`, `UPGRADES`) and the game's requirements make attainable for it (`RequirementResult.isAttainable`, `ProductionOffers`).
+- `StandardCommandCardSource` (`Builder`) offers what the selected unit's type lists (`PlayerActions.getConstructionOffers`, `getTrainingOffers`, `getResearchOffers`, `getUpgradeOffers`, from `UnitProperties.BUILDS`, `TRAINS`, `RESEARCHES`, `UPGRADES`) and the game's requirements make attainable for it (`RequirementResult.isAttainable`, `ProductionSystem.isOffered`).
+- Command card pages are optional. A `CommandDisplay` holds its open `CommandPage` (`getPage()`, `CommandPage.ROOT` at first, `openPage(page)`, `closePage()`); the engine `CommandCard` keeps one and a display without pages stays on the root page.
+  - `new OpenPageAction(display, page)` opens a page from a button or key; `new OpenPageAction(display, CommandPage.ROOT)` is a back button.
+  - The screen asks the source with the open page, `createButtons(player, selection, capacity, page)`, whose default calls the method without the page.
+  - The screen closes the page when the selection changes, when the action that waited for its target while the page was open waits no longer, and on Escape while no action waits, whatever button holds Escape.
 - `ConstructAction` checks the pointed site with the preview of the build action its command executes (`PlayerActions.build`), so it refuses a site the order would be refused at, such as one the rules refuse when the construction system checks the site on order.
 - `CancelAction` shows and submits a cancel only when the preview of its command's request allows it (`PlayerActions.cancel`, `cancelResearch`), so the cancel rules of the game's systems decide the cancel button too.
 - The placement footprint shows `PlacementRules.checkSite` and `checkCell` per cell of the site grid (squares or isometric diamonds) as the local player knows the site.
@@ -1055,24 +1308,41 @@ Client actions:
 
 `GameScreen` is the default in-game screen and the composition root of its parts, built with `new GameScreen.Builder(session, view, canvas, layers, font, projection, names, locale)` and then `build()`. Builder options:
 
-- `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`.
+- `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`, `setDamagedUnitBarsShown`.
 - `setCamera(camera)` for a camera the game created with its session, which the screen moves and lays out but does not own and leaves as it is when it closes.
 - `setPointer(pointer)` for a `ScreenPointer` of the game's own (a negative column while there is no pointer) whose position the edge scroll, the engine cursor resolver and the placement footprint follow, for example the system cursor by the game's own focus and window rules or a fixed pointer. By default it is the input route's last moved position (`screen.getPointer()`).
+- `setSightingMemory(builder)` for a memory of the units the viewed player saw (`SightingMemory`, below). Without it the screen keeps none, and neither does a game without `VisibilitySystem`.
+
+Viewed player:
+
+- The screen reads the view's viewed player at each update. `screen.setPlayerNames(player -> name)` gives the name the resource bar shows for it; by default the name is empty.
+- With a sighting memory set, the screen keeps one `SightingMemory` for the viewed player (`screen.findSightingMemory()`) and updates it after each game tick. A new viewed player starts a new memory; a view of every unit keeps none. A command on a remembered unit out of sight targets the position where it was seen.
+- The screen sets the memory on the world view (`WorldLayer.setSightingMemory(memory)`, a default method that does nothing). The engine unit layers (`UnitLayer`, `UnitSpriteLayer`) draw, under the units, each sighting whose unit left the game or is out of sight: the shape of its type, or the sprite of the clip it played when seen at its frame and heading, at the seen position in the owner's colour. The fog layer over them dims them.
+- The memory is a local snapshot part of the game (`game.getLocalParts()`): a restore brings back the memory of that tick, or starts it again from the restored sight when the snapshot holds no memory of the viewed player.
+- `SightingMemory` (package `visibility`) is a plain object of the simulation for one player, made with `new SightingMemory.Builder().build(game, player)`. `update(visibility)` adds or refreshes the units the player sees and drops each remembered unit when any part of its seen ground is in sight again or its time ran out. `setUnitFilter(filter)` chooses the remembered units (by default those of a `UnitTag.STRUCTURE` type), `setDuration(ticks)` how long they stay (by default without end). A `Sighting` keeps the type, owner, position, bounds and look when seen: visual type, animation kind, visual frame and heading (`hasTag(tag)` and `findMovementLayer()` read the type). The memory is a `LocalSnapshotContributor`, so a system that registers it at attach, or a client part added to `game.getLocalParts()`, keeps it in the local section of the snapshot; the simulation never reads it.
 
 Parts:
 
-- Each part is a contract with an engine default that a game swaps by a factory. The factory receives a `GameScreen.PartContext`: the screen's context, its target picker and input steps, and the parts made before, in the order camera driver, selection, issuer, placement layer, world view, HUD, notices, input route; asking for a later part throws.
+- Each part is a contract with an engine default that a game swaps by a factory. The factory receives a `GameScreen.PartContext`: the screen's context, its target picker and input steps, and the parts made before, in the order camera driver, selection, issuer, placement layer, world view, HUD, waiting dialog, notices, input route; asking for a later part throws.
 - `setCameraDriver` (`CameraDriver`, default `StandardCameraDriver`: keys and edges over the screen's `Camera`).
 - `setSelection` (`ScreenSelection`, default `StandardScreenSelection`): an `EditableSelection`, which the engine selection panel shows and asks for the player's changes, a `SelectionDrag`, which the engine selection layer outlines, and the `TargetPicker` the cursor asks (`getPicker()`).
   - `screen.setSelectionCapacity(n)` limits the engine selection.
+  - `new StandardScreenSelection(view, camera, capture, rules, capacity, filterFactory)` takes the game's `SelectionRules`, capacity and `SelectionFilter.Factory`. The defaults are `StandardSelectionRules`, no capacity limit and the engine `SelectionFilter`.
+  - The selection box creates its filter through the factory, again when the capacity changed. A game that chooses the units of a box in its own way extends `SelectionFilter` and overrides `filterBox`.
+  - `EditableSelection` takes `select`, `add`, `remove` and `clear`; the defaults of `add` and `clear` request a `select`.
   - The selection and control group lists take any `Collection<? extends Unit>`, so a game passes lists of its own unit class.
+  - `Selection.addListener(listener)` and `removeListener` tell a `Selection.Listener` of each change, for example to close a page of a command card.
 - `setIssuer` (`CommandIssuer`, default `StandardCommandIssuer` with the screen as its `TargetPicker`); the engine command card and the actions work through the contract.
   - A game whose issuing player changes while the screen runs gives the issuer a player supplier, `StandardCommandIssuer.ofPlayerSupplier(() -> player, sink, selection, bindings, picker, targeting)`, which it asks at each use.
+  - `issuer.addListener(listener)` and `removeListener` tell a `CommandIssuer.Listener` of the submitted commands (`onCommandSubmitted`) and the refused actions (`onCommandRefused`), for example to mark orders. The screen adds its notices as one and removes them when it closes.
+- `setPlacement` (`PlacementLayer`, default the engine layer that also shows the queued sites of the selection); the screen moves, shows and hides it and picks the site from it.
 - `setWorldView` (`WorldView`; the context's `getPlacement()` is there to include).
+  - `GameScreen.createStandardWorldLayers(context, terrainLayer, unitLayer, damagedUnitBarsShown)` gives the engine layers as a new list (terrain, units, selection, rally points, placement, fog), so a game inserts, replaces or removes layers and wraps the list in a `WorldView`. The fog layer of the list holds a texture from its first drawing; a game that builds its own world view closes it.
   - World layers and the placement layer take the theme through `WorldLayer.setTheme`.
-  - World layers run their timed visuals in `WorldLayer.update(milliseconds, interfaceTicks)`, which the parts step calls.
+  - World layers run their timed visuals in `WorldLayer.update(FrameTime)`, which the parts step calls.
 - `setHud` (a game's own `HudLayer`).
-- `setNotices` (`ScreenNotices`, default `StandardScreenNotices`, the `HudListener`'s source). Producers that start waiting come from the simulation's `ProductionWaitListener`, which the screen hears at its update through the journal's play step (`TickEffects.play()`), only while the producer is still the unit that started to wait.
+- `setWaitingDialog` (`WaitingDialog`, made only for a network session; default the engine dialog in the screen's font).
+- `setNotices` (`ScreenNotices`, default `StandardScreenNotices`, the source of the `HudListener`s that `screen.addListener` adds and `removeListener` removes: HUD presses, selections and refused actions). A producer that starts waiting is a `ProductionWaitStartedEvent`, which a client hears on the presentation bus (`PartContext.findPresentationEvents()`).
 - `setInput` (`ScreenInput`; the context's `getIssuerStep()` and `getHudStep()` are the screen's steps for a route of the game's own).
 
 Update:
@@ -1090,17 +1360,85 @@ Update:
 
 #### 2.5.12 Platform and drawing
 
-- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundDecoder()`, `getVideoDecoder()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
+- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundCodecs()` (WAV everywhere, also Ogg Vorbis on `LwjglPlatform`), `getVideoDecoder()`, `getOutlineFontReader()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
 - The application selects it: `LwjglPlatform` with `FfmpegVideoDecoder` on the desktop (its OpenGL context version is a constructor option, 3.3 by default), `HeadlessPlatform` in tests and tools.
 - The runtime sets the platform with `ModHostOptions.setClientPlatform`; a windowed launch without a platform fails.
 - `Canvas` draws the interface: textures, `drawDistanceField` glyphs of a `GlyphAtlas`, shapes; into the window or a `RenderTarget` (`begin(target, width, height)`).
-- A renderer's own drawing uses the `GraphicsDevice`: `createTexture` (`TextureFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget` (colour targets by index), `createShaderProgram` (a `ShaderSource` in a language of `GraphicsCapabilities.getShaderLanguages()`, for example `ShaderLanguage.GLSL_330`; typed uniforms `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer` (`VertexLayout`).
+- Canvas state: the transform (`translate`, `scale`, `rotate`, `transform(Affine2)`), `setOpacity`, `setBlendMode`/`getBlendMode` (`BlendMode.ADDITIVE` among the presets) and `setClip`. `save()` returns a `CanvasState`; closing it, usually by `try`, restores all four. Every drawing starts with the identity transform, full opacity, `ALPHA_COVERAGE` and no clip of its own. A clip passes through the transform as the rectangle around it.
+- `uploadTexture(width, height, colors, sampling)` takes the `TextureSampling`; `PictureRenderer` takes it when created. `TextureSampling.LINEAR` smooths enlarged pictures and is what the engine's own look uses, `PICTURE` keeps their pixels sharp.
+- `getPixelScaleX()` and `getPixelScaleY()` give the framebuffer pixels per drawing unit, whatever the transform.
+- Outline fonts: `ClientPlatform.getOutlineFontReader().read(bytes)` reads an `OutlineFont` (TrueType; `stb_truetype` on the desktop, the JDK's `AwtOutlineFont` headless) with `OutlineMetrics`, advances, bounds, kerning, `renderCoverage` and `renderDistanceField`; a `GlyphRendering` (`CoverageRendering` with an overridable `transfer`, `DistanceFieldRendering`) makes the `GlyphImage`.
+- `ChainFont` (package `engine.client.text`) is the `Font` of outline fonts: `new ChainFont.Builder().addSource(font, size).addSource(fallback, size).build()`; each character comes from the first source with its glyph, else the first source's missing glyph; a subclass overrides `selectSource` for another order. The first source gives the baseline (`getBaseline()`) and line height; glyphs are made when first drawn and kept for one canvas pixel scale; the chain does not close its outline fonts.
+- The engine default look (`StandardLook`) draws with a `ChainFont` of the JDK's `Dialog` font, which falls back to the system's fonts; a game that fixes its look puts its own font in its pack.
+- `PlatformFonts` (package `base.system`) finds installed font files by file name: `PlatformFonts.ofSystem().findFont(List.of("arial.ttf"))` returns the first name found in the operating system's font folders, or `null`.
+- A renderer's own drawing uses the `GraphicsDevice`: `createTexture` (`TexelFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget` (colour targets by index), `createShaderProgram` (a `ShaderSource` in a language of `GraphicsCapabilities.getShaderLanguages()`, for example `ShaderLanguage.GLSL_330`; typed uniforms `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer` (`VertexLayout`).
 - Then `beginPass(target)`: viewport, scissor, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`.
+- `createLayout(TextureSpec)` decides how the device stores a spec (size, `TexelFormat`, levels, layers, `Swizzle`): a format the device takes natively (`GraphicsCapabilities.isNative`) as given, a block format otherwise decoded (`BC1`, `BC2`, `BC3`, `BC7` to `RGBA8`, `BC4` to `R8`, `BC5` to `RG8`). `createTexture(layout, sampling)` and `createTextureArray(layout, sampling)` take the layout.
+- `writeLevel` and `writeLayerLevel` take texels in the stored format (`TextureLayout.convert` gives them); `write` and `writeLayer` take the requested format and convert. The device makes no levels: each level is written as given, and `TextureSampling.withMipFilter` samples between them.
+- `insertFence()` gives a `GpuFence` that is signaled once the commands before it completed; `getMemory()` gives the bytes of the textures, texture arrays and buffers made through the device or its shared contexts, the same on both.
 - A loader thread uploads through `createSharedContext()`. No OpenGL call is needed.
+- `SceneClient.getUploads()` gives the client's `UploadService`. An upload has two steps: a `GpuPreparation` reads and stages its data in the background (`prepare(PrepareContext)`, no GPU), and the `GpuPrepared` it returns creates the GPU objects (`commit(device)`).
+- `submit(preparation, UploadPriority.NEEDED)` gives a `PendingUpload` (`getState`, `findResult`, `await`, `raise`, `cancel`). A commit thread on a shared context commits and fences them; without one the client commits them at the start of each frame within `UploadSettings.getFrameCommitBudget()`.
+- `commitNow(upload, beforeCommit)` commits one upload on the render thread at once; `beforeCommit` flushes the caller's drawing first.
+- `commitIfPrepared(upload, beforeCommit)` does the same without waiting, only when the preparation finished.
+- The engine's preparations are `SheetPreparation(sheet, roles, SheetTextureOptions)` (gives `SheetTextures`, a texture per role), `TileArrayPreparation` (`TileTextures`, split over several arrays where the device holds fewer layers), `FontAtlasPreparation` and `PicturePreparation` (an `UploadedTexture`). A mod writes its own `GpuPreparation` the same way.
+- `new Residency(uploads)` keeps resources resident in pools: `createPool(name, policy)` with `ResidencyPolicies.residentAtOpen()` or `budgeted(byteLimit, currentFrameProtected)`, or a `ResidencyPolicy` of the mod.
+- `pool.trackSheet(sheetSource, options)` gives a `ResidentSheet` handle; a `SheetSource` loads the sheet in the preparation, `SheetSource.of(sheet)` wraps a loaded one. `pool.track(gpuSource)` gives a `ResidentResource` for other resources.
+- `handle.acquire(roles)` gives the `SheetTextures`, uploading what is missing; `MissAction.WAIT` waits for it, `MissAction.DEFER` gives `null` until it is committed. Either way an upload whose preparation finished is committed inside the acquire. The pool's default is `setMissAction`, and `acquire(roles, action)` overrides it.
+- `pool.setBeforeCommit(flush)` flushes the drawing before the pool commits or evicts; `residency.beginFrame()` and `endFrame()` frame the drawing; `pool.awaitResident()` and `getProgress()` serve a loading screen.
+- `Canvas.drawSprite(SpriteDraw)` draws a frame of `SheetTextures` with a material: source region, destination size, rotation, flip, tint, team colour, a `PaletteTexture` for an indexed colour layer, and the shadow colour and offset.
+- The default `drawSprite` draws the colour layer with `drawTexture`; the OpenGL and software canvases draw every `StandardPass`. `SpritePlacement` places the quad the same way for a renderer of its own.
+- `PictureRenderer(canvas, resources, pool, sampling)` draws pictures as sprites of their sheets in the pool; `getTexture(picture, teamColor)` gives a picture's texture in a team colour.
+- `Canvas.drawTextureLayer(array, layer, ...)` draws a layer of a `TextureArray`; the OpenGL and software canvases draw it, the default throws. `TilesetLayer(canvas, view, graphics, tiles, pool)` draws each tile as a layer of the `TileTextures` in the pool.
+- `TextureAtlas(device, pageSpec, sampling, spacing)` places rectangles on page textures it creates as they fill (`allocate`); a released place (`release`) is taken again by the next rectangle of its size. `GlyphAtlas` places its glyphs this way.
+- `BitmapFont(device, face, ...)` and `BitmapFont.load(device, provider, key, colors)` upload each face through `FontAtlasPreparation.upload(device, face, sampling)`, which prepares and commits at once on the current thread. `FontAtlasPreparation` makes one `R8` texture of coverage with the swizzle `(ONE, ONE, ONE, RED)`, white with the coverage as alpha; `INDEXED_8` pixels other than `0` are fully covered.
 - `HostWindow.setVsync(VsyncMode)`, `setWindowedSize` and `present()`: the shell calls them through `ClientDisplay`.
 - Audio streams play on `StreamVoice`s; `MusicPlayer.fadeOut` runs on `update`.
+- A pack sound (`ResourceTypes.SOUND`) is an `EncodedSound`: the file with its `SoundEncoding`, sample rate, channels and length, not decoded. `SoundCodecs` decode it whole (`decode`, a `SoundClip`) or in parts (`open`, a `SoundStream`). A mod adds a format with its own `SoundEncoding` and `SoundCodec`.
+- `SoundBank(mixer, codecs)` decodes and uploads a sound on its first `load` and shares the buffer among equal sounds, such as two loads of one pack sound; channels borrow it (`owned` false) and the bank releases it (`release`, `close`).
+- `PlayingSound` changes its gain, pan and looping while it holds its channel, and `fadeTo(gain, milliseconds)` fades its gain linearly.
+- Buses form a tree under the master bus (`AudioBus.createChild()`); a sound plays at the gains of every bus above it, and `AudioBus.fadeTo` fades a bus. The fades run on `AudioMixer.update(time)`, which `SceneClient` calls each frame.
+- `AudioMixer.createStreamingSound(bus, stream, decoder)` plays a long sound without decoding it whole: the decoder, for example the background lane of `client.getWork()`, decodes the next part while one plays.
+- `client.getMusic()` is a `MusicPlaylist`: `play(resources, tracks)` streams a list of pack sounds and fades from the list before over `getFadeMilliseconds()`; an empty list fades out. The tracks of a list play in turn; a subclass picks the next one (`selectNextTrack`). The example mod's look plays its menu track this way.
 - `MusicPlayer.setVolumeSource(volume)` makes the player follow a `VolumeSource` (for example a `SettingVolume` of the run's options), with its ducking and fades multiplied in. A silent volume stops the track; the mod starts a track again when it hears the volume rise, as a listener added after the player.
-- The platform packages for mods are `engine.client.platform` (`ClientPlatform`, `PlatformExtras`), `engine.client.render` (`HostWindow.getGraphicsDevice()`), `engine.client.audio` (`ClientPlatform.openAudio()`) and the `engine.client.host` interfaces (`ClientPlatform.createHost()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, focus, clipboard, dropped files, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`). The packages under `engine.client.lwjgl` are internal ([section 4.7](#47-api-and-versions)).
+- The platform packages for mods are `engine.client.platform` (`ClientPlatform`, `PlatformExtras`), `engine.client.render` (`HostWindow.getGraphicsDevice()`), `engine.client.audio` (`ClientPlatform.openAudio()`) and the `engine.client.host` interfaces (`ClientPlatform.createHost()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip` (a `PointerClip` the pointer stays in while the window is focused, in every pointer mode; `getPointerClip` gives it back), `createCursorSurface`, focus, clipboard, dropped files, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`). The packages under `engine.client.lwjgl` are internal ([section 4.7](#47-api-and-versions)).
+
+#### 2.5.13 The engine default client
+
+A mod that registers its games and no client gets the engine default client (`StandardClientFactory`, package `engine.app.scene`). A mod that keeps it with a look of its own registers it itself: `registration.registerClient(new StandardClientFactory(lookFactory))`.
+
+- The look is a `ClientLook`: font, theme, shown names, team colours, the game screen's world (`createWorld`, by default `StandardGameWorld`, shapes without pictures) and command card, sounds (`play(ClientSound)`), music (`playMusic(ClientMusic)`) and the pictures behind the loading and outcome scenes (`drawLoadingPicture`, `drawOutcomePicture`). The defaults play and draw nothing.
+- `StandardLook.Builder` makes the engine look with the mod's names (`setNames`), command card keys (`setHotkeys`) and team colours (`setTeamColors`).
+- `StandardClient` holds what the scenes share: the client, the games, the look, the engine texts, player names, setup descriptions, replay recording, saves, network rooms and button sounds.
+
+Scenes:
+
+- Main menu (`StandardMenuScene`): skirmish, load, local network, replays, options, quit.
+- Skirmish setup (`SkirmishSetupScene`): the map and, for each playing slot of the mod's setup, who plays it (you, computer or nobody) and its faction; a line describes the setup.
+- Loading (`StandardLoadingScene`): the map name and the players as text over the look's loading picture. It prepares the next scene (`prepare`) and shows the progress of its tasks as a bar; the game and replay scenes create their game or read their replay there; the network game scene, whose game the room created, opens after it and then reports this machine ready.
+- Game (`StandardGameScene`): a local game against the computer players with the production queue panel. The game menu pauses the game and has Save; `/speed`, `/pause`, `/resume` and `/leave` are its commands. The game records its replay in the run's first replay format.
+- Outcome (`StandardOutcomeScene`): victory, defeat or draw, the game time and the stored replay's name over the look's outcome picture; Continue returns to the main menu.
+- A double press on a row of the save, replay and room lists opens or joins it, as the list's main button does.
+- Saves: Load lists the saved games (`GameFileListScene.createSaveList`) and goes on with one in a `StandardGameScene` ([section 2.8.1](#281-replay-and-save-formats)).
+- Replays: the main menu lists the stored replays, newest recording first, and `StandardReplayScene` plays one back after the loading scene. It starts with every unit shown; the replay panel's player button steps through the players' sights and back, and the new game of a seek back keeps the same player's sight.
+  - Its commands are `ReplayCommands`, shaped like `SessionCommands`: `/seek <time>`, `/view [all|next|<player>]` (`GameView.setViewedPlayer`) and `/follow [off]`, which keeps the first selected unit in the center through a `CameraFollow` (`update()` each frame) until the unit leaves the game.
+  - A mod with a replay screen of its own registers the same commands: `new ReplayCommands(player, view, selection, follow).register(registry)`, again with each screen of a new game.
+  - The players they view are `ReplayCommands.findViewablePlayers(game)` (the human and computer slots in slot order); a replay panel's player button calls `viewNextPlayer()`, the same step as `/view next`.
+- Options (`StandardOptionsPopup`): the mod's in-game options, then the engine settings its manifest lists in `engineSettings`; sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed show as lists of choices ([section 2.11.4](#2114-engine-settings)).
+- Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
+- Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.
+- Notifications (`StandardNotifications`): unit ready, construction done, under attack and a producer that starts waiting, with the look's sounds, and the messages triggers send to the player (`TriggerMessageSentEvent`), as they are and without a sound.
+
+Own client:
+
+- A mod with scenes of its own creates a `StandardClient` with its look, sets its own main menu (`setMenu`) and opens engine scenes from its scenes, such as `StandardOptionsPopup.open`, `GameFileListScene.createReplayList` and `StandardReplayScene`.
+- `SessionScene` (under the game, network and replay scenes) builds each screen with the look's world and the scroll speed setting; a subclass changes the screen's parts by overriding `configureScreen(builder)`, which runs before the build. The screen keeps a sighting memory of the structures by default; `builder.setSightingMemory(null)` there turns it off.
+  - Its console and command registry live as long as the scene, so the message lines and `/perf` stay when it shows another session, such as the new game of a restarted replay.
+  - The commands of each screen, of its session (`SessionCommands`) and of the scene (`registerCommands(registry)`, called for each screen) join the registry when the screen opens and leave it (`unregister`) when the screen closes.
+- `LocalGameScene` is the shared part of a local game scene: a new game from a setup or one loaded from a save, pacing at the game speed, the replay recording, the pause of the game menu. A subclass creates the session (`createSession(context, game)`, with or without a local player) and shows what follows the decided game (`onDecided(game, replay)`).
+- `ClientLook.createWorld` gives the game screen the mod's own world; `drawLoadingPicture`, `drawOutcomePicture` and `playMusic` give pictures and music to the engine scenes.
+
+Example: the default client in [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java) and [`ExampleLookFactory`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/client/ExampleLookFactory.java); an own client in the [example client package](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/) ([`ExampleClientFactory`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleClientFactory.java), [`TitleScene`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/TitleScene.java), [`WatchScene`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/WatchScene.java) over `LocalGameScene`, [`ExampleLook`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleLook.java), [`ExampleWorld`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleWorld.java)).
 
 ### 2.6 Computer players
 
@@ -1116,9 +1454,9 @@ Result: `ControllerKind.COMPUTER` slots run on every machine of a network game, 
 - An order it chooses outside the rules of the commands takes `PlayerActions.assignOrder`, which with `queued` appends it after the unit's orders.
 - Default: `StandardComputerPlayerSystem` with `StandardComputerController` (`ComputerSettings`); the system's decision interval (`new StandardComputerPlayerSystem(factory, 8)`) is the period of its phase.
 - The default controller refreshes a `ComputerContext`: the player's unit counts, its base, what it knows (`isKnown` through `VisibilitySystem.isUnitVisible`, or everything with `ComputerSettings.Builder.setOmniscient(true)`).
-- It runs four strategies in order:
+- It runs four strategies in order; units off the map are left out:
   - `EconomyStrategy`: idle workers gather, workers are trained.
-  - `BuildStrategy`: capacity provider and production buildings.
+  - `BuildStrategy`: capacity provider and production buildings, built by any own unit that offers the type (`getConstructionOffers`) and may build it; a refused site tries the next site, then the next builder. Without a builder, an own unit whose type lists a transformation into the type transforms in place (`PlayerActions.transform`).
   - `ResearchStrategy`: the first tech or upgrade level it may research.
   - `ArmyStrategy`: fighters are trained; waves attack-move to the nearest known enemy building or unit, else to an enemy start location it does not see, else to the nearest unexplored cell.
 - A game replaces any of them: `StandardComputerController.createFactory(settings, economy, build, research, army)` with `ComputerStrategyFactory`s.
@@ -1171,7 +1509,7 @@ Calls:
 - `evaluate(fileName, source)` runs global code and returns its completion value; `run(fileName, source)` runs it and drops the value (a script file that ends with a function); `call(name, arguments...)` runs a global function.
 - `defineFunction(name, argumentCount, call -> ...)` gives scripts a host function, which reads its arguments from the `ScriptCall` (`getInt`, `getDouble`, `getBoolean`, `getString`, `getPlainValue`, `getObject`).
 - Every call runs on the machine's own thread and the caller waits; a host function may call the machine again, and nothing else calls it while a call runs.
-- An error of a script is a `ScriptException` with its error name and script stack.
+- An error of a script is a `ScriptException` with its error name, error message and script stack.
 - `checkSyntax(fileName, source)` compiles code without running it and returns its `ScriptSyntaxProblem` (file name, error name, message, line, column), `null` if it compiles.
 
 Values follow one rule in both directions, also inside arrays and objects:
@@ -1180,6 +1518,7 @@ Values follow one rule in both directions, also inside arrays and objects:
 - A number reaches the host as an `Integer` when it is integral in the range of an `int` and not `-0`, else as a `Double`.
 - The host may also pass a `Long` (exact up to 2^53), `Short`, `Byte`, `Float`, `int[]` or `double[]`.
 - A result of `evaluate` or `call` that is no plain value, such as a function, a `Map` object or an object with a getter, fails the call with a `TypeError` after the code ran.
+- `ScriptPlainValueUtils.encode(value)` turns a value into bytes and `decode(bytes)` turns them back, such as for a network command or a saved game; bytes that are not one value throw an `IllegalStateException`.
 
 #### 2.7.3 Handles and budgets
 
@@ -1202,7 +1541,8 @@ Budgets:
 #### 2.7.4 Script state
 
 - The same calls give the same results, memory and fuel on every machine with the same settings, on every platform.
-- A script machine is a `SnapshotContributor` and `StateHashContributor`: a game adds it to its state, and a saved game, a replay seek or a rollback restores it with the game.
+- A script machine is a `SnapshotContributor` and `StateHashContributor`: the system that holds it registers it with the game in `attach` with the scope of the machine (`Game.addStateContributor(name, machine, scope)`), and a saved game, a replay seek or a rollback restores it with the game.
+  - A `StateScope.SHARED` machine is in both state hashes, a `StateScope.MACHINE` one, such as a machine that runs for the local player only, in the full state hash only, and a `StateScope.LOCAL` one in neither hash nor the snapshot.
 - Give it the game's random generator (`setRandom(random)`): each `Math.random()` takes two draws from it, and a draw that the generator refuses, such as one outside a tick, traps the call.
 - Without one the machine draws from its own engine `PcgRandom`, seeded from the settings' seed and kept in the machine's own state.
 - A script machine kept outside a game captures and restores its state in memory with a `ScriptSnapshot` (`capture(machine)`, `restore(machine)`).
@@ -1241,7 +1581,7 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
 
 Result: the run records and plays replays in the engine format (`.sc4r`) and saves games in the engine save format; the files go to `replays/` and `saves/` of the storage.
 
-Demo: [`DemoMod`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoMod.java), `ReplayViewerScene` over the engine's `GameFileListScene`.
+Example: [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java) (the engine formats); the default client lists replays and saves with `GameFileListScene` ([section 2.5.13](#2513-the-engine-default-client)).
 
 #### 2.8.1 Replay and save formats
 
@@ -1254,11 +1594,33 @@ Demo: [`DemoMod`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoMod.
 Recording:
 
 - A replay format also records: `createRecording(start, checkpointInterval)`, a `GameRecording` set as the simulation's recorder, or returned by `NetworkGameFactory.createRecorder(start)` for a network game.
-- The `RecordingStart` holds the game, the session's members in order with their names and players, the network session's rules and the game's own start data by `StartDataKey` for the file header.
+- The `RecordingStart` holds the game, the session's members in order with their names and players, the network session's rules, the recording time and the game's own start data by `StartDataKey` for the file header.
   - `RecordingStart.of(game)` for a game without session, `NetworkGameStart.createRecordingStart(game)` for a network game; `with(key, value)` adds the mod's data.
+  - The simulation reads no clock: the app sets the recording time (`Builder.setRecordingMillis(epochMillis)`, `withRecordingMillis(epochMillis)`; `GameFileSummary.NO_RECORDING_TIME` for none); the default local game scene uses the current time; a network game records the host's start time (`NetworkGameStart.getStartMillis()`, sent with the start), so every machine writes the same replay; the `simulate` task sets none, so every run writes the same replay.
+- `GameFileSummary` holds, beside the map, tick and players, the session's members (`getMembers()`: name and slot, none for an observer) and the recording time (`getRecordingMillis()`); the engine replay format writes both, a format of its own passes them to the summary's constructor.
+- `readSummary` of the engine formats also reads a file of another mod version or content: `GameFileSummary.findMismatch()` names the differing part (`null` for the run's own identity); `read` still refuses it (`SessionIdentityException`), and `GameFileListScene` shows it grey, marked as another version.
 - The recorder also hears the session's commands the game does not run, such as a chat line, through `Simulation.recordSessionCommand` and `TickRecorder.recordSessionCommand`.
-- A network session hands it every departure of a member at the tick it takes effect (`DepartureCommandType`, a `DepartureCommand` of the kind and reason, with the member's player, none for an observer).
+- A network session puts a player's departure into the player's input at the tick it takes effect: a command of `DepartureCommandType` (`DepartureCommand`, no payload) that runs and is recorded like the player's commands and announces `PlayerDepartedEvent`.
+  - Its id, `DepartureCommandType.ID`, is the one id no `CommandRegistry` holds (`CommandRegistry.MAXIMUM_ID_COUNT`), so a turn writer refuses to queue it and a turn a participant sends with it is refused.
+  - An observer's departure reaches the recorder as a session command without player.
+  - How the member left and its reason stay with the session (`PeerDeparture`, `PeerDepartureListener`); they may differ between machines.
 - The mod records in its first replay format, `ModRun.findRecordingFormat()`, and `ModRun.writeReplay(recording, baseName)` writes the recording to the replay folder under the base name with the format's `getFileExtension()`.
+
+Replay library:
+
+- `ReplayLibrary` (`engine.app`) keeps a mod's replays in a folder (`new ReplayLibrary(run)` for the run's replay folder and formats, or a folder and formats of the app's own).
+  - `list()` lists the files the formats read, newest recording first (`findRecordingTime(entry)`: the summary's recording time, else the file's time); `delete(entry)` deletes one.
+  - `store(recording)` writes a recording in the first format under a name of its recording time (`createName`, `game-yyyyMMdd-HHmmss`, a number added when the name is taken), or of the current time when the header holds none or the format cannot read it back.
+  - `read(file)` reads a replay for playback through the format that recognizes it; the engine default replay scene plays files through it.
+  - For a live game: `saveAtEnd(file, writer)` writes the automatic file once per game, `saveStalled(file, writer)` from a `SimulationWatchdog`'s stall listener until then, and `saveCopy(written, target)` copies it under a chosen name.
+  - `getLastWritten()` is the file written last in the running game; `startGame()` forgets it, so a new game never offers the replay of an earlier one.
+- The engine default client stores its games' replays through `StandardClient.getReplays()`, and `GameFileListScene.createReplayList` lists them.
+
+Saving:
+
+- A save format also saves and loads games: `writeSave(game)` writes the file of a game between ticks, `readSave(contents)` returns a `SavedGame` whose `createGame(games)` creates the game of its setup with the saved state.
+- The mod saves in its first save format: `ModRun.writeSave(game, baseName)` writes to the save folder under the base name with the format's `getFileExtension()`; `ModRun.readSave(file)` reads a file through the save format that recognizes it.
+- The engine default client saves a local game from the game menu (Save) and loads it from the main menu (Load, the list of `GameFileListScene.createSaveList`) into a `StandardGameScene`.
 
 Files:
 
@@ -1313,12 +1675,20 @@ Seeks over several updates:
 
 - A saved game, a replay seek and a timeline restore read a game back from a state snapshot (`StateSnapshot`).
 - Every part of a mod's game with state between ticks implements `SnapshotContributor` beside `StateHashContributor`.
-  - It writes its values in a fixed order through `StateSnapshotWriter` (`writeInt`, `writeLong`, `writeBoolean`, the arrays `writeInts`, `writeLongs`, `writeShorts`, `writeBooleans`, `writeBytes`, the references `writeType`, `writePlayer`).
+  - It writes its values in a fixed order through `StateSnapshotWriter` (`writeInt`, `writeLong`, `writeFloat`, `writeBoolean`, the arrays `writeInts`, `writeLongs`, `writeFloats`, `writeShorts`, `writeBooleans`, `writeBytes`, the references `writeType`, `writePlayer`).
   - It reads them back in the same order through `StateSnapshotReader`.
+  - A `float` is written, read and hashed as its raw bits (`writeFloat`, `readFloat`, `StateHash.mixFloat`), so every NaN payload and both zeros come back as they were.
+- Per-entity state lives in the columns a system declares (`declareColumns`) or a mod adds (`GameDefinition.Builder.addColumn`); the pools hash and snapshot them.
+- A system registers its other state in `attach` with `Game.addStateContributor(name, part, scope)`, and the game hashes, writes and reads the registered parts in registration order.
+  - The game puts the part where its contracts say: the state hashes for a `StateHashContributor`, the snapshot for a `SnapshotContributor`, the local section for a `LocalSnapshotContributor`, the rebuild after a restore for a `LocalStateRebuilder` ([section 3.1.2](#312-state-scopes)).
+  - The scope says which hashes hold it; a `StateScope.LOCAL` part is in neither hash nor the shared part of the snapshot.
+  - The name is the one the state hash breakdowns show; it is unique in the game and is none of the game's own part names (`clock`, `random`, `content`, `relations`, `outcome`, `terrain`) and does not start with `content ` or `pool `.
+  - A part is registered once, and only while the systems attach; the state hashes are computed only after that.
+  - A system that replaces another under the same key attaches at its place, so its parts keep that place.
 - A part that keeps state without a snapshot form in some games answers `false` from `canSnapshot()` there.
-  - `Game.canSnapshot()` asks every system, and a composite asks its parts through `SnapshotContributor.isSnapshotReady(part)` (a part that hashes its state without being a `SnapshotContributor` cannot either).
+  - `Game.canSnapshot()` asks every registered snapshot part, and a composite asks its parts through `SnapshotContributor.isSnapshotReady(part)`; a registered part of the state hash that is no `SnapshotContributor` cannot snapshot either.
   - A game that cannot snapshot runs forward only, as every capture and restore refuses it.
-- An array is read into the part's own array of the same length (`readInts`, `readLongs`, `readShorts`, `readBooleans`, `readBytes`) or into a new one whose length the snapshot decides (`readIntArray`, `readByteArray`).
+- An array is read into the part's own array of the same length (`readInts`, `readLongs`, `readFloats`, `readShorts`, `readBooleans`, `readBytes`) or into a new one whose length the snapshot decides (`readIntArray`, `readByteArray`).
   - The reader checks that length against the bytes not read yet, so a broken length fails with an `IOException` before any array is created.
 - A list or array of another type whose size the snapshot decides reads its size with `readCount(minimumItemSize)`, the fewest bytes one item takes, before it creates anything of that size (the engine value codecs `SplashProfile.CODEC`, `LevelCost.CODEC`, `WeaponMount.LIST_CODEC` and `TargetFilter.CODEC` do).
 - A part that a game may lack (one that depends on the map or the setup) writes whether it exists in front of its values, `if (writer.writePresence(part)) { part.writeSnapshot(writer); }`, and reads it with `if (reader.readPresence(part, "part name")) { part.readSnapshot(reader); }`.
@@ -1353,7 +1723,9 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 
 Result: other machines of the local network find the room, join it and play the game in lockstep; `game.poll()` runs the network every frame, and `game.start(seed)` starts the game once `lobby.isReadyToStart()`.
 
-Demo: [`DemoLobby`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoLobby.java), [`DemoRoomRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoRoomRules.java), [`DemoChat`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoChat.java), [`DemoNetworkTask`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoNetworkTask.java), [`DemoNetworkSettings`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoNetworkSettings.java).
+The engine room parts do these steps for a mod's games ([section 2.9.4](#294-rooms-and-lobbies)): [`RoomSession`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/RoomSession.java), [`GameChat`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/GameChat.java), [`NetworkGameSettings`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/NetworkGameSettings.java), [`ModRoomRules`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/room/ModRoomRules.java), and [`ModGames.createRoomRules`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/ModGames.java) with `NetworkGameSettings.createTurnRateData`.
+
+Example: [`ExampleGames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/game/ExampleGames.java) keeps the default room rules; [`ExampleNetworkGameTest`](../mods/example/src/test/java/org/fogofwarlabs/sc4j/example/game/ExampleNetworkGameTest.java) plays a room's game over UDP.
 
 #### 2.9.1 Modules
 
@@ -1394,18 +1766,22 @@ Room directories:
 
 - `RoomDirectory<A>` (package `discovery`): `publish(RoomDescription, password)` returns a `PublishedRoom`, `search()` a `RoomSearch<A>` (`getRooms()` own identity, `getOtherRooms()` other versions with `FoundRoom.getJoinRefusal()`, `isComplete()`), `join(room, password)` a `RoomJoin<A>`; the owner calls `poll()`.
 - `LanRoomDirectory(network, clock, identity)` queries the loopback and every broadcast address at port 6120 itself (or the targets given); `LinkRoomDirectory(linkNetwork)` is the same over Beacon.Link.
+  - A withdrawn LAN room sends a farewell to the addresses that searched in the last 1.5 s (`LanRoomDirectory.SEARCH_MILLIS`); their running searches drop it at once (`RoomSearch.isWithdrawn(room)`, `false` by default).
 - `RoomJoin.direct(address, password)` joins a typed address.
-- `RoomList<A>(directory, clock, searchIntervalMillis)` keeps the list of a room screen: `update()` takes the rooms of a search as soon as it is complete and starts the next search once the interval passed since the last one started (none by default), and `refresh()` starts one at once.
+- `PublishedRoom.isCheckingPassword()` (`false` by default) says that the network checks the guests' password itself, so the host's lobby does not check it again: a Beacon.Link `HostedRoom` does, and its `LinkRoomJoin` greets without the password.
+- `RoomList<A>(directory, clock, searchIntervalMillis)` keeps the list of a room screen: `update()` takes the rooms of a search as soon as it is complete and starts the next search once the interval passed since the last one started (none by default), and `refresh()` starts one at once; it also drops at once a room the running search learned is withdrawn, so a screen shows `getRooms()` after every `update()`, which returns `true` only when a search completed.
 - `RoomDescription`: room, host and map name, members, capacity, started, private, up to 64 bytes of mod data.
 
 Room state:
 
-- `RoomState` (package `lobby`) is the draft of the `GameSetup`, the same on every member: map, `RoomSlot`s (`SlotState` `OPEN`, `CLOSED`, `HUMAN`, `COMPUTER`; team, colour, faction), `RoomMember`s (a member without slot observes), capacity, `GameOptions`, `SessionRules`.
-- `RoomChange.takeSlot`, `observe`, `ready`, `faction`, `team`, `color`.
+- `RoomState` (package `lobby`) is the draft of the `GameSetup`, the same on every member: map, `RoomSlot`s (`SlotState` `OPEN`, `CLOSED`, `HUMAN`, `COMPUTER`; team, colour, faction, slot options), `RoomMember`s (a member without slot observes), capacity, `GameOptions`, `SessionRules`.
+  - Its copies take one part changed: `withSlot`, `withSlots`, `withCapacity`, `withMap`, `withOptions`, `withRules`, `withMember`, `withJoined`, `withoutMember`.
+- `RoomChange.takeSlot`, `observe`, `ready`, `faction`, `team`, `color`, `slotOption(slot, option, value)` and `slotOptions(slot, values)` (the slot's own `GameOptions`, merged into the ones it has; the setup codec writes them, `RoomRules.createSetup` reads them).
 - Host only: `slotState`, `swapSlots(first, second)` (the two slots exchange what holds them and each keeps its team, colour and faction; a moved member is not ready), `map`, `option`, `options`, `rules`.
 - `RoomRules` (default `StandardRoomRules`; a mod extends it) decides:
   - `allows`;
-  - `resolve`: the change the host applies for an allowed one, for example a team request placed in the slot the host picks, or a swap; by default the change itself, `null` for none;
+  - `resolve`: the room the host keeps for an allowed change, for example a team request placed in the slot the host picks, or a swap; by default the room the change itself gives, `null` for none;
+  - a join and a leave pass the rules too (`RoomChange.join()`, `RoomChange.leave()`, which only the host makes): a join they refuse, or resolve into a room without the member, is refused as `JoinRefusal.ROOM_FULL`; a leave is never refused;
   - `isReadyToStart`, `createSetup(room, seed)`;
   - the published map name (`describeMap`, by default the name of the room's `MapReference`; a room list shows it) and the published mod data (`describe`).
 - A mod's options (turn rate, game speed) go through the room, never through a network's room data.
@@ -1415,15 +1791,31 @@ Lobbies:
 
 - `LobbyHost(network, clock, identity, setupCodec, maps, rules, room, name, password)` and `LobbyGuest(network, join, clock, identity, setupCodec, maps, name)`: both `GameLobby<A>` on the network's lobby port and the engine default `GameStartSource<A>`.
 - `request(RoomChange)`, `sendChat(text)`, `getChat()`, host `kick(peer)`, `publish(directory, roomName)` (keeps the description current, withdraws at the start), `isReadyToStart()`, `start(seed)` (`NetworkGameStart`).
+- `addListener(LobbyListener)`, `removeListener`: a listener hears the announced rooms (`onRoomChanged(previous, current)`), the members that join and leave, a member's map state and progress, the chat lines, the lobby's state and the start, inside the lobby's own calls, in the order the listeners were added.
+- `NetworkGameStart.withRoom(room)` gives the start with another room, for example the room a game's own rules seat at the start; the session id, room key, setup and routes stay.
 - `JoinCheck` refuses another protocol, identity, a started or full room and a wrong password (`JoinRefusal`).
 - `getFailure()` (`LobbyFailure`: `REFUSED`, `HOST_UNREACHABLE`, `MEMBER_UNREACHABLE`, `CONNECTION_LOST`, `KICKED`) says why a join ended.
 - A guest connects unreachable members again at most once per `LobbyGuest.MEMBER_RETRY_MILLIS` and leaves with `MEMBER_UNREACHABLE` only when an earlier member stays unreachable for `LobbyGuest.MEMBER_TIMEOUT_MILLIS`.
 - A room the host announces without the guest ends its lobby with `CONNECTION_LOST`.
 - The host disconnects the address of a departed guest only when the guest did not close its connection itself and no other open guest connection comes from that address.
 
+Room sessions (package `engine.net.room`):
+
+- `RoomSessionFactory` hosts a room (`host`: a `LobbyHost`, published in a room directory if one is given) or joins one (`join`: a `LobbyGuest`) on any `GameNetwork` and gives a `RoomSession`.
+- A `RoomSession` is the `NetworkGame` over the lobby with the parts of its `NetworkGameFactory`, by default a `StandardNetworkGameFactory`: the links, timeouts and snapshot interval of the `NetworkGameSettings` and the recording of the started game in the replay format given to its `RoomSessionFactory`, or none (`getRecording()`; `StandardClient.createRoomSessionFactory` passes the run's first replay format).
+  - `RoomGames.createNetworkGameFactory(settings, clock, format)` gives each room's factory; a mod overrides it, for example with a subclass of `StandardNetworkGameFactory`.
+  - `reportReady()` reports the ready stage of the start barrier: the first tick waits for every machine, and a machine that does not report within the settings' ready drop time (`NetworkGameSettings.getReadyDropMillis()`, by default the transport's drop time of a disconnected participant; `withReadyDropMillis`) is removed.
+  - `runDueTicks(elapsedMilliseconds)` runs the due ticks, `isDecided()` tells a final outcome, `close()` closes the lobby and the network.
+- `GameChat` (`RoomSession.createChat()`) sends a line to every other machine (`send`) or to the member of a name (`sendTo`), at most 120 code points.
+- `NetworkGameSettings(tickRate)` gives the turn rates (`getTurnRates()`, `getDefaultTurnRate()`), the turn-based rules (`createTurnBasedRules(turnRate)`), link conditions, timeouts and the snapshot interval. `createTurnRateData()` publishes the turn rate as one byte of room mod data, and `readTurnRate(description)` reads it.
+- `ModRoomRules` (package `engine.mod.room`) are the room rules of a mod's games: the room slots from the playing slots of `ModGames.createSetup`, the members' factions, the map's neutral players, and the mod data from a `RoomModData` hook (`setModData`).
+- `ModGames.createRoomRules(settings)` gives the rules of the mod's rooms, which the default client and the `network-game` task use: by default `ModRoomRules` with `settings.createTurnRateData()`. A mod overrides it for rules of its own, such as a subclass with its own limits.
+
 Maps in the lobby:
 
 - `MapExchange` streams a missing map over the transfer port from the host's `LobbyMaps.openMap(map)` source into the receiver of the joiner's `LobbyMaps.createReceiver(map)`, so neither side holds the map in memory unless its source or receiver does.
+  - A request of the map that is missing after a download that timed out, was refused, cancelled by the host or closed downloads it again, up to 3 downloads in all.
+  - Other kinds of files, such as a saved game, use the same exchange under a `LobbyFileKind` (`LobbyFileKind.of("my-mod:saved-game")`, compared by identity): `setStore(kind, store)` on every machine, then `offer(kind, file)` at the host and `request(host, kind, file)`, `getState(kind)`, `getProgress(kind)` at a guest. The methods without a kind are those of `LobbyFileKind.MAP`.
 - A `MapReceiver` is a transfer sink:
   - the bytes it holds are the bytes the download resumes after;
   - closed without `keep()`, a `FileMapReceiver` leaves them for the next download of the map and a `MemoryMapReceiver` drops them;
@@ -1453,6 +1845,7 @@ Maps in the lobby:
 - A network that fails at the leave or after it, such as a closed one, ends the departure at once (`leave` and `poll()` do not throw, `isFinished()` is `true`).
 - The `GameSource` gives `createGame(setup)` and `getCommands()`.
 - The factory optionally gives the time the game is created, the game and message links, the timeouts, the session's extension points, the recorder and its own transport, simulation, inputs wrapper, session and wait policy.
+- `addDesyncListener(listener)` and `addDepartureListener(listener)` (with their `remove` methods) hear the desyncs the session detects and the departures it takes, in the order the listeners were added; the factory's `createSession` gets the two receivers that call them.
 - After the start `getMessages()` and `getStartBarrier()` give the game's `PeerMessages` and `StartBarrier`.
   - A participant the session dropped is removed from the messages; one that left departs from them by its own leave after its last messages (or is removed 2 s after the session took its departure); `leave()` leaves them too.
 - The frame profile of a client, or of a headless loop through a `SessionProfile`, reports the session's statistics (`NetworkSession.getStatistics()`) through a `SessionProfileSource` (package `profile`): tick, confirmed tick, input mode and delay, rollbacks, resimulated ticks, mispredictions and held ticks.
@@ -1465,7 +1858,7 @@ Maps in the lobby:
 - Channels below 16 (`PeerMessages.FIRST_GAME_CHANNEL`) are the engine's, a message holds at most 65535 bytes, and the messages never drop a participant themselves.
 - `StartBarrier(messages, clock)` (package `game`): named stages the participants pass together before the first tick, for example a ready step.
   - `report(stage)`, `poll()` after the messages' poll, `isPassed(stage)` once every participant that did not depart reported it, `getAwaitedPeers(stage)`, `getWaitingMillis(stage)` (since this machine reported it).
-  - It never drops a participant: a game with a time limit removes the overdue ones (`PeerMessages.removePeer`; the demo does after the transport's drop time of a disconnected participant).
+  - It never drops a participant: a game with a time limit removes the overdue ones (`PeerMessages.removePeer`; `RoomSession` does after the settings' ready drop time).
 
 #### 2.9.7 Sessions, rollback and waiting
 
@@ -1561,11 +1954,12 @@ Session:
 - Calls only start work; the session's thread calls `poll()` in its loop and `close()` at the end.
 - `getFailure()` (`LinkFailure`) says why no node is reachable; `getNodes()` gives each node's state.
 - `getConnectivity()` (`LinkConnectivity`) says whether direct connections to other players are likely to work: `RESTRICTED` when the nodes observed the session at different ports ([protocol](beaconlink/protocol.md#registration-and-observed-address)).
+- `getFirewallState()` (`FirewallState` of `sc4j-net-nat`) says what the firewall does with connections other machines start to the process: `NO_RULE` and `BLOCKED` stop direct connections. `addListener(LinkSessionListener)` hears its changes (`onFirewallStateChanged`) inside `poll()`; the mod shows any guidance.
 
 Rooms:
 
 - Host: `publishRoom(description, password)` (empty password: public) returns a `HostedRoom` (a `PublishedRoom`): `getState()` (`PUBLISHING`, `PUBLISHED`, `WITHDRAWN`, `FAILED`), `update(description)`, `acceptChannel()` per checked joiner, `withdraw()`.
-  - Room and map name at most 48 UTF-8 bytes each; the advertisement carries no host name.
+  - Room, host and map name at most 48 UTF-8 bytes each; a search's `RoomDescription.getHostName()` is the host's name.
 - Search: `searchRooms()` returns a `LinkRoomSearch` (a `RoomSearch<LinkParticipant>` with `getFailure()`).
   - A `FoundRoom` gives host, description, `isJoinable()`, `isPrivate()`, `getIdentity()` (mod id and version), `getLatencyEstimate()` (`LatencyEstimate.getLatencyClass()`: `GOOD` up to 100 ms, `FAIR` up to 200 ms, `POOR`, `UNKNOWN`).
 - Join: `joinRoom(room, password)` opens a `ParticipantChannel`: `CONNECTING`, then `OPEN`, or `CLOSED` with a `ChannelFailure`; `JOIN_REFUSED` carries the `JoinRefusal`.
@@ -1574,14 +1968,14 @@ Play:
 
 - `new LinkNetwork(session)` is the session's `GameNetwork` (datagrams by participant over the `LinkOverlay`, at most 1023 bytes per port, unreliable), with the same ports as on the local network.
 - `LinkRoomDirectory` hands the checked joiners to its `LinkAdmission` (`new LinkRoomDirectory(network, admission)`: a member cap, data the game assigns each member).
-  - An admitted joiner joins the overlay and a refused one's channel is closed.
+  - `findRefusal(room, channel)` returns `null` to admit the joiner, which joins the overlay, or a `JoinRefusal` such as `ROOM_FULL`: the channel is closed with it (`ParticipantChannel.refuse`), and the join ends with `JOIN_REFUSED` and the refusal (`LinkRoomJoin.getRefusal()`, `LobbyGuest.getRefusal()`).
   - So is the channel of an admitted joiner the overlay cannot take, which the poll logs and reports to `LinkAdmission.onAdmissionFailed` instead of throwing.
 - It turns a channel's refusal into the join's; its join is a `LinkRoomJoin` with the channel's state and failure (`getState()`, `getFailure()`).
 - A `LinkNetwork` reads its session's overlay only when it opens a port or reaches a peer.
 - A peer the game keeps is `CONNECTING` while its channel reopens and `DISCONNECTED` while it is lost (`LinkOverlay.isLost`: a channel to it closed before it opened, for example after its program ended) until a channel to it opens.
 - `LobbyHost`, `LobbyGuest` and `NetworkGame` run as on the local network.
 
-Demo: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/BeaconLinkScene.java), `DemoNetworkTask`.
+Example: the `network-game` task over Beacon.Link (`--beaconlink-host`, `--beaconlink-join`, [`NetworkGameTask`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/task/NetworkGameTask.java)); the default client shows a Beacon.Link room list next to the local network one.
 
 #### 2.9.11 Testing network code
 
@@ -1591,7 +1985,9 @@ Demo: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarla
   - `advance(millis)` moves its clock and polls the transports, and lost datagrams go through the transport's resends and redundant inputs.
   - The jitter and loss come from the seed, so a run repeats.
 - `InMemoryDatagramNetwork(clock, seed)` gives the same links to any protocol over datagram endpoints, and `DelayedDatagramLink` applies one `LinkConditions` to every datagram a link sends.
-- The demo's [`DemoNetworkTask`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoNetworkTask.java) (`network-game`) plays the demo's network game of two runtimes: `--host` with the runtime's `--join`, and `--beaconlink-host`, `--beaconlink-join` with `--seed <host:port>`.
+- The engine task `network-game` ([`NetworkGameTask`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/task/NetworkGameTask.java)) plays a mod's network game of two runtimes: `--host <file>` with the runtime's `--join`, and `--beaconlink-host`, `--beaconlink-join` with `--seed <host:port>`.
+- The mod plugin task `runBeaconLinkNode` runs a node on `127.0.0.1:7455`; runs with `--seed 127.0.0.1:7455` reach it ([section 4.2](#42-mod-plugin-tasks-and-settings)).
+- [`tools/determinism-check`](../tools/determinism-check/) runs it, `simulate` and `play-replay` in separate JVMs and compares their tick hashes, outcomes and replays (the root task `determinismCheck` on the example).
 
 ### 2.10 Beacon.Link community
 
@@ -1610,13 +2006,14 @@ community.joinChannel("my-mod").say("Hello");
 
 Result: the line reaches the channel's members; the listener hears their lines inside the session's `poll()`.
 
-Demo: [`DemoChat`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoChat.java), [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/BeaconLinkScene.java).
+The default client leaves community channels, whispers and friends to the launcher, whose chat uses this API ([`SessionChat`](../sc4j-launcher/src/main/java/org/fogofwarlabs/sc4j/launcher/session/SessionChat.java)).
 
 `BeaconLinkSession.getCommunity()` returns the `CommunitySession`:
 
 - Presence: `getSelf()`, `setStatus(PlayerStatus)` (`AVAILABLE`, `AWAY`, `IN_ROOM`, `IN_GAME`), `setAwayText` (at most 32 UTF-8 bytes), `setAppearOffline`.
-  - `getPresence(player)` gives a `PlayerPresence` merged over the player's connections: name and tag, status, mod id and version, `canPlayTogether()`, channel, away text, latency estimate, device count.
+  - `getPresence(player)` gives a `PlayerPresence` merged over the player's connections: name and tag, status, mod id and version, `canPlayTogether()`, channels (`getChannels()`, empty for none), away text, latency estimate, device count.
 - Chat: `joinChannel(name)` (at most 4 at once, shared by all mods) returns a `ChatChannel`: `say`, `emote` (at most 255 UTF-8 bytes; one line per second after a burst of five), `getLines()`, `getMembers()`, `leave()`; `listChannels()`.
+  - A joined channel starts without content; `isLoaded()` turns `true` once a home node answered with the members and recent lines it held. What comes in before belongs to that first content, what comes in later is new.
 - Whispers: `whisper(player, text)`; the outcome (`DELIVERED`, `NOT_ONLINE`) goes to the listeners.
 - Friends and ignored players: `addFriend`, `removeFriend` (at most 16 friends), `ignore`, `unignore`, `isIgnored`.
   - The account owns the list; ignored players' lines and whispers are dropped, and the mod hides their rooms.
@@ -1625,10 +2022,10 @@ Demo: [`DemoChat`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/Dem
 Other parts:
 
 - `BeaconLinkSession.signOutOtherDevices()` ends the account's other connections.
-- `ChannelChat` (`beaconlink.chat`, `sc4j-beaconlink-chat`) runs the channel chat.
+- `ChannelChat` (`beaconlink.chat`, `sc4j-beaconlink-chat`) runs the channel chat. Its log takes a channel's first content without join notices and with its lines as backlog (`ChatEntry.isBacklog()`), and never announces the session's own player.
 - `CommunityText` names the community texts by text key (`community.*`, `getTranslationKey()`) and reads them from its catalog (`community.properties`, `_ko`, `_zh`; English for other languages).
 - Community screens use the room filter `RoomFilter` (`engine.app.lobby`, `sc4j-engine`), the widgets `ChatLogBox` and `TableBox` (`engine.client.ui`, `sc4j-engine-client`) and the hosted map list `RecentMaps` (`engine.map.storage`, `sc4j-engine-sim`).
-- Wire: [protocol reference](beaconlink/protocol.md); public peers: [operator guide](beaconlink/operator.md).
+- Wire: [protocol reference](beaconlink/protocol.md); running a node: [operator guide](beaconlink/operator.md).
 
 ### 2.11 Expose settings
 
@@ -1646,18 +2043,21 @@ Goal: settings the player sets in the launcher before the run, and options the m
 
 ```java
 Path dataFolder = context.getSettings().get(SettingKey.of("dataFolder", Path.class));
-IntegerSetting scrollSpeed = new IntegerSetting("scrollSpeed", LocalizedText.of(Map.of("en", "Scroll speed (%)")), null, false, 100, null, 50, 200);
+IntegerSetting cameraShake = new IntegerSetting("cameraShake", LocalizedText.of(Map.of("en", "Camera shake (%)")), null, false, 100, null, 0, 100);
 
-registration.registerOptions(SettingsSchema.of(List.of(scrollSpeed)));
+registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 ```
 
-Result: the launcher shows a folder picker for the data folder and keeps the mod at `WARNING` until it is set; the run reads the folder, and the scroll speed is kept in `options.json` of the storage (`ModRun.getOptions()`).
+Result: the launcher shows a folder picker for the data folder and keeps the mod at `WARNING` until it is set; the run reads the folder, and the camera shake is kept in `options.json` of the storage (`ModRun.getOptions()`).
 
-Demo: [`sc4j-mod.json`](../mods/demo/src/main/resources/sc4j-mod.json), [`DemoOptions`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/DemoOptions.java) (`DemoOptions.SCHEMA`).
+Example: the example's [`sc4j-mod.json`](../mods/example/src/main/resources/sc4j-mod.json) declares no settings of its own and lists eight engine settings in `engineSettings`; the launcher and the default client's [`StandardOptionsPopup`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/app/scene/StandardOptionsPopup.java) show them in a `SettingsForm`.
 
 #### 2.11.1 Pre-run settings
 
 - Entries with `key`, `type` (`directory`, `file`, `choice`, `integer`, `string`, `boolean`), `label`, `description`, `required`, `default`, `message` and type fields (`SettingsSchema` of `SettingDefinition<T>`).
+- Labels are texts by language like `label`: a `choice` may label its options (`"optionLabels": {"low": {"en": "Low", "ko": "낮음"}}`, `getOptionLabel(option)`), an `integer` some values (`"valueLabels": {"0": {"en": "None", "ko": "없음"}}`, `findValueLabel(value)`).
+  - The launcher's form and the engine's options window show an option or a value by its label, else as it is.
+  - A problem of a value shows the setting's `message`, else the message of its `ProblemCode` (`getMessage()`, English, Korean and Chinese) with the setting's label and what its checks expect (`SettingDefinition.describeProblem(problem, language)`).
 - The launcher shows and validates the mod's settings and saves `userdata/mods/<id>/settings.json`, without the values equal to their defaults.
   - A shared setting keeps its value, and a setting the form does not show keeps its saved value (`SettingValueStore.write(schema, values)`).
   - So a setting follows its default, also a mod's `engineDefaults`.
@@ -1683,21 +2083,23 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 
 #### 2.11.3 In-game options
 
-- Settings of the same model that the mod's options screen changes, registered in code with `registerOptions(SettingsSchema)` (every option with a default) and kept in `userdata/mods/<id>/options.json` (`ModRun.getOptions()`).
+- Settings of the same model that the mod's options screen changes, registered in code with `registerOptions(SettingsSchema)` (every required option with a default) and kept in `userdata/mods/<id>/options.json` (`ModRun.getOptions()`).
 - A value equal to its default is not saved.
 - Options declared in code may also take the types a manifest cannot declare, so a game keeps its whole client settings file in the options:
-  - `EnumSetting`: a constant of an enumeration, saved in lower case.
+  - `EnumSetting`: a constant of an enumeration, saved in lower case; `withOptionLabels(labels)` gives the constants labels.
   - `DecimalSetting`: a number with optional bounds.
-  - `KeyBindingSetting`: `KeyBindings` of the game's actions, each a `KeyStroke` such as `control+S`, whose key name is the engine `Key` constant and whose modifier mask has the bits of `KeyModifier`, or the key of a character such as `'a'` or `shift+'?'` (`KeyStroke.ofCharacter`), for games whose bindings name typed characters. A setting created with `sharingStrokes` binds one key to several actions, for example the command cards of different units.
+  - `KeyBindingSetting`: `KeyBindings` of the game's actions, each a `KeyStroke` such as `control+S`, whose key name is the engine `Key` constant and whose modifier mask has the bits of `KeyModifier`, or the key of a character such as `'a'` or `shift+'?'` (`KeyStroke.ofCharacter`), for games whose bindings name typed characters. A setting created with `sharingStrokes` binds one key to several actions, for example the command cards of different units. `withActionLabels(labels)` gives the actions labels.
   - `ListSetting`: a list of an element setting's values, key `SettingKey.ofList(name, elementType)`.
   - `PairSetting`: two integers as one text with the setting's separator, such as a size `640x480` or a position `12,34`, with optional bounds of either integer; the value is an `IntegerPair`.
   - `DecimalPairSetting`: the same with two decimal numbers, such as a scale `1.5x2.25` or a position `3850,3800.5`; the value is a `DecimalPair`.
 
 #### 2.11.4 Engine settings
 
-- The engine's settings follow the mod's settings in every mod (`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `soundVolume`, `musicVolume`; `ModManifest.getRunSettings()`).
+- The engine's settings follow the mod's settings in every mod (`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`, `lanBindAddress`; `ModManifest.getRunSettings()`).
+  - `lanBindAddress` is the IPv4 address of this machine a hosted local network room binds, empty for every interface (`LanScene`); a mod lists it in `engineSettings` to show it in the launcher.
+- `vsync` and `windowMode` are `EnumSetting`s of `VsyncMode` and `DisplayMode` (`manifest.settings`), saved as `off`, `on`, `adaptive` and `windowed`, `borderless`, `fullscreen`; their options, no frame limit and a silent volume have labels.
 - A manifest may not use their keys.
-- The launcher shows the engine settings the manifest lists in `engineSettings` (`ModManifest.getLauncherSettings()`), and the mod's `engineDefaults` replace their defaults ([section 4.1](#41-manifest-fields)).
+- The launcher and the engine default options popup show the engine settings the manifest lists in `engineSettings` (`ModManifest.getLauncherSettings()`, `getShownEngineSettings()`), and the mod's `engineDefaults` replace their defaults ([section 4.1](#41-manifest-fields)).
 - The run reads them by typed key: `get(EngineSettings.UI_SCALE)`.
 - A screen may also change the engine settings (`SettingValues.set`); the client applies them at once.
 - The engine saves what changed (settings file, options file) after each client frame and when the run ends (`ModRun.saveChangedSettings()`, `hasUnsavedSettings()`), so a mod only sets values; `ModRun.saveSettings()` writes both files at once.
@@ -1714,8 +2116,9 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 
 Goal: texts shown to the user in the user's language, and texts other players write translated for this user.
 
-1. Keep the mod's own texts in text catalogs, one per language, and read them for the run's locale.
+1. Keep the mod's own texts in text catalogs, one per language, and read them for the run's current locale.
 2. Send texts that players write, such as chat lines, to the run's translator.
+3. To change the language while the run lasts, call `ModContext.setLocale(locale)`; listeners added with `addLocaleListener` rebuild what shows the old texts.
 
 ```java
 TranslationContext chat = new TranslationContext.Builder().setTextKind("chat line").build();
@@ -1726,8 +2129,15 @@ context.getTranslator().translate(request).thenAccept(translation -> show(transl
 
 Result: with a translation model installed in the launcher the line arrives translated; without one the request answers `UNAVAILABLE` and the line stays as it is.
 
-- Engine HUD texts are text keys (`HudText`, catalog `hud.properties` with `hud_ko.properties`), read once per locale through the `TextCatalog` (`base.text`) into `HudTexts`, which `GameScreen` creates for the run's locale and hands to its widgets.
-- Content names come from the game's `ContentNames`.
+- Engine HUD texts are text keys (`HudText`, catalog `hud.properties` with `hud_ko.properties`), read once per locale through the `TextCatalog` (`base.text`) into `HudTexts`, which `GameScreen` creates for the locale its builder gets and hands to its widgets.
+- A change of the locale reaches the engine parts:
+  - `StandardClient.getTexts()` (`AppTexts` of the context) reads the current locale at each read;
+  - `SessionScene` sets the screen's locale (`GameScreen.setLocale`, which sets `HudTexts.setLocale`) and shows the command card of the new locale again;
+  - `StandardMenuScene` builds its menu again; the other default scenes and popups read the texts when they open;
+  - a mod's own `GameScreen` calls `setLocale` from its listener;
+  - the `StandardLook` font makes the glyphs of any language when first drawn.
+- A game whose language is fixed for a run does not call `setLocale`; nothing changes for it.
+- Content names come from the game's `ContentNames` ([`ExampleNames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/client/ExampleNames.java) reads them from a text catalog, [`names.properties`](../mods/example/src/main/resources/example/texts/names.properties)).
 - `ModContext.getTranslator()` translates texts shown to the player with the translation model the user installed in the launcher, else the model the command line names (`--translation-preset`); without one every request answers `UNAVAILABLE`.
 - Translations are for display only.
 - A request may carry a `TranslationContext`: the kind of text, a description and a glossary per target language (`setTextKind`, `setDescription`, `addGlossaryEntry`), which models such as Index-Translate-2B use and NLLB ignores; build it once and reuse it.
@@ -1752,7 +2162,7 @@ ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod
 
 Result: the mod is booted through the engine's `ModHost` (no jar, no fakes) with its install in a scratch folder; `host.launch(...)`, `host.runTool(...)` or an offscreen client run against it.
 
-Demo: [`DemoModTest`](../mods/demo/src/test/java/org/fogofwarlabs/sc4j/demo/DemoModTest.java), [`DemoClientScenario`](../mods/demo/src/test/java/org/fogofwarlabs/sc4j/demo/client/DemoClientScenario.java).
+Example: [`ExampleModTest`](../mods/example/src/test/java/org/fogofwarlabs/sc4j/example/ExampleModTest.java), [`ExampleClientScenario`](../mods/example-client/src/test/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleClientScenario.java) (an offscreen client).
 
 In the test's process:
 
@@ -1765,13 +2175,16 @@ Input scripts:
 
 - The runtime's `--input-script <file>` feeds a client run window input from a text file, one step per line: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`.
 - Points are fractions of the framebuffer, and `#` starts a comment.
+- `wait N` holds the following steps until the client has drawn `N` more frames; a frame skipped with `skipFrame` does not count.
+- `shot FILE` saves the next drawn frame; the following steps run once the file is written.
 - The events take the window input's route, keys held by the script count as down for `SceneClient.isKeyDown`, and a malformed script ends the run with exit code 2.
 - In a test, `SceneClient.runInputScript(InputScript.parse(lines))` runs a script on an offscreen client.
 
 Outside the test's process:
 
 - Install the jar into a scratch install, run `--task simulate` twice (`--record` once) and `--task play-replay` on the replay, and compare the tick hashes.
-- `--task network-test` checks a network game in one process.
+- `--task network-test` checks a network game in one process, and `--task network-game` plays one machine of a network game per runtime.
+- [`tools/determinism-check`](../tools/determinism-check/) does all of this in separate JVMs ([section 2.15](#215-a-mod-inside-this-repository)).
 
 The published test fixtures are listed in the [API policy](api-policy.md#1-what-the-api-is).
 
@@ -1803,7 +2216,7 @@ registration.registerTool("maps", (run, arguments) -> {
 
 Result: `sc4j-runtime --mod <jar> --task list-maps` runs the task without window, audio or input; `SC4J.bat tool my-mod maps` runs the tool and exits with its return value.
 
-Demo: [`DemoNetworkTask`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoNetworkTask.java), the `maps` tool of [`DemoMod`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoMod.java).
+Example: the `maps` tool of [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java); the example has no task of its own and runs the engine's default tasks ([section 4.3](#43-default-headless-tasks)).
 
 Tasks:
 
@@ -1822,16 +2235,16 @@ Mod tools:
 
 ### 2.15 A mod inside this repository
 
-Goal: a mod that builds against the engine projects of this repository, like the demo.
+Goal: a mod that builds against the engine projects of this repository, like the example mods.
 
-1. Put the mod under `mods/` with a `build.gradle` that applies the mod plugin, as [`mods/demo/build.gradle`](../mods/demo/build.gradle) does.
+1. Put the mod under `mods/` with a `build.gradle` that applies the mod plugin, as [`mods/example/build.gradle`](../mods/example/build.gradle) does.
 2. Build the development install with `.\gradlew.bat devInstall`.
 
 Result: the engine dependency is the engine projects, and the install is `build/dev-install/`.
 
-- The demo uses the same plugin as a mod of its own repository.
-- Its checks: `checkDemoNames` (names no other game) and `determinismCheck` (two runtime JVMs and the replay give the same tick hashes, [section 3.1](#31-determinism-shared-and-local-state)).
-- Its tests run the jar through `TestModHost` (`DemoModTest`) and the client offscreen (`DemoClientScenario`).
+- The example mods use the same plugin as a mod of its own repository.
+- Checks: `checkOtherGameNames` of every mod under `mods/` (names no other game) and the root `determinismCheck` on the example ([`tools/determinism-check`](../tools/determinism-check/): local, network, Beacon.Link, rollback and replay runs in separate JVMs give the same tick hashes, [section 3.1](#31-determinism-shared-and-local-state)).
+- Tests run the jar through `TestModHost` (`ExampleModTest`) and the own client offscreen (`ExampleClientScenario`).
 - `checkSimulationDeterminism` checks the engine's simulation packages by the rules of [section 3.1.1](#311-rules-for-simulation-code).
 
 ### 2.16 Release and list in the catalog
@@ -1884,7 +2297,7 @@ Mod simulation code (systems, behaviors, controllers) follows these rules:
 
 The client may use anything.
 
-Check it the way the demo's `determinismCheck` does: two `simulate` runs and `play-replay` of the replay give the same `Game.computeSharedStateHash` after every tick (`--tick-hashes`, [section 2.13](#213-write-tests)).
+Check it the way the root `determinismCheck` ([`tools/determinism-check`](../tools/determinism-check/)) does: two `simulate` runs and `play-replay` of the replay give the same `Game.computeSharedStateHash` after every tick (`--tick-hashes`, [section 2.13](#213-write-tests)).
 
 #### 3.1.2 State scopes
 
@@ -1900,7 +2313,7 @@ For tick code that reads or writes per-machine state, such as what this machine 
 | Shared pool, column or system | the default (`StateScope.SHARED`) | in | in | shared part |
 | Machine pool | `setPoolScope(kind, StateScope.MACHINE)` | out | in | shared part |
 | Machine column | `ColumnKey.withScope(StateScope.MACHINE)` | out | in | shared part |
-| Machine system | `setSystemScope(key, StateScope.MACHINE)` on a `StateHashContributor` | out | in | shared part |
+| Machine part of a system | `Game.addStateContributor(name, part, StateScope.MACHINE)` | out | in | shared part |
 | Local pool | `setPoolScope(kind, StateScope.LOCAL)` | out | out | out, rebuilt after a restore (`LocalStateRebuilder`) |
 | Local column | `ColumnKey.withScope(StateScope.LOCAL)` | out | out | out, rebuilt after a restore (`LocalStateRebuilder`) |
 | Local values of a system | `LocalSnapshotContributor` | out | out | local section |
@@ -1928,7 +2341,8 @@ Column scopes:
 
 Local values of systems:
 
-- A system keeps local values of its own in the local section by implementing `LocalSnapshotContributor` (`writeLocalSnapshot`, `readLocalSnapshot`), in registration order.
+- A system keeps local values of its own in the local section by implementing `LocalSnapshotContributor` (`writeLocalSnapshot`, `readLocalSnapshot`) and registering it (`Game.addStateContributor`); the parts are written in registration order.
+- A part that exists only while the game runs, such as a part of a screen, is added by name to `Game.getLocalParts()` (`add(name, part)`, `remove(part)`) and written after the registered parts with its name and length. A restore reads it into the added part of the same name, skips a part no longer added and leaves a part added after the capture as it is.
 - `LocalStateRebuilder` then rebuilds only the local state outside the local section.
 
 #### 3.1.3 Per-machine state under rollback
@@ -1936,13 +2350,13 @@ Local values of systems:
 Rebuilding local state:
 
 - A local entity may refer to a shared one, but a restore brings the shared pools back with their generations, so once the ticks run again such a reference may name another entity that the new run put in the same slot.
-- The system that owns the local state implements `LocalStateRebuilder` and clears or rebuilds its local entities and local columns in `rebuildLocalState()`.
+- The system that owns the local state implements `LocalStateRebuilder`, registers it (`Game.addStateContributor`) and clears or rebuilds its local entities and local columns in `rebuildLocalState()`.
 - The game calls it after every restore of a snapshot (a timeline restore, a saved game, a replay start), once the values are read and before the tick listeners hear `TickListener.onRestore`.
 - The rebuild writes only local state: a restore that checks the state hash (a saved game, a replay start, a seek back of a `ReplayPlayer`, a timeline that checks its restores) fails with an `IllegalStateException` when the state hash is no longer the captured one.
 
 The local section of a snapshot:
 
-- After the shared values a snapshot holds the local section: the systems that are `LocalSnapshotContributor`s and the position of the local action journal (`Game.writeLocalSnapshot`); no state hash covers it.
+- After the shared values a snapshot holds the local section: the registered `LocalSnapshotContributor`s, the position of the local action journal and the added local parts (`Game.writeLocalSnapshot`); no state hash covers it.
 - `StateSnapshotBuffer.capture(game, hashed)` captures both parts and `restore(game, checked)` reads both.
 - `restoreShared(game, checked)` reads only the shared part, keeps this machine's local state and rebuilds the rest (`LocalStateRebuilder`).
 - A snapshot that goes to another machine leaves the local section out (`StateSnapshot.withoutLocalSection()`) and is restored with `StateSnapshot.restoreShared(game)`.
@@ -1972,8 +2386,8 @@ Drivers and effects:
 - State that the tick code writes by the machine it runs on, such as what a machine shows for its own player, lives in a part of the machine scope:
   - `GameDefinition.Builder.setPoolScope(kind, StateScope.MACHINE)` for a pool;
   - `ColumnKey.withScope(StateScope.MACHINE)` for a column;
-  - `setSystemScope(systemKey, StateScope.MACHINE)` for a registered system that is a `StateHashContributor`;
-  - `GameDefinition.getPoolScope`, `getSystemScope` and `Game.hasMachineState()` tell them ([section 3.1.2](#312-state-scopes) lists every kind).
+  - `Game.addStateContributor(name, part, StateScope.MACHINE)` for a part a system registers;
+  - `GameDefinition.getPoolScope` and `Game.hasMachineState()` tell them ([section 3.1.2](#312-state-scopes) lists every kind).
 - `Game.computeSharedStateHash()` and `Simulation.computeSharedTickHash()` leave the machine parts out.
 - The network sessions exchange that hash and the replays record and check it, so machines whose machine parts differ stay in sync.
 - `Game.computeStateHash()`, the periodic hashes (`Simulation.setHashListener`), the snapshots and their checks keep the full hash.
@@ -2002,30 +2416,30 @@ The mod host:
 - The engine's mod host (`ModHost`) creates the entry class (public no-argument constructor), calls `Mod.load(ModContext, ModRegistration)`, runs what was registered, and calls `Mod.close()`.
 - The runtime boots a mod jar through it; tests and tools boot a mod instance through it in their own process.
 
-`load` and `close` ([`DemoMod`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoMod.java)):
+`load` and `close` ([`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java)):
 
 - `load(ModContext, ModRegistration)`: open and check what the mod needs, then register. A `ModException` refuses the run; release what was opened before throwing.
 - `ModContext` gives:
   - the manifest (`getManifest()`) and the settings (`getSettings()`, `SettingValues`);
   - the mod's files (`getFiles()`, `ModFiles`: storage, options file, maps, replays, saves, cache) and its map folders (`createMapFolders()`);
-  - the user's locale (`getLocale()`: the launcher's language, else the system's);
+  - the current locale (`getLocale()`: the launcher's language, else the system's, until the mod changes it with `setLocale`; `addLocaleListener` hears the changes);
   - the mod arguments (`getArguments()`), the logger (`getLogger()`) and the translator (`getTranslator()`, [section 2.12](#212-translation));
   - the run's work scope (`getWork()`): the threads, executors and loops of the run, closed after `Mod.close()`; the client's and each game session's scopes are its children.
 - Read resources through the mod's class loader.
 - The registration closes when `load` returns. Keep what the run needs in the objects you register; the run reaches the context through `ModRun.getContext()`.
 - `close()`: release in reverse order; called only when `load` returned.
 
-| Registration | What | Demo |
+| Registration | What | Example |
 |---|---|---|
-| `getGameDefinition()` | game definition ([section 2.2](#22-add-rules-and-systems)) | `DemoRules.define` |
-| `getContent()` | content registry ([section 3.3](#33-content-packs)) | `DemoContent.register` |
+| `getGameDefinition()` | game definition ([section 2.2](#22-add-rules-and-systems)) | `ExampleRules.define` |
+| `getContent()` | content registry ([section 3.3](#33-content-packs)) | `ExampleContent.register` |
 | `registerResourceProvider` | client resources | the pack |
 | `registerReplayFormat`, `registerSaveFormat` | replay and save formats ([section 2.8](#28-replays-and-saved-games)) | engine formats |
-| `registerGames` | the mod's games for the engine's default tasks ([section 2.14](#214-headless-tasks-and-mod-tools)) | `DemoModGames` |
+| `registerGames` | the mod's games for the engine's default tasks ([section 2.14](#214-headless-tasks-and-mod-tools)) | `ExampleGames` |
 | `registerPlaybackGames` | only the games of the mod's replays, for `play-replay` ([section 2.14](#214-headless-tasks-and-mod-tools)) | - |
-| `registerHeadlessTask` | an own `--task` ([section 2.14](#214-headless-tasks-and-mod-tools)) | `DemoNetworkTask` |
-| `registerClient` | the client's first screen ([section 2.5](#25-client-screens)) | `MainMenuScene` |
-| `registerOptions` | in-game options ([section 2.11.3](#2113-in-game-options)) | `DemoOptions.SCHEMA` |
+| `registerHeadlessTask` | an own `--task` ([section 2.14](#214-headless-tasks-and-mod-tools)) | - |
+| `registerClient` | the client's first screen ([section 2.5](#25-client-screens)) | `StandardClientFactory` with `ExampleLookFactory`; the example client: `ExampleClientFactory` |
+| `registerOptions` | in-game options ([section 2.11.3](#2113-in-game-options)) | - |
 | `registerLaunchOptions` | launch options of the client ([section 2.11.5](#2115-launch-options)) | - |
 | `registerTool` | code of a manifest tool ([section 2.14](#214-headless-tasks-and-mod-tools)) | the `maps` tool |
 | `addIdentityData` | identity data | - |
@@ -2051,7 +2465,7 @@ Native libraries:
 
 ### 3.3 Content packs
 
-A standard data pack holds JSON definitions, PNG pictures and WAV sounds under one jar folder. [Section 2.1](#21-add-units-and-data) shows how a mod loads one.
+A standard data pack holds JSON definitions, PNG pictures and WAV or Ogg Vorbis sounds under one jar folder. [Section 2.1](#21-add-units-and-data) shows how a mod loads one.
 
 #### 3.3.1 Pack parts and resources
 
@@ -2062,9 +2476,18 @@ A standard data pack holds JSON definitions, PNG pictures and WAV sounds under o
   - `PackAnimationReader` (inside the content reader) reads its animations.
 - The resource formats (`pack.json`, sprite sheets, tilesets, fonts, pictures, files) are the Javadoc of package `org.fogofwarlabs.sc4j.engine.resource.pack` ([package-info](../sc4j-engine-asset/src/main/java/org/fogofwarlabs/sc4j/engine/resource/pack/package-info.java)).
 - The content and animation format is that of package `org.fogofwarlabs.sc4j.engine.pack` ([package-info](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/pack/package-info.java)).
-- The client reads every picture, sound, font and file through the registered `ResourceProvider`: `provider.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("pikeward"))`.
-- A `ResourceType<T>` is an open key with the model class of its resources; the engine types (`ResourceTypes`: sprite sheet, texture sheet, palette, tile graphics, tileset legend, picture, sound, string table, font, raw file) load the models of `sc4j-engine-asset`.
+- The client reads every picture, sound, font and file through the registered `ResourceProvider`: `provider.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("soldier"))`.
+- A `ResourceType<T>` is an open key with the model class of its resources; the engine types (`ResourceTypes`: sprite sheet, palette, tile graphics, tileset legend, picture, sound, string table, font, raw file) load the models of `sc4j-engine-asset`.
 - In `pack.json` each type reads one section (`spriteSheets`, `tilesets`, `pictures`, `sounds`, `fonts`, `files`, ...) from resource ids to pack paths.
+- Every picture of a sprite sheet, tileset, font or picture is a PNG file; other formats are refused.
+- A sprite sheet definition lists its layers by role (`"layers": [{"role": "color", "image": "soldier.png"}, {"role": "team_mask", "image": "soldier_team.png"}]`); a scalar role reads one channel (`"channel"`: `red`, `green`, `blue` or `alpha`; a palette PNG through its palette colours and transparency), and `"trimmed": true` cuts every frame to its visible pixels.
+  - `TextureSampling.LINEAR`, the default of `VisualSprites`, blends the pixels at a cell's edge with the neighbouring cell. Leave one transparent pixel at the cell edges, use `"trimmed": true` (every frame then gets a transparent border of its edge colours) or draw with `TextureSampling.PICTURE`.
+  - Without `"channel"` every scalar role reads red, `shadow` and the mod's own roles too. A shadow picture that is black with transparency names `"channel": "alpha"`.
+  - A detail sheet `<id>-<n>x` has the sheet's layers and grid with the frame size and anchor `n` times the sheet's. It is drawn at the sheet's size: `DetailUtils.loadSpriteSheets` gives its layout `n` times the units per pixel, and a detail sheet whose colour texels per pixel (`SpriteSheet.getTexelsPerPixel(LayerRoles.COLOR)`) are not `n` times the sheet's is refused.
+- Particle styles are a resource type of the client, `ParticleStyle.RESOURCE_TYPE`. A mod adds it right after opening its pack, before the pack is read: `pack.addType(ParticleStyle.RESOURCE_TYPE, ParticleStyleLoader.SECTION, new ParticleStyleLoader())`.
+  - `pack.json` lists them in the section `particles` (`"particles": {"sparks": "effects/sparks.json"}`), and `pack.load(ParticleStyle.RESOURCE_TYPE, ResourceKey.of("sparks"))` reads one. Keep the loaded style: every load creates a new one.
+  - A definition has the values of `ParticleStyle.Builder` by name (`{"burst": 12, "life": [0.2, 0.5], "speed": [40, 120], "colors": [[0, "#FFF0A0"], [100, "#00401000"]], "blendMode": "additive"}`); an absent field keeps the builder's value. The fields are in the Javadoc of `ParticleStyleLoader`.
+  - A `ParticleStyleLoader` subclass reads a game's own shapes and forces by type names of its own (`readShape`, `readForce`). A loader for another format reads its pictures with `PackPictureUtils.read` and its colours with `PackPaletteUtils.parseColor`.
 
 #### 3.3.2 The content file
 
@@ -2075,10 +2498,11 @@ A standard data pack holds JSON definitions, PNG pictures and WAV sounds under o
 
 #### 3.3.3 Animations
 
-- An animation set is declared in `animationSets` and takes its animations from a sprite sheet of the pack (`"guard": {"spriteSheet": "pikeward"}`, by default the sheet of its own name).
+- An animation set is declared in `animationSets` and takes its animations from a sprite sheet of the pack (`"guard": {"spriteSheet": "soldier"}`, by default the sheet of its own name).
+  - A set whose animations have sheets of their own lists them (`"guard": {"spriteSheets": ["guard-walk", "guard-attack"]}`): each animation is drawn from the sheet it is written in, with the sheet's `rows` as its facing rows, and a kind is written in one sheet only.
 - An animation named `idle`, `walk`, `attack`, `construct` or `death` is the animation of the engine kind of that name; `animationKinds` lists the kinds a pack adds (`["collapse"]`).
-- A visual type (`visuals`) names its sprite sheet (`spriteSheet`, by default its own name), the facing rows of the sheet (`facings`, default `1`) and its set (`"animationSet": "pikeward"`).
-- A unit type names its visual (`"visual": "pikeward"`), and so does the motion profile of a projectile.
+- A visual type (`visuals`) names its sprite sheet (`spriteSheet`, by default its own name), the facing rows of the sheet (`facings`, default `1`) and its set (`"animationSet": "soldier"`).
+- A unit type names its visual (`"visual": "soldier"`), and so does the motion profile of a projectile.
 - An animation plays sound types by content id (`{"sound": "hit"}`), so they are declared in `sounds` like any other type.
 - One instruction is one object with one keyword: `frame` (a column of the sheet; the client picks the facing row from the heading), `wait`, `waitRandom`, `jump`, `randomJump` with `chance`, `call`, `return`, `end`, `sound`, `attack` (the index of a weapon mount of the unit) and `move` (world units).
 - A mod adds instruction keywords with `PackContentReader.read(pack, schema, instructionTypes)`.
@@ -2106,7 +2530,7 @@ Content ids:
 - Every content element (unit type, weapon, faction, resource kind, order, stat, sound, visual, animation kind, program and set) has a `ContentId`, `namespace:name`, usually `my-mod:name` (lower-case letters, digits, `_`, `-`, `.`, and `/` in the name).
 - Data files, maps, saved games and diagnostics name elements by it.
 - `pack.json` declares the pack's `namespace`, and the files of the pack write bare names inside it.
-- Declare identities with `new UnitType(ContentId.of("my-mod", "tiller"))`; the engine's own (the engine stats) use the namespace `sc4j`.
+- Declare identities with `new UnitType(ContentId.of("my-mod", "worker"))`; the engine's own (the engine stats) use the namespace `sc4j`.
 
 Indices:
 
@@ -2131,7 +2555,7 @@ Indices:
 
 #### 3.4.2 Columns and references
 
-- Everything a system keeps per entity is a column the system declares (`GameSystem.declareColumns(ColumnRegistrar)`): the motion state of the movement system (`MovementSystem.getMotionState()`: speeds, headings as `Direction`s, `MovementFlags`, destination), the orders of the order system (`OrderSystem.getOrderType(unit)`, `getOrderTargetUnit(unit)`), the hit points of the combat system (`CombatSystem.getHitPoints(unit)`), the paths, the spatial index nodes, production and harvest.
+- Everything a system keeps per entity is a column the system declares (`GameSystem.declareColumns(ColumnRegistrar)`): the motion state of the movement system (speeds, headings as `Direction`s, `MovementFlags`, destination; internal to the engine), the orders of the order system (`OrderSystem.getOrderType(unit)`, `getOrderTargetUnit(unit)`), the hit points of the combat system (`CombatSystem.getHitPoints(unit)`), the paths, the spatial index nodes, production and harvest.
 - A reference to another entity is an `EntityRefColumn` (`EntityRefColumn.key(name, Unit.KIND, reset)`): stored as one 64-bit value (slot index and generation, 32 bits each, `EntityRef.encode`), hashed and snapshotted with the pool, read as `null` once the entity is freed.
 - A mod's own per-entity state is a column it declares the same way in its own system, or one it adds with `GameDefinition.Builder.addColumn(kind, key)`.
 
@@ -2195,7 +2619,7 @@ The engine owns the process: a mod registers parts, never a loop or a `main`.
 
 ### 4.1 Manifest fields
 
-`sc4j-mod.json` sits at the jar root ([demo](../mods/demo/src/main/resources/sc4j-mod.json)) and is read without loading a class (`ModManifestReader`). A problem makes the mod `ERROR` in the launcher ([section 4.5](#45-launcher-status)).
+`sc4j-mod.json` sits at the jar root ([example](../mods/example/src/main/resources/sc4j-mod.json)) and is read without loading a class (`ModManifestReader`). A problem makes the mod `ERROR` in the launcher ([section 4.5](#45-launcher-status)).
 
 | Field | Required | Value |
 |---|---|---|
@@ -2208,10 +2632,10 @@ The engine owns the process: a mod registers parts, never a loop or a `main`.
 | `requires` | no | mods this mod builds on: `[{"id": "base-game", "version": "0.3.0"}]`; each must be installed once in a version with the same major, at major 0 also the same minor, and not lower; the runtime loads each required jar in its own class loader below the mod's, so the mod uses its classes without bundling them (the required mod's entry is not created), and the required jars are part of the run's identity |
 | `description`, `authors`, `website`, `license` | no | launcher mod details; `license` holds the notation your asset licences ask for |
 | `notices` | no | short legal notices per language like `name`: `[{"en": "Example Game is a trademark of Example Company.", "ko": "..."}]`; the About box lists them under the mod name, in the display language or English |
-| `images` | no | `icon`, `banner`, `screenshots`: PNG paths in the jar |
+| `images` | no | `icon`, `banner`, `screenshots`: PNG paths in the jar; the icon square (512 x 512), the banner about 7:1 (1740 x 256: the launcher shows it 128 high, scaled to cover the card and cropped), the screenshots 16:9 ([branding](branding/README.md#mod-art)) |
 | `settings` | no | pre-run settings ([section 2.11.1](#2111-pre-run-settings)) |
 | `engineDefaults` | no | the mod's defaults of engine settings: `{"gameFrameLimit": 300, "menuFrameLimit": 100, "musicVolume": 70}`; each key an engine setting, each value one that passes the setting's checks; the launcher's form and the run use them while the player saved no value (`ModManifest.getEngineSettings()`) |
-| `engineSettings` | no | the engine settings the launcher's form shows after the mod's settings, in listed order: `["musicVolume", "uiScale"]`; each key an engine setting, listed once; none by default; the run and the in-game forms keep every engine setting (`ModManifest.getLauncherSettings()`) |
+| `engineSettings` | no | the engine settings the launcher's form shows after the mod's settings and the engine default options popup after the mod's in-game options, in listed order: `["musicVolume", "uiScale"]`; each key an engine setting, listed once; none by default; the run keeps every engine setting (`ModManifest.getLauncherSettings()`, `getShownEngineSettings()`) |
 | `tools` | no | command line tools: `[{"id": "check", "description": {"en": "Checks the data."}}]`; `id` like the mod id and unique in the mod, `description` per language like `name`; the mod registers each tool's code under its id (`ModRegistration.registerTool`, [section 2.14](#214-headless-tasks-and-mod-tools)) |
 | `folders` | no | storage folders the mod page offers to open, in listed order: `[{"id": "maps", "path": "maps", "label": {"en": "Open maps folder", "ko": "..."}}]`; `id` like a setting key and unique in the mod, `path` relative to `userdata/mods/<id>/` with `/` (no absolute path, drive, `..` or empty path), `label` per language like `name`; a missing folder is created when it is opened |
 
@@ -2231,9 +2655,12 @@ The engine owns the process: a mod registers parts, never a loop or a `main`.
 | `installMod` | copies the jar into `<install>/mods/` (Gradle property `sc4j.install`, or `sc4jMod.install`) |
 | `prepareRun` | stages the native libraries of the engine runtime for `run` in `build/sc4j-run/natives` |
 | `prepareScriptNatives` | stages the script host natives for `run` and the mod's tests in `build/sc4j-run/script-natives` |
+| `runBeaconLinkNode` | runs a Beacon.Link node of the plugin's engine on `127.0.0.1:7455` with its state in `build/sc4j-run/beaconlink-node`, for tests of Beacon.Link rooms ([section 2.9.11](#2911-testing-network-code)); `--args` passes node options, a `--state` or `--bind` there replaces the default |
+| `<source set>Javadoc` | the Javadoc of each source set of `sc4jMod.sourceSets` other than `main` (`modJavadoc` for `mod`), unless its project has that task; `check` runs it |
 | `sc4jMod` | `id` (optional, must equal the manifest `id`; needed when a build task writes the manifest), `sourceSets` (more source sets in the jar), `install`, `licenses` (files of `META-INF/`, by default `LICENSE` and `NOTICE` of the root project) |
 
-- `jar`, `run` and `installMod` form the group `sc4j`.
+- `jar`, `run`, `runBeaconLinkNode` and `installMod` form the group `sc4j`.
+- The JVM of `run` and of the runtime prints warnings that LWJGL calls `sun.misc.Unsafe`; they do not stop the run.
 - `tasks.named('jar') { from(...) }` adds files.
 - A run-time library goes into the jar unless the runtime's `lib/` has it (LWJGL, FFmpeg, ...); check its licence ([section 4.8](#48-asset-licences)).
 
@@ -2246,6 +2673,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `simulate` | `--map`, `--seed`, `--ticks`, `--tick-hashes <file>`, `--outcome <file>`, `--record <file>` | a game of computer players until it ends or reaches the ticks |
 | `play-replay` | runtime `--replay`; `--tick-hashes`, `--outcome` | plays a replay back through its format (`readPlayback`) with the forward-only player the replay creates (`createPlayer(games, ReplayPlayer.FORWARD_ONLY)`); fails on a differing checkpoint |
 | `network-test` | `--map`, `--seed`, `--ticks`, `--rollback`, `--tick-hashes` | host (`LobbyHost`) and guest (`LobbyGuest`) as two `NetworkGame`s in one process over two loopback local networks (`NetworkTestTask.play` on any `GameNetwork`); fails when their hashes differ |
+| `network-game` | `--map`, `--seed`, `--ticks`, `--host <file>` or the runtime's `--join`, `--beaconlink-host`, `--beaconlink-join`, `--rollback`, `--jitter <ms>`, `--tick-hashes`, `--outcome` | one machine of a network game of two runtimes (`NetworkGameTask`): the computer players of the mod's room rules (`ModGames.createRoomRules`) play until the game is decided or reaches the ticks; both machines write the same replay |
 
 ### 4.4 Runtime command line
 
@@ -2326,5 +2754,5 @@ An install holds `launcher/`, `runtime/`, `mods/` and, once used, `userdata/`.
 
 - Use your own work or material licensed for redistribution in a mod (CC0, or a licence whose terms you meet).
 - Put the licence files and a notice into the jar, and the required notation into the manifest's `license` and `description`.
-- Demo: [`mods/demo/THIRD-PARTY.md`](../mods/demo/THIRD-PARTY.md), packed in `demo.jar`.
+- Example: the example mods hold no third-party files; their icons and banners are drawn from [`docs/branding/example-mod/`](branding/example-mod/) and [`docs/branding/example-client-mod/`](branding/example-client-mod/).
 - Never put files of another game's installation into a jar or repository; read them at run time through a directory setting ([section 2.11.2](#2112-directory-settings)).

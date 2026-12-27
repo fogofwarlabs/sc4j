@@ -215,7 +215,7 @@ public final class PeerRouting {
     /**
      * @return every peer proved at its address, the full peers of the table first, then the others in the order they became known
      */
-    public @NotNull List<@NotNull NodeEndpoint> getLiveNodes() {
+    public @NotNull List<@NotNull NodeEndpoint> getLivePeers() {
         List<NodeEndpoint> live = new ArrayList<>(this.table.getSize() + this.leaves.size());
 
         for (RoutingContact contact : this.table.getContacts()) {
@@ -259,7 +259,7 @@ public final class PeerRouting {
      * @param endpoint  the peer's key and address
      * @param nowMillis the current time
      */
-    public void addKnownNode(@NotNull NodeEndpoint endpoint, long nowMillis) {
+    public void addKnownPeer(@NotNull NodeEndpoint endpoint, long nowMillis) {
         this.addCandidate(endpoint.getKey(), endpoint.getAddress(), nowMillis);
     }
 
@@ -642,7 +642,7 @@ public final class PeerRouting {
     }
 
     private void removeDead(long nowMillis) {
-        long deadMillis = this.configuration.getDeadNodeMillis();
+        long deadMillis = this.configuration.getDeadPeerMillis();
 
         for (RoutingContact contact : this.table.getContacts()) {
             if (contact.getFailures() >= this.configuration.getMaximumFailures()) {
@@ -657,7 +657,7 @@ public final class PeerRouting {
 
     private void greet(long nowMillis) {
         List<Map.Entry<IdentityKey, Long>> due = new ArrayList<>();
-        long quietMillis = this.configuration.getDeadNodeMillis() / QUIET_DIVISOR;
+        long quietMillis = this.configuration.getDeadPeerMillis() / QUIET_DIVISOR;
         long intervalMillis = this.configuration.getGossipIntervalMillis();
 
         for (Map.Entry<IdentityKey, Candidate> entry : this.candidates.entrySet()) {

@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
  */
 final class PeerBootstrapTest {
     private static final long ROUND_MILLIS = 1_000L;
-    private static final long DEAD_NODE_MILLIS = 600_000L;
+    private static final long DEAD_PEER_MILLIS = 600_000L;
     private static final long CONNECT_TIMEOUT_MILLIS = 5_000L;
     private static final long PROBE_TIMEOUT_MILLIS = 3_000L;
     private static final long CONTACT_MEMORY_MILLIS = 5_000L;
@@ -54,7 +54,7 @@ final class PeerBootstrapTest {
 
     PeerBootstrapTest() {
         this.configuration = new PeerConfiguration.Builder().setGossipIntervalMillis(ROUND_MILLIS)
-                                                            .setDeadNodeMillis(DEAD_NODE_MILLIS)
+                                                            .setDeadPeerMillis(DEAD_PEER_MILLIS)
                                                             .setDialBackRetryMillis(ROUND_MILLIS)
                                                             .setProbeTimeoutMillis(PROBE_TIMEOUT_MILLIS)
                                                             .setContactMemoryMillis(CONTACT_MEMORY_MILLIS)
@@ -73,7 +73,7 @@ final class PeerBootstrapTest {
             NodeEndpoint otherEndpoint = toEndpoint(other);
 
             other.getPeer().addSeed(seed.getLocalAddress());
-            network.awaitRounds(() -> seed.getPeer().getLiveNodes().size() == 1 && other.getPeer().getLiveNodes().size() == 1, ROUND_MILLIS,
+            network.awaitRounds(() -> seed.getPeer().getLivePeers().size() == 1 && other.getPeer().getLivePeers().size() == 1, ROUND_MILLIS,
                                 MAXIMUM_ROUNDS, "the seed and the other peer prove each other");
 
             PeerNetworkScenario.NatPeer first = network.openNatPeer(NatType.PORT_RESTRICTED, this.configuration);
@@ -81,7 +81,7 @@ final class PeerBootstrapTest {
             PeerBootstrap firstStart = new PeerBootstrap(firstPeer, KnownNodes.open(List.of(seedEntry), file), CONNECT_TIMEOUT_MILLIS);
 
             firstStart.start(network.getClock().getEpochMillis());
-            network.awaitRounds(() -> isInState(firstStart, network, BootstrapState.CONNECTED) && firstPeer.getLiveNodes().contains(otherEndpoint),
+            network.awaitRounds(() -> isInState(firstStart, network, BootstrapState.CONNECTED) && firstPeer.getLivePeers().contains(otherEndpoint),
                                 ROUND_MILLIS, MAXIMUM_ROUNDS, "the first start connects and learns the other peer from the seed");
 
             firstStart.close(network.getClock().getEpochMillis());
@@ -105,7 +105,7 @@ final class PeerBootstrapTest {
 
             secondStart.close(network.getClock().getEpochMillis());
 
-            Assertions.assertEquals(List.of(otherEndpoint), secondPeer.getLiveNodes());
+            Assertions.assertEquals(List.of(otherEndpoint), secondPeer.getLivePeers());
 
             List<LearnedPeer> learned = PeerStore.open(file).getPeers();
 
@@ -127,7 +127,7 @@ final class PeerBootstrapTest {
             network.runRounds(ROUND_MILLIS, IDLE_ROUNDS);
             noSeed.update(network.getClock().getEpochMillis());
 
-            Assertions.assertEquals(BootstrapState.NO_PEERS_KNOWN, noSeed.getState());
+            Assertions.assertEquals(BootstrapState.NO_NODES_KNOWN, noSeed.getState());
             Assertions.assertEquals(0, noSeed.getKnownCount());
 
             PeerSocket gone = network.openOutsidePeer(this.configuration);
@@ -144,10 +144,10 @@ final class PeerBootstrapTest {
             Assertions.assertEquals(BootstrapState.CONNECTING, seedDown.getState());
             Assertions.assertEquals(1, seedDown.getKnownCount());
 
-            network.awaitRounds(() -> isInState(seedDown, network, BootstrapState.NO_PEER_REACHABLE), ROUND_MILLIS, MAXIMUM_ROUNDS,
+            network.awaitRounds(() -> isInState(seedDown, network, BootstrapState.NO_NODE_REACHABLE), ROUND_MILLIS, MAXIMUM_ROUNDS,
                                 "the start reports that no peer is reachable");
 
-            Assertions.assertTrue(hopeful.getPeer().getLiveNodes().isEmpty());
+            Assertions.assertTrue(hopeful.getPeer().getLivePeers().isEmpty());
         }
     }
 }

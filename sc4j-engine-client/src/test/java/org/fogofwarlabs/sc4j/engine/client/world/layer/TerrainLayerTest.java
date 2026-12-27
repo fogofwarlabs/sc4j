@@ -1,12 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
+import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -14,12 +16,32 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests that {@link TerrainLayer} colours the tiles from the game's terrain and colours a tile again after the elevation at its center changes.
+ * Tests that {@link TerrainLayer} colours the tiles from the game's terrain, colours a tile again after the elevation at its center changes and
+ * takes the colours and layers of a game's own {@link TerrainColors}.
  */
 final class TerrainLayerTest {
     private static final int CANVAS_SIZE = 8;
 
     private static final int HIGH_GROUND = 1;
+    private static final int MARKED_TILE = 1;
+    private static final int MARKED_COLOR = 0xFFFF0000;
+    private static final int MARKED_DRAW_COLOR = 0xFF0000FF;
+
+    /**
+     * Colours the tiles whose tile layer value is {@link #MARKED_TILE} in {@link #MARKED_COLOR} and the others as the engine default does.
+     */
+    private static final class MarkedTileColors extends TerrainColors {
+        @Override
+        public @NotNull List<@NotNull TerrainLayerKey> getColorLayers(@NotNull GameTerrain terrain) {
+            return List.of(TerrainLayerKey.TILE);
+        }
+
+        @Override
+        public int getColor(@NotNull GameTerrain terrain, int tileX, int tileY) {
+            return terrain.get(TerrainLayerKey.TILE, tileX, tileY) == MARKED_TILE ? MARKED_COLOR : super.getColor(terrain, tileX, tileY);
+        }
+    }
+
 
     @Test
     void the_layer_colours_follow_the_elevations_of_the_game_terrain() throws IOException {
@@ -43,6 +65,25 @@ final class TerrainLayerTest {
             Assertions.assertNotEquals(ground, layer.getDrawColor(1, 1), "the elevation the game set");
             Assertions.assertEquals(colors.getDrawColor(terrain, 1, 1), layer.getDrawColor(1, 1));
             Assertions.assertEquals(ground, layer.getDrawColor(2, 1));
+        }
+    }
+
+    @Test
+    void a_game_colours_its_terrain_with_its_own_colours_and_layers() throws IOException {
+        GameView view = new SkirmishSessionScenario().getView();
+        GameTerrain terrain = view.getTerrain();
+        TerrainColors colors = new MarkedTileColors();
+
+        try (TerrainLayer layer = new TerrainLayer(new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE), view, colors)) {
+            int ground = layer.getDrawColor(1, 1);
+
+            terrain.set(TerrainLayerKey.TILE, 1, 1, MARKED_TILE);
+
+            int[] image = colors.createImage(terrain, new SquareProjection());
+
+            Assertions.assertEquals(MARKED_DRAW_COLOR, layer.getDrawColor(1, 1), "the colour of the game's own layer");
+            Assertions.assertEquals(ground, layer.getDrawColor(2, 1));
+            Assertions.assertEquals(MARKED_COLOR, image[terrain.getTileGrid().getColumnCount() + 1], "the terrain image takes the same colour");
         }
     }
 }

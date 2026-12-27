@@ -56,6 +56,29 @@ final class JsonWriterUtilsTest {
     }
 
     @Test
+    void write_should_put_the_elements_of_an_array_wider_than_the_line_width_on_lines_of_their_own() throws IOException {
+        Map<String, Object> root = new LinkedHashMap<>();
+
+        root.put("name", "a name longer than the line width");
+        root.put("fits", List.of("ab", "cd"));
+        root.put("rows", List.of("....", "..##"));
+
+        String text = JsonWriterUtils.write(root, 22);
+
+        Assertions.assertEquals("""
+                                {
+                                  "name": "a name longer than the line width",
+                                  "fits": ["ab", "cd"],
+                                  "rows": [
+                                    "....",
+                                    "..##"
+                                  ]
+                                }
+                                """, text);
+        Assertions.assertEquals(root, JsonReader.parse(text.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
     void write_should_refuse_unsupported_values() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> JsonWriterUtils.write(Map.of("x", new Object())));
         Assertions.assertThrows(IllegalArgumentException.class, () -> JsonWriterUtils.write(Double.NaN));

@@ -29,6 +29,8 @@ import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerVariables;
+import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -64,6 +66,25 @@ final class StandardRulesetTest {
         Assertions.assertNotNull(game.findSystem(AnimationSystem.KEY));
         Assertions.assertEquals(StandardRuleset.getTickPhases().size(), definition.getTickPhaseCount());
         Assertions.assertEquals(SkirmishScenario.START_GOLD, game.getSystem(EconomySystem.KEY).getAmount(game.getPlayer(0), this.scenario.getGold()));
+    }
+
+    @Test
+    void the_standard_systems_register_their_state_hash_parts_in_system_order() {
+        GameDefinition definition = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES)).build();
+        List<SystemKey<?>> hashed = List.of(VisibilitySystem.KEY, EconomySystem.KEY, OrderSystem.KEY, TriggerVariables.KEY, TriggerSystem.KEY,
+                                            ComputerPlayerSystem.KEY);
+        List<String> expected = new ArrayList<>();
+
+        for (int index = 0; index < definition.getSystemCount(); index++) {
+            if (hashed.contains(definition.getSystemKey(index))) {
+                expected.add(definition.getSystemKey(index).getName());
+            }
+        }
+
+        List<String> names = Game.create(definition, this.createSetup()).computeSharedStateHashBreakdown().getNames();
+
+        Assertions.assertEquals(hashed.size(), expected.size());
+        Assertions.assertEquals(expected, names.subList(names.size() - expected.size(), names.size()));
     }
 
     @Test
@@ -159,8 +180,8 @@ final class StandardRulesetTest {
 
     private @NotNull GameSetup createSetup() {
         return new GameSetup.Builder(new MapReference("open", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, this.scenario.getRaiders()))
                 .build();
     }
 }

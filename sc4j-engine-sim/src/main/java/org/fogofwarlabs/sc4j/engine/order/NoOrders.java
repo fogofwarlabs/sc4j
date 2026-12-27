@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.order;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -10,10 +11,12 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * Gives no unit an order: the {@link OrderSystem} of a game without orders. Every order, issued or assigned, is refused
- * ({@link ActionVerdict#UNSUPPORTED}); every unit stays without order and its target is its own position. It keeps no state, and its phase does
- * nothing.
+ * ({@link ActionVerdict#UNSUPPORTED}); every unit stays without order and its target is its own position. It keeps no state, publishes no event,
+ * and its phase does nothing.
  */
 public final class NoOrders implements OrderSystem, TickPhase {
     /**
@@ -92,6 +95,18 @@ public final class NoOrders implements OrderSystem, TickPhase {
     }
 
     /**
+     * Sets the content operand of a unit's current order.
+     * <p>
+     * No unit has an order, so nothing changes.
+     *
+     * @param unit    the unit
+     * @param operand the new operand, or {@code null} for none
+     */
+    @Override
+    public void setOrderOperand(@NotNull Unit unit, @Nullable ContentType operand) {
+    }
+
+    /**
      * Returns the number of orders queued after a unit's current order.
      *
      * @param unit the unit
@@ -100,6 +115,18 @@ public final class NoOrders implements OrderSystem, TickPhase {
     @Override
     public int getQueuedOrderCount(@NotNull Unit unit) {
         return 0;
+    }
+
+    /**
+     * Returns the orders queued after a unit's current order, first to last. The list is a new read-only list; its queued orders are valid until
+     * the unit's orders change.
+     *
+     * @param unit the unit
+     * @return an empty list: no order is ever queued
+     */
+    @Override
+    public @NotNull List<@NotNull QueuedOrder> getQueuedOrders(@NotNull Unit unit) {
+        return List.of();
     }
 
 

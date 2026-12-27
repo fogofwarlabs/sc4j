@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "resourceKinds": {
+    "ore": {"gatherAmount": 8, "gatherTime": 24}
+  },
+  "capacityKinds": {
+    "food": {"perFaction": true}
+  },
+  "orders": {
+    "idle": {"targetKind": "none"}, "guard": {"targetKind": "none"}, "move": {"targetKind": "point-or-unit"}, "stop": {"targetKind": "none"},
+    "attack": {"targetKind": "unit"}, "attack-move": {"targetKind": "point"}, "patrol": {"targetKind": "point"},
+    "hold-position": {"targetKind": "none"}, "gather": {"targetKind": "unit"}, "return-resources": {"targetKind": "none"},
+    "build": {"targetKind": "point"}, "load": {"targetKind": "unit"}, "unload": {"targetKind": "point"}
+  },
+  "motionProfiles": {
+    "walk": {"topSpeed": 320, "acceleration": 64, "stoppingDistance": 1024, "turnRate": 40},
+    "arrow": {"topSpeed": 1536, "acceleration": 1536, "turnRate": 127},
+    "stone": {"topSpeed": 1280, "acceleration": 1280, "turnRate": 127}
+  },
+  "weapons": {
+    "sword": {"damage": 7, "cooldown": 22, "maximumRange": 20, "targets": {"layers": ["ground"]}},
+    "bow": {"damage": 5, "cooldown": 28, "maximumRange": 96, "targets": {"layers": ["ground"]}, "projectile": "arrow"},
+    "sling": {"damage": 4, "cooldown": 30, "maximumRange": 88, "targets": {"layers": ["ground"]}, "projectile": "stone", "homing": false,
+              "splash": [{"radius": 6, "percent": 100}, {"radius": 12, "percent": 50}]}
+  },
+  "factions": {
+    "north": {"worker": "north-worker", "townHall": "north-hall", "capacityProvider": "north-house", "resourceKinds": ["ore"],
+              "startUnits": ["north-worker", "north-worker", "north-worker", "north-worker"]},
+    "south": {"worker": "south-worker", "townHall": "south-hall", "capacityProvider": "south-house", "resourceKinds": ["ore"],
+              "startUnits": ["south-worker", "south-worker", "south-worker", "south-worker"]}
+  },
+  "units": {
+    "ore-field": {"collision": {"left": 31, "up": 31, "right": 31, "down": 31}, "footprint": {"width": 2, "height": 2},
+                  "tags": ["structure", "resource-container"]},
+    "north-worker": {"faction": "north", "motionProfile": "walk", "hitPoints": 40, "sightRange": 224, "cost": {"ore": 50}, "buildTime": 60,
+                     "capacityUsed": {"food": 1}, "collision": {"left": 6, "up": 6, "right": 6, "down": 6}, "tags": ["worker"],
+                     "idleOrder": "idle", "builds": ["north-hall", "north-house", "north-barracks"]},
+    "north-hall": {"faction": "north", "hitPoints": 600, "armor": 1, "sightRange": 256, "cost": {"ore": 400}, "buildTime": 600,
+                   "capacityProvided": {"food": 10}, "collision": {"left": 47, "up": 47, "right": 47, "down": 47},
+                   "footprint": {"width": 3, "height": 3}, "tags": ["structure", "resource-depot"], "trains": ["north-worker"]},
+    "north-house": {"faction": "north", "hitPoints": 200, "armor": 1, "sightRange": 256, "cost": {"ore": 100}, "buildTime": 240,
+                    "capacityProvided": {"food": 8}, "collision": {"left": 31, "up": 31, "right": 31, "down": 31},
+                    "footprint": {"width": 2, "height": 2}, "tags": ["structure"]},
+    "north-barracks": {"faction": "north", "hitPoints": 400, "armor": 1, "sightRange": 256, "cost": {"ore": 150}, "buildTime": 360,
+                       "collision": {"left": 31, "up": 31, "right": 31, "down": 31}, "footprint": {"width": 2, "height": 2},
+                       "tags": ["structure"], "trains": ["north-soldier", "north-archer"]},
+    "north-soldier": {"faction": "north", "motionProfile": "walk", "hitPoints": 70, "armor": 1, "sightRange": 224, "targetAcquisitionRange": 160,
+                      "weapons": ["sword"], "cost": {"ore": 50}, "buildTime": 150, "capacityUsed": {"food": 2},
+                      "collision": {"left": 7, "up": 7, "right": 7, "down": 7}, "idleOrder": "guard"},
+    "north-archer": {"faction": "north", "motionProfile": "walk", "hitPoints": 45, "sightRange": 224, "targetAcquisitionRange": 160,
+                     "weapons": ["bow"], "cost": {"ore": 60}, "buildTime": 180, "capacityUsed": {"food": 2},
+                     "collision": {"left": 7, "up": 7, "right": 7, "down": 7}, "idleOrder": "guard"},
+    "south-worker": {"faction": "south", "motionProfile": "walk", "hitPoints": 40, "sightRange": 224, "cost": {"ore": 50}, "buildTime": 60,
+                     "capacityUsed": {"food": 1}, "collision": {"left": 6, "up": 6, "right": 6, "down": 6}, "tags": ["worker"],
+                     "idleOrder": "idle", "builds": ["south-hall", "south-house", "south-barracks"]},
+    "south-hall": {"faction": "south", "hitPoints": 600, "armor": 1, "sightRange": 256, "cost": {"ore": 400}, "buildTime": 600,
+                   "capacityProvided": {"food": 10}, "collision": {"left": 47, "up": 47, "right": 47, "down": 47},
+                   "footprint": {"width": 3, "height": 3}, "tags": ["structure", "resource-depot"], "trains": ["south-worker"]},
+    "south-house": {"faction": "south", "hitPoints": 200, "armor": 1, "sightRange": 256, "cost": {"ore": 100}, "buildTime": 240,
+                    "capacityProvided": {"food": 8}, "collision": {"left": 31, "up": 31, "right": 31, "down": 31},
+                    "footprint": {"width": 2, "height": 2}, "tags": ["structure"]},
+    "south-barracks": {"faction": "south", "hitPoints": 400, "armor": 1, "sightRange": 256, "cost": {"ore": 150}, "buildTime": 360,
+                       "collision": {"left": 31, "up": 31, "right": 31, "down": 31}, "footprint": {"width": 2, "height": 2},
+                       "tags": ["structure"], "trains": ["south-soldier", "south-slinger"]},
+    "south-soldier": {"faction": "south", "motionProfile": "walk", "hitPoints": 70, "armor": 1, "sightRange": 224, "targetAcquisitionRange": 160,
+                      "weapons": ["sword"], "cost": {"ore": 50}, "buildTime": 150, "capacityUsed": {"food": 2},
+                      "collision": {"left": 7, "up": 7, "right": 7, "down": 7}, "idleOrder": "guard"},
+    "south-slinger": {"faction": "south", "motionProfile": "walk", "hitPoints": 45, "sightRange": 224, "targetAcquisitionRange": 160,
+                      "weapons": ["sling"], "cost": {"ore": 60}, "buildTime": 180, "capacityUsed": {"food": 2},
+                      "collision": {"left": 7, "up": 7, "right": 7, "down": 7}, "idleOrder": "guard"}
+  },
+  "requirements": {
+    "north-worker": [{"actor": "north-hall"}],
+    "north-hall": [{"actor": "north-worker"}],
+    "north-house": [{"actor": "north-worker"}],
+    "north-barracks": [{"actor": "north-worker"}, {"completed": "north-hall"}],
+    "north-soldier": [{"actor": "north-barracks"}],
+    "north-archer": [{"actor": "north-barracks"}],
+    "south-worker": [{"actor": "south-hall"}],
+    "south-hall": [{"actor": "south-worker"}],
+    "south-house": [{"actor": "south-worker"}],
+    "south-barracks": [{"actor": "south-worker"}, {"completed": "south-hall"}],
+    "south-soldier": [{"actor": "south-barracks"}],
+    "south-slinger": [{"actor": "south-barracks"}, {"completed": "south-house"}]
+  }
+}

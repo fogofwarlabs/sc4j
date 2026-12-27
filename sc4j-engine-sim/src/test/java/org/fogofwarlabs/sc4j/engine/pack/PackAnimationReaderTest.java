@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest;
 import org.jetbrains.annotations.NotNull;
@@ -23,8 +24,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests that a pack's content file reads into an animation library with its kinds, sets, labels, keywords and mod instruction types, and that
- * broken animations fail.
+ * Tests that a pack's content file reads into an animation library with its kinds, sets, own sprite sheets, labels, keywords and mod
+ * instruction types, and that broken animations fail.
  */
 final class PackAnimationReaderTest {
     private static final @NotNull String MANIFEST = """
@@ -42,8 +43,15 @@ final class PackAnimationReaderTest {
                                                              "flourish": [{"frame": 1}, {"return": true}]
                                                              """;
     private static final @NotNull String SMOKE_DEFINITION = """
-                                                            {"image": "smoke.png", "frameWidth": 2, "frameHeight": 2, "columns": 2, "rows": 1, "anchor": {"x": 1, "y": 1}}
+                                                            {"layers": [{"role": "color", "image": "smoke.png"}],
+                                                             "frameWidth": 2, "frameHeight": 2, "columns": 2, "rows": 1, "anchor": {"x": 1, "y": 1}}
                                                             """;
+    private static final int SMOKE_CLIP_ROWS = 2;
+    private static final @NotNull String SMOKE_CLIP_DEFINITION = """
+                                                                 {"layers": [{"role": "color", "image": "smoke.png"}],
+                                                                  "frameWidth": 2, "frameHeight": 2, "columns": 2, "rows": 2, "anchor": {"x": 1, "y": 1},
+                                                                  "animations": {"collapse": [{"frame": 1}, {"end": true}]}}
+                                                                 """;
 
     /**
      * A mod instruction that ends the program, read from {@code {"vanish": true}}.
@@ -170,6 +178,36 @@ final class PackAnimationReaderTest {
     }
 
     @Test
+    void read_should_give_the_clips_of_own_sprite_sheets_their_sheet_and_rows(@TempDir @NotNull Path folder) throws IOException {
+        PackContent content;
+
+        writePack(folder, "{\"format\": 1, \"animationKinds\": [\"collapse\"], \"animationSets\": " +
+                          "{\"guard\": {\"spriteSheets\": [\"knight\", \"smoke\"]}}}", "\"idle\": [{\"frame\": 0}, {\"end\": true}]");
+        Files.writeString(folder.resolve("fx/smoke.json"), SMOKE_CLIP_DEFINITION, StandardCharsets.UTF_8);
+
+        try (PackAssets pack = PackAssets.open(folder)) {
+            content = PackContentReader.read(pack, new ContentRegistry());
+        }
+
+        AnimationLibrary library = content.getAnimations();
+
+        Assertions.assertNotNull(library);
+
+        AnimationSet guard = library.getSets().get(0);
+        AnimationClip idle = guard.findClip(AnimationKind.IDLE);
+        AnimationClip collapse = guard.findClip(library.getKinds().get(ContentId.of("test", "collapse")));
+
+        Assertions.assertNotNull(idle);
+        Assertions.assertNotNull(collapse);
+        Assertions.assertEquals(ResourceKey.of("knight"), idle.getSheet());
+        Assertions.assertEquals(1, idle.getFacings());
+        Assertions.assertEquals(ContentId.of("test", "guard/0"), idle.getProgram().getId());
+        Assertions.assertEquals(ResourceKey.of("smoke"), collapse.getSheet());
+        Assertions.assertEquals(SMOKE_CLIP_ROWS, collapse.getFacings());
+        Assertions.assertEquals(ContentId.of("test", "guard/1"), collapse.getProgram().getId());
+    }
+
+    @Test
     void read_should_reject_invalid_animation_sections_and_instructions(@TempDir @NotNull Path folder) throws IOException {
         Map<String, String> animations = Map.of("unknown keyword", "\"idle\": [{\"fly\": 1}]",
                                                 "two keywords", "\"idle\": [{\"frame\": 0, \"wait\": 1}]",
@@ -186,6 +224,8 @@ final class PackAnimationReaderTest {
                                               "set in another namespace", "{\"format\": 1, \"animationSets\": [\"other:knight\"]}",
                                               "set listed twice", "{\"format\": 1, \"animationSets\": [\"knight\", \"knight\"]}",
                                               "unknown set field", "{\"format\": 1, \"animationSets\": {\"knight\": {\"sheet\": \"knight\"}}}",
+                                              "one and own sheets", "{\"format\": 1, \"animationSets\": {\"knight\": {\"spriteSheet\": \"knight\", \"spriteSheets\": []}}}",
+                                              "kind in two own sheets", "{\"format\": 1, \"animationSets\": {\"knight\": {\"spriteSheets\": [\"knight\", \"knight\"]}}}",
                                               "unknown visual set", "{\"format\": 1, \"visuals\": {\"smoke\": {\"animationSet\": \"smoke\"}}}");
 
         for (Map.Entry<String, String> entry : animations.entrySet()) {
@@ -230,7 +270,8 @@ final class PackAnimationReaderTest {
         Files.writeString(folder.resolve(PackManifest.FILE_NAME), MANIFEST, StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("content.json"), content, StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("units/knight.json"), """
-                                                               {"image": "knight.png", "frameWidth": 2, "frameHeight": 2, "columns": 2, "rows": 1, "anchor": {"x": 1, "y": 1},
+                                                               {"layers": [{"role": "color", "image": "knight.png"}],
+                                                                "frameWidth": 2, "frameHeight": 2, "columns": 2, "rows": 1, "anchor": {"x": 1, "y": 1},
                                                                 "animations": {%s}}
                                                                """.formatted(knightAnimations), StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("fx/smoke.json"), SMOKE_DEFINITION, StandardCharsets.UTF_8);

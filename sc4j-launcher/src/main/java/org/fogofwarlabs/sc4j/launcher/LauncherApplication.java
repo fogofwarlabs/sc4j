@@ -4,11 +4,14 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.stage.Stage;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherController;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherServices;
 import org.fogofwarlabs.sc4j.launcher.launch.LauncherLinkHost;
-import org.fogofwarlabs.sc4j.launcher.peer.LauncherNodeRunner;
+import org.fogofwarlabs.sc4j.launcher.node.LauncherNodeRunner;
 import org.fogofwarlabs.sc4j.launcher.session.LauncherSession;
 import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherWindow;
@@ -63,9 +66,11 @@ public final class LauncherApplication extends Application {
 
         InstallLayout install = InstallLayout.of(Path.of(installParameter));
         Consumer<String> showDocument = document -> this.getHostServices().showDocument(document);
-        FolderOpener folderOpener = new FolderOpener(showDocument);
+        WorkService work = WorkService.create(WorkSettings.createDefault());
+        WorkLane lane = work.getRoot().getBlocking();
+        FolderOpener folderOpener = new FolderOpener(showDocument, lane);
         LauncherServices opened = LauncherServices.open(install, version == null ? DEVELOPMENT_VERSION : version, showDocument, folderOpener::open,
-                                                        new ChatTone()::play, Platform::runLater);
+                                                        new ChatTone(lane)::play, Platform::runLater, work);
         LauncherController controller;
         LauncherWindow window;
 

@@ -69,7 +69,7 @@ final class TrainUnitCommandTypeTest {
         this.train.execute(game, game.getPlayer(0), this.train.create(game, producer, this.soldier));
 
         Assertions.assertEquals(1, game.getSystem(ProductionSystem.KEY).getQueueLength(producer));
-        Assertions.assertSame(this.soldier, game.getSystem(ProductionSystem.KEY).getQueuedType(producer, 0));
+        Assertions.assertSame(this.soldier, game.getSystem(ProductionSystem.KEY).getQueueEntries(producer).getFirst().getType());
 
         this.train.execute(game, game.getPlayer(0), new TrainUnitCommand(game.getPool(Unit.KIND).createRef(producer), 99));
 
@@ -101,8 +101,8 @@ final class TrainUnitCommandTypeTest {
                                                                                                 .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, null))
                 .build();
 
         return Game.create(builder.build(), setup);

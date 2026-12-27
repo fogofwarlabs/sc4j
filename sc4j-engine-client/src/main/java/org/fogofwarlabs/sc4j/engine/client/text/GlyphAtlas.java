@@ -1,20 +1,21 @@
 package org.fogofwarlabs.sc4j.engine.client.text;
 
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.client.render.sprite.TextureAtlas;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.ByteBuffer;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Holds the engine default glyph atlas of distance field text on a {@link GraphicsDevice}, drawn with {@link Canvas#drawDistanceField}.
  * <p>
- * Pages are {@value #PAGE_SIZE} by {@value #PAGE_SIZE} one-byte {@link TextureFormat#R8} textures, sampled linearly and filled by shelves. A
- * glyph goes into the first page and the first shelf that is at least {@code height + 2} high with at least {@code width + 2} free texels, at
- * the shelf's cursor, which then moves by {@code width}. Without such a shelf a new one of height {@code height + 2} opens below the last if
- * it fits the page; without such a page a new page is created.
+ * Pages are {@value #PAGE_SIZE} by {@value #PAGE_SIZE} one-byte {@link TexelFormat#R8} textures of a {@link TextureAtlas}, sampled linearly,
+ * whose places keep {@value #MARGIN} texels free to their right and below them. The texels of each page are kept in memory and the changed
+ * rectangle of each page is uploaded by {@link #upload()}.
  */
 public final class GlyphAtlas implements AutoCloseable {
     /**
@@ -22,7 +23,7 @@ public final class GlyphAtlas implements AutoCloseable {
      */
     public static final int PAGE_SIZE = 0x400;
     /**
-     * The margin a shelf must leave beyond a glyph's size.
+     * The texels a glyph keeps free to its right and below it.
      */
     private static final int MARGIN = 2;
 
@@ -83,82 +84,29 @@ public final class GlyphAtlas implements AutoCloseable {
     }
 
     /**
-     * Holds one shelf of a page: its top, height and cursor.
-     */
-    private static final class Shelf {
-        private final int top;
-        private final int height;
-
-        private int cursor;
-
-        private Shelf(int top, int height) {
-            this.top    = top;
-            this.height = height;
-
-            this.cursor = 0;
-        }
-    }
-
-    /**
-     * Holds one page: its texture, texels, shelves, next shelf top and dirty rectangle.
+     * Holds the texels of one page and its dirty rectangle.
      */
     private static final class Page {
-        private final @NotNull Texture texture;
         private final byte @NotNull [] texels;
-
-        private final @NotNull List<Shelf> shelves;
-        private int nextTop;
 
         private int dirtyLeft;
         private int dirtyTop;
         private int dirtyRight;
         private int dirtyBottom;
 
-        private Page(@NotNull Texture texture) {
-            this.texture = texture;
-            this.texels  = new byte[PAGE_SIZE * PAGE_SIZE];
+        private Page() {
+            this.texels = new byte[PAGE_SIZE * PAGE_SIZE];
 
-            this.shelves = new ArrayList<>();
-            this.nextTop = 0;
-
-            this.dirtyLeft   = PAGE_SIZE;
-            this.dirtyTop    = PAGE_SIZE;
-            this.dirtyRight  = 0;
-            this.dirtyBottom = 0;
-        }
-
-        /**
-         * Finds the first shelf that takes a glyph with its margin, or opens one below the last.
-         *
-         * @param width  the glyph width in texels
-         * @param height the glyph height in texels
-         * @return the shelf, or {@code null} if no shelf takes the glyph and a new one does not fit the page
-         */
-        private @Nullable Shelf findOrOpenShelf(int width, int height) {
-            for (Shelf shelf : this.shelves) {
-                if (height + MARGIN <= shelf.height && width + MARGIN <= PAGE_SIZE - shelf.cursor) {
-                    return shelf;
-                }
-            }
-
-            int shelfHeight = height + MARGIN;
-
-            if (this.nextTop + shelfHeight > PAGE_SIZE) {
-                return null;
-            }
-
-            Shelf shelf = new Shelf(this.nextTop, shelfHeight);
-
-            this.nextTop += shelfHeight;
-            this.shelves.add(shelf);
-
-            return shelf;
+            this.dirtyLeft   = 0;
+            this.dirtyTop    = 0;
+            this.dirtyRight  = PAGE_SIZE;
+            this.dirtyBottom = PAGE_SIZE;
         }
     }
 
-    private final @NotNull GraphicsDevice device;
+    private final @NotNull TextureAtlas atlas;
 
-    private final @NotNull List<Page> pages;
+    private final @NotNull Map<@NotNull Texture, @NotNull Page> pages;
 
     /**
      * The staging memory of {@link #upload()}, grown on demand.
@@ -171,15 +119,15 @@ public final class GlyphAtlas implements AutoCloseable {
      * @param device the device that owns the page textures
      */
     public GlyphAtlas(@NotNull GraphicsDevice device) {
-        this.device = device;
+        this.atlas = new TextureAtlas(device, TextureSpec.of(PAGE_SIZE, PAGE_SIZE, TexelFormat.R8), TextureSampling.LINEAR, MARGIN);
 
-        this.pages = new ArrayList<>();
+        this.pages = new LinkedHashMap<>();
 
         this.uploadTexels = null;
     }
 
     /**
-     * Places a glyph's distance field.
+     * Places a glyph's distance field. A new page is uploaded whole.
      *
      * @param texels the row-major texels, {@code width * height} bytes
      * @param width  the width in texels
@@ -187,68 +135,36 @@ public final class GlyphAtlas implements AutoCloseable {
      * @return the slot, or {@code null} if the glyph with its margin is larger than a page
      */
     public @Nullable Slot add(byte @NotNull [] texels, int width, int height) {
-        if (width + MARGIN > PAGE_SIZE || height + MARGIN > PAGE_SIZE) {
+        TextureAtlas.Place place = this.atlas.allocate(width, height);
+
+        if (place == null) {
             return null;
         }
 
-        for (Page page : this.pages) {
-            Shelf shelf = page.findOrOpenShelf(width, height);
-
-            if (shelf != null) {
-                return this.place(page, shelf, texels, width, height);
-            }
-        }
-
-        Page page = new Page(this.device.createTexture(PAGE_SIZE, PAGE_SIZE, TextureFormat.R8, TextureSampling.LINEAR));
-
-        this.pages.add(page);
-
-        page.dirtyLeft   = 0;
-        page.dirtyTop    = 0;
-        page.dirtyRight  = PAGE_SIZE;
-        page.dirtyBottom = PAGE_SIZE;
-
-        Shelf shelf = page.findOrOpenShelf(width, height);
-
-        return shelf == null ? null : this.place(page, shelf, texels, width, height);
-    }
-
-    /**
-     * Copies a glyph's texels to a shelf's cursor, moves the cursor by the glyph width and grows the page's dirty rectangle.
-     *
-     * @param page   the page of the shelf
-     * @param shelf  the shelf that takes the glyph
-     * @param texels the row-major texels, {@code width * height} bytes
-     * @param width  the width in texels
-     * @param height the height in texels
-     * @return the slot of the glyph
-     */
-    private @NotNull Slot place(@NotNull Page page, @NotNull Shelf shelf, byte @NotNull [] texels, int width, int height) {
-        int left = shelf.cursor;
-        int top = shelf.top;
+        Page page = this.pages.computeIfAbsent(place.getPage(), texture -> new Page());
+        int left = place.getX();
+        int top = place.getY();
 
         for (int row = 0; row < height; row++) {
             System.arraycopy(texels, row * width, page.texels, (top + row) * PAGE_SIZE + left, width);
         }
-
-        shelf.cursor += width;
 
         page.dirtyLeft   = Math.min(page.dirtyLeft, left);
         page.dirtyTop    = Math.min(page.dirtyTop, top);
         page.dirtyRight  = Math.max(page.dirtyRight, left + width);
         page.dirtyBottom = Math.max(page.dirtyBottom, top + height);
 
-        return new Slot(page.texture, left, top, width, height);
+        return new Slot(place.getPage(), left, top, width, height);
     }
 
 
     /**
      * Uploads the changed texels of every page.
-     * <p>
-     * A new page is uploaded whole.
      */
     public void upload() {
-        for (Page page : this.pages) {
+        for (Map.Entry<Texture, Page> entry : this.pages.entrySet()) {
+            Page page = entry.getValue();
+
             if (page.dirtyRight <= page.dirtyLeft || page.dirtyBottom <= page.dirtyTop) {
                 continue;
             }
@@ -269,7 +185,7 @@ public final class GlyphAtlas implements AutoCloseable {
             }
 
             buffer.flip();
-            page.texture.write(page.dirtyLeft, page.dirtyTop, width, height, buffer);
+            entry.getKey().write(page.dirtyLeft, page.dirtyTop, width, height, buffer);
 
             page.dirtyLeft   = PAGE_SIZE;
             page.dirtyTop    = PAGE_SIZE;
@@ -286,10 +202,7 @@ public final class GlyphAtlas implements AutoCloseable {
      */
     @Override
     public void close() {
-        for (Page page : this.pages) {
-            page.texture.close();
-        }
-
+        this.atlas.close();
         this.pages.clear();
     }
 }

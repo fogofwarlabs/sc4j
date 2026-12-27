@@ -9,12 +9,17 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests that the state snapshot reader reads back what the writer wrote, including byte ranges, reserved values and kept constant arrays, and
- * refuses lengths, ranges, counts, presences and constant arrays that do not fit.
+ * Tests that the state snapshot reader reads back what the writer wrote, including raw float bits, byte ranges, reserved values and kept
+ * constant arrays, and refuses lengths, ranges, counts, presences and constant arrays that do not fit.
  */
 final class StateSnapshotReaderTest {
     private static final short @NotNull [] SHORTS = {0, -1, Short.MIN_VALUE, Short.MAX_VALUE, 0x1234};
     private static final byte @NotNull [] BYTES = {1, -1, Byte.MIN_VALUE, Byte.MAX_VALUE};
+    /**
+     * The raw bits of floats that read back only as raw bits: both zeros, the canonical NaN, a quiet NaN with another payload, a negative
+     * signaling NaN with a payload, an infinity and a subnormal value.
+     */
+    private static final int @NotNull [] FLOAT_BITS = {0x00000000, 0x80000000, 0x7fc00000, 0x7fc12345, 0xff812345, 0xff800000, 0x00000001};
 
     private static final @NotNull String PART_NAME = "optional table";
 
@@ -43,6 +48,49 @@ final class StateSnapshotReaderTest {
 
         Assertions.assertArrayEquals(SHORTS, values);
         Assertions.assertTrue(reader.isFinished());
+    }
+
+    @Test
+    void read_float_and_read_floats_should_read_the_written_raw_bits() throws IOException {
+        StateSnapshotWriter writer = new StateSnapshotWriter();
+        float[] floats = new float[FLOAT_BITS.length];
+
+        for (int index = 0; index < FLOAT_BITS.length; index++) {
+            floats[index] = Float.intBitsToFloat(FLOAT_BITS[index]);
+
+            writer.writeFloat(floats[index]);
+        }
+
+        writer.writeFloats(floats);
+
+        StateSnapshotReader reader = createReader(writer);
+        float[] values = new float[floats.length];
+
+        for (int bits : FLOAT_BITS) {
+            Assertions.assertEquals(bits, Float.floatToRawIntBits(reader.readFloat()));
+        }
+
+        reader.readFloats(values);
+
+        for (int index = 0; index < FLOAT_BITS.length; index++) {
+            Assertions.assertEquals(FLOAT_BITS[index], Float.floatToRawIntBits(values[index]));
+        }
+
+        Assertions.assertTrue(reader.isFinished());
+    }
+
+    @Test
+    void write_float_should_write_the_raw_bits_as_an_int() throws IOException {
+        StateSnapshotWriter writer = new StateSnapshotWriter();
+
+        writer.writeFloat(Float.intBitsToFloat(FLOAT_BITS[4]));
+        writer.writeFloats(new float[]{-0.0F});
+
+        StateSnapshotReader reader = createReader(writer);
+
+        Assertions.assertEquals(FLOAT_BITS[4], reader.readInt());
+        Assertions.assertArrayEquals(new int[]{FLOAT_BITS[1]}, reader.readIntArray());
+        Assertions.assertThrows(IOException.class, () -> createReader(writer).readFloats(new float[2]));
     }
 
     @Test

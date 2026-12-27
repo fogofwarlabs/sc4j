@@ -13,9 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the launcher's notices above the content of every view: a settings file problem, the last update failure, an available launcher
- * update with its Update button, the network warning with its Close button, the firewall warning with its Allow and Close buttons and, on the
- * Mods screen, a mods folder problem.
+ * Shows the launcher's notices above the content of every view: a settings file problem, an install folder path too long for the link to the
+ * games, the last update failure, an available launcher update with its Update button, the network warning with its Close button, the
+ * firewall warning with its Allow and Close buttons and, on the Mods screen, a mods folder problem.
  */
 final class LauncherNotices {
     private final @NotNull LauncherController controller;
@@ -63,6 +63,10 @@ final class LauncherNotices {
 
         if (settingsProblem != null) {
             shown.add(new Notice(Tone.WARNING, texts.format("notice.settings", settingsProblem)));
+        }
+
+        if (this.controller.isLinkPathWarningShown()) {
+            shown.add(new Notice(Tone.WARNING, texts.get("notice.link.path")));
         }
 
         if (updateFailure != null) {

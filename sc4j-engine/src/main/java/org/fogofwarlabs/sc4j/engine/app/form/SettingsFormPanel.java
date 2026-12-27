@@ -25,7 +25,6 @@ import java.util.List;
  */
 public final class SettingsFormPanel extends Panel {
     private static final @NotNull String REQUIRED_MARK = " *";
-    private static final @NotNull String PROBLEM_SEPARATOR = ": ";
 
     private final @NotNull SettingsForm form;
     private final @NotNull String language;
@@ -68,7 +67,7 @@ public final class SettingsFormPanel extends Panel {
         for (FormField field : form.getFields()) {
             SettingDefinition<?> definition = field.getDefinition();
             Label label = new Label(definition.getLabel().get(language) + (definition.isRequired() ? REQUIRED_MARK : ""));
-            FieldView view = registry.create(field, this::reportChange);
+            FieldView view = registry.create(field, language, this::reportChange);
 
             this.labels.add(label);
             this.views.add(view);
@@ -132,7 +131,7 @@ public final class SettingsFormPanel extends Panel {
     }
 
     /**
-     * @return the shown problem: the label and the message of the first field whose value fails its checks, empty when the form is valid
+     * @return the shown problem: the message of the first field whose value fails its checks ({@link SettingDefinition#describeProblem}), or empty
      */
     public @NotNull String getProblemText() {
         return this.problem.getText();
@@ -195,9 +194,7 @@ public final class SettingsFormPanel extends Panel {
             ValidationProblem found = field.findProblem();
 
             if (found != null) {
-                String label = field.getDefinition().getLabel().get(this.language);
-
-                this.problem.setText(label + PROBLEM_SEPARATOR + found.getDisplayText(this.language));
+                this.problem.setText(field.getDefinition().describeProblem(found, this.language));
 
                 return;
             }

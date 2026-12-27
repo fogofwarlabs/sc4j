@@ -32,7 +32,9 @@ import java.util.function.LongSupplier;
  * {@link InputMode#ROLLBACK} it runs up to the rules' rollback depth past them with the missing remote inputs predicted
  * ({@link InputPrediction}); an input that differs from its prediction makes the timeline run the ticks from there again, at most
  * {@link #getResimulationBudget()} ticks per call. Only confirmed ticks are exchanged, recorded ({@link Simulation#setRecorder}) and reported
- * as departures. A game that cannot snapshot ({@link Game#canSnapshot()}) runs in {@link InputMode#DELAY} only.
+ * as departures. A participant's departure takes effect at the tick being confirmed when the session takes it, and every run of that tick hands
+ * it over after the participant's input ({@link DepartureCommandType}). A game that cannot snapshot ({@link Game#canSnapshot()}) runs in
+ * {@link InputMode#DELAY} only.
  * <p>
  * The timeline captures a snapshot every {@link #getSnapshotInterval()} ticks and keeps snapshots for the rules' rollback depth
  * ({@link Timeline#setRewindDepth}). Unless the interval is fixed ({@link #setSnapshotIntervalSetting}), the session chooses it from the measured
@@ -676,14 +678,20 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Prepares a run of a tick: fills its missing inputs, reports its departures and finalizes the confirmed ticks before it. A confirmed tick
-     * not recorded yet is recorded here; an unconfirmed tick takes its state hash here if it is read and not taken at the command point.
+     * Prepares a run of a tick: fills its missing inputs, puts the departures that take effect at the tick into the departed players' inputs,
+     * reports them and finalizes the confirmed ticks before it. A confirmed tick not recorded yet is recorded here; an unconfirmed tick takes its
+     * state hash here if it is read and not taken at the command point.
      */
     private void prepareTick(int tick) {
         TickInputSlot slot = this.history.getSlot(tick);
         boolean speculative = tick >= this.history.getConfirmedTick();
 
         this.history.fill(slot, this.stamper, this.departures);
+
+        for (int index = 0; index < this.roster.getCount(); index++) {
+            slot.setDeparting(index, this.departures.isDepartureTick(index, tick));
+        }
+
         this.departures.notifyDue(tick);
         this.finalizeTicks(tick);
 

@@ -234,8 +234,8 @@ public final class MeshPeer {
     /**
      * @return every peer proved at its address: the full peers of the routing table first, then the leaves and the full peers without room in the table
      */
-    public @NotNull List<@NotNull NodeEndpoint> getLiveNodes() {
-        return this.routing.getLiveNodes();
+    public @NotNull List<@NotNull NodeEndpoint> getLivePeers() {
+        return this.routing.getLivePeers();
     }
 
     /**
@@ -248,7 +248,7 @@ public final class MeshPeer {
     /**
      * @return the keys and addresses of the full peers of the routing table, which the bootstrap records as learned peers
      */
-    public @NotNull List<@NotNull NodeEndpoint> getKnownNodes() {
+    public @NotNull List<@NotNull NodeEndpoint> getFullPeerEndpoints() {
         List<NodeEndpoint> known = new ArrayList<>();
 
         for (PeerContact peer : this.routing.getFullPeers()) {
@@ -288,8 +288,8 @@ public final class MeshPeer {
      *
      * @param endpoint the peer's key and address
      */
-    public void addKnownNode(@NotNull NodeEndpoint endpoint) {
-        this.routing.addKnownNode(endpoint, this.clock.getEpochMillis());
+    public void addKnownPeer(@NotNull NodeEndpoint endpoint) {
+        this.routing.addKnownPeer(endpoint, this.clock.getEpochMillis());
     }
 
     /**
@@ -403,7 +403,7 @@ public final class MeshPeer {
 
         if (nowMillis >= this.nextRoundMillis) {
             this.routing.runRound(this.reachability.isSettled(), nowMillis);
-            this.reachability.runRound(this.routing.getLiveNodes(), nowMillis);
+            this.reachability.runRound(this.routing.getLivePeers(), nowMillis);
             this.topics.runRound(nowMillis);
             this.nextRoundMillis = nowMillis + this.configuration.getGossipIntervalMillis();
         } else {

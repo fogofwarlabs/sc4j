@@ -7,19 +7,23 @@ import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Defines a {@code choice} setting: the value must be one of the {@code options}.
  * <p>
  * With {@code localeDefault} the options name locales, such as {@code enUS} or {@code ko-KR}, and the default is the option of the locale the
- * setting is resolved for ({@link #withLocale}, {@link #findOption}), else the declared {@code default}.
+ * setting is resolved for ({@link #withLocale}, {@link #findOption}), else the declared {@code default}. A form shows each option by its label
+ * ({@code optionLabels}, {@link #withOptionLabels}), else by the option itself.
  */
 public final class ChoiceSetting extends SettingDefinition<String> {
     private static final @NotNull String SEPARATORS = "[-_]";
 
     private final @NotNull List<@NotNull String> options;
+    private final @NotNull Map<@NotNull String, @NotNull LocalizedText> optionLabels;
     private final boolean localeDefault;
 
     private final @Nullable Locale locale;
@@ -40,7 +44,7 @@ public final class ChoiceSetting extends SettingDefinition<String> {
     public ChoiceSetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
                          boolean required, @Nullable String defaultValue, @Nullable LocalizedText message,
                          @NotNull List<@NotNull String> options, boolean localeDefault) {
-        this(key, label, description, required, defaultValue, message, options, localeDefault, null);
+        this(key, label, description, required, defaultValue, message, options, Map.of(), localeDefault, null);
     }
 
     /**
@@ -53,20 +57,27 @@ public final class ChoiceSetting extends SettingDefinition<String> {
      * @param defaultValue  the option used when none is saved, or {@code null}
      * @param message       the localized message a form shows when a check fails, or {@code null} for the generic one
      * @param options       the allowed values, in the order the form shows them
+     * @param optionLabels  the labels of some options
      * @param localeDefault whether the options name locales and the option of the user's locale is the default
      * @param locale        the user's locale the setting is resolved for, or {@code null}
-     * @throws IllegalArgumentException if there is no option
+     * @throws IllegalArgumentException if there is no option, or a label belongs to no option
      */
     private ChoiceSetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
                           boolean required, @Nullable String defaultValue, @Nullable LocalizedText message,
-                          @NotNull List<@NotNull String> options, boolean localeDefault, @Nullable Locale locale) {
+                          @NotNull List<@NotNull String> options, @NotNull Map<@NotNull String, @NotNull LocalizedText> optionLabels,
+                          boolean localeDefault, @Nullable Locale locale) {
         super(SettingKey.of(key, String.class), label, description, required, defaultValue, message);
 
         if (options.isEmpty()) {
             throw Exceptions.newIllegalArgumentException("The choice setting {0} has no option.", key);
         }
 
+        if (!options.containsAll(optionLabels.keySet())) {
+            throw Exceptions.newIllegalArgumentException("The choice setting {0} labels values that are no option: {1}", key, optionLabels.keySet());
+        }
+
         this.options       = List.copyOf(options);
+        this.optionLabels  = Map.copyOf(optionLabels);
         this.localeDefault = localeDefault;
 
         this.locale = locale;
@@ -98,6 +109,18 @@ public final class ChoiceSetting extends SettingDefinition<String> {
      */
     public @NotNull List<@NotNull String> getOptions() {
         return this.options;
+    }
+
+    /**
+     * Returns the label a form shows for an option.
+     *
+     * @param option the option
+     * @return the option's label, or the option itself in every language when it has none
+     */
+    public @NotNull LocalizedText getOptionLabel(@NotNull String option) {
+        LocalizedText label = this.optionLabels.get(option);
+
+        return label != null ? label : LocalizedText.of(Map.of(LocalizedText.FALLBACK_LANGUAGE, option));
     }
 
     /**
@@ -153,7 +176,19 @@ public final class ChoiceSetting extends SettingDefinition<String> {
      */
     public @NotNull ChoiceSetting withLocale(@NotNull Locale locale) {
         return new ChoiceSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), super.getDefaultValue(),
-                                 this.getMessage(), this.options, this.localeDefault, locale);
+                                 this.getMessage(), this.options, this.optionLabels, this.localeDefault, locale);
+    }
+
+    /**
+     * Creates the same setting with labels of its options, which a form shows in place of the options.
+     *
+     * @param optionLabels the labels of some options
+     * @return the created setting
+     * @throws IllegalArgumentException if a label belongs to no option
+     */
+    public @NotNull ChoiceSetting withOptionLabels(@NotNull Map<@NotNull String, @NotNull LocalizedText> optionLabels) {
+        return new ChoiceSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), super.getDefaultValue(),
+                                 this.getMessage(), this.options, optionLabels, this.localeDefault, this.locale);
     }
 
     /**
@@ -166,7 +201,25 @@ public final class ChoiceSetting extends SettingDefinition<String> {
     @Override
     @NotNull ChoiceSetting withDefaultValue(@Nullable String defaultValue) {
         return new ChoiceSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
-                                 this.options, this.localeDefault, this.locale);
+                                 this.options, this.optionLabels, this.localeDefault, this.locale);
+    }
+
+    /**
+     * Describes what the checks expect: the labels of the options in a language.
+     *
+     * @param code     the kind of the problem
+     * @param language the display language, such as {@code ko}
+     * @return the options' labels, separated by commas
+     */
+    @Override
+    @NotNull String describeExpectation(@NotNull ProblemCode code, @NotNull String language) {
+        List<String> labels = new ArrayList<>();
+
+        for (String option : this.options) {
+            labels.add(this.getOptionLabel(option).get(language));
+        }
+
+        return String.join(LIST_SEPARATOR, labels);
     }
 
     /**

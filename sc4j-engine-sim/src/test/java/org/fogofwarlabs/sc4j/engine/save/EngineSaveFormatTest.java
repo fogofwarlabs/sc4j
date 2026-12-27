@@ -3,7 +3,9 @@ package org.fogofwarlabs.sc4j.engine.save;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.engine.file.SavedGame;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayGameScenario;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -16,9 +18,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
- * Tests the engine save format with an engine-only skirmish game: a game saved to a file and loaded into a new game reaches the saved game's
- * state hash in every later tick, and a saved game of another mod identity, a truncated, damaged or foreign file and a newer format version
- * are refused.
+ * Tests the engine save format with an engine-only skirmish game: a game saved to a file and loaded into a new game, also through the file
+ * format's save hooks, reaches the saved game's state hash in every later tick, and a saved game of another mod identity, a truncated, damaged
+ * or foreign file and a newer format version are refused.
  */
 final class EngineSaveFormatTest {
     private static final int SAVE_TICK = 700;
@@ -72,6 +74,28 @@ final class EngineSaveFormatTest {
     }
 
     @Test
+    void game_saved_through_the_format_hooks_reaches_the_saved_state_hash_every_later_tick() throws IOException {
+        GameFileFormat<?> hooks = this.format;
+        Game saved = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
+
+        runTicks(saved, SAVE_TICK);
+
+        byte[] contents = hooks.writeSave(saved);
+
+        Assertions.assertNotNull(contents);
+
+        long[] expected = runTicks(saved, LATER_TICK_COUNT);
+        SavedGame loaded = hooks.readSave(contents);
+
+        Assertions.assertNotNull(loaded);
+
+        Game resumed = loaded.createGame(this.scenario::createGame);
+
+        Assertions.assertEquals(SAVE_TICK, resumed.getClock().getTick());
+        Assertions.assertArrayEquals(expected, runTicks(resumed, LATER_TICK_COUNT));
+    }
+
+    @Test
     void read_should_refuse_a_saved_game_of_another_mod_identity_with_the_differing_part() {
         Game saved = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
         byte[] contents = this.format.write(this.format.createSave(saved));
@@ -80,12 +104,25 @@ final class EngineSaveFormatTest {
         EngineSaveFormat changed = new EngineSaveFormat(changedIdentity, this.scenario.getSetupCodec());
 
         SessionIdentityException version = Assertions.assertThrows(SessionIdentityException.class, () -> newer.read(contents));
-        SessionIdentityException content = Assertions.assertThrows(SessionIdentityException.class, () -> changed.readSummary(contents));
+        SessionIdentityException content = Assertions.assertThrows(SessionIdentityException.class, () -> changed.read(contents));
 
         Assertions.assertEquals(SessionIdentityMismatch.MOD_VERSION, version.getMismatch());
         Assertions.assertEquals(this.format.getIdentity(), version.getRecordedIdentity());
         Assertions.assertTrue(version.getMessage().startsWith("The saved game was written by "), version.getMessage());
         Assertions.assertEquals(SessionIdentityMismatch.MOD_CONTENT, content.getMismatch());
+    }
+
+    @Test
+    void read_summary_should_summarize_a_saved_game_of_another_mod_identity_with_the_differing_part() throws IOException {
+        Game saved = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
+        byte[] contents = this.format.write(this.format.createSave(saved));
+        EngineSaveFormat changed = new EngineSaveFormat(ReplayGameScenario.createIdentity("1.0.0", 2), this.scenario.getSetupCodec());
+
+        GameFileSummary summary = changed.readSummary(contents);
+
+        Assertions.assertEquals(SessionIdentityMismatch.MOD_CONTENT, summary.findMismatch());
+        Assertions.assertEquals(this.format.readSummary(contents).getMapName(), summary.getMapName());
+        Assertions.assertNull(this.format.readSummary(contents).findMismatch(), "the saving identity reads no mismatch");
     }
 
     @Test

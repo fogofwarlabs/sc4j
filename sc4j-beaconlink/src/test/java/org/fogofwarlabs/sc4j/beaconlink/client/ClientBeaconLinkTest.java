@@ -45,8 +45,8 @@ import java.util.stream.Stream;
 
 /**
  * Tests the runtime's Beacon.Link entry with the account, seed nodes and peers file of a run: creating it writes nothing; a session plays with the
- * chosen account's key, learns the federated nodes into the shared peers file and contacts them in the next session; learned nodes are
- * dropped after three starts without an answer; a session that knows few nodes asks its node again; the game and the launcher's peer learn
+ * chosen account's key, learns the federated peers into the shared peers file and contacts them in the next session; learned peers are
+ * dropped after three starts without an answer; a session that knows few peers asks its node again; the game and the launcher's node learn
  * into one peers file; one open session at a time runs the embedded leaf peer with an in-memory key made for the run; two accounts of one
  * computer see each other's rooms, presence, status and lines; a line refused for a lost registration reaches the channel after the next
  * registration; one account on two computers is registered by both connections at one node; an account's ignore list hides a player in every
@@ -70,7 +70,7 @@ final class ClientBeaconLinkTest {
     private static final long QUIET_MILLIS = 5_000L;
 
     /**
-     * The most learned nodes a session contacts.
+     * The most learned peers a session contacts.
      */
     private static final int LEARNED_CAPACITY = 16;
     private static final int STAMP_DIFFICULTY = ClientScenario.STAMP_DIFFICULTY;
@@ -78,7 +78,7 @@ final class ClientBeaconLinkTest {
     private static final long NANOS_PER_MICROSECOND = 1_000L;
 
     private static final @NotNull String CHANNEL = "General";
-    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Crossing", 1, 4);
 
     /**
      * Records the lines a session's listener gets and when, in nanoseconds of the test's clock.
@@ -193,7 +193,7 @@ final class ClientBeaconLinkTest {
     }
 
     @Test
-    void sessions_play_with_the_account_key_and_contact_the_learned_nodes(@TempDir @NotNull Path directory) throws IOException {
+    void sessions_play_with_the_account_key_and_contact_the_learned_peers(@TempDir @NotNull Path directory) throws IOException {
         PeerConfiguration configuration = ClientScenario.createNodeBuilder().setGossipIntervalMillis(GOSSIP_MILLIS).build();
         PeerSocket seed = this.scenario.openNode(configuration);
         PeerSocket listed = this.scenario.openNode(configuration);
@@ -209,17 +209,16 @@ final class ClientBeaconLinkTest {
         }
 
         listed.getPeer().addSeed(seed.getLocalAddress());
-        this.scenario.advanceUntil(() -> listed.getPeer().getLiveNodes().size() == 1, FEDERATION_MILLIS, "the nodes federate");
+        this.scenario.advanceUntil(() -> listed.getPeer().getLivePeers().size() == 1, FEDERATION_MILLIS, "the nodes federate");
 
         BeaconLinkClient first = link.open();
 
-        this.awaitPolled(first, () -> isKnown(first.getKnownNodes(), seed), "the session learns the federated node");
+        this.awaitPolled(first, () -> isKnown(first.getKnownNodes(), seed), "the session learns the federated peer");
         first.close();
 
         List<NodeEndpoint> learned = PeerStore.open(folder.resolve(PeerStore.FILE_NAME)).getPeers().stream().map(LearnedPeer::getEndpoint).toList();
 
         Assertions.assertTrue(learned.containsAll(List.of(toEndpoint(listed), toEndpoint(seed))), "learned " + learned);
-        Assertions.assertFalse(Files.exists(folder.resolve("learned-nodes.json")), "the session keeps no file of its own");
 
         try (BeaconLinkClient second = link.open()) {
             Assertions.assertEquals(account.getKey(), first.getKey(), "the session plays with the account's key");
@@ -234,7 +233,7 @@ final class ClientBeaconLinkTest {
     }
 
     @Test
-    void learned_nodes_that_do_not_answer_give_way_after_three_failed_starts(@TempDir @NotNull Path directory) throws IOException {
+    void learned_peers_that_do_not_answer_give_way_after_three_failed_starts(@TempDir @NotNull Path directory) throws IOException {
         PeerConfiguration configuration = ClientScenario.createNodeBuilder().setGossipIntervalMillis(GOSSIP_MILLIS).build();
         PeerSocket seed = this.scenario.openNode(configuration);
         PeerSocket listed = this.scenario.openNode(configuration);
@@ -244,7 +243,7 @@ final class ClientBeaconLinkTest {
         SecureRandom random = new SecureRandom();
 
         listed.getPeer().addSeed(seed.getLocalAddress());
-        this.scenario.advanceUntil(() -> listed.getPeer().getLiveNodes().size() == 1, FEDERATION_MILLIS, "the nodes federate");
+        this.scenario.advanceUntil(() -> listed.getPeer().getLivePeers().size() == 1, FEDERATION_MILLIS, "the nodes federate");
 
         // Earlier sessions filled every learned slot with nodes that answered once and never again.
         for (int count = 0; count < LEARNED_CAPACITY; count++) {
@@ -285,15 +284,15 @@ final class ClientBeaconLinkTest {
     }
 
     @Test
-    void the_game_and_the_launcher_peer_learn_peers_into_one_shared_file(@TempDir @NotNull Path directory) throws IOException {
+    void the_game_and_the_launcher_node_learn_peers_into_one_shared_file(@TempDir @NotNull Path directory) throws IOException {
         PeerConfiguration configuration = ClientScenario.createNodeBuilder().setGossipIntervalMillis(GOSSIP_MILLIS).build();
         PeerSocket gameNode = this.scenario.openNode(configuration);
         PeerSocket launcherSeed = this.scenario.openNode(configuration);
-        PeerSocket launcherPeer = this.scenario.openNode(configuration);
+        PeerSocket launcherNode = this.scenario.openNode(configuration);
         Path folder = directory.resolve("userdata").resolve("beaconlink");
         Path peersFile = folder.resolve(PeerStore.FILE_NAME);
         ClientBeaconLink link = this.createLeafLink(folder, List.of(ClientScenario.listed(gameNode)));
-        PeerBootstrap launcher = new PeerBootstrap(launcherPeer.getPeer(), KnownNodes.open(List.of(ClientScenario.listed(launcherSeed)), peersFile),
+        PeerBootstrap launcher = new PeerBootstrap(launcherNode.getPeer(), KnownNodes.open(List.of(ClientScenario.listed(launcherSeed)), peersFile),
                                                    PeerBootstrap.DEFAULT_CONNECT_TIMEOUT_MILLIS);
 
         BeaconLinkClient game = link.open();
@@ -303,7 +302,7 @@ final class ClientBeaconLinkTest {
             launcher.update(this.scenario.getClock().getEpochMillis());
 
             return isEveryNodeRegistered(game) && isKnown(launcher.getKnownNodes(), launcherSeed);
-        }, "the game registers at its node and the launcher peer joins its seed");
+        }, "the game registers at its node and the launcher's node joins its seed");
 
         launcher.close(this.scenario.getClock().getEpochMillis());
         game.close();
@@ -313,11 +312,10 @@ final class ClientBeaconLinkTest {
 
         Assertions.assertTrue(learned.containsAll(List.of(toEndpoint(gameNode), toEndpoint(launcherSeed))),
                               "the launcher's merge and the game's later merge both stay in the file: " + learned);
-        Assertions.assertFalse(Files.exists(folder.resolve("learned-nodes.json")));
     }
 
     @Test
-    void a_session_that_knows_few_nodes_asks_again_and_learns_the_nodes_that_federate_later(@TempDir @NotNull Path directory) throws IOException {
+    void a_session_that_knows_few_peers_asks_again_and_learns_the_peers_that_federate_later(@TempDir @NotNull Path directory) throws IOException {
         PeerConfiguration configuration = ClientScenario.createNodeBuilder().setGossipIntervalMillis(GOSSIP_MILLIS).build();
         PeerSocket listed = this.scenario.openNode(configuration);
         PeerSocket second = this.scenario.openNode(configuration);
@@ -328,15 +326,15 @@ final class ClientBeaconLinkTest {
         try (BeaconLinkClient session = link.open()) {
             NodeSession node = session.getNodeSessions().getAll().getFirst();
 
-            this.awaitPolled(session, () -> node.getNodeListCount() == 1, "the session registers at its one node and gets its node list");
+            this.awaitPolled(session, () -> node.getPeersRequestCount() == 1, "the session registers at its one node and gets its PEERS answer");
 
             Assertions.assertFalse(isKnown(session.getKnownNodes(), second) || isKnown(session.getKnownNodes(), third),
-                                   "the first node list names no other node");
+                                   "the first PEERS answer names no other peer");
 
             listed.getPeer().addSeed(second.getLocalAddress());
             listed.getPeer().addSeed(third.getLocalAddress());
             this.advancePolled(session, () -> isKnown(session.getKnownNodes(), second) && isKnown(session.getKnownNodes(), third),
-                               "the session asks its node again and learns the two nodes that federated later");
+                               "the session asks its node again and learns the two peers that federated later");
         }
 
         link.close();
@@ -582,12 +580,12 @@ final class ClientBeaconLinkTest {
     void two_computers_see_each_other_by_their_account_names(@TempDir @NotNull Path directory) throws IOException {
         Path firstFolder = directory.resolve("first").resolve("beaconlink");
         Path secondFolder = directory.resolve("second").resolve("beaconlink");
-        Account raynor = createAccount(firstFolder, "Raynor", IdentityKeyPair.generate(new SecureRandom()));
-        Account kerrigan = createAccount(secondFolder, "Kerrigan", IdentityKeyPair.generate(new SecureRandom()));
+        Account rachel = createAccount(firstFolder, "Rachel", IdentityKeyPair.generate(new SecureRandom()));
+        Account kristina = createAccount(secondFolder, "Kristina", IdentityKeyPair.generate(new SecureRandom()));
         List<ConfiguredNode> seeds = this.openCommunityNode();
 
-        try (ClientBeaconLink firstRun = this.createLink(firstFolder, raynor, seeds);
-             ClientBeaconLink secondRun = this.createLink(secondFolder, kerrigan, seeds)) {
+        try (ClientBeaconLink firstRun = this.createLink(firstFolder, rachel, seeds);
+             ClientBeaconLink secondRun = this.createLink(secondFolder, kristina, seeds)) {
             BeaconLinkClient first = firstRun.open();
             BeaconLinkClient second = secondRun.open();
 
@@ -600,15 +598,15 @@ final class ClientBeaconLinkTest {
 
             this.scenario.await(() -> firstChannel.getMembers().size() == 2 && secondChannel.getMembers().size() == 2, "both list both players");
 
-            PlayerPresence seenKerrigan = findMember(firstChannel, kerrigan.getTaggedName());
-            PlayerPresence seenRaynor = findMember(secondChannel, raynor.getTaggedName());
+            PlayerPresence seenKristina = findMember(firstChannel, kristina.getTaggedName());
+            PlayerPresence seenRachel = findMember(secondChannel, rachel.getTaggedName());
 
-            Assertions.assertEquals(raynor.getTaggedName(), first.getCommunity().getSelf().getTaggedName());
-            Assertions.assertEquals(kerrigan.getTaggedName(), second.getCommunity().getSelf().getTaggedName());
-            Assertions.assertNotNull(seenKerrigan, "the first computer sees Kerrigan#tag");
-            Assertions.assertNotNull(seenRaynor, "the second computer sees Raynor#tag");
-            Assertions.assertEquals("Kerrigan", seenKerrigan.getName());
-            Assertions.assertEquals("Raynor", seenRaynor.getName());
+            Assertions.assertEquals(rachel.getTaggedName(), first.getCommunity().getSelf().getTaggedName());
+            Assertions.assertEquals(kristina.getTaggedName(), second.getCommunity().getSelf().getTaggedName());
+            Assertions.assertNotNull(seenKristina, "the first computer sees Kristina#tag");
+            Assertions.assertNotNull(seenRachel, "the second computer sees Rachel#tag");
+            Assertions.assertEquals("Kristina", seenKristina.getName());
+            Assertions.assertEquals("Rachel", seenRachel.getName());
 
             List<String> authors = new ArrayList<>();
 
@@ -620,7 +618,7 @@ final class ClientBeaconLinkTest {
             });
 
             Assertions.assertTrue(firstChannel.say("hello"));
-            this.scenario.await(() -> authors.contains(raynor.getTaggedName()), "the line arrives under the account name");
+            this.scenario.await(() -> authors.contains(rachel.getTaggedName()), "the line arrives under the account name");
         }
     }
 

@@ -16,6 +16,16 @@ public interface PublishedRoom {
      */
     boolean isWithdrawn();
 
+    /**
+     * Tells whether the network checks the password of every guest of the room before the guest's greeting reaches the host's lobby, so the
+     * lobby does not check it again. The default is for a network that does not.
+     *
+     * @return {@code true} if the network checks the guests' password, {@code false} otherwise
+     */
+    default boolean isCheckingPassword() {
+        return false;
+    }
+
 
     /**
      * Replaces the room's description, for example its member count; the privacy stays the room's. The directory lists the new description
@@ -28,7 +38,8 @@ public interface PublishedRoom {
     void update(@NotNull RoomDescription description);
 
     /**
-     * Withdraws the room: the directory stops listing it. Calling it again does nothing.
+     * Withdraws the room: the directory stops listing it, and on a network whose hosts tell their withdrawals the running searches drop it at
+     * once ({@link RoomSearch#isWithdrawn}). Calling it again does nothing.
      */
     void withdraw();
 }

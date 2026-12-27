@@ -105,6 +105,21 @@ public final class DecimalPairSetting extends SettingDefinition<DecimalPair> {
     }
 
     /**
+     * Describes what the checks expect: the range, each bound in its text form.
+     *
+     * @param code     the kind of the problem
+     * @param language the display language, such as {@code ko}
+     * @return the expectation
+     */
+    @Override
+    @NotNull String describeExpectation(@NotNull ProblemCode code, @NotNull String language) {
+        DecimalPair minimum = this.minimum;
+        DecimalPair maximum = this.maximum;
+
+        return describeRange(minimum == null ? null : this.format(minimum), maximum == null ? null : this.format(maximum));
+    }
+
+    /**
      * Reads the text form of a value: the first number, the separator and the second number, with nothing else.
      *
      * @param text the text, such as {@code 1.5,2.25}

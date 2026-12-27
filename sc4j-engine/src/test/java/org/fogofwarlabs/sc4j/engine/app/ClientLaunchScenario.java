@@ -7,10 +7,13 @@ import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.map.MapSource;
 import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -19,6 +22,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -28,8 +32,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Creates the parts of an offscreen engine client: the host of a small mod without simulation booted in the test's process, an image
- * canvas, a silent audio mixer and a font whose printable ASCII glyphs are filled squares.
+ * Creates the parts of an offscreen engine client: the host of a small mod without simulation, or of a given mod, booted in the test's
+ * process, an image canvas, a silent audio mixer and a font whose printable ASCII glyphs are filled squares.
  */
 public final class ClientLaunchScenario {
     /**
@@ -65,19 +69,38 @@ public final class ClientLaunchScenario {
                                                                  " \"default\": " + VOICE_VOLUME_DEFAULT + ", \"min\": 0, \"max\": 100}]}";
 
     /**
-     * Registers the given replay formats and nothing else.
+     * Registers the given replay and save formats, and the given games on the given maps, and nothing else.
      */
     private static final class ScenesMod implements Mod {
         private final @NotNull List<@NotNull GameFileFormat<?>> replayFormats;
+        private final @NotNull List<@NotNull GameFileFormat<?>> saveFormats;
+        private final @Nullable MapSource maps;
+        private final ModGames.@Nullable Factory games;
 
-        private ScenesMod(@NotNull List<@NotNull GameFileFormat<?>> replayFormats) {
+        private ScenesMod(@NotNull List<@NotNull GameFileFormat<?>> replayFormats, @NotNull List<@NotNull GameFileFormat<?>> saveFormats,
+                          @Nullable MapSource maps, ModGames.@Nullable Factory games) {
             this.replayFormats = List.copyOf(replayFormats);
+            this.saveFormats   = List.copyOf(saveFormats);
+            this.maps          = maps;
+            this.games         = games;
         }
 
         @Override
         public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+            MapSource registeredMaps = this.maps;
+            ModGames.Factory registeredGames = this.games;
+
             for (GameFileFormat<?> format : this.replayFormats) {
                 registration.registerReplayFormat(fileContext -> format);
+            }
+
+            for (GameFileFormat<?> format : this.saveFormats) {
+                registration.registerSaveFormat(fileContext -> format);
+            }
+
+            if (registeredMaps != null && registeredGames != null) {
+                registration.getGameDefinition().setMaps(registeredMaps);
+                registration.registerGames(registeredGames);
             }
         }
 
@@ -98,7 +121,71 @@ public final class ClientLaunchScenario {
      */
     public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException,
                                                                                                                                   IOException {
-        return open(MANIFEST, folder, replayFormats);
+        return openHost(folder, replayFormats, List.of());
+    }
+
+    /**
+     * Boots a mod without simulation that registers the given replay and save formats, installed in the given folder.
+     *
+     * @param folder        the folder of the test install
+     * @param replayFormats the mod's replay formats
+     * @param saveFormats   the mod's save formats
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
+     */
+    public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats,
+                                            @NotNull List<@NotNull GameFileFormat<?>> saveFormats) throws ModException, IOException {
+        return open(MANIFEST, folder, new ScenesMod(replayFormats, saveFormats, null, null));
+    }
+
+    /**
+     * Boots the given mod under the manifest of the small test mod, installed in the given folder.
+     *
+     * @param folder the folder of the test install
+     * @param mod    the mod
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
+     */
+    public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull Mod mod) throws ModException, IOException {
+        return open(MANIFEST, folder, mod);
+    }
+
+    /**
+     * Boots the given mod under the manifest of the small test mod, installed in the given folder, with a run's Beacon.Link.
+     *
+     * @param folder     the folder of the test install
+     * @param mod        the mod
+     * @param beaconLink creates the run's Beacon.Link
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
+     */
+    public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull Mod mod,
+                                            ModHostOptions.@NotNull BeaconLinkFactory beaconLink) throws ModException, IOException {
+        try {
+            return ModHost.open(InstanceModSource.of(ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)), mod),
+                                TestModHost.createOptions(folder).setBeaconLinkFactory(beaconLink).build());
+        } catch (ManifestException | SettingValuesException exception) {
+            throw Exceptions.newIllegalStateException(exception, "The test mod cannot be booted: {0}", exception.getMessage());
+        }
+    }
+
+    /**
+     * Boots a mod without simulation and without replay formats that registers the given games played on the given maps, installed in the
+     * given folder.
+     *
+     * @param folder the folder of the test install
+     * @param maps   the maps the games are played on
+     * @param games  creates the mod's games
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
+     */
+    public static @NotNull ModHost openHostWithGames(@NotNull Path folder, @NotNull MapSource maps, ModGames.@NotNull Factory games) throws ModException,
+                                                                                                                                            IOException {
+        return open(MANIFEST, folder, new ScenesMod(List.of(), List.of(), maps, games));
     }
 
     /**
@@ -111,7 +198,25 @@ public final class ClientLaunchScenario {
      * @throws IOException  if the storage folder cannot be created
      */
     public static @NotNull ModHost openHostWithVoiceVolume(@NotNull Path folder) throws ModException, IOException {
-        return open(VOICE_VOLUME_MANIFEST, folder, List.of());
+        return open(VOICE_VOLUME_MANIFEST, folder, new ScenesMod(List.of(), List.of(), null, null));
+    }
+
+    /**
+     * Boots the given mod under the manifest of the small test mod that names engine settings for the forms ({@code engineSettings}), installed
+     * in the given folder.
+     *
+     * @param folder        the folder of the test install
+     * @param mod           the mod
+     * @param shownSettings the engine settings the manifest names, in listed order
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
+     */
+    public static @NotNull ModHost openHostWithShownSettings(@NotNull Path folder, @NotNull Mod mod,
+                                                             @NotNull List<@NotNull SettingKey<?>> shownSettings) throws ModException, IOException {
+        List<String> names = shownSettings.stream().map(key -> "\"" + key.getName() + "\"").toList();
+
+        return open("{" + MANIFEST_FIELDS + ", \"engineSettings\": [" + String.join(", ", names) + "]}", folder, mod);
     }
 
     /**
@@ -142,18 +247,18 @@ public final class ClientLaunchScenario {
             glyphs.add(new FontGlyph(character, GLYPH_ADVANCE, 0, 0, GLYPH_SIZE, GLYPH_SIZE, 0, 0));
         }
 
-        return new BitmapFont(canvas, new FontFace(LINE_HEIGHT, GLYPH_SIZE, PixelLayer.ofAlpha(alphas), glyphs), TextColorHook.NONE);
+        FontFace face = new FontFace(LINE_HEIGHT, PixelStorage.ofAlpha(GLYPH_SIZE, GLYPH_SIZE, alphas), glyphs);
+
+        return new BitmapFont(canvas.getDevice(), face, TextColorHook.NONE);
     }
 
-    private static @NotNull ModHost open(@NotNull String manifest, @NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException,
-                                                                                                                                                         IOException {
+    private static @NotNull ModHost open(@NotNull String manifest, @NotNull Path folder, @NotNull Mod mod) throws ModException, IOException {
         try {
-            return TestModHost.open(ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8)), new ScenesMod(replayFormats), folder);
+            return TestModHost.open(ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8)), mod, folder);
         } catch (ManifestException | SettingValuesException exception) {
             throw Exceptions.newIllegalStateException(exception, "The test mod cannot be booted: {0}", exception.getMessage());
         }
     }
-
 
     private ClientLaunchScenario() {
     }

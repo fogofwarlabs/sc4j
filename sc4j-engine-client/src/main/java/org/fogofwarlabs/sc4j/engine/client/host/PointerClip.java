@@ -1,12 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes the rectangle of a window's content area that a captured pointer stays in ({@link HostWindow#setPointerClip}), in framebuffer
- * pixels from the content area's top left corner; the right and bottom edges are exclusive.
+ * Describes the rectangle of a window's content area that the pointer stays in ({@link HostWindow#setPointerClip}), in framebuffer pixels from
+ * the content area's top left corner; the right and bottom edges are exclusive. The clip of a drag ({@link PointerDrag#findClip}) is in the
+ * coordinates of the drag's moves instead.
  */
 public final class PointerClip {
     /**
@@ -47,17 +49,16 @@ public final class PointerClip {
     }
 
     /**
-     * Tests whether a clip holds the pointer: only the captured pointer of a focused window that is not minimized or closed is clipped.
+     * Tests whether a clip holds the pointer: the pointer of a focused window that is not minimized or closed is clipped in every pointer mode.
      *
      * @param clip      the window's clip, or {@code null} for none
-     * @param mode      the window's pointer mode
      * @param focused   whether the window has the input focus
      * @param minimized whether the window is minimized
      * @param closed    whether the window is closed
      * @return {@code true} if the clip applies, {@code false} otherwise
      */
-    public static boolean isApplied(@Nullable PointerClip clip, @NotNull PointerMode mode, boolean focused, boolean minimized, boolean closed) {
-        return clip != null && mode == PointerMode.CAPTURED && focused && !minimized && !closed;
+    public static boolean isApplied(@Nullable PointerClip clip, boolean focused, boolean minimized, boolean closed) {
+        return clip != null && focused && !minimized && !closed;
     }
 
     /**

@@ -13,7 +13,9 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
+import org.fogofwarlabs.sc4j.engine.path.PathFailedEvent;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -27,8 +29,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that the {@link StandardMovementSystem} moves, stops, turns and paths units and that the engine default collision system finds free
- * positions.
+ * Tests that the {@link StandardMovementSystem} moves, stops, turns and paths units, asks about each step and changes motion at once, and that the
+ * engine default collision system finds free positions.
  */
 final class StandardMovementSystemTest {
     private static final int UNIT_LIMIT = 4;
@@ -149,14 +151,16 @@ final class StandardMovementSystemTest {
     }
 
     private static @NotNull Game createPathGame(@NotNull TerrainGrid terrain) {
-        GameDefinition.Builder builder = new GameDefinition.Builder()
+        return buildGame(createPathBuilder(), terrain);
+    }
+
+    private static @NotNull GameDefinition.Builder createPathBuilder() {
+        return new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .addTickPhase(MovementSystem.KEY);
-
-        return buildGame(builder, terrain);
     }
 
     private static @NotNull Game createGame() {
@@ -164,14 +168,16 @@ final class StandardMovementSystemTest {
     }
 
     private static @NotNull Game createGame(@Nullable TerrainGrid terrain) {
-        GameDefinition.Builder builder = new GameDefinition.Builder()
+        return buildGame(createBuilder(), terrain);
+    }
+
+    private static @NotNull GameDefinition.Builder createBuilder() {
+        return new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SEARCH_DISTANCE))
                 .addTickPhase(MovementSystem.KEY);
-
-        return buildGame(builder, terrain);
     }
 
     /**
@@ -195,7 +201,7 @@ final class StandardMovementSystemTest {
         builder.getContent().register(SOLDIER, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, WALKER).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .build();
 
         return Game.create(builder.build(), setup);
@@ -222,7 +228,7 @@ final class StandardMovementSystemTest {
     }
 
     @Test
-    void stopped_units_stand_still_and_turn_to_a_direction() {
+    void stopped_units_stand_still_and_turn_to_a_direction_or_at_once() {
         Game game = createGame();
         Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, 50, 50);
@@ -247,6 +253,15 @@ final class StandardMovementSystemTest {
         Assertions.assertEquals(stoppedY, unit.getPositionY());
         Assertions.assertEquals(DIRECTION_LEFT, motion.getHeading(unit).getStep());
         Assertions.assertTrue(movement.isAtDestination(unit));
+
+        movement.setHeading(unit, motion.getDirectionResolution().get(DIRECTION_RIGHT));
+
+        for (int tick = 0; tick < FRAME_LIMIT; tick++) {
+            simulation.tick();
+        }
+
+        Assertions.assertEquals(DIRECTION_RIGHT, motion.getHeading(unit).getStep(), "a unit turned at once keeps facing the direction");
+        Assertions.assertEquals(stoppedX, unit.getPositionX());
     }
 
     @Test
@@ -263,13 +278,14 @@ final class StandardMovementSystemTest {
     }
 
     @Test
-    void collision_default_finds_free_positions_and_makes_units_immovable() {
+    void collision_default_finds_free_positions_and_movement_makes_units_immovable() {
         Game game = createGame();
         Simulation simulation = new Simulation(game);
         Unit blocker = createUnit(game, 100, 100);
         Unit unit = createUnit(game, 10, 10);
         CollisionSystem collision = game.getSystem(CollisionSystem.KEY);
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        MovementSystem movement = game.getSystem(MovementSystem.KEY);
+        MotionState motion = movement.getMotionState();
         MutablePoint position = new MutablePoint();
 
         Assertions.assertTrue(collision.isBlocking(unit, blocker));
@@ -281,17 +297,89 @@ final class StandardMovementSystemTest {
         Assertions.assertEquals(100 - UNIT_SIZE, position.getX());
         Assertions.assertEquals(100 - UNIT_SIZE, position.getY());
 
-        game.getSystem(MovementSystem.KEY).setDestination(unit, 60, 10);
+        movement.setDestination(unit, 60, 10);
         simulation.tick();
-        collision.makeImmovable(unit);
+        movement.setImmovable(unit, true);
 
+        Assertions.assertTrue(movement.isImmovable(unit));
         Assertions.assertTrue(motion.isImmovable(unit));
         Assertions.assertEquals(0, motion.getCurrentSpeed(unit));
-        Assertions.assertTrue(game.getSystem(MovementSystem.KEY).isAtDestination(unit));
+        Assertions.assertTrue(movement.isAtDestination(unit));
 
-        game.getSystem(MovementSystem.KEY).setDestination(unit, 60, 10);
+        movement.setDestination(unit, 60, 10);
 
-        Assertions.assertFalse(motion.isImmovable(unit));
+        Assertions.assertFalse(movement.isImmovable(unit));
+
+        movement.setImmovable(unit, true);
+        movement.setImmovable(unit, false);
+
+        Assertions.assertFalse(movement.isImmovable(unit));
+    }
+
+    @Test
+    void stepping_listeners_cancel_or_move_the_step_of_a_unit() {
+        int[] mode = {0};
+        Game game = buildGame(createBuilder().addInitializer(created -> created.getEvents().addListener(UnitSteppingEvent.TYPE, event -> {
+            if (mode[0] == 1) {
+                event.setCancelled(true);
+            } else if (mode[0] == 2) {
+                event.setPosition(event.getPositionX(), 30);
+            }
+        })), null);
+        Simulation simulation = new Simulation(game);
+        Unit unit = createUnit(game, 10, 10);
+        MovementSystem movement = game.getSystem(MovementSystem.KEY);
+        MotionState motion = movement.getMotionState();
+        int fixedX = motion.getFixedPositionX(unit);
+
+        movement.setDestination(unit, 120, 10);
+        mode[0] = 1;
+        simulation.tick();
+        simulation.tick();
+
+        Assertions.assertEquals(10, unit.getPositionX(), "a cancelled step keeps the position");
+        Assertions.assertEquals(fixedX, motion.getFixedPositionX(unit), "a cancelled step keeps the exact position");
+        Assertions.assertTrue(motion.getCurrentSpeed(unit) > 0, "a cancelled step keeps its speed");
+
+        mode[0] = 2;
+        simulation.tick();
+
+        Assertions.assertEquals(30, unit.getPositionY(), "a moved step reaches the listener's position");
+        Assertions.assertEquals(30 << FixedPointUtils.FRACTION_BITS, motion.getFixedPositionY(unit));
+
+        mode[0] = 0;
+        runUntilArrived(game, unit);
+
+        Assertions.assertEquals(120, unit.getPositionX());
+        Assertions.assertEquals(10, unit.getPositionY());
+    }
+
+    @Test
+    void units_are_moved_turned_and_sped_up_at_once() {
+        Game game = createGame();
+        Unit unit = createUnit(game, 50, 50);
+        MovementSystem movement = game.getSystem(MovementSystem.KEY);
+        MotionState motion = movement.getMotionState();
+
+        movement.setDestination(unit, 100, 60);
+        movement.translate(unit, 5, -5);
+
+        Assertions.assertEquals(55, unit.getPositionX());
+        Assertions.assertEquals(45, unit.getPositionY());
+        Assertions.assertEquals(105, motion.getMovementDestinationX(unit));
+        Assertions.assertEquals(55, motion.getMovementDestinationY(unit));
+        Assertions.assertEquals(105, motion.getMovementWaypointX(unit));
+        Assertions.assertEquals(55, motion.getDirectionTargetY(unit));
+
+        movement.setHeading(unit, motion.getDirectionResolution().get(DIRECTION_LEFT));
+
+        Assertions.assertEquals(DIRECTION_LEFT, motion.getHeading(unit).getStep());
+        Assertions.assertEquals(DIRECTION_LEFT, motion.getTargetHeading(unit).getStep());
+
+        movement.setSpeed(unit, TOP_SPEED / 2);
+
+        Assertions.assertEquals(TOP_SPEED / 2, motion.getCurrentSpeed(unit));
+        Assertions.assertEquals(TOP_SPEED / 2, motion.getNextSpeed(unit));
     }
 
     @Test
@@ -330,6 +418,31 @@ final class StandardMovementSystemTest {
 
         Assertions.assertTrue(game.getSystem(MovementSystem.KEY).isAtDestination(unit));
         Assertions.assertEquals(TILE_SIZE + TILE_SIZE / 2, unit.getPositionX());
+    }
+
+    @Test
+    void path_failed_listeners_give_a_unit_a_new_destination_that_it_keeps() {
+        int reachableX = TILE_SIZE + TILE_SIZE / 2;
+        int reachableY = 3 * TILE_SIZE + TILE_SIZE / 2;
+        Game game = buildGame(createPathBuilder().addInitializer(created -> created.getEvents().addListener(PathFailedEvent.TYPE, event -> {
+            created.getSystem(MovementSystem.KEY).setDestination(event.getUnit(), reachableX, reachableY);
+        })), createWalledTerrain(MAP_TILES));
+        Simulation simulation = new Simulation(game);
+        Unit unit = createUnit(game, TILE_SIZE + TILE_SIZE / 2, TILE_SIZE + TILE_SIZE / 2);
+        MovementSystem movement = game.getSystem(MovementSystem.KEY);
+        MotionState motion = movement.getMotionState();
+
+        movement.setDestination(unit, (WALL_TILE + 2) * TILE_SIZE, TILE_SIZE);
+        simulation.tick();
+
+        Assertions.assertEquals(reachableX, motion.getMovementDestinationX(unit), "the listener's destination is not stopped over");
+        Assertions.assertEquals(reachableY, motion.getMovementDestinationY(unit));
+        Assertions.assertFalse(movement.isAtDestination(unit));
+
+        runUntilArrived(game, unit);
+
+        Assertions.assertEquals(reachableX, unit.getPositionX());
+        Assertions.assertEquals(reachableY, unit.getPositionY());
     }
 
     @Test

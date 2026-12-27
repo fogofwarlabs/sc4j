@@ -102,10 +102,10 @@ public final class SkirmishSessionScenario {
         this.commands.freeze();
 
         GameSetup setup = new GameSetup.Builder(new MapReference(this.map.getName(), contents.length, contents))
-                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
-                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
-                .addPlayer(new PlayerSlot(LOCAL_SLOT, ControllerKind.HUMAN, 0, LOCAL_SLOT, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.of(0), 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.of(1), 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, Team.of(2), 2, null))
+                .addPlayer(new PlayerSlot(LOCAL_SLOT, ControllerKind.HUMAN, Team.of(0), LOCAL_SLOT, this.scenario.getWardens()))
                 .setSeed(SEED)
                 .build();
         Game game = Game.create(this.scenario.createDefinition(this.map).build(), setup);

@@ -13,8 +13,8 @@ import java.time.Duration;
 /**
  * Watches the simulation ticks for a tick that does not return. When one tick has run longer than the stall time, a dedicated loop of the
  * watchdog's work scope logs the simulation thread's stack once at {@code WARN} as {@code SIM STALL} and runs the stall listener
- * ({@link #setStallListener}), for example {@link org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave#saveStalled}. The loop has a thread of its
- * own, so it keeps running while the simulation thread or any pool is stuck.
+ * ({@link #setStallListener}), for example one that writes the replay of the game so far. The loop has a thread of its own, so it keeps running
+ * while the simulation thread or any pool is stuck.
  * <p>
  * The simulation thread marks each tick with {@link #begin} and {@link #end}; the watchdog never touches the game. Its loop starts with the
  * first tick and stops with {@link #close} or the close of its scope.

@@ -3,13 +3,16 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Locale;
+
 /**
- * Keeps one formatted HUD text a widget shows every frame and formats it again only when its values change.
+ * Keeps one formatted HUD text a widget shows every frame and formats it again only when its values or the locale of the texts change.
  */
 final class ShownText {
     private final @NotNull HudTexts texts;
     private final @NotNull HudText key;
 
+    private @Nullable Locale shownLocale;
     private @Nullable String shownName;
     private int shownFirst;
     private int shownSecond;
@@ -18,13 +21,14 @@ final class ShownText {
     /**
      * Creates a {@link ShownText} instance that shows nothing yet.
      *
-     * @param texts the texts of the run's locale
+     * @param texts the engine HUD texts
      * @param key   the text's key
      */
     ShownText(@NotNull HudTexts texts, @NotNull HudText key) {
         this.texts = texts;
         this.key   = key;
 
+        this.shownLocale = null;
         this.shownName   = null;
         this.shownFirst  = 0;
         this.shownSecond = 0;
@@ -103,10 +107,11 @@ final class ShownText {
         String current = this.shownName;
         boolean sameName = current == null ? name == null : current.equals(name);
 
-        return sameName && this.shownFirst == first && this.shownSecond == second;
+        return this.shownLocale == this.texts.getLocale() && sameName && this.shownFirst == first && this.shownSecond == second;
     }
 
     private @NotNull String remember(@Nullable String name, int first, int second, @NotNull String formatted) {
+        this.shownLocale = this.texts.getLocale();
         this.shownName   = name;
         this.shownFirst  = first;
         this.shownSecond = second;

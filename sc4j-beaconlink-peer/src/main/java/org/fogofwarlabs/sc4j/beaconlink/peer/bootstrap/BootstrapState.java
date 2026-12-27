@@ -1,15 +1,15 @@
 package org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap;
 
 /**
- * Lists how far a peer got in joining the Beacon.Link network, for the status a user sees.
+ * Lists how far a node got in joining the Beacon.Link network, for the status a user sees.
  */
 public enum BootstrapState {
     /**
-     * The peer knows no configured node and no learned peer. The user can add a node.
+     * This node knows no configured node and no learned peer. The user can add a node.
      */
-    NO_PEERS_KNOWN,
+    NO_NODES_KNOWN,
     /**
-     * The peer greets its configured nodes and learned peers and waits for the first answer.
+     * This node greets its configured nodes and learned peers and waits for the first answer.
      */
     CONNECTING,
     /**
@@ -17,7 +17,7 @@ public enum BootstrapState {
      */
     CONNECTED,
     /**
-     * No configured node and no learned peer answered in time, or every peer the peer knew went quiet. The peer keeps greeting them.
+     * No configured node and no learned peer answered in time, or every peer this node knew went quiet. This node keeps greeting them.
      */
-    NO_PEER_REACHABLE
+    NO_NODE_REACHABLE
 }

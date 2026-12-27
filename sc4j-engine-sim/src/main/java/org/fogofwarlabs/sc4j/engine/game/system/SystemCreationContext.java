@@ -66,7 +66,7 @@ final class SystemCreationContext implements SystemContext {
 
 
     /**
-     * Returns a system the game created before: for a system factory one registered before its own key, for a hook factory any system.
+     * Returns a system the game created before: for a system factory one registered before its own key, for an event listener factory any system.
      *
      * @param <S> the system type
      * @param key the key

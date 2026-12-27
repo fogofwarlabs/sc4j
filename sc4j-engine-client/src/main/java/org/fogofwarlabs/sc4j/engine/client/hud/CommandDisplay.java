@@ -9,6 +9,9 @@ import java.util.List;
 /**
  * Fills the command card role of a HUD: shows command buttons in a grid of cells, placed by {@link #findCells}, and runs the enabled ones. The
  * engine default is the {@link CommandCard}.
+ * <p>
+ * A display may hold an open {@link CommandPage} ({@link #openPage}), whose buttons the game screen asks its {@link CommandCardSource} for. A
+ * display without pages stays on {@link CommandPage#ROOT}.
  */
 public interface CommandDisplay extends HudPart {
     /**
@@ -101,4 +104,39 @@ public interface CommandDisplay extends HudPart {
      * @throws IllegalArgumentException if a count is not positive
      */
     void setGrid(int columns, int rows);
+
+
+    /**
+     * Returns the open page. The default returns {@link CommandPage#ROOT}.
+     *
+     * @return the open page, {@link CommandPage#ROOT} while no other page is open
+     */
+    default @NotNull CommandPage getPage() {
+        return CommandPage.ROOT;
+    }
+
+    /**
+     * Opens a page in place of the open one; {@link CommandPage#ROOT} closes the open page. The default throws.
+     *
+     * @param page the page
+     * @throws UnsupportedOperationException if the display has no pages
+     */
+    default void openPage(@NotNull CommandPage page) {
+        throw Exceptions.newUnsupportedOperationException("The command display {0} has no pages.", this);
+    }
+
+    /**
+     * Closes the open page: the display returns to {@link CommandPage#ROOT}.
+     *
+     * @return {@code true} if a page other than the root page was open, {@code false} otherwise
+     */
+    default boolean closePage() {
+        if (this.getPage() == CommandPage.ROOT) {
+            return false;
+        }
+
+        this.openPage(CommandPage.ROOT);
+
+        return true;
+    }
 }

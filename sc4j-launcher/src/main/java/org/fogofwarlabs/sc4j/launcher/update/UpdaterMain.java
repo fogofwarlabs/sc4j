@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.launcher.update;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -85,7 +85,7 @@ public final class UpdaterMain {
             return;
         }
 
-        System.exit(run(InstallLayout.of(installRoot), packageRoot, processId, RuntimeCommandLine.isWindows()));
+        System.exit(run(InstallLayout.of(installRoot), packageRoot, processId, OperatingSystemUtils.isCurrentSystemWindows()));
     }
 
     private static int run(@NotNull InstallLayout install, @NotNull Path packageRoot, long processId, boolean windows) {

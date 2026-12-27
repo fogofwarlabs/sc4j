@@ -456,7 +456,7 @@ public final class LauncherWindow {
 
                 return file == null ? null : file.toPath();
             }
-        });
+        }, this.services.getBackgroundLane());
     }
 
     private @NotNull FileChooser createAccountFileChooser(@NotNull String title) {

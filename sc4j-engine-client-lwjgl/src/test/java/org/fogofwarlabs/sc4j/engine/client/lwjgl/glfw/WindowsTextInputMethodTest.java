@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
 
-import org.jetbrains.annotations.NotNull;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -13,12 +13,9 @@ final class WindowsTextInputMethodTest {
     private static final int KOREAN_LANGUAGE_ID = 0x0412;
     private static final int TRADITIONAL_CHINESE_LANGUAGE_ID = 0x0404;
 
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String WINDOWS_PREFIX = "windows";
-
     @Test
     void find_locale_should_name_windows_language_ids() {
-        if (!System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_PREFIX)) {
+        if (!OperatingSystemUtils.isCurrentSystemWindows()) {
             Assertions.assertNull(WindowsTextInputMethod.findLocale(KOREAN_LANGUAGE_ID));
 
             return;

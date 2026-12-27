@@ -33,7 +33,7 @@ import java.io.IOException;
  * <p>
  * The default strategies visit units in pool order, draw no random value and allocate nothing after they are created.
  */
-public final class StandardComputerController implements ComputerController, StateHashContributor, SnapshotContributor {
+public class StandardComputerController implements ComputerController, StateHashContributor, SnapshotContributor {
     /**
      * Creates the factory of the controllers of a computer player system with the default strategies.
      *

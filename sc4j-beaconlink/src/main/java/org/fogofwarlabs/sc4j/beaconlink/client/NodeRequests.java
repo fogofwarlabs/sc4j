@@ -22,7 +22,7 @@ final class NodeRequests {
     /**
      * The most remembered nonces of node replies, in all and of one node.
      */
-    private static final int REPLY_REPLAY_CAPACITY = 4096;
+    static final int REPLY_REPLAY_CAPACITY = 4096;
     private static final int REPLY_REPLAY_NODE_CAPACITY = 1024;
 
 
@@ -108,11 +108,11 @@ final class NodeRequests {
     }
 
     /**
-     * Sends a request once to a peer that is not one of the session's nodes, without a waiting request: a whisper to a target's home node,
+     * Sends a request once to a node that is not one of the session's nodes, without a waiting request: a whisper to a target's home node,
      * whose owner matches the reply by its number.
      *
      * @param message the body
-     * @param target  the peer's address
+     * @param target  the node's address
      * @return the request number
      */
     long sendDirect(@NotNull Message message, @NotNull InetSocketAddress target) {

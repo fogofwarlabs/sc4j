@@ -6,7 +6,10 @@ plugins {
 }
 
 // Folders of an SC4J install: the install layout, the user files of mods, launcher, Beacon.Link and translation, the development install,
-// and the computer's installation records.
+// the computer's installation records, the package platforms and the start of runtime processes (on the work scopes of the generic base).
 dependencies {
     api project(':sc4j-base')
+
+    // The direct work service of the tests (org.fogofwarlabs.sc4j.base.work.DirectWorkService).
+    testImplementation testFixtures(project(':sc4j-base'))
 }

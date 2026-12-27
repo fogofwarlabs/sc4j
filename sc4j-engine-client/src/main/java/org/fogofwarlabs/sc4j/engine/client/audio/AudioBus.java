@@ -7,10 +7,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Groups sounds under one gain. Every bus of a mixer is under its master bus.
+ * Groups sounds under one gain. The buses of a mixer form a tree under its master bus: every bus but the master bus has a parent bus
+ * ({@link #createChild()}).
  * <p>
- * A sound plays at its own gain times its bus gain times the master gain; a sound on the master bus plays at its own gain times the master gain.
- * Changing a gain updates the playing sounds.
+ * A sound plays at its own gain times the gains of its bus and of every bus above it up to the master bus. Changing a gain, at once
+ * ({@link #setGain}) or over a time ({@link #fadeTo}), updates the playing sounds of the bus and of the buses under it.
  */
 public final class AudioBus {
     private static final float SILENT = 0.0f;
@@ -31,26 +32,34 @@ public final class AudioBus {
         void close();
     }
 
-    private final @Nullable AudioBus master;
+    private final @NotNull AudioMixer mixer;
+    private final @Nullable AudioBus parent;
     private final @NotNull List<AudioBus> children;
     private final @NotNull List<Member> members;
+    private final AudioMixer.@NotNull Updated fadeUpdate;
 
     private float gain;
+    private @Nullable GainFade fade;
 
     /**
      * Creates an {@link AudioBus} instance at gain {@code 1}.
      *
-     * @param master the master bus, or {@code null} for the master bus itself
+     * @param mixer  the mixer of the bus
+     * @param parent the parent bus, or {@code null} for the master bus
      */
-    AudioBus(@Nullable AudioBus master) {
-        this.master   = master;
+    AudioBus(@NotNull AudioMixer mixer, @Nullable AudioBus parent) {
+        this.mixer    = mixer;
+        this.parent   = parent;
         this.children = new ArrayList<>();
         this.members  = new ArrayList<>();
 
-        this.gain = FULL;
+        this.fadeUpdate = this::advanceFade;
 
-        if (master != null) {
-            master.children.add(this);
+        this.gain = FULL;
+        this.fade = null;
+
+        if (parent != null) {
+            parent.children.add(this);
         }
     }
 
@@ -58,7 +67,14 @@ public final class AudioBus {
      * @return {@code true} if this is the mixer's master bus, {@code false} otherwise
      */
     public boolean isMaster() {
-        return this.master == null;
+        return this.parent == null;
+    }
+
+    /**
+     * @return the bus this bus is under, or {@code null} for the master bus
+     */
+    public @Nullable AudioBus getParent() {
+        return this.parent;
     }
 
     /**
@@ -69,33 +85,63 @@ public final class AudioBus {
     }
 
     /**
-     * Sets the gain and applies it to the sounds of this bus, or of every bus for the master bus.
+     * Sets the gain at once, ends a fade of the bus and applies the gain to the sounds of this bus and of the buses under it.
      *
      * @param gain the linear gain, clamped to {@code 0} through {@code 1}
      * @throws IllegalStateException if a device operation fails
      */
     public void setGain(float gain) {
-        float clamped = Math.clamp(gain, SILENT, FULL);
+        this.fade = null;
 
-        if (this.gain == clamped) {
+        this.applyGain(gain);
+    }
+
+    /**
+     * @return {@code true} if a fade of the gain runs ({@link #fadeTo}), {@code false} otherwise
+     */
+    public boolean isFading() {
+        return this.fade != null;
+    }
+
+
+    /**
+     * Creates a bus under this bus, at gain {@code 1}.
+     *
+     * @return the created bus
+     */
+    public @NotNull AudioBus createChild() {
+        return new AudioBus(this.mixer, this);
+    }
+
+    /**
+     * Moves the gain linearly from its current value to a target over a time, from the mixer's next update on ({@link AudioMixer#update}). A new
+     * fade or {@link #setGain} replaces a running fade.
+     *
+     * @param gain         the target gain, clamped to {@code 0} through {@code 1}
+     * @param milliseconds the time of the fade; {@code 0} or less sets the gain at once
+     * @throws IllegalStateException if a device operation fails
+     */
+    public void fadeTo(float gain, long milliseconds) {
+        if (milliseconds <= 0) {
+            this.setGain(gain);
+
             return;
         }
 
-        this.gain = clamped;
-        this.refreshGain();
+        this.fade = new GainFade(this.gain, Math.clamp(gain, SILENT, FULL), milliseconds);
+        this.mixer.startUpdates(this.fadeUpdate);
     }
-
 
     /**
      * Returns the gain a sound of this bus plays at.
      *
      * @param gain the sound's own gain
-     * @return {@code gain * busGain * masterGain}, with a bus gain of {@code 1} on the master bus
+     * @return {@code gain} times the gains of this bus and of every bus above it
      */
     public float mix(float gain) {
-        AudioBus root = this.master;
+        AudioBus above = this.parent;
 
-        return root == null ? gain * FULL * this.gain : gain * this.gain * root.gain;
+        return above == null ? gain * this.gain : above.mix(gain * this.gain);
     }
 
     /**
@@ -114,6 +160,41 @@ public final class AudioBus {
      */
     void removeMember(@NotNull Member member) {
         this.members.remove(member);
+    }
+
+    /**
+     * Advances the fade of the gain.
+     *
+     * @param nowMilliseconds the frame clock in milliseconds
+     * @return {@code true} if the fade goes on, {@code false} otherwise
+     */
+    private boolean advanceFade(long nowMilliseconds) {
+        GainFade current = this.fade;
+
+        if (current == null) {
+            return false;
+        }
+
+        this.applyGain(current.update(nowMilliseconds));
+
+        if (current.isDone(nowMilliseconds)) {
+            this.fade = null;
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private void applyGain(float gain) {
+        float clamped = Math.clamp(gain, SILENT, FULL);
+
+        if (this.gain == clamped) {
+            return;
+        }
+
+        this.gain = clamped;
+        this.refreshGain();
     }
 
     private void refreshGain() {

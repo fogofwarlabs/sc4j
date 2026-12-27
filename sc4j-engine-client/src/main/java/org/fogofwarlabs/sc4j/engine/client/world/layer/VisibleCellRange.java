@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
 import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.jetbrains.annotations.NotNull;
@@ -15,6 +16,28 @@ public final class VisibleCellRange {
     private static final int HALF_DIVISOR = 2;
     private static final int VALUES_PER_CORNER = 2;
     private static final int OUTLINE_CORNER_COUNT = WorldProjection.OUTLINE_LENGTH / VALUES_PER_CORNER;
+    private static final float HALF = 0.5f;
+
+
+    /**
+     * Writes the map from cell coordinates of a grid to world positions into a transform: cell {@code (column, row)} covers the unit square from
+     * {@code (column, row)}, and the square's center maps to the cell's center ({@link GridTopology#getCenterX}). The map is exact for a grid
+     * whose cell centers lie on a lattice, such as the square and the isometric grids.
+     *
+     * @param grid      the grid
+     * @param transform the transform that is set
+     */
+    public static void writeCellTransform(@NotNull GridTopology grid, @NotNull Affine2 transform) {
+        float originX = grid.getCenterX(0, 0);
+        float originY = grid.getCenterY(0, 0);
+        float columnX = grid.getCenterX(1, 0) - originX;
+        float columnY = grid.getCenterY(1, 0) - originY;
+        float rowX = grid.getCenterX(0, 1) - originX;
+        float rowY = grid.getCenterY(0, 1) - originY;
+
+        transform.set(columnX, rowX, originX - (columnX + rowX) * HALF, columnY, rowY, originY - (columnY + rowY) * HALF);
+    }
+
 
     private final @NotNull CellRange range;
 

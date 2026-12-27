@@ -61,6 +61,41 @@ public final class SettingValues {
     }
 
     /**
+     * Creates a {@link SettingValues} instance from saved values, each checked on its own: a value that has the wrong type or fails its checks
+     * is reported and its setting takes the default.
+     *
+     * @param schema      the settings schema
+     * @param savedValues the parsed values by name, as the settings value file holds them
+     * @param problems    receives the problems of the values that were not used
+     * @return the created {@link SettingValues} instance
+     * @throws SettingValuesException if a required setting has neither a valid saved value nor a default, or a default fails its checks
+     */
+    public static @NotNull SettingValues resolve(@NotNull SettingsSchema schema, @NotNull Map<@NotNull String, ?> savedValues,
+                                                 @NotNull ValidationResult.Builder problems) throws SettingValuesException {
+        Map<String, Object> validValues = new LinkedHashMap<>();
+
+        for (SettingDefinition<?> definition : schema.getDefinitions()) {
+            Object savedValue = savedValues.get(definition.getName());
+
+            if (savedValue == null) {
+                continue;
+            }
+
+            ValidationResult.Builder valueProblems = new ValidationResult.Builder();
+
+            definition.validate(savedValue, valueProblems);
+
+            if (valueProblems.isValid()) {
+                validValues.put(definition.getName(), savedValue);
+            } else {
+                problems.addAll(valueProblems.build());
+            }
+        }
+
+        return resolve(schema, validValues);
+    }
+
+    /**
      * Creates a {@link SettingValues} instance with the defaults of a schema.
      *
      * @param schema the settings schema

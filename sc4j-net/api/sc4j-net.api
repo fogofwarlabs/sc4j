@@ -193,6 +193,7 @@ public interface org.fogofwarlabs.sc4j.net.discovery.PublishedRoom {
   public abstract org.fogofwarlabs.sc4j.net.discovery.RoomDescription getDescription();
   public abstract void update(org.fogofwarlabs.sc4j.net.discovery.RoomDescription);
   public abstract void withdraw();
+  public default boolean isCheckingPassword();
 }
 
 public final class org.fogofwarlabs.sc4j.net.discovery.RoomDescription {
@@ -248,6 +249,7 @@ public interface org.fogofwarlabs.sc4j.net.discovery.RoomSearch<A> {
   public abstract boolean isFailed();
   public abstract java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>> getOtherRooms();
   public abstract java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>> getRooms();
+  public default boolean isWithdrawn(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>);
 }
 
 public final class org.fogofwarlabs.sc4j.net.reliable.MessageFraming {

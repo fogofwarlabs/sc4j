@@ -1,14 +1,16 @@
 package org.fogofwarlabs.sc4j.launcher.app;
 
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.runtime.RuntimeListener;
+import org.fogofwarlabs.sc4j.install.runtime.RuntimeProcess;
+import org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.install.ModInstaller;
 import org.fogofwarlabs.sc4j.launcher.install.ModReleaseState;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
-import org.fogofwarlabs.sc4j.launcher.launch.RuntimeListener;
-import org.fogofwarlabs.sc4j.launcher.launch.RuntimeProcess;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeRun;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
@@ -114,13 +116,6 @@ public final class RunControl {
         }
     }
 
-
-    /**
-     * @return the Java program the runs start the runtime with
-     */
-    static @NotNull Path getRuntimeProgram() {
-        return RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows());
-    }
 
     /**
      * Creates the confirmation key of a mod's jar and version ({@link #confirmVersion}).
@@ -240,7 +235,7 @@ public final class RunControl {
                                                                    this.services.getLauncherLinkAddress(),
                                                                    this.services.getTranslation().getActivePresetId(),
                                                                    this.services.getTranslation().getDevice(), texts.getLocale(),
-                                                                   RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows());
+                                                                   RuntimeProgram.getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows());
         String failure = null;
         String settingsText = "";
 
@@ -269,18 +264,20 @@ public final class RunControl {
         this.controller.getMods().setSelectedJar(entry.getJarName());
         this.controller.changeSettings(this.controller.getSettings().withLastMod(entry.getJarName()));
 
-        if (failure == null && commandLine.getMissingProgram() != null) {
-            failure = texts.format("run.program.missing", commandLine.getMissingProgram());
+        Path missingProgram = commandLine.getCommand().getProgram().findMissingFile();
+
+        if (failure == null && missingProgram != null) {
+            failure = texts.format("run.program.missing", missingProgram);
         }
 
         if (failure == null && this.controller.getSettings().isHighPerformanceGpu()) {
-            this.services.getGraphicsPreference().addHighPerformance(getRuntimeProgram());
+            this.services.getGraphicsPreference().addHighPerformance(commandLine.getCommand().getProgram().getJavaProgram());
         }
 
         if (failure == null) {
             try {
-                started.setProcess(RuntimeProcess.start(commandLine, new RunEvents(started)));
-            } catch (IOException exception) {
+                started.setProcess(RuntimeProcess.start(commandLine.getCommand(), this.services.getWork(), new RunEvents(started)));
+            } catch (IOException | IllegalStateException exception) {
                 failure = String.valueOf(exception.getMessage());
             }
         }

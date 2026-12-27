@@ -11,13 +11,15 @@ import java.util.Objects;
  * <p>
  * The hash starts at {@link #OFFSET_BASIS}. Each mixed {@code int} is taken as an unsigned {@code 32}-bit value: the hash is XORed with it,
  * multiplied by {@link #PRIME} and then XORed with itself shifted right by {@link #FOLD_SHIFT} bits. A {@code long} is mixed as its low and
- * then its high {@code 32} bits, a {@code boolean} as {@code 1} or {@code 0}. The function does not change within one major engine version.
+ * then its high {@code 32} bits, a {@code boolean} as {@code 1} or {@code 0}, a {@code float} as its raw IEEE 754 bits
+ * ({@link Float#floatToRawIntBits}), so every NaN payload and both zeros keep their own value. The function does not change within one major
+ * engine version.
  * <p>
- * A range of a primitive array is mixed as a whole ({@link #mixInts}, {@link #mixLongs}, {@link #mixBooleans}, {@link #mixBytes}): the values are
- * folded in {@link #LANE_COUNT} independent lanes, each lane starting at {@link #OFFSET_BASIS} and taking the values whose position in the
- * range has its lane number as the remainder modulo {@link #LANE_COUNT}, with the step of {@link #mix}; then the number of values and each lane
- * as a {@code long}, in lane order, are mixed into the hash. The lane hashes ({@link #startLanes()}) fold the values of a sequence of parts the
- * same way, one part per lane in turn.
+ * A range of a primitive array is mixed as a whole ({@link #mixInts}, {@link #mixLongs}, {@link #mixFloats}, {@link #mixBooleans},
+ * {@link #mixBytes}): the values are folded in {@link #LANE_COUNT} independent lanes, each lane starting at {@link #OFFSET_BASIS} and taking
+ * the values whose position in the range has its lane number as the remainder modulo {@link #LANE_COUNT}, with the step of {@link #mix}; then
+ * the number of values and each lane as a {@code long}, in lane order, are mixed into the hash. The lane hashes ({@link #startLanes()}) fold
+ * the values of a sequence of parts the same way, one part per lane in turn.
  * <p>
  * Alongside the hash, an instance keeps a part hash: the same function over the values mixed since the last {@link #startPart()}, so one pass
  * also gives the hash of each part of the mixed values on its own.
@@ -144,6 +146,16 @@ public final class StateHash {
     }
 
     /**
+     * Mixes a {@code float} value as its raw IEEE 754 bits.
+     *
+     * @param mixed the value
+     * @return this instance for chaining
+     */
+    public @NotNull StateHash mixFloat(float mixed) {
+        return this.mix(Float.floatToRawIntBits(mixed));
+    }
+
+    /**
      * Mixes every value of an {@code int} array in index order, after its length.
      *
      * @param mixed the values
@@ -235,6 +247,47 @@ public final class StateHash {
 
         if (index + 2 < end) {
             lane2 = step(step(lane2, (int) mixed[index + 2]), (int) (mixed[index + 2] >>> Integer.SIZE));
+        }
+
+        return this.mixLanes(end - start, lane0, lane1, lane2, lane3);
+    }
+
+    /**
+     * Mixes a range of a {@code float} array as a whole: the values folded in lanes, each as its raw IEEE 754 bits, then their number and the
+     * lanes.
+     *
+     * @param mixed the values
+     * @param start the index of the first value
+     * @param end   the index after the last value
+     * @return this instance for chaining
+     * @throws IndexOutOfBoundsException if the range is outside the array
+     */
+    public @NotNull StateHash mixFloats(float @NotNull [] mixed, int start, int end) {
+        Objects.checkFromToIndex(start, end, mixed.length);
+
+        long lane0 = OFFSET_BASIS;
+        long lane1 = OFFSET_BASIS;
+        long lane2 = OFFSET_BASIS;
+        long lane3 = OFFSET_BASIS;
+        int index = start;
+
+        for (; index <= end - LANE_COUNT; index += LANE_COUNT) {
+            lane0 = step(lane0, Float.floatToRawIntBits(mixed[index]));
+            lane1 = step(lane1, Float.floatToRawIntBits(mixed[index + 1]));
+            lane2 = step(lane2, Float.floatToRawIntBits(mixed[index + 2]));
+            lane3 = step(lane3, Float.floatToRawIntBits(mixed[index + 3]));
+        }
+
+        if (index < end) {
+            lane0 = step(lane0, Float.floatToRawIntBits(mixed[index]));
+        }
+
+        if (index + 1 < end) {
+            lane1 = step(lane1, Float.floatToRawIntBits(mixed[index + 1]));
+        }
+
+        if (index + 2 < end) {
+            lane2 = step(lane2, Float.floatToRawIntBits(mixed[index + 2]));
         }
 
         return this.mixLanes(end - start, lane0, lane1, lane2, lane3);

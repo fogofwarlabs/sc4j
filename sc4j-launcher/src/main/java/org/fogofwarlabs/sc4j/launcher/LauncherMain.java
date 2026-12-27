@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher;
 
 import javafx.application.Application;
+import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
@@ -30,6 +31,9 @@ import java.util.Locale;
  * list with each mod's status and reasons and exits without opening a window (status {@code 0} if no mod has an error, {@code 1} otherwise).
  * {@code tool} lists or runs the mod tools of the installed mods ({@link ToolCommand}) and exits with the tool's status; every
  * argument after it belongs to the command.
+ * <p>
+ * When the window closes, the launcher's services are closed ({@link LauncherApplication#stop()}); the process then logs the threads that
+ * still run and exits with status {@code 0}.
  */
 public final class LauncherMain {
     /**
@@ -43,6 +47,8 @@ public final class LauncherMain {
     private static final @NotNull String NAMED_PARAMETER_PREFIX = "--";
     private static final @NotNull String NAMED_PARAMETER_SEPARATOR = "=";
     private static final @NotNull String USAGE = "Usage: sc4j-launcher [--install <dir>] [--list | " + ToolCommand.USAGE + "]";
+
+    private static final @NotNull Logger LOGGER = Logger.of(LauncherMain.class);
 
     private static final @NotNull String TEMPORARY_DIRECTORY_PROPERTY = "java.io.tmpdir";
 
@@ -106,6 +112,22 @@ public final class LauncherMain {
         }
 
         Application.launch(LauncherApplication.class, NAMED_PARAMETER_PREFIX + INSTALL_PARAMETER + NAMED_PARAMETER_SEPARATOR + install.getRoot());
+
+        logRunningThreads();
+        System.exit(SUCCESS_STATUS);
+    }
+
+    /**
+     * Logs the threads other than the calling one that still run and would keep the process alive: those that are not daemon threads.
+     */
+    static void logRunningThreads() {
+        Thread current = Thread.currentThread();
+
+        for (Thread thread : Thread.getAllStackTraces().keySet()) {
+            if (thread != current && thread.isAlive() && !thread.isDaemon()) {
+                LOGGER.warning("LAUNCHER: the thread {0} still runs after the launcher closed.", thread.getName());
+            }
+        }
     }
 
     /**

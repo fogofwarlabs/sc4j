@@ -20,7 +20,7 @@ import java.nio.channels.Selector;
 import java.util.random.RandomGenerator;
 
 /**
- * Runs one {@link MeshPeer} alone on its own UDP socket: the headless node program, the launcher's peer and the tests' peers. Every
+ * Runs one {@link MeshPeer} alone on its own UDP socket: the headless node program, the launcher's node and the tests' peers. Every
  * received datagram belongs to the peer.
  * <p>
  * The socket is driven from one thread: {@link #poll} waits for datagrams, hands them to the peer and runs its due maintenance; the run loop

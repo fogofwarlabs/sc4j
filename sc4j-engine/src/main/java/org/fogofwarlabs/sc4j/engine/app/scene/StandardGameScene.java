@@ -1,33 +1,31 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.app.AppText;
-import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
-import org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay;
-import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
-import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel;
+import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
-import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.nio.file.Path;
 
 /**
- * Plays a local game of the local player against the computer players of the setup: the engine default game scene. The game runs its ticks
- * through a {@link SimulationPacer} at the game's current tick rate ({@link SimulationPacer#setGameClock}) times the speed, records its replay
- * ({@link StandardClient#createRecording}) and stores it when the game ends or is left. The game menu pauses the game while it is open;
- * {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave} are the session commands. When the game is decided the outcome shows as a
- * message and the scene returns to the main menu on the next leave.
+ * Plays a local game of the person at this machine against the computer players of the setup, new or loaded from a saved game
+ * ({@link #StandardGameScene(StandardClient, Path)}): the engine default game scene, a {@link LocalGameScene} whose local player plays the
+ * first human slot. The HUD's queue region holds the engine {@link ProductionQueuePanel}, whose slots cancel their entries. When the game is
+ * decided the scene ends and the {@link StandardOutcomeScene} shows the local player's outcome.
  */
-public final class StandardGameScene extends SessionScene {
-    private static int findPersonSlot(@NotNull GameSetup setup) {
+public class StandardGameScene extends LocalGameScene {
+    private static @NotNull PlayerSlot findPersonSlot(@NotNull GameSetup setup) {
         for (PlayerSlot slot : setup.getPlayers()) {
             if (slot.getControllerKind() == ControllerKind.HUMAN) {
-                return slot.getSlotIndex();
+                return slot;
             }
         }
 
@@ -35,46 +33,24 @@ public final class StandardGameScene extends SessionScene {
     }
 
 
-    private final @NotNull GameSetup setup;
-    private final @NotNull SimulationPacer pacer;
-
-    private @Nullable Game game;
-    private @Nullable GameRecording recording;
-
-    private boolean pausedByMenu;
-    private boolean decided;
-
     /**
-     * Creates a {@link StandardGameScene} instance; the game starts when the scene opens.
+     * Creates a {@link StandardGameScene} instance; the game is created when the scene is prepared or opens.
      *
      * @param standard the shared services of the default scenes
      * @param setup    the game's setup, the local player in its first human slot
      */
     public StandardGameScene(@NotNull StandardClient standard, @NotNull GameSetup setup) {
-        super(standard);
-
-        this.setup = setup;
-        this.pacer = new SimulationPacer(standard.getClient().getRun().getGameDefinition().getTickRate());
-
-        this.game      = null;
-        this.recording = null;
-
-        this.pausedByMenu = false;
-        this.decided      = false;
+        super(standard, setup);
     }
 
     /**
-     * @return the pacer of the game's ticks
+     * Creates a {@link StandardGameScene} instance that goes on with a saved game; it loads the saved game when it is prepared or opens.
+     *
+     * @param standard the shared services of the default scenes
+     * @param saveFile the file of the saved game, in a save format of the run, the local player in its first human slot
      */
-    public @NotNull SimulationPacer getPacer() {
-        return this.pacer;
-    }
-
-    /**
-     * @return the game, or {@code null} before the scene opens
-     */
-    public @Nullable Game getGame() {
-        return this.game;
+    public StandardGameScene(@NotNull StandardClient standard, @NotNull Path saveFile) {
+        super(standard, saveFile);
     }
 
 
@@ -82,136 +58,46 @@ public final class StandardGameScene extends SessionScene {
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      * <p>
-     * Creates the game and its local session with the replay recorder, and the screen with the look's command card. The session of an earlier
-     * open is closed.
+     * Opens the local game ({@link LocalGameScene#open}) and sets the look's command card and the production queue panel on the screen
+     * ({@link #showCommandCard}); the panel's slots cancel through the command card's cancel action.
      *
      * @param context the client's shared services
+     * @throws IOException if the saved game cannot be read, does not fit the games of the mod or its state does not restore
      */
     @Override
-    public void open(@NotNull SceneClient context) {
-        StandardClient standard = this.getStandard();
-        Game created = standard.getGames().createGame(this.setup);
-        Player person = created.getPlayer(findPersonSlot(this.setup));
-        GameSession started = SessionFactory.createLocal(context.getWork(), created, standard.getGames().getCommands(), person);
-        GameRecording startedRecording = standard.createRecording(RecordingStart.of(created));
+    public void open(@NotNull SceneClient context) throws IOException {
+        super.open(context);
 
-        if (startedRecording != null) {
-            started.getSimulation().setRecorder(startedRecording);
-        }
-
-        this.game      = created;
-        this.recording = startedRecording;
-
-        this.pacer.setGameClock(created.getClock());
-        this.openScreen(started, this.pacer, this.pacer::setPaused);
-
-        GameScreen screen = this.getScreen();
-        CommandCardSetup card = standard.getLook().createCommandCard(created, standard.getGames(), context.getRun().getContext().getLocale());
-        SelectionDisplay selected = screen.getHud().getSelectionDisplay();
-
-        if (card != null) {
-            screen.setCommandCardSource(card.getSource(), card.getDefaultAction());
-
-            if (card.getOrderTexts() != null && selected != null) {
-                selected.setOrderTexts(card.getOrderTexts());
-            }
-        }
-
-        this.addMessage(this.setup.getMap().getName());
+        this.showCommandCard();
     }
 
     /**
-     * Runs the session for the time since the last update.
+     * Creates the local session of the game the scene opens ({@link SessionFactory}), for example with the player of the person at this
+     * machine.
      * <p>
-     * Runs the ticks the time allows at the game speed; once the game is decided, shows the local player's outcome and stores the replay.
+     * Creates the session of the player of the setup's first human slot.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param context the client's shared services
+     * @param game    the created or loaded game, ready for its next tick
+     * @return the created {@link GameSession} instance, owned by the scene
      */
     @Override
-    protected void updateSession(long elapsedMilliseconds) {
-        Game current = this.requireGame();
-        GameSession playing = this.getSession();
+    protected @NotNull GameSession createSession(@NotNull SceneClient context, @NotNull Game game) {
+        Player person = game.getPlayer(findPersonSlot(game.getSetup()).getSlotIndex());
 
-        if (this.decided) {
-            return;
-        }
-
-        this.pacer.update(elapsedMilliseconds, () -> !current.getOutcome().isGameOver() && playing.runTick());
-
-        if (!current.getOutcome().isGameOver()) {
-            return;
-        }
-
-        Player person = playing.getLocalPlayer();
-        PlayerOutcome outcome = person == null ? null : current.getOutcome().getOutcome(person);
-        AppTexts texts = this.getStandard().getTexts();
-        AppText title = outcome == PlayerOutcome.VICTORY ? AppText.OUTCOME_VICTORY
-                                                         : outcome == PlayerOutcome.DRAW ? AppText.OUTCOME_DRAW
-                                                                                         : AppText.OUTCOME_DEFEAT;
-
-        this.decided = true;
-
-        this.addMessage(texts.get(title));
-        this.storeReplay();
+        return SessionFactory.createLocal(context.getWork(), game, this.getStandard().getGames().getCommands(), person);
     }
 
     /**
-     * @return the status line at the top right: the game time and the speed or the playback state
-     */
-    @Override
-    protected @NotNull String describeStatus() {
-        Game current = this.requireGame();
-        AppTexts texts = this.getStandard().getTexts();
-        String time = GameTimeUtils.format(current.getClock().getGameTime(), current.getDefinition().getTickRate());
-        int speed = this.pacer.getSpeed();
-        String status = speed > SimulationPacer.NORMAL_SPEED ? time + "  " + texts.format(AppText.STATUS_SPEED, speed) : time;
-
-        return this.pacer.isPaused() ? status + "  " + texts.get(AppText.STATUS_PAUSED) : status;
-    }
-
-    /**
-     * Called when the game menu opens or closes: the game pauses while it is open, unless it was paused already.
+     * Called once when the game is decided, after its replay is stored, for example to show the outcome.
+     * <p>
+     * Ends the session and shows the {@link StandardOutcomeScene} of the local player ({@link #showOutcome}), which returns to the main menu.
      *
-     * @param open {@code true} when the menu opened, {@code false} when it closed
+     * @param game   the decided game
+     * @param replay the stored replay's file name, or an empty text if none was stored
      */
     @Override
-    protected void onMenuOpened(boolean open) {
-        if (open) {
-            this.pausedByMenu = !this.pacer.isPaused();
-        }
-
-        if (this.pausedByMenu) {
-            this.pacer.setPaused(open);
-        }
-    }
-
-    /**
-     * Called once when the session is left or ended: stores the replay.
-     */
-    @Override
-    protected void onLeft() {
-        this.storeReplay();
-    }
-
-    private void storeReplay() {
-        GameRecording current = this.recording;
-
-        if (current == null) {
-            return;
-        }
-
-        this.recording = null;
-
-        this.getStandard().storeReplay(current, this.setup.getSeed());
-    }
-
-    private @NotNull Game requireGame() {
-        Game current = this.game;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The game scene is not open.");
-        }
-
-        return current;
+    protected void onDecided(@NotNull Game game, @NotNull String replay) {
+        this.showOutcome(game, findPersonSlot(game.getSetup()), replay);
     }
 }

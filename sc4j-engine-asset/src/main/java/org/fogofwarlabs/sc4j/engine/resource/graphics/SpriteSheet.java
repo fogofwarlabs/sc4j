@@ -4,168 +4,167 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the frames of one animated picture: a frame box of a fixed size with an anchor, and per frame the rectangle of
- * stored pixels ({@link SpriteFrame}).
+ * Holds the frames of one animated picture: its geometry ({@link SpriteLayout}) and its layers ({@link SheetLayer}), each a role with its
+ * texels. Every layer covers the whole atlas, at a resolution of its own with the atlas's aspect ratio, so every layer samples a frame by
+ * the same atlas rectangle. A sheet needs no colour layer; what a drawing needs is up to the drawing.
  * <p>
- * The anchor is the pixel of the frame box that is placed on the object's position. The pixels are in up to three layers
- * with the same frame layout:
- * <ul>
- *     <li>the colour layer, {@link PixelFormat#INDEXED_8} (drawn with a palette the content chooses) or
- *     {@link PixelFormat#RGBA_8888};</li>
- *     <li>an optional team colour mask, {@link PixelFormat#ALPHA_8}: how strongly each pixel takes the owner's colour;</li>
- *     <li>an optional shadow, {@link PixelFormat#ALPHA_8}: the opacity of a black shadow drawn before the sprite.</li>
- * </ul>
- * How a frame number of an animation maps to a frame of the sheet (directions, mirroring) is decided by the content that
- * draws it, not by the sheet.
+ * Palette indices ({@link PixelFormat#INDEXED_8}) are stored only for roles of {@link RoleKind#COLOR}. A sheet never changes; it holds heap
+ * texels only where its loader chose resident bytes, so a sheet is cheap to keep and serves as a key.
  */
 public final class SpriteSheet {
-    private static void checkMaskLayer(@Nullable PixelLayer layer, @NotNull PixelLayer color, @NotNull String name) {
-        if (layer == null) {
-            return;
-        }
-
-        if (layer.getFormat() != PixelFormat.ALPHA_8) {
-            throw Exceptions.newIllegalArgumentException("The {0} layer must be an alpha layer.", name);
-        }
-
-        if (layer.getLength() != color.getLength()) {
-            throw Exceptions.newIllegalArgumentException("The {0} layer has {1} pixels, the colour layer {2}.",
-                                                         name, layer.getLength(), color.getLength());
-        }
-    }
-
-
-    private final int width;
-    private final int height;
-
-    private final int anchorX;
-    private final int anchorY;
-
-    private final @NotNull List<@NotNull SpriteFrame> frames;
-
-    private final @NotNull PixelLayer color;
-    private final @Nullable PixelLayer teamMask;
-    private final @Nullable PixelLayer shadow;
+    private final @NotNull SpriteLayout layout;
+    private final @NotNull List<@NotNull SheetLayer> layers;
 
     /**
      * Creates a {@link SpriteSheet} instance.
      *
-     * @param width    the width of the frame box in pixels, at least {@code 1}
-     * @param height   the height of the frame box in pixels, at least {@code 1}
-     * @param anchorX  the horizontal position of the anchor in the frame box
-     * @param anchorY  the vertical position of the anchor in the frame box
-     * @param frames   the frames, copied
-     * @param color    the colour layer, indexed or RGBA
-     * @param teamMask the team colour mask, or {@code null} for none
-     * @param shadow   the shadow layer, or {@code null} for none
-     * @throws IllegalArgumentException if the box is empty, a frame leaves the box or its layers, or a layer has the wrong format or another length than the colour layer
+     * @param layout the geometry
+     * @param layers the layers, at least one, each role once, copied
+     * @throws IllegalArgumentException if there is no layer, a role is given twice, a layer has another aspect ratio than the atlas or a role not of {@link RoleKind#COLOR} stores palette indices
      */
-    public SpriteSheet(int width, int height, int anchorX, int anchorY,
-                       @NotNull List<@NotNull SpriteFrame> frames,
-                       @NotNull PixelLayer color, @Nullable PixelLayer teamMask, @Nullable PixelLayer shadow) {
-        if (width < 1 || height < 1) {
-            throw Exceptions.newIllegalArgumentException("The frame box must not be empty: {0}x{1}", width, height);
+    public SpriteSheet(@NotNull SpriteLayout layout, @NotNull List<@NotNull SheetLayer> layers) {
+        if (layers.isEmpty()) {
+            throw Exceptions.newIllegalArgumentException("A sprite sheet has at least one layer.");
         }
 
-        if (color.getFormat() == PixelFormat.ALPHA_8) {
-            throw Exceptions.newIllegalArgumentException("The colour layer must be indexed or RGBA.");
-        }
+        for (int index = 0; index < layers.size(); index++) {
+            SheetLayer layer = layers.get(index);
+            LayerStorage storage = layer.getStorage();
 
-        checkMaskLayer(teamMask, color, "team mask");
-        checkMaskLayer(shadow, color, "shadow");
-
-        for (int index = 0; index < frames.size(); index++) {
-            SpriteFrame frame = frames.get(index);
-
-            if (frame.getX() + frame.getWidth() > width || frame.getY() + frame.getHeight() > height) {
-                throw Exceptions.newIllegalArgumentException("The frame {0} leaves the {1}x{2} frame box.", index, width, height);
+            for (int previous = 0; previous < index; previous++) {
+                if (layers.get(previous).getRole() == layer.getRole()) {
+                    throw Exceptions.newIllegalArgumentException("The role {0} is given twice.", layer.getRole());
+                }
             }
 
-            if ((long) frame.getPixelOffset() + (long) frame.getWidth() * frame.getHeight() > color.getLength()) {
-                throw Exceptions.newIllegalArgumentException("The pixels of frame {0} leave the layers.", index);
+            if ((long) storage.getWidth() * layout.getAtlasHeight() != (long) storage.getHeight() * layout.getAtlasWidth()) {
+                throw Exceptions.newIllegalArgumentException("The {0} layer of {1}x{2} texels has another aspect ratio than the {3}x{4} atlas.",
+                                                             layer.getRole(), storage.getWidth(), storage.getHeight(),
+                                                             layout.getAtlasWidth(), layout.getAtlasHeight());
+            }
+
+            if (storage instanceof PixelStorage pixels && pixels.getPixelFormat() == PixelFormat.INDEXED_8 &&
+                layer.getRole().getKind() != RoleKind.COLOR) {
+                throw Exceptions.newIllegalArgumentException("The {0} layer stores palette indices; only colour roles do.", layer.getRole());
             }
         }
 
-        this.width  = width;
-        this.height = height;
-
-        this.anchorX = anchorX;
-        this.anchorY = anchorY;
-
-        this.frames = List.copyOf(frames);
-
-        this.color    = color;
-        this.teamMask = teamMask;
-        this.shadow   = shadow;
+        this.layout = layout;
+        this.layers = List.copyOf(layers);
     }
 
     /**
-     * @return the width of the frame box in pixels
+     * @return the geometry
      */
-    public int getWidth() {
-        return this.width;
+    public @NotNull SpriteLayout getLayout() {
+        return this.layout;
     }
 
     /**
-     * @return the height of the frame box in pixels
+     * @return the layers in order, unmodifiable
      */
-    public int getHeight() {
-        return this.height;
+    public @NotNull List<@NotNull SheetLayer> getLayers() {
+        return this.layers;
     }
 
-    /**
-     * @return the horizontal position of the anchor in the frame box
-     */
-    public int getAnchorX() {
-        return this.anchorX;
-    }
 
     /**
-     * @return the vertical position of the anchor in the frame box
-     */
-    public int getAnchorY() {
-        return this.anchorY;
-    }
-
-    /**
-     * @return the number of frames
-     */
-    public int getFrameCount() {
-        return this.frames.size();
-    }
-
-    /**
-     * Returns one frame.
+     * Finds the layer of a role.
      *
-     * @param frameIndex the frame index, {@code 0} up to {@link #getFrameCount()} minus one
-     * @return the frame
-     * @throws IndexOutOfBoundsException if the index names no frame
+     * @param role the role
+     * @return the layer, or {@code null} if the sheet has no layer of the role
      */
-    public @NotNull SpriteFrame getFrame(int frameIndex) {
-        return this.frames.get(frameIndex);
+    public @Nullable SheetLayer findLayer(@NotNull LayerRole role) {
+        for (SheetLayer layer : this.layers) {
+            if (layer.getRole() == role) {
+                return layer;
+            }
+        }
+
+        return null;
     }
 
     /**
-     * @return the colour layer, indexed or RGBA
+     * Returns the layer of a role.
+     *
+     * @param role the role
+     * @return the layer
+     * @throws IllegalArgumentException if the sheet has no layer of the role
      */
-    public @NotNull PixelLayer getColor() {
-        return this.color;
+    public @NotNull SheetLayer getLayer(@NotNull LayerRole role) {
+        SheetLayer layer = this.findLayer(role);
+
+        if (layer == null) {
+            throw Exceptions.newIllegalArgumentException("The sprite sheet has no {0} layer.", role);
+        }
+
+        return layer;
     }
 
     /**
-     * @return the team colour mask, or {@code null} if the sheet has none
+     * Checks whether the sheet has a layer of a role.
+     *
+     * @param role the role
+     * @return {@code true} if the sheet has a layer of the role, {@code false} otherwise
      */
-    public @Nullable PixelLayer getTeamMask() {
-        return this.teamMask;
+    public boolean hasLayer(@NotNull LayerRole role) {
+        return this.findLayer(role) != null;
     }
 
     /**
-     * @return the shadow layer, or {@code null} if the sheet has none
+     * Returns how many texels of a layer make one projected pixel at zoom {@code 1}: the layer's texels per layout unit times the layout's
+     * units per pixel.
+     *
+     * @param role the role of the layer
+     * @return the texels per pixel
+     * @throws IllegalArgumentException if the sheet has no layer of the role
      */
-    public @Nullable PixelLayer getShadow() {
-        return this.shadow;
+    public double getTexelsPerPixel(@NotNull LayerRole role) {
+        return (double) this.getLayer(role).getStorage().getWidth() / this.layout.getAtlasWidth() * this.layout.getUnitsPerPixel();
+    }
+
+    /**
+     * @return the number of stored bytes of all layers and levels
+     */
+    public long getByteSize() {
+        long size = 0;
+
+        for (SheetLayer layer : this.layers) {
+            size += layer.getStorage().getByteSize();
+        }
+
+        return size;
+    }
+
+    /**
+     * Creates a sheet with a layer added, or with the layer of the same role replaced.
+     *
+     * @param layer the layer
+     * @return the created sheet, with the same layout
+     * @throws IllegalArgumentException if the layer has another aspect ratio than the atlas or stores palette indices for a role not of {@link RoleKind#COLOR}
+     */
+    public @NotNull SpriteSheet withLayer(@NotNull SheetLayer layer) {
+        List<SheetLayer> result = new ArrayList<>(this.layers.size() + 1);
+        boolean replaced = false;
+
+        for (SheetLayer existing : this.layers) {
+            if (existing.getRole() == layer.getRole()) {
+                result.add(layer);
+
+                replaced = true;
+            } else {
+                result.add(existing);
+            }
+        }
+
+        if (!replaced) {
+            result.add(layer);
+        }
+
+        return new SpriteSheet(this.layout, result);
     }
 }

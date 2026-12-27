@@ -8,16 +8,23 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TextArea;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.PackagePlatform;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.release.ReleaseNotesUtils;
-import org.fogofwarlabs.sc4j.launcher.update.*;
+import org.fogofwarlabs.sc4j.launcher.update.LauncherRelease;
+import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
+import org.fogofwarlabs.sc4j.launcher.update.PackageSwap;
+import org.fogofwarlabs.sc4j.launcher.update.UpdateFolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -70,9 +77,18 @@ final class LauncherUpdateDialogTest {
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
 
+    private static @NotNull WorkService service;
+
     @BeforeAll
     static void startToolkit() {
         LauncherFxScenario.startToolkit();
+
+        service = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterAll
+    static void closeService() {
+        service.close();
     }
 
     @Test
@@ -95,7 +111,7 @@ final class LauncherUpdateDialogTest {
                 TextArea notes;
 
                 new LauncherUpdateDialog(shell, texts, 1, updater, release, RUNNING_VERSION, new SimpleBooleanProperty(false), skipped::incrementAndGet,
-                                         () -> Assertions.fail("the launcher closed")).open();
+                                         () -> Assertions.fail("the launcher closed"), service.getRoot().getBlocking()).open();
                 layOut(shell);
                 notes = (TextArea) shell.getRoot().lookup(".text-area");
 
@@ -142,7 +158,7 @@ final class LauncherUpdateDialogTest {
                     LauncherShell created = createShell(texts, install);
 
                     new LauncherUpdateDialog(created, texts, 1, updater, release, RUNNING_VERSION, new SimpleBooleanProperty(false), () -> {
-                    }, () -> Assertions.fail("the launcher closed")).open();
+                    }, () -> Assertions.fail("the launcher closed"), service.getRoot().getBlocking()).open();
                     LauncherFxScenario.findButton(created.getRoot(), texts.get("update.start")).fire();
 
                     return created;
@@ -189,7 +205,7 @@ final class LauncherUpdateDialogTest {
                 LauncherShell created = createShell(texts, install);
 
                 new LauncherUpdateDialog(created, texts, 1, updater, release, RUNNING_VERSION, new SimpleBooleanProperty(true), () -> {
-                }, closed::incrementAndGet).open();
+                }, closed::incrementAndGet, service.getRoot().getBlocking()).open();
 
                 Assertions.assertNull(created.getRoot().lookup(".text-area"), "a release without notes shows no notes");
 
@@ -235,7 +251,7 @@ final class LauncherUpdateDialogTest {
                 LauncherShell created = createShell(texts, install);
 
                 new LauncherUpdateDialog(created, texts, 1, updater, release, RUNNING_VERSION, new SimpleBooleanProperty(false), () -> {
-                }, () -> Assertions.fail("the launcher closed")).open();
+                }, () -> Assertions.fail("the launcher closed"), service.getRoot().getBlocking()).open();
                 LauncherFxScenario.findButton(created.getRoot(), texts.get("update.start")).fire();
 
                 return created;

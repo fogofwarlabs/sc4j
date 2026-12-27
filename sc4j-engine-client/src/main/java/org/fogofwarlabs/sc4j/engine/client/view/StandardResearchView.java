@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Reads the research facet of a unit as the engine default {@link ResearchView}, through the game's {@link ResearchSystem}.
  */
-final class StandardResearchView implements ResearchView {
+public class StandardResearchView implements ResearchView {
     /**
      * Creates a {@link StandardResearchView} instance for a unit.
      *
@@ -19,7 +19,7 @@ final class StandardResearchView implements ResearchView {
      * @param unit the unit
      * @return the created {@link StandardResearchView} instance
      */
-    static @NotNull ResearchView create(@NotNull Game game, @NotNull Unit unit) {
+    public static @NotNull ResearchView create(@NotNull Game game, @NotNull Unit unit) {
         return new StandardResearchView(unit, game.getSystem(ResearchSystem.KEY));
     }
 
@@ -27,7 +27,13 @@ final class StandardResearchView implements ResearchView {
     private final @NotNull Unit unit;
     private final @NotNull ResearchSystem research;
 
-    private StandardResearchView(@NotNull Unit unit, @NotNull ResearchSystem research) {
+    /**
+     * Creates a {@link StandardResearchView} instance for a unit.
+     *
+     * @param unit     the unit
+     * @param research the research system of the game
+     */
+    protected StandardResearchView(@NotNull Unit unit, @NotNull ResearchSystem research) {
         this.unit     = unit;
         this.research = research;
     }

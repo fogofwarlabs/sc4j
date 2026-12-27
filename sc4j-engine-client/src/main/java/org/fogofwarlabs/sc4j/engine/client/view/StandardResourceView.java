@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Reads the resource facet of a unit as the engine default {@link ResourceView}, through the game's {@link HarvestSystem}.
  */
-final class StandardResourceView implements ResourceView {
+public class StandardResourceView implements ResourceView {
     /**
      * Creates a {@link StandardResourceView} instance for a unit.
      *
@@ -18,7 +18,7 @@ final class StandardResourceView implements ResourceView {
      * @param unit the unit
      * @return the created {@link StandardResourceView} instance, or {@code null} if the game has no harvest system
      */
-    static @Nullable ResourceView create(@NotNull Game game, @NotNull Unit unit) {
+    public static @Nullable ResourceView create(@NotNull Game game, @NotNull Unit unit) {
         HarvestSystem harvest = game.findSystem(HarvestSystem.KEY);
 
         return harvest != null ? new StandardResourceView(unit, harvest) : null;
@@ -28,7 +28,13 @@ final class StandardResourceView implements ResourceView {
     private final @NotNull Unit unit;
     private final @NotNull HarvestSystem harvest;
 
-    private StandardResourceView(@NotNull Unit unit, @NotNull HarvestSystem harvest) {
+    /**
+     * Creates a {@link StandardResourceView} instance for a unit.
+     *
+     * @param unit    the unit
+     * @param harvest the harvest system of the game
+     */
+    protected StandardResourceView(@NotNull Unit unit, @NotNull HarvestSystem harvest) {
         this.unit    = unit;
         this.harvest = harvest;
     }

@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
@@ -15,10 +14,7 @@ import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderValidator;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
-import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
+import org.fogofwarlabs.sc4j.engine.production.*;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,10 +27,13 @@ import java.util.List;
  * unit; the game's systems check the rest ({@link OrderSystem#checkOrder}, {@link ProductionSystem#checkTraining} and the others). Every action
  * returns its verdict; a refused action changes nothing. The offers list what a unit's type makes ({@link #getTrainingOffers} and the others).
  * <p>
+ * Transformations ({@link #transform}, {@link #cancelTransformation}) need the game's optional {@link TransformationSystem}; without one they
+ * are {@link ActionVerdict#UNSUPPORTED}.
+ * <p>
  * Every action and check takes an {@link ActionRequest}. A command type names itself ({@link ActionRequest#ofCommand}); a computer player and
  * the game's own rules use the player's request without command ({@link #getRequest}). The checks run with the request's preview
  * ({@link ActionRequest#getPreview()}); an action of a preview request is its check and changes nothing. The systems receive the request
- * ({@link OrderValidator}, {@link ProductionSystem#enqueueUnit(ActionRequest, Unit, UnitType)} and the others).
+ * ({@link OrderValidator}, {@link ProductionSystem#enqueue} and the others).
  * <p>
  * A group order ({@link #issueGroupOrder}) orders each unit of a group on its own, with the order an {@link OrderResolver} chooses and the
  * {@link GroupOrder}, and records the verdict of each unit ({@link GroupVerdicts}). An order the game's own rules chose goes through
@@ -57,6 +56,8 @@ public final class PlayerActions {
     private final @NotNull ConstructionSystem construction;
     private final @NotNull RallyPoints rallyPoints;
 
+    private final @Nullable TransformationSystem transformations;
+
     private final @NotNull GroupOrder groupOrder;
 
     /**
@@ -76,6 +77,8 @@ public final class PlayerActions {
         this.research     = game.getSystem(ResearchSystem.KEY);
         this.construction = game.getSystem(ConstructionSystem.KEY);
         this.rallyPoints  = game.getSystem(RallyPoints.KEY);
+
+        this.transformations = game.findSystem(TransformationSystem.KEY);
 
         this.groupOrder = new GroupOrder();
     }
@@ -142,6 +145,20 @@ public final class PlayerActions {
         return this.getOffers(unit, UnitProperties.UPGRADES);
     }
 
+    /**
+     * Returns the transformations a unit starts, as the content of its type lists them ({@link UnitProperties#TRANSFORMATIONS}).
+     * {@link #checkTransformation} checks the target type of an offer. Allocates nothing.
+     *
+     * @param unit the unit
+     * @return the transformations in content order, unmodifiable, empty for a unit without type
+     */
+    public @NotNull List<@NotNull Transformation> getTransformationOffers(@NotNull Unit unit) {
+        UnitType type = unit.getType();
+        List<Transformation> offers = type != null ? this.content.getDefinition(type).get(UnitProperties.TRANSFORMATIONS) : null;
+
+        return offers != null ? offers : List.of();
+    }
+
     private <T extends ContentType> @NotNull List<@NotNull T> getOffers(@NotNull Unit unit, @NotNull ReferenceListProperty<T> property) {
         UnitType type = unit.getType();
         List<T> offers = type != null ? this.content.getDefinition(type).get(property) : null;
@@ -169,7 +186,7 @@ public final class PlayerActions {
 
     /**
      * Checks whether a player may queue a unit type at a producer: the player owns the producer, then the production system's check of the
-     * request's preview ({@link ProductionSystem#enqueueUnit(ActionRequest, Unit, UnitType)}).
+     * request's preview ({@link ProductionSystem#enqueue}).
      *
      * @param request  the request of the action
      * @param producer the producing unit
@@ -178,7 +195,7 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict checkTraining(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
         return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                          : this.production.enqueueUnit(request.getPreview(), producer, type);
+                                                          : this.production.enqueue(request.getPreview(), producer, type, OrderTarget.NONE);
     }
 
     /**
@@ -235,6 +252,25 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict checkConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y) {
         return worker.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.construction.checkConstruction(worker, type, x, y);
+    }
+
+    /**
+     * Checks whether a player may transform a unit into a unit type: the player owns the unit, then the transformation system's check of the
+     * request's preview ({@link TransformationSystem#startTransformation(ActionRequest, Unit, UnitType)}).
+     *
+     * @param request the request of the action
+     * @param unit    the unit
+     * @param type    the target type of one of the transformations of the unit's type
+     * @return {@link ActionVerdict#ALLOWED} if the transformation would start, else why not
+     */
+    public @NotNull ActionVerdict checkTransformation(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull UnitType type) {
+        TransformationSystem system = this.transformations;
+
+        if (unit.getOwner() != request.getPlayer()) {
+            return ActionVerdict.NOT_OWNED;
+        }
+
+        return system != null ? system.startTransformation(request.getPreview(), unit, type) : ActionVerdict.UNSUPPORTED;
     }
 
     /**
@@ -397,7 +433,7 @@ public final class PlayerActions {
 
     /**
      * Queues a unit type at a player's producer after checking that the player owns it; the production system checks and queues the entry with
-     * the request ({@link ProductionSystem#enqueueUnit(ActionRequest, Unit, UnitType)}).
+     * the request, aimed at nothing ({@link ProductionSystem#enqueue}).
      *
      * @param request  the request of the action; a preview is only checked ({@link #checkTraining})
      * @param producer the producing unit
@@ -405,7 +441,8 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the entry was queued or would be for a preview, else why not
      */
     public @NotNull ActionVerdict train(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.production.enqueueUnit(request, producer, type);
+        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
+                                                          : this.production.enqueue(request, producer, type, OrderTarget.NONE);
     }
 
     /**
@@ -435,8 +472,8 @@ public final class PlayerActions {
     }
 
     /**
-     * Orders a player's worker to construct a building at a site with the order the construction system chooses
-     * ({@link #build(ActionRequest, Unit, UnitType, int, int, OrderType)} without requested order).
+     * Orders a player's worker to construct a building at a site with the order the construction system chooses, in place of its orders
+     * ({@link #build(ActionRequest, Unit, UnitType, int, int, OrderType, boolean)} without requested order, not queued).
      *
      * @param request the request of the action; a preview is only checked
      * @param worker  the worker
@@ -446,13 +483,13 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the worker got the order or would get it for a preview, else why not
      */
     public @NotNull ActionVerdict build(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y) {
-        return this.build(request, worker, type, x, y, null);
+        return this.build(request, worker, type, x, y, null, false);
     }
 
     /**
      * Orders a player's worker to construct a building at a site after checking that the player owns it; the construction system checks and
      * orders the construction with the request and the requested order ({@link ConstructionSystem#orderConstruction(ActionRequest, Unit,
-     * UnitType, int, int, OrderType)}).
+     * UnitType, int, int, OrderType, boolean)}).
      *
      * @param request   the request of the action; a preview is only checked
      * @param worker    the worker
@@ -460,34 +497,60 @@ public final class PlayerActions {
      * @param x         the x coordinate of the site's center
      * @param y         the y coordinate of the site's center
      * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the construction system chooses
+     * @param queued    whether the order is appended after the worker's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the worker got the order or would get it for a preview, else why not
      */
     public @NotNull ActionVerdict build(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y,
-                                        @Nullable OrderType orderType) {
+                                        @Nullable OrderType orderType, boolean queued) {
         if (worker.getOwner() != request.getPlayer()) {
             return ActionVerdict.NOT_OWNED;
         }
 
-        return this.construction.orderConstruction(request, worker, type, x, y, orderType);
+        return this.construction.orderConstruction(request, worker, type, x, y, orderType, queued);
     }
 
     /**
-     * Cancels what a player's producer makes after checking that the player owns it: the construction of a building under construction, whatever
-     * the slot ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}), else the entry in a slot of its queue
-     * ({@link ProductionSystem#cancel(ActionRequest, Unit, int)}).
+     * Starts transforming a player's unit into a unit type after checking that the player owns it; the transformation system checks the
+     * transformation, spends its cost and starts it with the request ({@link TransformationSystem#startTransformation(ActionRequest, Unit,
+     * UnitType)}).
      *
-     * @param request  the request of the action; a preview is only checked
-     * @param producer the producing unit or the building under construction
-     * @param slot     the queue slot
-     * @return {@link ActionVerdict#ALLOWED} if something was cancelled or would be, else why not
+     * @param request the request of the action; a preview is only checked ({@link #checkTransformation})
+     * @param unit    the unit
+     * @param type    the target type of one of the transformations of the unit's type
+     * @return {@link ActionVerdict#ALLOWED} if the transformation started or would start for a preview, else why not
      */
-    public @NotNull ActionVerdict cancel(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
-        if (producer.getOwner() != request.getPlayer()) {
+    public @NotNull ActionVerdict transform(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull UnitType type) {
+        TransformationSystem system = this.transformations;
+
+        if (unit.getOwner() != request.getPlayer()) {
             return ActionVerdict.NOT_OWNED;
         }
 
-        return producer.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION ? this.construction.cancelConstruction(request, producer)
-                                                                                     : this.production.cancel(request, producer, slot);
+        return system != null ? system.startTransformation(request, unit, type) : ActionVerdict.UNSUPPORTED;
+    }
+
+    /**
+     * Cancels an entry of a player's producer's queue after checking that the player owns the producer
+     * ({@link ProductionSystem#cancelTraining}).
+     *
+     * @param request the request of the action; a preview is only checked
+     * @param entry   the entry, read from the production system ({@link ProductionSystem#getQueueEntries})
+     * @return {@link ActionVerdict#ALLOWED} if the entry was cancelled or would be, else why not
+     */
+    public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull QueueEntry entry) {
+        return entry.getProducer().getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.production.cancelTraining(request, entry);
+    }
+
+    /**
+     * Cancels the construction of a player's building under construction after checking that the player owns it
+     * ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}).
+     *
+     * @param request  the request of the action; a preview is only checked
+     * @param building the building under construction
+     * @return {@link ActionVerdict#ALLOWED} if the construction was cancelled or would be, else why not
+     */
+    public @NotNull ActionVerdict cancelConstruction(@NotNull ActionRequest request, @NotNull Unit building) {
+        return building.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.construction.cancelConstruction(request, building);
     }
 
     /**
@@ -500,6 +563,24 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict cancelResearch(@NotNull ActionRequest request, @NotNull Unit producer) {
         return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.cancelResearch(request, producer);
+    }
+
+    /**
+     * Cancels the transformation of a player's unit after checking that the player owns it; the unit becomes the type it had and the cost is
+     * refunded ({@link TransformationSystem#cancelTransformation(ActionRequest, Unit)}).
+     *
+     * @param request the request of the action; a preview is only checked
+     * @param unit    the unit
+     * @return {@link ActionVerdict#ALLOWED} if the transformation was cancelled or would be, else why not
+     */
+    public @NotNull ActionVerdict cancelTransformation(@NotNull ActionRequest request, @NotNull Unit unit) {
+        TransformationSystem system = this.transformations;
+
+        if (unit.getOwner() != request.getPlayer()) {
+            return ActionVerdict.NOT_OWNED;
+        }
+
+        return system != null ? system.cancelTransformation(request, unit) : ActionVerdict.UNSUPPORTED;
     }
 
     /**

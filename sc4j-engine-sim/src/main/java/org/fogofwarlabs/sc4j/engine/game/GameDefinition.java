@@ -13,15 +13,12 @@ import org.fogofwarlabs.sc4j.engine.entity.*;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
+import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.system.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector;
-import org.fogofwarlabs.sc4j.engine.hook.HookFactory;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
-import org.fogofwarlabs.sc4j.engine.hook.HookRegistry;
-import org.fogofwarlabs.sc4j.engine.hook.HookTable;
 import org.fogofwarlabs.sc4j.engine.map.*;
 import org.fogofwarlabs.sc4j.engine.order.NoOrders;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
@@ -41,7 +38,6 @@ import org.fogofwarlabs.sc4j.engine.spatial.ScanningSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
@@ -57,16 +53,16 @@ import java.util.*;
 /**
  * Holds what a mod registered for its games: the tick rate, the random generator, the pool capacities, the entity kinds with their factories,
  * slot policies, columns, pool scopes and whether their pools have a scratch slot, the maps and how a map is put into a game, the unit bounds,
- * the systems, the hooks, the tick phases, the initializers and the content. Every game of the mod is created from the same definition; the
- * definition is immutable.
+ * the systems, the tick phases, the event listener factories, the initializers and the content. Every game of the mod is created from the same
+ * definition; the definition is immutable.
  */
 public final class GameDefinition {
     /**
      * Builds {@link GameDefinition} instances during the registration of a mod. Without registrations, a definition has
      * {@link TickRate#DEFAULT}, the {@link PcgRandom} generator, the entity kinds {@link Unit#KIND} and {@link Projectile#KIND} with their own
      * factories, {@link StandardSlotPolicy#REUSE_RECENT}, no column, shared pools without scratch slot, every pool capacity {@code 0}, no maps,
-     * the {@link StandardMapPopulator}, the {@link TableUnitBounds}, unit counts kept by the unit lifecycle, no system, hook, phase or initializer
-     * and an empty content.
+     * the {@link StandardMapPopulator}, the {@link TableUnitBounds}, unit counts kept by the unit lifecycle, no system, phase, event listener factory
+     * or initializer and an empty content.
      * <p>
      * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}); later registrations fail and later builds
      * return the same definition. It registers, after the mod's systems, the default of every engine system the mod left out, in this order:
@@ -98,9 +94,8 @@ public final class GameDefinition {
         private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
         private final @NotNull SystemRegistry systems;
-        private final @NotNull List<@NotNull SystemKey<?>> machineSystems;
-        private final @NotNull HookRegistry hooks;
         private final TickPhaseList.@NotNull Builder phases;
+        private final @NotNull List<@NotNull EventListenerFactory> eventListeners;
         private final @NotNull List<@NotNull GameInitializer> initializers;
 
         private final @NotNull ContentRegistry content;
@@ -133,9 +128,8 @@ public final class GameDefinition {
             this.terrainStorages = new LinkedHashMap<>();
 
             this.systems        = new SystemRegistry();
-            this.machineSystems = new ArrayList<>();
-            this.hooks          = new HookRegistry();
             this.phases         = new TickPhaseList.Builder();
+            this.eventListeners = new ArrayList<>();
             this.initializers   = new ArrayList<>();
 
             this.content = new ContentRegistry();
@@ -369,41 +363,6 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets the scope of the state hash part of a registered system ({@link StateScope},
-         * {@link StateHashContributor}). A {@link StateScope#MACHINE} part is left out of the shared state
-         * hash ({@link Game#computeSharedStateHash()}): the game asks the system for the full pass only. It is kept in the full state hash
-         * ({@link Game#computeStateHash()}) and the state snapshot. A shared system that holds part of its state as machine state keeps the
-         * shared scope and leaves that part out of its shared pass
-         * ({@link StateHashContributor#hasMachineState()}). The scope stays when the system's factory is
-         * replaced. {@link Game#create} rejects a machine scope of a system that contributes no state hash part.
-         *
-         * @param key   the key of the registered system
-         * @param scope the scope of the system's state hash part, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the system is not registered or the scope is {@link StateScope#LOCAL}
-         * @throws IllegalStateException    if the builder is closed
-         */
-        public @NotNull Builder setSystemScope(@NotNull SystemKey<?> key, @NotNull StateScope scope) {
-            this.requireOpen();
-
-            if (!this.systems.contains(key)) {
-                throw Exceptions.newIllegalArgumentException("The system {0} is not registered.", key);
-            }
-
-            if (scope == StateScope.LOCAL) {
-                throw Exceptions.newIllegalArgumentException("The state hash part of the system {0} cannot be local.", key);
-            }
-
-            this.machineSystems.remove(key);
-
-            if (scope == StateScope.MACHINE) {
-                this.machineSystems.add(key);
-            }
-
-            return this;
-        }
-
-        /**
          * Sets whether the pool of an entity kind has a scratch slot ({@link EntityPool#acquireScratch()}): a stand-in entity for type or
          * placement questions about an entity that does not exist yet, which the pool never allocates, lists, references or counts and which the
          * state hash and the state snapshot leave out. A pool with a scratch slot is one-based; {@link Game#create} rejects a pool layout that
@@ -468,40 +427,6 @@ public final class GameDefinition {
         }
 
         /**
-         * Registers the factory of one hook after the hooks already registered. The game creates the hooks after its systems and attaches the
-         * hooks that are systems after the systems, in registration order.
-         *
-         * @param <H>     the hook interface
-         * @param point   the hook point
-         * @param factory creates the hook of each game; it may pass the game's systems to the hook or return one of them
-         * @return this instance for chaining
-         * @throws IllegalStateException if the builder is closed, or the point allows at most one hook and has one
-         */
-        public <H> @NotNull Builder addHook(@NotNull HookPoint<H> point, @NotNull HookFactory<? extends H> factory) {
-            this.requireOpen();
-            this.hooks.add(point, factory);
-
-            return this;
-        }
-
-        /**
-         * Registers a system of each game as one hook: appends it after the hooks already registered. The system of the key must implement the
-         * point's interface; the game checks it when it is created and attaches the system as a system only.
-         *
-         * @param <H>   the hook interface
-         * @param point the hook point
-         * @param key   the key of the system that is the hook
-         * @return this instance for chaining
-         * @throws IllegalStateException if the builder is closed, or the point allows at most one hook and has one
-         */
-        public <H> @NotNull Builder addHook(@NotNull HookPoint<H> point, @NotNull SystemKey<?> key) {
-            this.requireOpen();
-            this.hooks.addSystem(point, key);
-
-            return this;
-        }
-
-        /**
          * Appends a phase object to the tick phases.
          *
          * @param phase the phase, shared by every game of the definition
@@ -548,6 +473,114 @@ public final class GameDefinition {
         }
 
         /**
+         * Inserts a phase object directly before the first listed phase of a registered system.
+         *
+         * @param anchor the key of the system the phase runs before
+         * @param phase  the phase, shared by every game of the definition
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder addTickPhaseBefore(@NotNull SystemKey<?> anchor, @NotNull TickPhase phase) {
+            this.requireOpen();
+            this.phases.addBefore(anchor, phase);
+
+            return this;
+        }
+
+        /**
+         * Inserts a registered system that is also a {@link TickPhase} directly before the first listed phase of another registered system; the
+         * game checks the type when it is created.
+         *
+         * @param <S>    the system type
+         * @param anchor the key of the system the phase runs before
+         * @param key    the key of the system
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public <S extends GameSystem> @NotNull Builder addTickPhaseBefore(@NotNull SystemKey<?> anchor, @NotNull SystemKey<S> key) {
+            this.requireOpen();
+            this.phases.addBefore(anchor, key);
+
+            return this;
+        }
+
+        /**
+         * Inserts a phase of a registered system directly before the first listed phase of another registered system: the selector picks the
+         * phase of each game's instance of the system once, when the game is created.
+         *
+         * @param <S>      the system type
+         * @param anchor   the key of the system the phase runs before
+         * @param key      the key of the system
+         * @param selector selects the phase of the system
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public <S extends GameSystem> @NotNull Builder addTickPhaseBefore(@NotNull SystemKey<?> anchor,
+                                                                          @NotNull SystemKey<S> key, @NotNull TickPhaseSelector<? super S> selector) {
+            this.requireOpen();
+            this.phases.addBefore(anchor, key, selector);
+
+            return this;
+        }
+
+        /**
+         * Inserts a phase object after the last listed phase of a registered system and the phases inserted after that system before.
+         *
+         * @param anchor the key of the system the phase runs after
+         * @param phase  the phase, shared by every game of the definition
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder addTickPhaseAfter(@NotNull SystemKey<?> anchor, @NotNull TickPhase phase) {
+            this.requireOpen();
+            this.phases.addAfter(anchor, phase);
+
+            return this;
+        }
+
+        /**
+         * Inserts a registered system that is also a {@link TickPhase} after the last listed phase of another registered system and the phases
+         * inserted after that system before; the game checks the type when it is created.
+         *
+         * @param <S>    the system type
+         * @param anchor the key of the system the phase runs after
+         * @param key    the key of the system
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public <S extends GameSystem> @NotNull Builder addTickPhaseAfter(@NotNull SystemKey<?> anchor, @NotNull SystemKey<S> key) {
+            this.requireOpen();
+            this.phases.addAfter(anchor, key);
+
+            return this;
+        }
+
+        /**
+         * Inserts a phase of a registered system after the last listed phase of another registered system and the phases inserted after that
+         * system before: the selector picks the phase of each game's instance of the system once, when the game is created.
+         *
+         * @param <S>      the system type
+         * @param anchor   the key of the system the phase runs after
+         * @param key      the key of the system
+         * @param selector selects the phase of the system
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public <S extends GameSystem> @NotNull Builder addTickPhaseAfter(@NotNull SystemKey<?> anchor,
+                                                                         @NotNull SystemKey<S> key, @NotNull TickPhaseSelector<? super S> selector) {
+            this.requireOpen();
+            this.phases.addAfter(anchor, key, selector);
+
+            return this;
+        }
+
+        /**
          * Adds a terrain layer of the mod's own, such as a ground cover layer: every game with a map has the layer in its terrain
          * ({@link GameTerrain}), with the map's values if the map's terrain has the layer and {@code 0}
          * otherwise. Adding a layer again has no effect.
@@ -580,6 +613,22 @@ public final class GameDefinition {
         public @NotNull Builder setTerrainStorage(@NotNull TerrainLayerKey key, TerrainStorage.@NotNull Factory factory) {
             this.addTerrainLayer(key);
             this.terrainStorages.put(key, factory);
+
+            return this;
+        }
+
+        /**
+         * Appends a factory of event listeners that every game calls while it is created, after its systems are attached and before its initializers
+         * ({@link EventListenerFactory}). The listeners of the factories follow those the systems add in their attach, in
+         * registration order.
+         *
+         * @param factory the factory, shared by every game of the definition
+         * @return this instance for chaining
+         * @throws IllegalStateException if the builder is closed
+         */
+        public @NotNull Builder addEventListeners(@NotNull EventListenerFactory factory) {
+            this.requireOpen();
+            this.eventListeners.add(factory);
 
             return this;
         }
@@ -640,9 +689,9 @@ public final class GameDefinition {
                                        this.maps, this.mapPopulator, this.unitBounds, this.countingUnits,
                                        List.copyOf(this.terrainLayers),
                                        Map.copyOf(this.terrainStorages),
-                                       new SystemRegistry(this.systems), List.copyOf(this.machineSystems), new HookRegistry(this.hooks),
+                                       new SystemRegistry(this.systems),
                                        new TickPhaseList.Builder(this.phases),
-                                       List.copyOf(this.initializers), this.content.build());
+                                       List.copyOf(this.eventListeners), List.copyOf(this.initializers), this.content.build());
 
             this.definition = built;
 
@@ -706,9 +755,8 @@ public final class GameDefinition {
     private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
     private final @NotNull SystemRegistry systems;
-    private final @NotNull List<@NotNull SystemKey<?>> machineSystems;
-    private final @NotNull HookRegistry hooks;
     private final TickPhaseList.@NotNull Builder phases;
+    private final @NotNull List<@NotNull EventListenerFactory> eventListeners;
     private final @NotNull List<@NotNull GameInitializer> initializers;
 
     private final @NotNull ContentDefinition content;
@@ -721,8 +769,8 @@ public final class GameDefinition {
                            @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds, boolean countingUnits,
                            @NotNull List<@NotNull TerrainLayerKey> terrainLayers,
                            @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages,
-                           @NotNull SystemRegistry systems, @NotNull List<@NotNull SystemKey<?>> machineSystems, @NotNull HookRegistry hooks,
-                           TickPhaseList.@NotNull Builder phases,
+                           @NotNull SystemRegistry systems,
+                           TickPhaseList.@NotNull Builder phases, @NotNull List<@NotNull EventListenerFactory> eventListeners,
                            @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
         this.tickRate       = tickRate;
         this.randomFactory  = randomFactory;
@@ -746,9 +794,8 @@ public final class GameDefinition {
         this.terrainStorages = terrainStorages;
 
         this.systems        = systems;
-        this.machineSystems = machineSystems;
-        this.hooks          = hooks;
         this.phases         = phases;
+        this.eventListeners = eventListeners;
         this.initializers   = initializers;
 
         this.content = content;
@@ -865,21 +912,6 @@ public final class GameDefinition {
     }
 
     /**
-     * Returns the scope of the state hash part of a registered system ({@link Builder#setSystemScope}).
-     *
-     * @param key the key of the registered system
-     * @return the scope of the system's state hash part, {@link StateScope#SHARED} unless another is set
-     * @throws IllegalArgumentException if the system is not registered
-     */
-    public @NotNull StateScope getSystemScope(@NotNull SystemKey<?> key) {
-        if (!this.systems.contains(key)) {
-            throw Exceptions.newIllegalArgumentException("The system {0} is not registered.", key);
-        }
-
-        return this.machineSystems.contains(key) ? StateScope.MACHINE : StateScope.SHARED;
-    }
-
-    /**
      * Tells whether the pool of an entity kind has a scratch slot ({@link Builder#setScratchSlot}).
      *
      * @param kind the registered entity kind
@@ -936,17 +968,17 @@ public final class GameDefinition {
     }
 
     /**
-     * @return the number of registered hooks, of every point
-     */
-    public int getHookCount() {
-        return this.hooks.getCount();
-    }
-
-    /**
      * @return the number of tick phases
      */
     public int getTickPhaseCount() {
         return this.phases.getCount();
+    }
+
+    /**
+     * @return the factories of event listeners every game calls while it is created, in registration order
+     */
+    public @NotNull List<@NotNull EventListenerFactory> getEventListenerFactories() {
+        return this.eventListeners;
     }
 
     /**
@@ -1003,18 +1035,6 @@ public final class GameDefinition {
      */
     @NotNull SystemSet createSystems(@NotNull GameSetup setup, @Nullable MapModel map) {
         return this.systems.createSystems(setup, map);
-    }
-
-    /**
-     * Creates the hooks of a new game, in registration order; they are not attached yet.
-     *
-     * @param setup   the game setup
-     * @param map     the map of the game, or {@code null} for none
-     * @param systems the created systems of the game, which the hook factories may use
-     * @return the created hooks
-     */
-    @NotNull HookTable createHooks(@NotNull GameSetup setup, @Nullable MapModel map, @NotNull SystemSet systems) {
-        return this.hooks.createHooks(systems.createContext(setup, map));
     }
 
     /**

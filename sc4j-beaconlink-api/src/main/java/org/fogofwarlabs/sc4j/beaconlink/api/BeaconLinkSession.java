@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
+import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -28,7 +29,7 @@ public interface BeaconLinkSession extends Closeable {
     @NotNull LinkParticipant getParticipant();
 
     /**
-     * @return the session's nodes in list order: the run's seeds, then the nodes learned in earlier sessions
+     * @return the session's nodes in list order: the run's seeds, then the learned peers it contacts
      */
     @NotNull List<@NotNull LinkNode> getNodes();
 
@@ -51,15 +52,39 @@ public interface BeaconLinkSession extends Closeable {
     @Nullable LinkFailure getFailure();
 
     /**
+     * Returns what the computer's firewall does with connections that other machines start to the process's executable, which a direct
+     * connection to this session needs: {@link FirewallState#CHECKING} while the session checks the firewall, {@link FirewallState#NOT_NEEDED}
+     * when it checks none. Its changes reach the listeners ({@link LinkSessionListener#onFirewallStateChanged}); showing them, for example a
+     * guidance screen, is the owner's choice.
+     *
+     * @return the firewall state of the process's executable
+     */
+    @NotNull FirewallState getFirewallState();
+
+    /**
      * @return {@code true} if the session was closed ({@link #close()}) and carries nothing more, {@code false} otherwise
      */
     boolean isClosed();
+
+    /**
+     * Adds a listener, which hears what happens to the session from the next {@link #poll()} on.
+     *
+     * @param listener the listener
+     */
+    void addListener(@NotNull LinkSessionListener listener);
+
+    /**
+     * Removes a listener. Removing a listener that was not added does nothing.
+     *
+     * @param listener the listener
+     */
+    void removeListener(@NotNull LinkSessionListener listener);
 
 
     /**
      * Receives the waiting datagrams and carries out the due work: registrations and their refresh, resends and timeouts, room publication,
      * refresh and withdrawal, room listings, the work of the channels, and new channels to the overlay's kept participants
-     * ({@link LinkOverlay#keepParticipant}). Returns without waiting.
+     * ({@link LinkOverlay#keepParticipant}); then tells the listeners what changed ({@link LinkSessionListener}). Returns without waiting.
      *
      * @throws IOException if the socket fails
      */
@@ -79,7 +104,7 @@ public interface BeaconLinkSession extends Closeable {
     /**
      * Starts publishing a room at every registered node; the session refreshes it until it is withdrawn or the session closes. A room with a
      * password is private: its advertisement says so, and its host refuses a room guest that does not prove the password
-     * ({@link JoinRefusal#WRONG_PASSWORD}); the password itself is never sent. The advertisement carries no host name.
+     * ({@link JoinRefusal#WRONG_PASSWORD}); the password itself is never sent. The advertisement carries the room, host and map names.
      *
      * @param description the room's description; its privacy follows from the password
      * @param password    the password a room guest must prove, empty for a public room

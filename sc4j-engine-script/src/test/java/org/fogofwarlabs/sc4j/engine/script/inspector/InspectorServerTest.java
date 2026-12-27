@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -17,8 +18,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the HTTP side of {@link InspectorServer}: the discovery endpoints, the refusal of other hosts and origins, the WebSocket handshake, and
- * the loopback address it listens on.
+ * Tests the HTTP side of {@link InspectorServer}: the discovery endpoints, the refusal of other hosts and origins, the WebSocket handshake, the
+ * loopback address it listens on and the close of its parent scope.
  */
 final class InspectorServerTest {
     private static final int CONNECT_TIMEOUT_MILLISECONDS = 2_000;
@@ -201,6 +202,20 @@ final class InspectorServerTest {
             }
         } finally {
             inspector.stop();
+        }
+    }
+
+    @Test
+    void closing_the_parent_scope_closes_the_server() throws IOException {
+        WorkScope parent = InspectorTestResources.getWork().openChild("inspector");
+        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, parent);
+        InspectorServer server = InspectorServer.start(inspector, 0, "target", parent);
+        InetSocketAddress address = new InetSocketAddress(ScriptInspector.HOST, server.getPort());
+
+        parent.close();
+
+        try (Socket socket = new Socket()) {
+            Assertions.assertThrows(IOException.class, () -> socket.connect(address, CONNECT_TIMEOUT_MILLISECONDS));
         }
     }
 }

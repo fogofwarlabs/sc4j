@@ -12,21 +12,21 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
- * Encodes and decodes the buffers of plain values between host and script: {@code null}, booleans, numbers, strings, arrays and plain
- * objects, by the value rule of {@link ScriptMachine}: {@code null} is {@link ScriptNull#INSTANCE}, a number an {@link Integer} when it is
- * integral in the range of an {@code int} and not {@code -0}, else a {@link Double}; {@code undefined} (a Java {@code null}) is no plain value
- * inside an array or object.
+ * Encodes plain values into bytes and decodes them back, for the buffers between host and script and for the network commands and saved data
+ * of a mod: {@code null}, booleans, numbers, strings, arrays and plain objects, by the value rule of {@link ScriptMachine}: {@code null} is
+ * {@link ScriptNull#INSTANCE}, a number an {@link Integer} when it is integral in the range of an {@code int} and not {@code -0}, else a
+ * {@link Double}; {@code undefined} (a Java {@code null}) is no plain value inside an array or object.
  * <p>
  * A value is a tag byte, then nothing for {@code null}, {@code false} and {@code true}, 4 bytes for an {@code int}, 8 bytes for a
  * {@code double}, the UTF-8 length as 4 bytes and the UTF-8 bytes for a string, the element count as 4 bytes and the elements for an array,
  * and the property count as 4 bytes and per property its key (as a string without its tag) and its value for an object; every number is
  * little-endian. Arrays and objects nest at most {@value #MAXIMUM_DEPTH} levels.
  */
-final class ScriptPlainValueUtils {
+public final class ScriptPlainValueUtils {
     /**
      * The deepest nesting of arrays and objects in a plain value.
      */
-    static final int MAXIMUM_DEPTH = 64;
+    public static final int MAXIMUM_DEPTH = 64;
 
     private static final int NULL_TAG = 0;
     private static final int FALSE_TAG = 1;
@@ -140,12 +140,24 @@ final class ScriptPlainValueUtils {
      * @return the bytes of the plain value
      * @throws IllegalArgumentException if the value is or holds {@code null}, another type or a non-string map key, contains itself or nests too deep
      */
-    static byte @NotNull [] encode(@NotNull Object value) {
+    public static byte @NotNull [] encode(@NotNull Object value) {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
 
         writeValue(output, value, new IdentityHashMap<>());
 
         return output.toByteArray();
+    }
+
+    /**
+     * Decodes the bytes of a plain value ({@link #encode}): {@code null} becomes {@link ScriptNull#INSTANCE}, a number an {@link Integer} or a
+     * {@link Double}, an array a new {@link ArrayList} and an object a new {@link LinkedHashMap} in its property order.
+     *
+     * @param data the bytes
+     * @return the value
+     * @throws IllegalStateException if the bytes are not one plain value
+     */
+    public static @NotNull Object decode(byte @NotNull [] data) {
+        return decode(MemorySegment.ofArray(data), 0, data.length);
     }
 
     /**

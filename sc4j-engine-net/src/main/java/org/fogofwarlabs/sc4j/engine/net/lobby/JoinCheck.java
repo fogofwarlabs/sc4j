@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.PublishedRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,7 +15,8 @@ import java.security.MessageDigest;
  * Checks a joiner's greeting at the host of a room, the same on every network: the lobby protocol version, the joiner's
  * {@link SessionIdentity} against the host's (the engine API version included), whether the room still takes joiners, the password of a private
  * room and whether the room has a free place. A refused joiner gets the reason as a value ({@link JoinRefusal}) with the host's identity.
- * The joiner proves the password with its digest ({@link #digestPassword}); the password itself is never sent.
+ * The joiner proves the password with its digest ({@link #digestPassword}); the password itself is never sent. On a network that checked the
+ * password before the greeting arrived ({@link PublishedRoom#isCheckingPassword()}) the check skips it.
  */
 public final class JoinCheck {
     /**
@@ -70,11 +72,13 @@ public final class JoinCheck {
      * @param protocolVersion the lobby protocol version the joiner greets with
      * @param joiner          the joiner's session identity, or {@code null} if its greeting had none that could be read
      * @param passwordDigest  the digest of the password the joiner gives ({@link #digestPassword})
+     * @param passwordChecked {@code true} if the network checked the joiner's password already, {@code false} to compare the digest
      * @param room            the room
      * @param open            {@code true} if the room takes joiners, {@code false} once its game started
      * @return the refusal, or {@code null} if the joiner may join
      */
-    public @Nullable JoinRefusal check(int protocolVersion, @Nullable SessionIdentity joiner, byte @NotNull [] passwordDigest,
+    public @Nullable JoinRefusal check(int protocolVersion, @Nullable SessionIdentity joiner,
+                                       byte @NotNull [] passwordDigest, boolean passwordChecked,
                                        @NotNull RoomState room, boolean open) {
         if (protocolVersion != PROTOCOL_VERSION || joiner == null) {
             return JoinRefusal.PROTOCOL_VERSION;
@@ -90,7 +94,7 @@ public final class JoinCheck {
             return JoinRefusal.GAME_STARTED;
         }
 
-        if (!MessageDigest.isEqual(this.passwordDigest, passwordDigest)) {
+        if (!passwordChecked && !MessageDigest.isEqual(this.passwordDigest, passwordDigest)) {
             return JoinRefusal.WRONG_PASSWORD;
         }
 

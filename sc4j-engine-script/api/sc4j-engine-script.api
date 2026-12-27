@@ -192,6 +192,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptErrorType extends j
 }
 
 public class org.fogofwarlabs.sc4j.engine.script.ScriptException extends java.lang.Exception {
+  public java.lang.String getErrorMessage();
   public java.lang.String getErrorName();
   public java.lang.String getScriptStack();
   public org.fogofwarlabs.sc4j.engine.script.ScriptException(java.lang.String);
@@ -286,6 +287,12 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptPause$Reason extend
   public static final org.fogofwarlabs.sc4j.engine.script.ScriptPause$Reason STEP;
   public static org.fogofwarlabs.sc4j.engine.script.ScriptPause$Reason valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.script.ScriptPause$Reason[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptPlainValueUtils {
+  public static byte[] encode(java.lang.Object);
+  public static final int MAXIMUM_DEPTH = 64;
+  public static java.lang.Object decode(byte[]);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptRuntime implements java.lang.AutoCloseable {

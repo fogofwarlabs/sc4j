@@ -30,6 +30,10 @@ public final class BlendMode {
      * The present colour multiplied by the drawn colour.
      */
     public static final @NotNull BlendMode MULTIPLY = of(BlendFactor.ZERO, BlendFactor.SOURCE_COLOR);
+    /**
+     * The drawn colour weighted by its alpha added to the present colour; the present alpha stays.
+     */
+    public static final @NotNull BlendMode ADDITIVE = separate(BlendFactor.SOURCE_ALPHA, BlendFactor.ONE, BlendFactor.ZERO, BlendFactor.ONE);
 
     /**
      * Creates a {@link BlendMode} instance with the same factors for colour and alpha.

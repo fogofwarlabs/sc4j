@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class StopBehavior implements OrderBehavior<OrderContext> {
+public class StopBehavior implements OrderBehavior<OrderContext> {
     /**
      * Creates a {@link StopBehavior} instance.
      */

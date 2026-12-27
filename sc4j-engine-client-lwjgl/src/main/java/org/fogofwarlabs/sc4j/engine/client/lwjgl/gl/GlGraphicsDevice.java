@@ -2,18 +2,20 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 
+import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
-import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
@@ -24,7 +26,9 @@ import static org.lwjgl.opengl.NVXGPUMemoryInfo.GL_GPU_MEMORY_INFO_DEDICATED_VID
 /**
  * Creates and draws the GPU resources of one OpenGL core profile context of version 3.3 or later: the {@link GraphicsDevice} of the LWJGL
  * platform. Every operation works on the context current on the calling thread, which the window made current for its device. It compiles the
- * GLSL core versions from {@code 330} up to the context's version.
+ * GLSL core versions from {@code 330} up to the context's version. It stores the RGTC block formats, the S3TC ones with
+ * {@code GL_EXT_texture_compression_s3tc} and BPTC with OpenGL 4.2 or {@code GL_ARB_texture_compression_bptc} natively; other block formats
+ * are stored decoded ({@link StandardTextureLayout}).
  * <p>
  * One canvas drawing or one pass runs at a time. While a canvas draws, a change of a texture first submits the canvas's pending quads.
  */
@@ -57,6 +61,27 @@ public final class GlGraphicsDevice implements GraphicsDevice {
      * The values of the {@code GL_ATI_meminfo} query: the free memory, its largest block, the free auxiliary memory and its largest block.
      */
     private static final int ATI_MEMORY_VALUES = 4;
+
+    /**
+     * Reads the limits of the context current on the calling thread.
+     *
+     * @return the limits
+     */
+    private static @NotNull GraphicsCapabilities readCapabilities() {
+        GLCapabilities extensions = GL.getCapabilities();
+        int[] viewport = new int[VIEWPORT_DIMENSIONS];
+        Set<TexelFormat> formats = GlFormatUtils.findNativeFormats(extensions.GL_EXT_texture_compression_s3tc,
+                                                                   extensions.OpenGL42 || extensions.GL_ARB_texture_compression_bptc);
+        Set<ShaderLanguage> languages = findShaderLanguages(glGetInteger(GL_MAJOR_VERSION), glGetInteger(GL_MINOR_VERSION));
+
+        glGetIntegerv(GL_MAX_VIEWPORT_DIMS, viewport);
+
+        return new GraphicsCapabilities(glGetString(GL_RENDERER) + " / OpenGL " + glGetString(GL_VERSION),
+                                        glGetInteger(GL_MAX_TEXTURE_SIZE), glGetInteger(GL_MAX_ARRAY_TEXTURE_LAYERS),
+                                        viewport[0], viewport[1], Math.min(MAXIMUM_COLOR_TARGETS, glGetInteger(GL_MAX_DRAW_BUFFERS)),
+                                        readVideoMemory(),
+                                        formats, languages, true);
+    }
 
     private static @NotNull Set<@NotNull ShaderLanguage> findShaderLanguages(int majorVersion, int minorVersion) {
         int contextVersion = majorVersion * GLSL_MAJOR_FACTOR + minorVersion * GLSL_MINOR_FACTOR;
@@ -102,8 +127,11 @@ public final class GlGraphicsDevice implements GraphicsDevice {
 
     private final @NotNull GlRenderTarget windowTarget;
     private final @NotNull GlRenderPass pass;
+    private final @NotNull GraphicsCapabilities capabilities;
 
-    private @Nullable GraphicsCapabilities capabilities;
+    private final @NotNull AtomicLong textureBytes;
+    private final @NotNull AtomicLong arrayBytes;
+    private final @NotNull AtomicLong bufferBytes;
 
     private @Nullable GlCanvas drawingCanvas;
 
@@ -112,7 +140,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     private @NotNull FloatBuffer stagingFloats;
 
     /**
-     * Creates a {@link GlGraphicsDevice} instance for a context; it reads the context's limits on first use.
+     * Creates a {@link GlGraphicsDevice} instance for the context current on the calling thread, whose limits it reads.
      *
      * @param windowWidth    the width of the window's framebuffer in pixels
      * @param windowHeight   the height of the window's framebuffer in pixels
@@ -120,14 +148,33 @@ public final class GlGraphicsDevice implements GraphicsDevice {
      */
     public GlGraphicsDevice(@NotNull IntSupplier windowWidth, @NotNull IntSupplier windowHeight,
                             @NotNull Supplier<@Nullable SharedGraphicsContext> sharedContexts) {
+        this(windowWidth, windowHeight, sharedContexts, readCapabilities(), new AtomicLong(), new AtomicLong(), new AtomicLong());
+    }
+
+    /**
+     * Creates a {@link GlGraphicsDevice} instance for a shared context of a device's context: it has no window and no shared contexts, takes
+     * the device's limits and counts its data in the device's memory, so both devices report the memory of the share group.
+     *
+     * @param group the device whose context objects the shared context shares
+     */
+    public GlGraphicsDevice(@NotNull GlGraphicsDevice group) {
+        this(() -> 0, () -> 0, () -> null, group.capabilities, group.textureBytes, group.arrayBytes, group.bufferBytes);
+    }
+
+    private GlGraphicsDevice(@NotNull IntSupplier windowWidth, @NotNull IntSupplier windowHeight,
+                             @NotNull Supplier<@Nullable SharedGraphicsContext> sharedContexts, @NotNull GraphicsCapabilities capabilities,
+                             @NotNull AtomicLong textureBytes, @NotNull AtomicLong arrayBytes, @NotNull AtomicLong bufferBytes) {
         this.windowWidth    = windowWidth;
         this.windowHeight   = windowHeight;
         this.sharedContexts = sharedContexts;
 
         this.windowTarget = new GlRenderTarget(this, true);
         this.pass         = new GlRenderPass();
+        this.capabilities = capabilities;
 
-        this.capabilities = null;
+        this.textureBytes = textureBytes;
+        this.arrayBytes   = arrayBytes;
+        this.bufferBytes  = bufferBytes;
 
         this.drawingCanvas = null;
 
@@ -137,36 +184,11 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     }
 
     /**
-     * Returns the limits of the device, read from the context on the first call.
-     *
-     * @return the limits of the device
+     * @return the limits of the device, read from the context when the device was created
      */
     @Override
     public @NotNull GraphicsCapabilities getCapabilities() {
-        GraphicsCapabilities current = this.capabilities;
-
-        if (current == null) {
-            int[] viewport = new int[VIEWPORT_DIMENSIONS];
-            Set<TextureFormat> formats = EnumSet.of(TextureFormat.RGBA8, TextureFormat.R8, TextureFormat.RG8, TextureFormat.RGBA32F);
-            Set<ShaderLanguage> languages = findShaderLanguages(glGetInteger(GL_MAJOR_VERSION), glGetInteger(GL_MINOR_VERSION));
-
-            glGetIntegerv(GL_MAX_VIEWPORT_DIMS, viewport);
-
-            if (GL.getCapabilities().GL_EXT_texture_compression_s3tc) {
-                formats.add(TextureFormat.BC1);
-                formats.add(TextureFormat.BC2);
-                formats.add(TextureFormat.BC3);
-            }
-
-            current           = new GraphicsCapabilities(glGetString(GL_RENDERER) + " / OpenGL " + glGetString(GL_VERSION),
-                                                         glGetInteger(GL_MAX_TEXTURE_SIZE), viewport[0], viewport[1],
-                                                         Math.min(MAXIMUM_COLOR_TARGETS, glGetInteger(GL_MAX_DRAW_BUFFERS)),
-                                                         readVideoMemory(),
-                                                         formats, languages);
-            this.capabilities = current;
-        }
-
-        return current;
+        return this.capabilities;
     }
 
     /**
@@ -175,6 +197,17 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     @Override
     public @NotNull GlRenderTarget getWindowTarget() {
         return this.windowTarget;
+    }
+
+    /**
+     * Returns the bytes of the GPU data created through the device or its shared contexts ({@link #createSharedContext}) and not released; a
+     * shared context's device reports the same bytes.
+     *
+     * @return the bytes by kind, read at the call
+     */
+    @Override
+    public @NotNull GraphicsMemory getMemory() {
+        return new GraphicsMemory(this.textureBytes.get(), this.arrayBytes.get(), this.bufferBytes.get());
     }
 
     /**
@@ -204,55 +237,73 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     }
 
     /**
-     * Creates a {@link Texture} instance with undefined texels.
+     * Creates a {@link GlTexture} instance of one level with undefined texels.
      *
      * @param width    the width in texels
      * @param height   the height in texels
-     * @param format   the texel format
+     * @param format   the format of the texel data
      * @param sampling the sampling
-     * @return the created {@link Texture} instance, closed by the caller
-     * @throws IllegalArgumentException if a dimension is not positive or above the device's limit, or the device does not take the format
+     * @return the created {@link GlTexture} instance, closed by the caller
+     * @throws IllegalArgumentException if a dimension is not positive or above the device's limit, or the device stores the format in no way
      */
     @Override
-    public @NotNull GlTexture createTexture(int width, int height, @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
-        this.requireTexture(width, height, format);
-
-        return new GlTexture(this, width, height, format, sampling);
+    public @NotNull GlTexture createTexture(int width, int height, @NotNull TexelFormat format, @NotNull TextureSampling sampling) {
+        return this.createTexture(this.createLayout(TextureSpec.of(width, height, format)), sampling);
     }
 
     /**
-     * Creates a {@link TextureArray} instance with undefined texels.
+     * Creates a {@link GlTexture} instance of a layout with undefined texels.
      *
-     * @param width      the width of a layer in texels
-     * @param height     the height of a layer in texels
-     * @param layerCount the number of layers
-     * @param format     the texel format
-     * @param sampling   the sampling
-     * @return the created {@link TextureArray} instance, closed by the caller
-     * @throws IllegalArgumentException if a dimension or the layer count is not positive, a dimension is above the device's limit, or the device does not take the format
+     * @param layout   the layout of a spec of one layer
+     * @param sampling the sampling
+     * @return the created {@link GlTexture} instance, closed by the caller
+     * @throws IllegalArgumentException if the spec has more layers than one or is above the device's limits, or its stored format is not native
      */
     @Override
-    public @NotNull TextureArray createTextureArray(int width, int height, int layerCount,
-                                                    @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
-        this.requireTexture(width, height, format);
+    public @NotNull GlTexture createTexture(@NotNull TextureLayout layout, @NotNull TextureSampling sampling) {
+        this.requireLayout(layout);
 
-        if (layerCount <= 0) {
-            throw Exceptions.newIllegalArgumentException("A texture array has at least one layer, not {0}.", layerCount);
+        if (layout.getSpec().getLayerCount() != 1) {
+            throw Exceptions.newIllegalArgumentException("A texture has one layer, not {0}.", layout.getSpec().getLayerCount());
         }
 
-        return new GlTextureArray(this, width, height, layerCount, format, sampling);
+        GlTexture texture = new GlTexture(this, layout, sampling);
+
+        this.textureBytes.addAndGet(layout.getStoredSize());
+
+        return texture;
     }
 
-    private void requireTexture(int width, int height, @NotNull TextureFormat format) {
-        GraphicsCapabilities limits = this.getCapabilities();
+    /**
+     * Creates a {@link TextureArray} instance of a layout with undefined texels.
+     *
+     * @param layout   the layout
+     * @param sampling the sampling
+     * @return the created {@link TextureArray} instance, closed by the caller
+     * @throws IllegalArgumentException if the spec is above the device's limits or the device does not store the stored format natively
+     */
+    @Override
+    public @NotNull TextureArray createTextureArray(@NotNull TextureLayout layout, @NotNull TextureSampling sampling) {
+        this.requireLayout(layout);
 
-        if (width <= 0 || height <= 0 || width > limits.getMaximumTextureSize() || height > limits.getMaximumTextureSize()) {
-            throw Exceptions.newIllegalArgumentException("A texture of {0} by {1} is outside 1 to {2}.", width, height,
-                                                         limits.getMaximumTextureSize());
+        TextureArray array = new GlTextureArray(this, layout, sampling);
+
+        this.arrayBytes.addAndGet(layout.getStoredSize());
+
+        return array;
+    }
+
+    private void requireLayout(@NotNull TextureLayout layout) {
+        TextureSpec spec = layout.getSpec();
+        GraphicsCapabilities limits = this.capabilities;
+
+        if (spec.getWidth() > limits.getMaximumTextureSize() || spec.getHeight() > limits.getMaximumTextureSize() ||
+            spec.getLayerCount() > limits.getMaximumArrayLayers()) {
+            throw Exceptions.newIllegalArgumentException("The device takes no texture of {0}.", spec);
         }
 
-        if (!limits.isSupported(format)) {
-            throw Exceptions.newIllegalArgumentException("The device does not take {0} textures.", format);
+        if (!limits.isNative(layout.getStoredFormat())) {
+            throw Exceptions.newIllegalArgumentException("The device does not take {0} textures.", layout.getStoredFormat());
         }
     }
 
@@ -264,7 +315,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
      * @throws IllegalArgumentException if the format is compressed
      */
     @Override
-    public @NotNull TextureBuffer createTextureBuffer(@NotNull TextureFormat format) {
+    public @NotNull TextureBuffer createTextureBuffer(@NotNull TexelFormat format) {
         if (format.isCompressed()) {
             throw Exceptions.newIllegalArgumentException("A texture buffer holds no {0} texels.", format);
         }
@@ -296,7 +347,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
      */
     @Override
     public @NotNull ShaderProgram createShaderProgram(@NotNull String name, @NotNull ShaderSource source) {
-        if (!this.getCapabilities().getShaderLanguages().contains(source.getLanguage())) {
+        if (!this.capabilities.getShaderLanguages().contains(source.getLanguage())) {
             throw Exceptions.newIllegalArgumentException("The OpenGL context compiles no {0} sources.", source.getLanguage());
         }
 
@@ -370,6 +421,23 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     public void flush() {
         this.flushCanvas();
         glFlush();
+    }
+
+    /**
+     * Inserts a fence after the commands issued so far and submits them.
+     *
+     * @return the fence, signaled once the commands before it completed, closed by the caller
+     * @throws IllegalStateException if the context makes no sync object
+     */
+    @Override
+    public @NotNull GpuFence insertFence() {
+        this.flushCanvas();
+
+        GlGpuFence fence = new GlGpuFence();
+
+        glFlush();
+
+        return fence;
     }
 
 
@@ -446,6 +514,53 @@ public final class GlGraphicsDevice implements GraphicsDevice {
         copy.put(0, buffer, buffer.position(), length);
 
         return copy.limit(length);
+    }
+
+    /**
+     * Returns bytes in native memory for an upload: the segment's own bytes when it is native, else a copy in the device's staging memory.
+     *
+     * @param segment the bytes from the segment's start
+     * @param length  the bytes the upload reads
+     * @return a direct buffer whose position starts the bytes and whose limit ends them
+     */
+    @NotNull ByteBuffer stageSegment(@NotNull MemorySegment segment, int length) {
+        if (segment.isNative()) {
+            return segment.asSlice(0, length).asByteBuffer();
+        }
+
+        ByteBuffer copy = this.requireStaging(length);
+
+        MemorySegment.copy(segment, 0, MemorySegment.ofBuffer(copy), 0, length);
+
+        return copy.limit(length);
+    }
+
+    /**
+     * Counts the bytes of a closed texture out of the device's memory.
+     *
+     * @param layout the texture's layout
+     */
+    void releaseTexture(@NotNull TextureLayout layout) {
+        this.textureBytes.addAndGet(-layout.getStoredSize());
+    }
+
+    /**
+     * Counts the bytes of a closed texture array out of the device's memory.
+     *
+     * @param layout the array's layout
+     */
+    void releaseTextureArray(@NotNull TextureLayout layout) {
+        this.arrayBytes.addAndGet(-layout.getStoredSize());
+    }
+
+    /**
+     * Counts a new size of a texture or vertex buffer in the device's memory.
+     *
+     * @param oldBytes the bytes the buffer held
+     * @param newBytes the bytes the buffer holds
+     */
+    void resizeBuffer(long oldBytes, long newBytes) {
+        this.bufferBytes.addAndGet(newBytes - oldBytes);
     }
 
     /**

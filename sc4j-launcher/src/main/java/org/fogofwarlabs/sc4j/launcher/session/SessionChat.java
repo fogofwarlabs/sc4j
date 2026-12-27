@@ -74,6 +74,26 @@ final class SessionChat {
     }
 
     /**
+     * Changes the locale of the chat's notices and command answers from now on, also of a chat that opens later; does nothing before
+     * {@link #open}.
+     *
+     * @param chatLocale the locale
+     */
+    void setLocale(@NotNull Locale chatLocale) {
+        ChannelChat opened = this.chat;
+
+        if (this.locale == null) {
+            return;
+        }
+
+        this.locale = chatLocale;
+
+        if (opened != null) {
+            opened.setLocale(chatLocale);
+        }
+    }
+
+    /**
      * Opens the chat when it was asked for and is not open: in the channels it was in before the connection failed, else in the shared
      * channel.
      *
@@ -190,7 +210,7 @@ final class SessionChat {
         }
 
         this.entries.add(new ChatEntryView(entry.getKind(), entry.getPrefix(), entry.getText(), channel == null ? null : channel.getName(),
-                                           player == null ? null : FriendCode.of(player.getKey()), entry.getPlayerName()));
+                                           player == null ? null : FriendCode.of(player.getKey()), entry.getPlayerName(), entry.isBacklog()));
     }
 
 

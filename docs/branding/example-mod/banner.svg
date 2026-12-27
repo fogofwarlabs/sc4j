@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1740 256" width="1740" height="256">
+  <title>SC4J example mod banner</title>
+  <rect width="1740" height="256" fill="#0a3a2b"/>
+  <path d="M 0 64 H 1740 M 0 128 H 1740 M 0 192 H 1740" stroke="#3fd39a" stroke-opacity="0.2" stroke-width="2"/>
+  <path d="M 1012 0 L 1076 0 L 916 160 L 852 160 Z M 820 192 L 884 192 L 820 256 L 756 256 Z" fill="#26394f"/>
+  <circle cx="420" cy="88" r="26" fill="#3c78d8" stroke="#f6faff" stroke-width="5"/>
+  <circle cx="520" cy="150" r="20" fill="#3c78d8" stroke="#f6faff" stroke-width="5"/>
+  <rect x="300" y="140" width="72" height="72" rx="8" fill="#3c78d8" stroke="#f6faff" stroke-width="5"/>
+  <circle cx="1240" cy="168" r="26" fill="#d8503c" stroke="#f6faff" stroke-width="5"/>
+  <circle cx="1140" cy="96" r="20" fill="#d8503c" stroke="#f6faff" stroke-width="5"/>
+  <rect x="1360" y="44" width="72" height="72" rx="8" fill="#d8503c" stroke="#f6faff" stroke-width="5"/>
+  <path d="M 140 60 L 168 88 L 140 116 L 112 88 Z M 1600 140 L 1628 168 L 1600 196 L 1572 168 Z" fill="#38d6ff"/>
+</svg>

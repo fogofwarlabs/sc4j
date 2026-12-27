@@ -33,7 +33,7 @@ public final class NodeCommandLine {
                                                   --bind <ip>:<port>   IP address and UDP port to listen on, for example 203.0.113.7:7455
                                                   --peer <host>:<port> seed to join through; repeat for more
                                                   --help               print this text
-                                                A headless Beacon.Link peer, the same peer as the launcher's node. No game traffic.
+                                                A headless Beacon.Link node, the same as the launcher's node. No game traffic.
                                                 Exit codes: 0 normal, 1 run failure, 2 command line error.
                                                 """;
 

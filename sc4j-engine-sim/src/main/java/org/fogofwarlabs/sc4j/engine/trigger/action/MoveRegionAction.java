@@ -57,7 +57,10 @@ public final class MoveRegionAction implements TriggerAction {
         Unit unit = this.units.findFirst(context);
 
         if (unit != null) {
-            regions.move(this.region, unit.getPositionX(), unit.getPositionY());
+            Unit outermost = unit.findOutermostContainer();
+            Unit placed = outermost != null ? outermost : unit;
+
+            regions.move(this.region, placed.getPositionX(), placed.getPositionY());
         }
 
         return true;

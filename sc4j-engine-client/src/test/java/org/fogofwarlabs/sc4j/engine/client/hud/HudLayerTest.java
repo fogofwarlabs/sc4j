@@ -356,7 +356,6 @@ final class HudLayerTest {
                                     "the command display takes the layout's grid");
             Assertions.assertInstanceOf(SelectionPanel.class, hud.getSelectionDisplay(), "the roles the game leaves keep the engine parts");
 
-            screen.setViewedPlayer(player, "Viewed");
             screen.setCommands(List.of(new CommandButton("Move", Key.M, move)), move);
             screen.update(UPDATE_MILLISECONDS);
             messages.addMessage("Hello.");
@@ -408,7 +407,6 @@ final class HudLayerTest {
                                                                       new UiLayerStack(), new EmptyFont())) {
             screen.setCommandCardSource((owner, units, capacity) -> List.of(new CommandButton("Move", Key.M, move)), move);
             screen.getSelection().select(unit);
-            screen.setViewedPlayer(player, "Viewed");
             screen.update(UPDATE_MILLISECONDS);
             screen.getHud().setCommandDisplay(commands);
             screen.getHud().setResourceDisplay(resources);

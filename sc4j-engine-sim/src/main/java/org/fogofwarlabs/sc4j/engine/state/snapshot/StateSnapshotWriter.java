@@ -19,12 +19,12 @@ import java.util.Objects;
 /**
  * Writes the values of a state snapshot in memory, for the {@link SnapshotContributor}s of one game ({@link StateSnapshot#capture}).
  * <p>
- * Encoding (big-endian): an {@code int} in four bytes, a {@code long} in eight, a {@code short} in two, a {@code boolean} in one byte ({@code 1}
- * or {@code 0}); an array as its length (four bytes) and its values, a byte range ({@link #writeByteRange}) as its values only; whether an
- * optional part exists as a {@code boolean} in front of the part ({@link #writePresence}). References are written as plain values: an entity
- * reference in its {@code long} form ({@link EntityRef#encode()}), an entity as its slot index ({@code 0}
- * for none), a content type as its index in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index
- * ({@link #NO_PLAYER} for none).
+ * Encoding (big-endian): an {@code int} in four bytes, a {@code long} in eight, a {@code short} in two, a {@code float} as its raw IEEE 754 bits
+ * in four bytes ({@link Float#floatToRawIntBits}), a {@code boolean} in one byte ({@code 1} or {@code 0}); an array as its length (four bytes)
+ * and its values, a byte range ({@link #writeByteRange}) as its values only; whether an optional part exists as a {@code boolean} in front of
+ * the part ({@link #writePresence}). References are written as plain values: an entity reference in its {@code long} form
+ * ({@link EntityRef#encode()}), an entity as its slot index ({@code 0} for none), a content type as its index in the content of the game
+ * ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index ({@link #NO_PLAYER} for none).
  * <p>
  * The writer reuses one growable array across captures. A game writes each contributor as one part ({@link #writePart}). The frame writer of a
  * {@link StateSnapshotBuffer} writes the frame of the capture, the values outside every part, and records where each part goes in the buffer's
@@ -156,6 +156,15 @@ public final class StateSnapshotWriter {
     }
 
     /**
+     * Writes a {@code float} value as its raw IEEE 754 bits, so every NaN payload and both zeros read back as written.
+     *
+     * @param value the value
+     */
+    public void writeFloat(float value) {
+        this.writeInt(Float.floatToRawIntBits(value));
+    }
+
+    /**
      * Writes a {@code boolean} value.
      *
      * @param value the value
@@ -238,6 +247,22 @@ public final class StateSnapshotWriter {
 
         for (int index = 0; index < values.length; index++) {
             LONGS.set(target, offset + index * Long.BYTES, values[index]);
+        }
+    }
+
+    /**
+     * Writes the length and every value of a {@code float} array, in index order, each as its raw IEEE 754 bits.
+     *
+     * @param values the values
+     */
+    public void writeFloats(float @NotNull [] values) {
+        this.writeInt(values.length);
+
+        int offset = this.reserve(Math.multiplyExact(values.length, Float.BYTES));
+        byte[] target = this.values;
+
+        for (int index = 0; index < values.length; index++) {
+            INTS.set(target, offset + index * Float.BYTES, Float.floatToRawIntBits(values[index]));
         }
     }
 

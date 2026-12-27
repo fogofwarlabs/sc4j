@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
@@ -42,7 +43,7 @@ import java.util.SplittableRandom;
  * members are ready and connected, every member's start names the same session and participants, and the lockstep transports of the start
  * carry the same turns in the same order at every member, also when two members are connections of one account; a join the host refuses
  * ends with its reason, a join of a pair that cannot connect ends with the failure, and the host's room admission keeps its member cap: a
- * guest past it finds its channel closed.
+ * guest past it finds its channel closed with the refusal.
  */
 final class OverlayLobbyTest {
     private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
@@ -221,7 +222,7 @@ final class OverlayLobbyTest {
 
     private @NotNull LobbyHost<LinkParticipant> host(@NotNull BeaconLinkClient host, @NotNull LinkAdmission admission) throws IOException {
         LinkNetwork network = new LinkNetwork(host);
-        List<RoomSlot> slots = List.of(RoomSlot.open(FIRST_SLOT, FIRST_SLOT, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, SECOND_SLOT, SECOND_SLOT));
+        List<RoomSlot> slots = List.of(RoomSlot.open(FIRST_SLOT, Team.NONE, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, Team.NONE, SECOND_SLOT));
         RoomState room = RoomState.create(this.map, slots, ROOM_CAPACITY,
                                           GameOptions.DEFAULTS, SessionRules.turnBased(new TurnSchedule(FRAMES_PER_TURN, LATENCY_TURNS)));
         LobbyHost<LinkParticipant> lobby = new LobbyHost<>(network, this.clock, IDENTITY, this.codec, this.hostMaps, new StandardRoomRules(), room,
@@ -355,13 +356,21 @@ final class OverlayLobbyTest {
     }
 
     @Test
-    void the_room_admission_refuses_a_joiner_past_the_member_cap_and_its_join_shows_the_closed_channel() throws IOException {
+    void the_room_admission_refuses_a_joiner_past_the_member_cap_and_its_join_ends_with_the_refusal() throws IOException {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
         BeaconLinkClient first = this.openClient(node, NatType.PORT_RESTRICTED, IDENTITY);
         BeaconLinkClient second = this.openClient(node, NatType.PORT_RESTRICTED, IDENTITY);
         List<LinkParticipant> admitted = new ArrayList<>();
-        LobbyHost<LinkParticipant> hostLobby = this.host(host, (room, channel) -> admitted.isEmpty() && admitted.add(channel.getPeer()));
+        LobbyHost<LinkParticipant> hostLobby = this.host(host, (room, channel) -> {
+            if (!admitted.isEmpty()) {
+                return JoinRefusal.ROOM_FULL;
+            }
+
+            admitted.add(channel.getPeer());
+
+            return null;
+        });
         LobbyGuest<LinkParticipant> firstLobby = this.join(host, first, "first");
 
         this.awaitMapPresent(firstLobby);
@@ -377,9 +386,11 @@ final class OverlayLobbyTest {
         Assertions.assertEquals(List.of(first.getParticipant()), admitted);
         Assertions.assertEquals(ChannelState.OPEN, this.joins.getFirst().getState());
         Assertions.assertNull(this.joins.getFirst().getFailure());
-        Assertions.assertEquals(ChannelFailure.CLOSED_BY_PEER, secondJoin.getFailure());
+        Assertions.assertEquals(ChannelFailure.JOIN_REFUSED, secondJoin.getFailure());
+        Assertions.assertEquals(JoinRefusal.ROOM_FULL, secondJoin.getRefusal());
         Assertions.assertSame(second.getOverlay().getChannel(host.getParticipant()), secondJoin.getChannel());
-        Assertions.assertEquals(LobbyState.CLOSED, secondLobby.getLobbyState());
+        Assertions.assertEquals(LobbyState.REFUSED, secondLobby.getLobbyState());
+        Assertions.assertEquals(JoinRefusal.ROOM_FULL, secondLobby.getRefusal());
         Assertions.assertEquals(2, hostLobby.getRoom().getMembers().size(), "the host and the admitted joiner");
     }
 

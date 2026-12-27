@@ -62,17 +62,6 @@ public final class NoCollision implements CollisionSystem, TickPhase {
     }
 
     /**
-     * Makes a unit immovable for other units: pushing does not move it until it moves again by itself.
-     * <p>
-     * Does nothing.
-     *
-     * @param unit the unit
-     */
-    @Override
-    public void makeImmovable(@NotNull Unit unit) {
-    }
-
-    /**
      * Runs this phase of the current tick.
      * <p>
      * Does nothing.

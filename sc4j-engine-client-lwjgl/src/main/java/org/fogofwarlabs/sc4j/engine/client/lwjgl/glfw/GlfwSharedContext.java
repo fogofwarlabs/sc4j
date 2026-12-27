@@ -13,7 +13,8 @@ import org.lwjgl.system.MemoryUtil;
 
 /**
  * Holds an OpenGL context that shares the objects of a window's context, on a hidden window of its own. Attaching makes the context current
- * on the calling thread and creates its function table there; detaching waits for its commands and clears both.
+ * on the calling thread and creates its function table there; detaching waits for its commands and clears both. Its device counts its data
+ * in the window device's memory.
  */
 final class GlfwSharedContext implements SharedGraphicsContext {
     private final long handle;
@@ -26,10 +27,11 @@ final class GlfwSharedContext implements SharedGraphicsContext {
      * Creates a {@link GlfwSharedContext} instance over the hidden window of a shared context.
      *
      * @param handle the window handle
+     * @param group  the device of the window whose context objects are shared
      */
-    GlfwSharedContext(long handle) {
+    GlfwSharedContext(long handle, @NotNull GlGraphicsDevice group) {
         this.handle = handle;
-        this.device = new GlGraphicsDevice(() -> 0, () -> 0, () -> null);
+        this.device = new GlGraphicsDevice(group);
 
         this.owner  = null;
         this.closed = false;

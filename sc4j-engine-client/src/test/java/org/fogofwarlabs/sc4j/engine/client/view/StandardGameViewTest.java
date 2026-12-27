@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
+import org.fogofwarlabs.sc4j.engine.cargo.CargoSystem;
+import org.fogofwarlabs.sc4j.engine.cargo.StandardCargoSystem;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
@@ -150,7 +152,7 @@ final class StandardGameViewTest {
         builder.getContent().register(post, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .build();
 
         return Game.create(builder.build(), setup);
@@ -176,11 +178,33 @@ final class StandardGameViewTest {
         builder.getContent().register(post, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, null))
                 .build();
 
         return Game.create(builder.build(), setup);
+    }
+
+    @Test
+    void viewed_player_starts_as_the_local_player_and_changes_apart_from_it() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameView view = skirmish.getView();
+        Player local = view.getLocalPlayer();
+        Player other = view.getPlayers().getFirst();
+
+        Assertions.assertNotNull(local);
+        Assertions.assertSame(local, view.findViewedPlayer());
+
+        view.setViewedPlayer(other);
+
+        Assertions.assertSame(other, view.findViewedPlayer());
+        Assertions.assertSame(local, view.getLocalPlayer(), "the local player stays the commanding player");
+
+        view.setViewedPlayer(null);
+
+        Assertions.assertNull(view.findViewedPlayer(), "no viewed player shows everything");
+        Assertions.assertNull(new StandardGameView.Builder(skirmish.getSession().getGame()).build().findViewedPlayer(),
+                              "a view without local player starts without viewed player");
     }
 
     @Test
@@ -291,7 +315,36 @@ final class StandardGameViewTest {
         Assertions.assertNull(unitView.find(UnitFacets.COMBAT), "a game without combat has no combat state");
         Assertions.assertNull(unitView.find(UnitFacets.CONSTRUCTION), "a spawned unit is complete");
         Assertions.assertNull(unitView.find(UnitFacets.RALLY_POINT));
+        Assertions.assertNull(unitView.find(UnitFacets.CARGO), "a game without cargo system has no cargo");
         Assertions.assertNull(unitView.getOrderType());
+    }
+
+    @Test
+    void cargo_facet_shows_the_passengers_of_a_container_in_a_game_with_a_cargo_system() {
+        SkirmishScenario scenario = new SkirmishScenario();
+        GameDefinition definition = scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
+                                            .useSystem(CargoSystem.KEY, context -> new StandardCargoSystem.Builder().build())
+                                            .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("open", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .build();
+        Game game = Game.create(definition, setup);
+        Player local = game.getPlayer(0);
+        Unit scout = SkirmishScenario.spawnUnit(game, local, scenario.getScout(), SCOUT_X, SCOUT_Y);
+        Unit keeper = SkirmishScenario.spawnUnit(game, local, scenario.getKeeper(), SCOUT_X + TARGET_SPACING, SCOUT_Y);
+        GameView view = new StandardGameView.Builder(game).setLocalPlayer(local).build();
+
+        Assertions.assertNotNull(scout);
+        Assertions.assertNotNull(keeper);
+        Assertions.assertTrue(game.getSystem(CargoSystem.KEY).load(keeper, scout));
+
+        CargoView cargo = view.getUnitView(scout).find(UnitFacets.CARGO);
+
+        Assertions.assertNotNull(cargo);
+        Assertions.assertEquals(SkirmishScenario.SCOUT_CARGO_CAPACITY, cargo.getCapacity());
+        Assertions.assertEquals(SkirmishScenario.WORKER_CARGO_SIZE, cargo.getLoad());
+        Assertions.assertEquals(List.of(keeper), cargo.getPassengers());
+        Assertions.assertNull(view.getUnitView(keeper).find(UnitFacets.CARGO), "a unit without cargo capacity carries nothing");
     }
 
     @Test
@@ -374,7 +427,7 @@ final class StandardGameViewTest {
             Unit target = SkirmishScenario.spawnUnit(game, game.getPlayer(1), post, SCOUT_X + count * TARGET_SPACING, SCOUT_Y);
 
             Assertions.assertNotNull(target);
-            Assertions.assertTrue(projectiles.launch(bow, archer, target));
+            Assertions.assertNotNull(projectiles.launch(bow, archer, target));
 
             targets.add(target);
         }

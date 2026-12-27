@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcomeDecidedEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -18,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
  * The payload is empty. Executing a command decides a defeat for the issuing player through {@link PlayerActions#surrender} and
  * {@link GameOutcome#decide}; an already decided player keeps its outcome. The game's rules decide whether the other players win.
  * <p>
- * Determinism contract: executing a command changes only the issuing player's outcome and calls the {@link GameOutcome#PLAYER_DECIDED} hooks.
+ * Determinism contract: executing a command changes only the issuing player's outcome and announces it ({@link PlayerOutcomeDecidedEvent}).
  */
 public final class SurrenderCommandType implements CommandType<SurrenderCommand> {
     private final int id;

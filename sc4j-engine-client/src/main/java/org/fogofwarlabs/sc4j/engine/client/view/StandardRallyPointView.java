@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * keeps the last position it read while the owner saw the target, and shows none if it read none for that target. Without a visibility system
  * the target is always followed.
  */
-final class StandardRallyPointView implements RallyPointView {
+public class StandardRallyPointView implements RallyPointView {
     /**
      * Creates a {@link StandardRallyPointView} instance for a unit.
      *
@@ -24,7 +24,7 @@ final class StandardRallyPointView implements RallyPointView {
      * @param unit the unit
      * @return the created {@link StandardRallyPointView} instance
      */
-    static @NotNull RallyPointView create(@NotNull Game game, @NotNull Unit unit) {
+    public static @NotNull RallyPointView create(@NotNull Game game, @NotNull Unit unit) {
         return new StandardRallyPointView(unit, game.getSystem(RallyPoints.KEY), game.findSystem(VisibilitySystem.KEY));
     }
 
@@ -40,7 +40,14 @@ final class StandardRallyPointView implements RallyPointView {
     private int seenX;
     private int seenY;
 
-    private StandardRallyPointView(@NotNull Unit unit, @NotNull RallyPoints rallyPoints, @Nullable VisibilitySystem visibility) {
+    /**
+     * Creates a {@link StandardRallyPointView} instance for a unit.
+     *
+     * @param unit        the producer
+     * @param rallyPoints the rally points of the game
+     * @param visibility  the visibility system of the game, or {@code null} to always follow the target
+     */
+    protected StandardRallyPointView(@NotNull Unit unit, @NotNull RallyPoints rallyPoints, @Nullable VisibilitySystem visibility) {
         this.unit = unit;
 
         this.rallyPoints = rallyPoints;

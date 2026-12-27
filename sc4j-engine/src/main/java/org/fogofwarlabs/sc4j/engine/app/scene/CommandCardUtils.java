@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
+import org.fogofwarlabs.sc4j.engine.cargo.CargoSystem;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts;
@@ -11,55 +12,29 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * Creates the engine default command card of a game with the standard orders and commands ({@link StandardOrders}, {@link StandardCommands}):
  * the order buttons move ({@code M}), stop ({@code S}), attack ({@code A}, an attack-move on a point), patrol ({@code P}), hold position
- * ({@code H}) for units that are not buildings and gather ({@code G}) for workers; what the requirements let the selection train, build or
- * research; rally ({@code R}) for producers and cancel; the right press of {@link StandardSmartAction}; and the texts of the standard orders in
- * the selection panel. A game whose content lacks a standard order type or whose command stream lacks the order or cancel command has no default
- * command card.
+ * ({@code H}) for units that are not buildings, gather ({@code G}) for workers, and in a game with a cargo system load ({@code L}) and unload
+ * ({@code U}) for units that carry units; what the requirements let the selection train, build or research; rally ({@code R}) for producers
+ * and cancel; the right press of {@link StandardSmartAction}; and the texts of the standard orders in the selection panel. A game whose content
+ * lacks a standard order type or whose command stream lacks the order or cancel command has no default command card.
  */
 public final class CommandCardUtils {
-    /**
-     * The name of the order type whose namespace holds the standard order types of a content.
-     */
-    private static final @NotNull String MOVE_ORDER = "move";
-
-    /**
-     * Finds the standard order types of a game's content: the order types of the standard names in the namespace of its {@code move} order.
-     *
-     * @param game the game
-     * @return the standard order types, or {@code null} if the content lacks one of them
-     */
-    public static @Nullable StandardOrders findStandardOrders(@NotNull Game game) {
-        for (OrderType type : game.getContentDefinition().getTypes(OrderType.KIND).getTypes()) {
-            if (!type.getId().getName().equals(MOVE_ORDER)) {
-                continue;
-            }
-
-            try {
-                return StandardOrders.find(game.getContentDefinition(), type.getId().getNamespace());
-            } catch (IllegalArgumentException exception) {
-                return null;
-            }
-        }
-
-        return null;
-    }
-
     /**
      * Creates the hotkeys of the default command card: the rally key {@code R} and no content hotkeys.
      *
@@ -92,6 +67,30 @@ public final class CommandCardUtils {
     }
 
     /**
+     * Creates the order buttons of the standard orders for a game: those of {@link #createOrderButtons(StandardOrders, AppTexts)}, then in a game
+     * with a cargo system load and unload for units that carry units ({@link CargoSystem#getCapacity}).
+     *
+     * @param game   the game
+     * @param orders the standard order types
+     * @param texts  the engine texts of the run's locale
+     * @return the order buttons in card order
+     */
+    public static @NotNull List<@NotNull OrderButton> createOrderButtons(@NotNull Game game, @NotNull StandardOrders orders,
+                                                                         @NotNull AppTexts texts) {
+        List<OrderButton> buttons = new ArrayList<>(createOrderButtons(orders, texts));
+        CargoSystem cargo = game.findSystem(CargoSystem.KEY);
+
+        if (cargo != null) {
+            UnitFilter containers = unit -> cargo.getCapacity(unit) > 0;
+
+            buttons.add(new OrderButton(orders.getLoad(), null, texts.get(AppText.ORDER_LOAD), Hotkey.of(Key.L), true, null, null, containers));
+            buttons.add(new OrderButton(orders.getUnload(), null, texts.get(AppText.ORDER_UNLOAD), Hotkey.of(Key.U), true, null, null, containers));
+        }
+
+        return List.copyOf(buttons);
+    }
+
+    /**
      * Creates the texts the selection panel shows for the standard orders; the idle, guard and stop orders show none.
      *
      * @param orders the standard order types
@@ -109,6 +108,8 @@ public final class CommandCardUtils {
         orderTexts.setText(orders.getGather(), texts.get(AppText.ORDER_GATHERING), true);
         orderTexts.setText(orders.getReturnResources(), texts.get(AppText.ORDER_RETURNING), false);
         orderTexts.setText(orders.getBuild(), texts.get(AppText.ORDER_BUILDING), false);
+        orderTexts.setText(orders.getLoad(), texts.get(AppText.ORDER_LOADING), true);
+        orderTexts.setText(orders.getUnload(), texts.get(AppText.ORDER_UNLOADING), false);
 
         return orderTexts;
     }
@@ -125,7 +126,7 @@ public final class CommandCardUtils {
      */
     public static @Nullable CommandCardSetup create(@NotNull Game game, @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                     @NotNull ContentNames names, @NotNull Locale locale, @NotNull CommandHotkeys hotkeys) {
-        StandardOrders orders = findStandardOrders(game);
+        StandardOrders orders = StandardOrders.find(game.getContentDefinition());
 
         if (orders == null ||
             !(commands.find(StandardCommands.ORDER_ID) instanceof IssueOrderCommandType order) ||
@@ -141,7 +142,7 @@ public final class CommandCardUtils {
                              find(commands, StandardCommands.RESEARCH_UPGRADE_ID, ResearchUpgradeCommandType.class),
                              find(commands, StandardCommands.CANCEL_RESEARCH_ID, CancelResearchCommandType.class))
                 .setRallying(find(commands, StandardCommands.RALLY_ID, SetRallyPointCommandType.class))
-                .setOrderButtons(createOrderButtons(orders, texts))
+                .setOrderButtons(createOrderButtons(game, orders, texts))
                 .setHotkeys(hotkeys)
                 .setLocale(locale)
                 .build();

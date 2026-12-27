@@ -41,16 +41,17 @@ import java.util.List;
  *}
  * The services belong to one game, so the system factory creates them for each game.
  * <p>
- * The system declares the visual columns ({@link VisualState}) of each bound kind the game has a pool of. Every tick the phase goes through the
- * bound kinds in binding order, the used slots of each pool in pool order and then its retired slots in retire order; an update may free its
- * own entity. For each entity it sets the visual type the binding finds ({@link VisualBinding#isAnimationKeptOnVisualChange()}), starts the
- * selected animation when it differs from the started one ({@link AnimationKind#IDLE} if the set lacks it) and updates the program. The set of
- * an entity is the one its visual type names ({@link VisualProperties#ANIMATION_SET}).
+ * The system declares the visual columns ({@link VisualState}) of each bound kind the game has a pool of, each followed by the columns of its
+ * binding ({@link VisualBinding#declareColumns}). Every tick the phase goes through the bound kinds in binding order, the used slots of each
+ * pool in pool order and then its retired slots in retire order; an update may free its own entity. For each entity it asks the binding once
+ * ({@link VisualBinding#bind}), sets the selected visual type ({@link VisualBinding#isAnimationKeptOnVisualChange()}), starts the selected
+ * animation when it differs from the started one or the selection restarts it ({@link AnimationKind#IDLE} if the set lacks it) and updates the
+ * program. The set of an entity is the one its visual type names ({@link VisualProperties#ANIMATION_SET}).
  * <p>
  * The programs run on the {@link AnimationRunner} unless the builder sets another interpreter ({@link Builder#setInterpreter}). The visual
  * state is pool columns, hashed and snapshotted with them.
  */
-public final class StandardAnimationSystem implements AnimationSystem, TickPhase {
+public class StandardAnimationSystem implements AnimationSystem, TickPhase {
     /**
      * The number of return positions each call stack holds unless the builder sets another capacity.
      */
@@ -177,12 +178,19 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
     private final @NotNull AnimationInterpreter.Factory interpreterFactory;
     private final int instructionLimit;
 
+    private final @NotNull VisualSelection selection;
+
     private final @Nullable VisualState @NotNull [] visuals;
     private @Nullable Game game;
     private @Nullable TypeTable<VisualType> visualTypes;
     private @Nullable AnimationInterpreter interpreter;
 
-    private StandardAnimationSystem(@NotNull Builder builder) {
+    /**
+     * Creates a {@link StandardAnimationSystem} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     */
+    protected StandardAnimationSystem(@NotNull Builder builder) {
         VisualColumns resetColumns = new VisualColumns(builder.callStackCapacity, ColumnReset.ON_ALLOCATE);
         VisualColumns keptColumns = new VisualColumns(builder.callStackCapacity, ColumnReset.KEEP);
 
@@ -193,6 +201,8 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
         this.services           = builder.services;
         this.interpreterFactory = builder.interpreter;
         this.instructionLimit   = builder.instructionLimit;
+
+        this.selection = new VisualSelection();
 
         this.visuals     = new VisualState[this.bindings.length];
         this.game        = null;
@@ -229,7 +239,8 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
      * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
      * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
-     * Declares the visual columns of every bound kind the game has a pool of, reset on allocation or kept as its binding says.
+     * Declares the visual columns of every bound kind the game has a pool of, reset on allocation or kept as its binding says, each followed by
+     * the columns of its binding.
      *
      * @param registrar receives the columns
      */
@@ -240,6 +251,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
 
             if (registrar.hasKind(kind)) {
                 this.columns[index].declare(registrar, kind);
+                this.bindings[index].declareColumns(registrar);
             }
         }
     }
@@ -402,7 +414,12 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
     private <E extends Entity> void animate(@NotNull AnimationInterpreter attachedInterpreter,
                                             @NotNull VisualBinding<E> binding, boolean animationKept,
                                             @NotNull VisualState state, @NotNull E entity) {
-        VisualType type = binding.findVisualType(entity);
+        this.selection.reset();
+        binding.bind(entity, this.selection);
+
+        VisualType type = this.selection.getVisualType();
+        AnimationKind kind = this.selection.getAnimationKind();
+        boolean restarted = this.selection.isRestarted();
 
         if (type != state.getVisualType(entity)) {
             if (animationKept) {
@@ -416,10 +433,8 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
             return;
         }
 
-        AnimationKind selected = binding.selectAnimation(entity);
-
-        if (selected != null) {
-            this.select(attachedInterpreter, state, entity, type, selected);
+        if (kind != null) {
+            this.select(attachedInterpreter, state, entity, type, kind, restarted);
         }
 
         attachedInterpreter.update(state, entity);
@@ -427,7 +442,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
 
     private void select(@NotNull AnimationInterpreter attachedInterpreter,
                         @NotNull VisualState state, @NotNull Entity entity,
-                        @NotNull VisualType type, @NotNull AnimationKind selected) {
+                        @NotNull VisualType type, @NotNull AnimationKind selected, boolean restarted) {
         AnimationSet set = this.findAnimationSet(type);
 
         if (set == null) {
@@ -436,7 +451,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
 
         AnimationKind wanted = set.contains(selected) ? selected : AnimationKind.IDLE;
 
-        if (wanted != state.getAnimationKind(entity)) {
+        if (restarted || wanted != state.getAnimationKind(entity)) {
             attachedInterpreter.start(state, entity, set, wanted);
         }
     }

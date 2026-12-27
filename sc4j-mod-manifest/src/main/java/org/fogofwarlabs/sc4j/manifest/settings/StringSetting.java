@@ -61,6 +61,20 @@ public final class StringSetting extends SettingDefinition<String> {
     }
 
     /**
+     * Describes what the checks expect: the pattern, empty without one.
+     *
+     * @param code     the kind of the problem
+     * @param language the display language, such as {@code ko}
+     * @return the expectation
+     */
+    @Override
+    @NotNull String describeExpectation(@NotNull ProblemCode code, @NotNull String language) {
+        Pattern pattern = this.pattern;
+
+        return pattern == null ? "" : pattern.pattern();
+    }
+
+    /**
      * Converts a parsed JSON value to the Java value of this setting's type. A value of the wrong JSON type is not valid.
      *
      * @param json the parsed JSON value

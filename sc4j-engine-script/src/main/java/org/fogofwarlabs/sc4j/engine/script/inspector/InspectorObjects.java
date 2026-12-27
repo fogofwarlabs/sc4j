@@ -905,9 +905,10 @@ final class InspectorObjects {
      */
     @NotNull Map<String, Object> createExceptionDetails(@NotNull InspectedTarget target, @NotNull ScriptException exception) {
         String name = Objects.requireNonNullElse(exception.getErrorName(), ERROR_CLASS);
+        String message = Objects.requireNonNullElse(exception.getErrorMessage(), String.valueOf(exception.getMessage()));
         String stack = exception.getScriptStack();
 
-        return this.createErrorDetails(target, name, name + ": " + exception.getMessage() + (stack == null ? "" : "\n" + stack));
+        return this.createErrorDetails(target, name, name + ": " + message + (stack == null ? "" : "\n" + stack));
     }
 
     /**

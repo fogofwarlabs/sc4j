@@ -15,8 +15,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Implements {@link ConstructionSystem} for a game without construction: no worker constructs, every construction is
- * {@link ActionVerdict#UNSUPPORTED} and the placement rules take no site. Keeps no state, carries out no build-order steps; its phase does
- * nothing.
+ * {@link ActionVerdict#UNSUPPORTED} and the placement rules take no site. Keeps no state and places no building; its phase does nothing.
  */
 public final class NoConstruction implements ConstructionSystem, TickPhase {
     /**
@@ -87,11 +86,11 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
          * @param x       the x coordinate of the site's center
          * @param y       the y coordinate of the site's center
          * @param viewer  the player whose view counts, or {@code null} for every unit
-         * @return {@link PlacementVerdict#NOT_BUILDABLE}: no site takes a building
+         * @return {@link ActionVerdict#NOT_BUILDABLE}: no site takes a building
          */
         @Override
-        public @NotNull PlacementVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
-            return PlacementVerdict.NOT_BUILDABLE;
+        public @NotNull ActionVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+            return ActionVerdict.NOT_BUILDABLE;
         }
 
         /**
@@ -106,12 +105,12 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
          * @param column  the column of the cell on the site grid ({@link #findSiteGrid})
          * @param row     the row of the cell on the site grid
          * @param viewer  the player whose view counts, or {@code null} for every unit
-         * @return {@link PlacementVerdict#NOT_BUILDABLE}: no site takes a building
+         * @return {@link ActionVerdict#NOT_BUILDABLE}: no site takes a building
          */
         @Override
-        public @NotNull PlacementVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
-                                                   @Nullable Player viewer) {
-            return PlacementVerdict.NOT_BUILDABLE;
+        public @NotNull ActionVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
+                                                @Nullable Player viewer) {
+            return ActionVerdict.NOT_BUILDABLE;
         }
     }
 
@@ -133,14 +132,26 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     }
 
     /**
-     * Returns the building type a worker is ordered to construct.
+     * Finds the building type of a worker's current construction order.
      *
      * @param worker the worker
      * @return {@code null}: no worker constructs
      */
     @Override
-    public @Nullable UnitType getConstructionType(@NotNull Unit worker) {
+    public @Nullable UnitType findConstructionType(@NotNull Unit worker) {
         return null;
+    }
+
+    /**
+     * Changes the building type of a worker's current construction order.
+     * <p>
+     * Does nothing: no worker constructs.
+     *
+     * @param worker the worker
+     * @param type   the building type
+     */
+    @Override
+    public void setConstructionType(@NotNull Unit worker, @NotNull UnitType type) {
     }
 
     /**
@@ -163,6 +174,18 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     @Override
     public int getConstructionRemainingTime(@NotNull Unit building) {
         return 0;
+    }
+
+    /**
+     * Sets the ticks a building under construction still needs.
+     * <p>
+     * Does nothing: no building is under construction here.
+     *
+     * @param building the building
+     * @param time     the remaining ticks, {@code 1} or more
+     */
+    @Override
+    public void setConstructionRemainingTime(@NotNull Unit building, int time) {
     }
 
     /**
@@ -213,7 +236,7 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
 
     /**
      * Checks whether a worker may construct a building type at a site: {@link #checkConstruction(Unit, UnitType)}, then the site by the placement
-     * rules with the worker as builder, as the placement of the building checks it ({@link ConstructionSteps}).
+     * rules with the worker as builder, as the placement of the building checks it ({@link #placeBuilding}).
      *
      * @param worker the worker
      * @param type   the building type
@@ -242,10 +265,10 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     }
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site if
-     * {@link #isSiteCheckedOnOrder()}). The worker goes there and places the building; the cost is spent at the placement. The build order is
-     * issued with the request and the building type as target operand. A preview request ({@link ActionRequest#isPreview()}) is only checked and
-     * changes nothing.
+     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType, int, int)}). The worker
+     * goes there and places the building; the cost is spent at the placement. The build order is issued with the request and the building type
+     * as target operand, in place of the worker's orders or queued after them. A preview request ({@link ActionRequest#isPreview()}) is only
+     * checked and changes nothing.
      * <p>
      * The build order is the order the request asks for or, without one, the order the system chooses. The system gives the worker that order
      * or refuses it.
@@ -256,13 +279,51 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
      * @param x         the x coordinate of the site's center
      * @param y         the y coordinate of the site's center
      * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the system chooses
+     * @param queued    whether the order is appended after the worker's orders instead of replacing them
      * @return {@link ActionVerdict#UNSUPPORTED}: no worker constructs
      */
     @Override
     public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request,
                                                     @NotNull Unit worker, @NotNull UnitType type, int x, int y,
-                                                    @Nullable OrderType orderType) {
+                                                    @Nullable OrderType orderType, boolean queued) {
         return ActionVerdict.UNSUPPORTED;
+    }
+
+    /**
+     * Places a building under construction for a worker's owner at a site after checking it and spending its cost.
+     *
+     * @param worker the worker, the actor of the check
+     * @param type   the building type
+     * @param x      the x coordinate of the site's center
+     * @param y      the y coordinate of the site's center
+     * @return {@code null}: no building is placed
+     */
+    @Override
+    public @Nullable Unit placeBuilding(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
+        return null;
+    }
+
+    /**
+     * Makes a worker the builder of a building it placed.
+     * <p>
+     * Does nothing: no worker constructs.
+     *
+     * @param worker   the worker
+     * @param building the building
+     */
+    @Override
+    public void attachBuilder(@NotNull Unit worker, @NotNull Unit building) {
+    }
+
+    /**
+     * Ends a worker's part in the building it constructs.
+     * <p>
+     * Does nothing: no worker constructs.
+     *
+     * @param worker the worker
+     */
+    @Override
+    public void detachBuilder(@NotNull Unit worker) {
     }
 
     /**
@@ -277,10 +338,10 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     }
 
     /**
-     * Cancels the construction of a building for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel} for
-     * a building under construction), which has checked that the request's player owns the building. A preview request
-     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose construction rules depend on the command that carries
-     * the request overrides this method.
+     * Cancels the construction of a building for the request of an action
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancelConstruction}), which has checked that the request's player owns the
+     * building. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose construction rules
+     * depend on the command that carries the request overrides this method.
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param building the building

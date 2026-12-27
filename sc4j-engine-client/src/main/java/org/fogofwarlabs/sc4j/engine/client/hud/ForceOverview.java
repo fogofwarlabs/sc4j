@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.Tooltip;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
@@ -79,7 +80,7 @@ final class ForceOverview {
         text.setLength(0);
         text.append(this.counts[types.indexOf(hovered)]);
         tooltip.addLine(text, theme.getColor(HudStyles.STAT_COLOR));
-        tooltip.draw(canvas, theme, shown.getPointerX(), shown.getTop());
+        tooltip.draw(canvas, theme, shown.getPointerX(), shown.getTop(), shown.getTop() + shown.getHeight());
     }
 
     /**

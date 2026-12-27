@@ -31,7 +31,7 @@ import java.util.List;
  * <p>
  * The system draws no random value itself and allocates nothing per tick.
  */
-public final class StandardComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor, SnapshotContributor, TickPhase {
+public class StandardComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     private final @NotNull ComputerControllerFactory factory;
     private final @NotNull PhaseSchedule schedule;
 
@@ -95,6 +95,8 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Creates the controller of every computer player slot of the game setup, in ascending slot index order.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      * @throws IllegalStateException if the factory returns a controller of another player
@@ -123,6 +125,8 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
 
         this.controllers         = created.toArray(new ComputerController[0]);
         this.controllersByPlayer = byPlayer;
+
+        game.addStateContributor(ComputerPlayerSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

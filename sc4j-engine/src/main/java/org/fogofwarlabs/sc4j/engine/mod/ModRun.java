@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.mod;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
+import org.fogofwarlabs.sc4j.engine.file.SavedGame;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
@@ -27,7 +29,8 @@ import java.util.List;
  * identity, the values of its in-game options, and the services of the run. The mod host creates it once the mod is loaded and hands it to the
  * mod's client, headless tasks and tools; what to start is the separate {@link LaunchRequest}. The first replay format is the one the mod
  * records in ({@link #findRecordingFormat()}), and a recorded replay is written to the mod's replay folder under a name of that format
- * ({@link #writeReplay}).
+ * ({@link #writeReplay}). The first save format is the one the mod saves games in ({@link #writeSave}, to the mod's save folder); a saved game
+ * is read through the save format that recognizes it ({@link #readSave}).
  * <p>
  * The run's settings ({@link ModContext#getSettings()}: the mod's pre-run settings and the engine's) and its options may change while it runs,
  * for example on the mod's options screen. The engine saves what changed in the mod's files by itself ({@link #saveChangedSettings}): the
@@ -224,11 +227,64 @@ public final class ModRun {
             throw Exceptions.newIllegalStateException("The mod {0} registered no replay format.", this.context.getManifest().getId());
         }
 
+        return writeFile(this.context.getFiles().getReplaysDirectory(), baseName, format, recording.write());
+    }
+
+    /**
+     * Saves a game to the mod's save folder ({@link ModFiles#getSavesDirectory()}), created when missing, in the first of the run's save formats
+     * ({@link GameFileFormat#writeSave}). The file name is the base name with the file name extension of that format; a file of the name is
+     * replaced.
+     *
+     * @param game     the game, between two ticks
+     * @param baseName the file name without the extension, such as {@code save-1}
+     * @return the file name of the written saved game in the save folder, such as {@code save-1.sc4s}
+     * @throws IOException              if the file cannot be written
+     * @throws IllegalStateException    if the mod registered no save format, its first one saves no games, or the game cannot be saved
+     * @throws IllegalArgumentException if the format cannot write the game's setup
+     */
+    public @NotNull String writeSave(@NotNull Game game, @NotNull String baseName) throws IOException {
+        String modId = this.context.getManifest().getId();
+
+        if (this.saveFormats.isEmpty()) {
+            throw Exceptions.newIllegalStateException("The mod {0} registered no save format.", modId);
+        }
+
+        GameFileFormat<?> format = this.saveFormats.getFirst();
+        byte[] contents = format.writeSave(game);
+
+        if (contents == null) {
+            throw Exceptions.newIllegalStateException("The save format {0} of the mod {1} saves no games.", format.getName(), modId);
+        }
+
+        return writeFile(this.context.getFiles().getSavesDirectory(), baseName, format, contents);
+    }
+
+    /**
+     * Reads a saved game through the first of the run's save formats that recognizes its contents ({@link GameFileFormat#find},
+     * {@link GameFileFormat#readSave}).
+     *
+     * @param file the file of the saved game, such as one in the mod's save folder
+     * @return the read saved game
+     * @throws IOException if the file cannot be read, no save format of the run loads it, or it is no readable saved game of that format
+     */
+    public @NotNull SavedGame readSave(@NotNull Path file) throws IOException {
+        byte[] contents = Files.readAllBytes(file);
+        GameFileFormat<?> format = GameFileFormat.find(this.saveFormats, contents);
+        SavedGame saved = format != null ? format.readSave(contents) : null;
+
+        if (saved == null) {
+            throw Exceptions.newIOException("The mod {0} has no save format that loads {1}.", this.context.getManifest().getId(), file);
+        }
+
+        return saved;
+    }
+
+    private static @NotNull String writeFile(@NotNull Path folder, @NotNull String baseName,
+                                             @NotNull GameFileFormat<?> format, byte @NotNull [] contents) throws IOException {
         String name = baseName + FILE_EXTENSION_SEPARATOR + format.getFileExtension();
-        Path folder = this.context.getFiles().getReplaysDirectory();
 
         Files.createDirectories(folder);
-        Files.write(folder.resolve(name), recording.write());
+        Files.write(folder.resolve(name), contents);
 
         return name;
     }

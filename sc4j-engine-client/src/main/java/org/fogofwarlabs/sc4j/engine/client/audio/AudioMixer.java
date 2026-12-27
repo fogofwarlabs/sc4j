@@ -3,21 +3,39 @@ package org.fogofwarlabs.sc4j.engine.client.audio;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
 
 /**
- * Mixes the client's sound on one {@link AudioDevice} through a master bus with buses under it ({@link AudioBus}), sound channels
- * ({@link SoundChannels}), music channels ({@link MusicChannel}) and streams ({@link AudioStream}).
+ * Mixes the client's sound on one {@link AudioDevice} through a tree of buses under a master bus ({@link AudioBus}), sound channels
+ * ({@link SoundChannels}), music channels ({@link MusicChannel}), streams of queued clips ({@link AudioStream}) and streamed sounds
+ * ({@link StreamingSound}).
  * <p>
- * Used from the client thread. Closing the mixer closes everything it created, then the device; closed parts play nothing and ignore calls.
+ * Used from the client thread. {@link #update} runs once per frame: it advances the gain fades of the buses and sounds and feeds the streamed
+ * sounds. Closing the mixer closes everything it created, then the device; closed parts play nothing and ignore calls.
  */
 public final class AudioMixer implements AutoCloseable {
+    /**
+     * A part that the mixer updates each frame while it asks to.
+     */
+    interface Updated {
+        /**
+         * Updates the part at a time of the frame clock.
+         *
+         * @param nowMilliseconds the frame clock in milliseconds
+         * @return {@code true} if the part needs the next update, {@code false} otherwise
+         */
+        boolean update(long nowMilliseconds);
+    }
+
     private final @NotNull AudioDevice device;
     private final @NotNull AudioBus masterBus;
     private final @NotNull List<AudioBus.Member> members;
+    private final @NotNull List<@NotNull Updated> updated;
 
     private boolean closed;
 
@@ -28,8 +46,9 @@ public final class AudioMixer implements AutoCloseable {
      */
     public AudioMixer(@NotNull AudioDevice device) {
         this.device    = device;
-        this.masterBus = new AudioBus(null);
+        this.masterBus = new AudioBus(this, null);
         this.members   = new ArrayList<>();
+        this.updated   = new ArrayList<>();
 
         this.closed = false;
     }
@@ -64,12 +83,12 @@ public final class AudioMixer implements AutoCloseable {
 
 
     /**
-     * Creates a bus under the master bus, at gain {@code 1}.
+     * Creates a bus under the master bus, at gain {@code 1} ({@link AudioBus#createChild()} of the master bus).
      *
      * @return the created bus
      */
     public @NotNull AudioBus createBus() {
-        return new AudioBus(this.masterBus);
+        return this.masterBus.createChild();
     }
 
     /**
@@ -139,6 +158,56 @@ public final class AudioMixer implements AutoCloseable {
         return stream;
     }
 
+    /**
+     * Creates a sound that plays a stream on a bus. The sound decodes the next part of the stream on the decoder's threads while the part before
+     * plays, and starts when {@link StreamingSound#start()} is called.
+     *
+     * @param bus     the bus of the sound
+     * @param stream  the samples, which the sound closes when it closes
+     * @param decoder runs the decoding, for example the background lane of the client's work
+     * @return the created sound
+     * @throws IllegalStateException if the mixer is closed or the voice cannot be created
+     */
+    public @NotNull StreamingSound createStreamingSound(@NotNull AudioBus bus, @NotNull SoundStream stream, @NotNull Executor decoder) {
+        this.requireOpen();
+
+        StreamingSound sound = new StreamingSound(this, bus, stream, decoder);
+
+        this.addMember(bus, sound);
+
+        return sound;
+    }
+
+
+    /**
+     * Advances the gain fades of the buses and sounds and feeds the streamed sounds. A client calls it once per frame; a closed mixer ignores it.
+     *
+     * @param nowMilliseconds the frame clock in milliseconds
+     * @throws IllegalStateException if a device operation fails
+     */
+    public void update(long nowMilliseconds) {
+        int index = 0;
+
+        while (!this.closed && index < this.updated.size()) {
+            if (this.updated.get(index).update(nowMilliseconds)) {
+                index++;
+            } else {
+                this.updated.remove(index);
+            }
+        }
+    }
+
+    /**
+     * Updates a part from the next {@link #update} on, until it asks for no more updates. A part that is updated already stays once.
+     *
+     * @param part the part
+     */
+    void startUpdates(@NotNull Updated part) {
+        if (!this.updated.contains(part)) {
+            this.updated.add(part);
+        }
+    }
+
     private void addMember(@NotNull AudioBus bus, @NotNull AudioBus.Member member) {
         bus.addMember(member);
         this.members.add(member);
@@ -188,6 +257,7 @@ public final class AudioMixer implements AutoCloseable {
 
         this.closed = true;
         this.members.clear();
+        this.updated.clear();
 
         IgnoreException.execute(
                 this.device::close

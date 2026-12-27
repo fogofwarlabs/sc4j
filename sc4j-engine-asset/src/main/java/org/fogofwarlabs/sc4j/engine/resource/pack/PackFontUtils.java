@@ -3,14 +3,12 @@ package org.fogofwarlabs.sc4j.engine.resource.pack;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -86,11 +84,7 @@ final class PackFontUtils {
         }
 
         String path = PackSource.resolveSibling(definitionPath, definition.getText(IMAGE_FIELD));
-        BufferedImage image = ImageIO.read(new ByteArrayInputStream(source.read(path)));
-
-        if (image == null) {
-            throw Exceptions.newIOException("{0}: the picture {1} is not a readable PNG.", definitionPath, path);
-        }
+        BufferedImage image = PackSpriteSheetUtils.readImage(source, definitionPath, path);
 
         int columns = image.getWidth() / cellWidth;
 
@@ -123,7 +117,7 @@ final class PackFontUtils {
             }
         }
 
-        return new FontFace(lineHeight, image.getWidth(), PixelLayer.ofAlpha(coverage), glyphs);
+        return new FontFace(lineHeight, PixelStorage.ofAlpha(image.getWidth(), image.getHeight(), coverage), glyphs);
     }
 
     private static @NotNull FontGlyph createGlyph(int @NotNull [] colors, int imageWidth, int codePoint,

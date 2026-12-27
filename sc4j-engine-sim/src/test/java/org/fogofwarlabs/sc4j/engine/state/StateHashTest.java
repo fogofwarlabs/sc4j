@@ -7,6 +7,15 @@ import org.junit.jupiter.api.Test;
  * Tests the state hash function against fixed values and its lane folds against the documented composition.
  */
 final class StateHashTest {
+    /**
+     * A quiet NaN with a payload other than the one of {@link Float#NaN}.
+     */
+    private static final int QUIET_NAN_BITS = 0x7fc12345;
+    /**
+     * A signaling NaN with a payload, negative.
+     */
+    private static final int SIGNALING_NAN_BITS = 0xff812345;
+
     @Test
     void mix_should_follow_the_documented_function() {
         StateHash hash = new StateHash();
@@ -78,6 +87,34 @@ final class StateHashTest {
                                 new StateHash().mixBooleans(new boolean[]{true, false, true, true, false}, 0, 5).getValue());
         Assertions.assertEquals(new StateHash().mixInts(new int[]{-1, 2, -128}, 0, 3).getValue(),
                                 new StateHash().mixBytes(new byte[]{-1, 2, -128}, 0, 3).getValue());
+    }
+
+    @Test
+    void mix_float_should_mix_the_raw_bits_of_every_nan_payload_and_both_zeros() {
+        float quietNan = Float.intBitsToFloat(QUIET_NAN_BITS);
+        float signalingNan = Float.intBitsToFloat(SIGNALING_NAN_BITS);
+
+        Assertions.assertEquals(new StateHash().mix(Float.floatToRawIntBits(1.5F)).getValue(), new StateHash().mixFloat(1.5F).getValue());
+        Assertions.assertEquals(new StateHash().mix(QUIET_NAN_BITS).getValue(), new StateHash().mixFloat(quietNan).getValue());
+        Assertions.assertEquals(new StateHash().mix(SIGNALING_NAN_BITS).getValue(), new StateHash().mixFloat(signalingNan).getValue());
+        Assertions.assertNotEquals(new StateHash().mixFloat(Float.NaN).getValue(), new StateHash().mixFloat(quietNan).getValue());
+        Assertions.assertNotEquals(new StateHash().mixFloat(0.0F).getValue(), new StateHash().mixFloat(-0.0F).getValue());
+    }
+
+    @Test
+    void mix_floats_should_fold_the_raw_bits_as_an_int_range() {
+        float[] values = {-0.0F, 0.0F, Float.intBitsToFloat(QUIET_NAN_BITS), Float.intBitsToFloat(SIGNALING_NAN_BITS), 1.5F};
+        int[] bits = new int[values.length];
+
+        for (int index = 0; index < values.length; index++) {
+            bits[index] = Float.floatToRawIntBits(values[index]);
+        }
+
+        long intHash = new StateHash().mixInts(bits, 0, bits.length).getValue();
+
+        Assertions.assertEquals(intHash, new StateHash().mixFloats(values, 0, values.length).getValue());
+        Assertions.assertEquals(new StateHash().mixInts(bits, 1, 4).getValue(), new StateHash().mixFloats(values, 1, 4).getValue());
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> new StateHash().mixFloats(values, 2, 6));
     }
 
     @Test

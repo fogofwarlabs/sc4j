@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.resource.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceInput;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
@@ -12,6 +13,10 @@ import java.nio.file.Path;
 /**
  * Reads the files of an engine standard data pack, from a folder, a zip archive or the resources of a class loader. A pack path uses
  * {@code /} separators, is relative to the pack root and never leaves it.
+ * <p>
+ * An opened file ({@link #open}) reads from any offset. A folder file and a stored (uncompressed) entry of a zip archive or jar seek to the
+ * offset; a compressed entry is decompressed in order from its start up to the offset, so reads of parts of a big file are fast only when
+ * the archive stores it uncompressed. How a file is stored is up to the pack.
  */
 public sealed interface PackSource extends ResourceFiles, Closeable permits FolderPackSource, ZipPackSource, ResourcePackSource {
     /**
@@ -87,4 +92,14 @@ public sealed interface PackSource extends ResourceFiles, Closeable permits Fold
      */
     @Override
     byte @NotNull [] read(@NotNull String path) throws IOException;
+
+    /**
+     * Opens one file of the pack for reads from any offset.
+     *
+     * @param path the pack path
+     * @return the opened file
+     * @throws IOException if the path is invalid, the pack has no such file or it cannot be read
+     */
+    @Override
+    @NotNull ResourceInput open(@NotNull String path) throws IOException;
 }

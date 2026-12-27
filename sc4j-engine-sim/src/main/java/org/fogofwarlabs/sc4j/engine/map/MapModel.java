@@ -17,11 +17,11 @@ import java.util.List;
  * A map is shared by every game of it and does not change after it is built; building seals its terrain. A game changes its own terrain copy
  * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getTerrain()}).
  */
-public final class MapModel {
+public final class MapModel implements MapDataView {
     /**
      * Builds {@link MapModel} instances.
      */
-    public static final class Builder {
+    public static final class Builder implements MapDataView {
         private final @NotNull String name;
         private final @NotNull TerrainGrid terrain;
 
@@ -54,6 +54,14 @@ public final class MapModel {
 
             this.dataKeys   = new ArrayList<>();
             this.dataValues = new ArrayList<>();
+        }
+
+        /**
+         * @return the map name
+         */
+        @Override
+        public @NotNull String getName() {
+            return this.name;
         }
 
         /**
@@ -131,6 +139,20 @@ public final class MapModel {
         }
 
         /**
+         * Finds the data of an extension.
+         * <p>
+         * Returns the data set so far.
+         *
+         * @param <T> the type of the data
+         * @param key the key of the extension
+         * @return the data, or {@code null} if the map has none of the key
+         */
+        @Override
+        public <T> @Nullable T find(@NotNull MapDataKey<T> key) {
+            return MapModel.find(this.dataKeys, this.dataValues, key);
+        }
+
+        /**
          * Builds a {@link MapModel} instance and seals its terrain ({@link TerrainGrid#seal()}).
          *
          * @return the built {@link MapModel} instance
@@ -141,6 +163,14 @@ public final class MapModel {
             return new MapModel(this);
         }
     }
+
+    private static <T> @Nullable T find(@NotNull List<@NotNull MapDataKey<?>> keys, @NotNull List<@NotNull Object> values,
+                                        @NotNull MapDataKey<T> key) {
+        int index = keys.indexOf(key);
+
+        return index >= 0 ? key.getType().cast(values.get(index)) : null;
+    }
+
 
     private final @NotNull String name;
     private final @NotNull TerrainGrid terrain;
@@ -173,6 +203,7 @@ public final class MapModel {
     /**
      * @return the map name
      */
+    @Override
     public @NotNull String getName() {
         return this.name;
     }
@@ -243,27 +274,8 @@ public final class MapModel {
      * @param key the key of the extension
      * @return the data, or {@code null} if the map has none of the key
      */
+    @Override
     public <T> @Nullable T find(@NotNull MapDataKey<T> key) {
-        int index = this.dataKeys.indexOf(key);
-
-        return index >= 0 ? key.getType().cast(this.dataValues.get(index)) : null;
-    }
-
-    /**
-     * Returns the data of an extension.
-     *
-     * @param <T> the type of the data
-     * @param key the key of the extension
-     * @return the data
-     * @throws IllegalStateException if the map has no data of the key
-     */
-    public <T> @NotNull T get(@NotNull MapDataKey<T> key) {
-        T value = this.find(key);
-
-        if (value == null) {
-            throw Exceptions.newIllegalStateException("The map {0} has no data {1}.", this.name, key);
-        }
-
-        return value;
+        return find(this.dataKeys, this.dataValues, key);
     }
 }

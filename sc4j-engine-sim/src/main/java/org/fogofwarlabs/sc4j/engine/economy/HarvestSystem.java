@@ -1,22 +1,31 @@
 package org.fogofwarlabs.sc4j.engine.economy;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds what each resource container ({@link UnitTag#RESOURCE_CONTAINER}) holds and what each worker carries. The steps of a gathering trip
- * are optional ({@link #findTrips()}); {@link GatherBehavior} and {@link ReturnResourcesBehavior} need them.
+ * Holds what each resource container ({@link UnitTag#RESOURCE_CONTAINER}) holds and what each worker carries, and carries out the steps of a
+ * worker's gathering trip that {@link GatherBehavior} and {@link ReturnResourcesBehavior} take: the carried resources ({@link #setCarried}), the
+ * container a worker gathers from ({@link #setGatherTarget}), gathering ({@link #gather}) and delivering ({@link #deliver}). An implementation
+ * whose workers gather by orders of their own throws {@link UnsupportedOperationException} from these steps.
+ * <p>
+ * A unit in the game off the map ({@link Unit#isInWorld()}) takes no part in harvesting: a search finds it neither as container nor as drop-off,
+ * and it reaches no unit and no unit reaches it ({@link #isInReach}).
+ * <p>
+ * The system publishes a {@link ResourcesGatheredEvent} when a worker's gathering trip ends with the amount it took ({@link #gather}), and a
+ * {@link ResourcesDeliveredEvent} when a worker delivers ({@link #deliver}).
  * <p>
  * Positions are world units.
  * <p>
  * Determinism contract: the queries read the simulation state only, draw no random value and allocate nothing; a search visits the units in the
- * order its implementation documents.
+ * order its implementation documents. A step changes only the named worker, its container and its owner's resources, draws no random value and
+ * allocates nothing.
  */
 public interface HarvestSystem extends GameSystem {
     /**
@@ -32,6 +41,16 @@ public interface HarvestSystem extends GameSystem {
      * @param amount    the amount it holds, at least {@code 0}
      */
     void setResources(@NotNull Unit container, @NotNull ResourceKind kind, int amount);
+
+    /**
+     * Sets what a worker carries.
+     *
+     * @param worker the worker unit
+     * @param kind   the kind of resource it carries, or {@code null} for none
+     * @param amount the amount it carries, at least {@code 0}; {@code 0} or no kind carries nothing
+     * @throws UnsupportedOperationException if the system carries out no gathering trips
+     */
+    void setCarried(@NotNull Unit worker, @Nullable ResourceKind kind, int amount);
 
     /**
      * Returns the kind of resource a container holds.
@@ -66,15 +85,16 @@ public interface HarvestSystem extends GameSystem {
     int getCarriedAmount(@NotNull Unit worker);
 
     /**
-     * Finds the resource container nearest to a point that holds resources.
+     * Finds the resource container nearest to a point that holds resources and that a filter accepts.
      *
-     * @param kind  the kind of resource, or {@code null} for any
-     * @param x     the x coordinate of the point
-     * @param y     the y coordinate of the point
-     * @param range the largest distance in world units from the point
+     * @param kind   the kind of resource, or {@code null} for any
+     * @param x      the x coordinate of the point
+     * @param y      the y coordinate of the point
+     * @param range  the largest distance in world units from the point
+     * @param filter selects the candidate containers, {@link UnitFilter#ANY} for every container
      * @return the container, the first the search visits among equally near ones, or {@code null} if none is within the range
      */
-    @Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range);
+    @Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range, @NotNull UnitFilter filter);
 
     /**
      * Finds where a worker delivers what it carries.
@@ -88,9 +108,18 @@ public interface HarvestSystem extends GameSystem {
      * Returns the container a worker gathers from.
      *
      * @param worker the worker
-     * @return the container, or {@code null} if the worker has none, or its container left the game or holds nothing
+     * @return the container, or {@code null} if the worker has none, or its container left the game or the map, or holds nothing
      */
     @Nullable Unit getGatherTarget(@NotNull Unit worker);
+
+    /**
+     * Sets the container a worker gathers from, and restarts its gathering trip.
+     *
+     * @param worker    the worker
+     * @param container the container, or {@code null} for none
+     * @throws UnsupportedOperationException if the system carries out no gathering trips
+     */
+    void setGatherTarget(@NotNull Unit worker, @Nullable Unit container);
 
 
     /**
@@ -104,28 +133,22 @@ public interface HarvestSystem extends GameSystem {
 
 
     /**
-     * Finds the steps of a worker's gathering trip this system carries out.
+     * Runs one tick of a worker's gathering at a container in reach. A completed trip publishes a {@link ResourcesGatheredEvent}.
      *
-     * @return the trip steps, or {@code null} if the system carries out none
-     * @implSpec Returns {@code null}.
+     * @param worker    the worker, which carries nothing of another kind
+     * @param container the container, which holds resources
+     * @return {@code true} if the trip is complete and the worker carries resources, {@code false} if it goes on
+     * @throws UnsupportedOperationException if the system carries out no gathering trips
      */
-    default @Nullable HarvestTrips findTrips() {
-        return null;
-    }
+    boolean gather(@NotNull Unit worker, @NotNull Unit container);
 
     /**
-     * Returns the steps of a worker's gathering trip this system carries out.
+     * Delivers what a worker carries to its owner at a drop-off. A delivery of a positive amount publishes a {@link ResourcesDeliveredEvent}.
      *
-     * @return the trip steps
-     * @throws IllegalStateException if the system carries out no trip steps
+     * @param worker  the worker
+     * @param dropOff the drop-off the worker delivers to
+     * @return the delivered amount, {@code 0} if the worker carried nothing or has no owner
+     * @throws UnsupportedOperationException if the system carries out no gathering trips
      */
-    default @NotNull HarvestTrips requireTrips() {
-        HarvestTrips trips = this.findTrips();
-
-        if (trips == null) {
-            throw Exceptions.newIllegalStateException("The harvest system {0} carries out no gathering trips.", this.getClass().getName());
-        }
-
-        return trips;
-    }
+    int deliver(@NotNull Unit worker, @NotNull Unit dropOff);
 }

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.lockstep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -79,12 +80,17 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
      * @param player  the issuing player, the player this machine's participant plays
      * @param type    the command type
      * @param command the command
-     * @throws IllegalArgumentException if the player is not the local player or the command does not fit the turn
+     * @throws IllegalArgumentException if the player is not the local player, the command is a departure or the command does not fit the turn
      */
     @Override
     public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
         if (player != this.localPlayer) {
             throw Exceptions.newIllegalArgumentException("Only {0} submits here, not {1}.", this.localPlayer, player);
+        }
+
+        if (type.getId() >= CommandRegistry.MAXIMUM_ID_COUNT) {
+            throw Exceptions.newIllegalArgumentException("The command id {0} is the session's departure, which only the session puts into a tick.",
+                                                         type.getId());
         }
 
         if (type.getId() > CommandTurn.MAXIMUM_FIELD_VALUE || this.commandCount == CommandTurn.MAXIMUM_FIELD_VALUE) {

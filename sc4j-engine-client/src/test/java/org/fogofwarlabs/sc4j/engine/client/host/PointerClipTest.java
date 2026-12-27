@@ -45,16 +45,14 @@ final class PointerClipTest {
     }
 
     @Test
-    void is_applied_should_hold_only_a_captured_pointer_of_a_focused_open_window() {
+    void is_applied_should_hold_the_pointer_of_a_focused_open_window() {
         PointerClip clip = PointerClip.of(240, 0, 1680, 1080);
 
-        Assertions.assertTrue(PointerClip.isApplied(clip, PointerMode.CAPTURED, true, false, false));
-        // Released: no clip, another pointer mode, focus loss, minimized, closed.
-        Assertions.assertFalse(PointerClip.isApplied(null, PointerMode.CAPTURED, true, false, false));
-        Assertions.assertFalse(PointerClip.isApplied(clip, PointerMode.NORMAL, true, false, false));
-        Assertions.assertFalse(PointerClip.isApplied(clip, PointerMode.HIDDEN, true, false, false));
-        Assertions.assertFalse(PointerClip.isApplied(clip, PointerMode.CAPTURED, false, false, false));
-        Assertions.assertFalse(PointerClip.isApplied(clip, PointerMode.CAPTURED, true, true, false));
-        Assertions.assertFalse(PointerClip.isApplied(clip, PointerMode.CAPTURED, true, false, true));
+        Assertions.assertTrue(PointerClip.isApplied(clip, true, false, false));
+        // Released: no clip, focus loss, minimized, closed.
+        Assertions.assertFalse(PointerClip.isApplied(null, true, false, false));
+        Assertions.assertFalse(PointerClip.isApplied(clip, false, false, false));
+        Assertions.assertFalse(PointerClip.isApplied(clip, true, true, false));
+        Assertions.assertFalse(PointerClip.isApplied(clip, true, false, true));
     }
 }

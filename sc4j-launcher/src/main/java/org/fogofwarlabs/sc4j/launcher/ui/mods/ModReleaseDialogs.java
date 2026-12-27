@@ -4,6 +4,7 @@ import javafx.application.Platform;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
@@ -42,7 +43,7 @@ import java.util.function.Supplier;
  * mod id; a refused jar is not installed and the reasons are shown.
  */
 public final class ModReleaseDialogs {
-    private static final @NotNull String CATALOG_THREAD_NAME = "launcher-mod-catalog";
+    private static final @NotNull String CATALOG_LABEL = "launcher-mod-catalog";
     private static final @NotNull String ISSUE_SEPARATOR = " ";
 
     private final @NotNull LauncherShell shell;
@@ -53,6 +54,7 @@ public final class ModReleaseDialogs {
 
     private final @NotNull Supplier<@NotNull ModCatalog> catalog;
     private final @NotNull Consumer<@NotNull String> changed;
+    private final @NotNull WorkLane lane;
 
     private final @NotNull Map<@NotNull String, @NotNull ModIndexEntry> indexEntries;
 
@@ -65,9 +67,10 @@ public final class ModReleaseDialogs {
      * @param index     reads the mod catalog
      * @param catalog   gives the mods of the install as currently listed
      * @param changed   called with the jar file name of the mod that was installed, updated or removed
+     * @param lane      the lane that runs the catalog reads, the release searches and the downloads
      */
     public ModReleaseDialogs(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull ModInstaller installer, @NotNull ModIndex index,
-                             @NotNull Supplier<@NotNull ModCatalog> catalog, @NotNull Consumer<@NotNull String> changed) {
+                             @NotNull Supplier<@NotNull ModCatalog> catalog, @NotNull Consumer<@NotNull String> changed, @NotNull WorkLane lane) {
         this.shell = shell;
         this.texts = texts;
 
@@ -76,6 +79,7 @@ public final class ModReleaseDialogs {
 
         this.catalog = catalog;
         this.changed = changed;
+        this.lane    = lane;
 
         this.indexEntries = new HashMap<>();
     }
@@ -115,7 +119,7 @@ public final class ModReleaseDialogs {
 
             repository.setDisable(true);
             next.setDisable(true);
-            shown.runWork(this.texts.get("mods.install.finding"), cancelled, progress -> ModRelease.findAll(client, parsed, null), releases -> {
+            shown.runWork(this.lane, this.texts.get("mods.install.finding"), cancelled, progress -> ModRelease.findAll(client, parsed, null), releases -> {
                 this.shell.closeDialog(shown);
                 this.openConfirmation(this.texts.get("mods.install.title"), release -> this.texts.format("mods.install.confirm",
                                                                                                          release.getJarFile().getName(),
@@ -153,7 +157,7 @@ public final class ModReleaseDialogs {
 
         this.shell.showDialog(shown);
         cancel.requestFocus();
-        shown.runWork(this.texts.get("mods.install.finding"), cancelled,
+        shown.runWork(this.lane, this.texts.get("mods.install.finding"), cancelled,
                       progress -> ModRelease.findAll(client, source.getRepository(), entry.getJarName()), releases -> {
                     this.shell.closeDialog(shown);
                     this.openConfirmation(this.texts.get("mods.version.title"),
@@ -262,7 +266,7 @@ public final class ModReleaseDialogs {
 
             action.setDisable(true);
             version.setDisable(true);
-            shown.runWork(this.texts.get("mods.install.downloading"), cancelled, progress -> this.installer.download(release, progress), jar -> {
+            shown.runWork(this.lane, this.texts.get("mods.install.downloading"), cancelled, progress -> this.installer.download(release, progress), jar -> {
                 ModInstallResult result = this.installer.install(release, jar, this.catalog.get(), replaced);
                 String jarName = result.getJarName();
 
@@ -311,11 +315,11 @@ public final class ModReleaseDialogs {
     }
 
     /**
-     * Reads the mod catalog on a thread of its own and lists its entries in the repository choice; a catalog that cannot be read leaves
+     * Reads the mod catalog in a task of the dialogs' lane and lists its entries in the repository choice; a catalog that cannot be read leaves
      * the list empty.
      */
     private void readIndex(@NotNull ComboBox<String> repository) {
-        Thread thread = new Thread(() -> {
+        this.lane.execute(CATALOG_LABEL, () -> {
             List<ModIndexEntry> entries;
 
             try {
@@ -337,10 +341,7 @@ public final class ModReleaseDialogs {
 
                 repository.getItems().setAll(repositories);
             });
-        }, CATALOG_THREAD_NAME);
-
-        thread.setDaemon(true);
-        thread.start();
+        });
     }
 
     private @NotNull String describe(@NotNull Exception exception) {

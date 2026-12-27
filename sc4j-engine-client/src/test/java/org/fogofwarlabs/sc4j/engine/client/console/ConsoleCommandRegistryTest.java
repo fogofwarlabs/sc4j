@@ -122,6 +122,27 @@ final class ConsoleCommandRegistryTest {
     }
 
     @Test
+    void unregister_should_remove_only_the_registered_command() {
+        ConsoleCommandRegistry registry = new ConsoleCommandRegistry(PAGE_LINES);
+        ConsoleCommand first = createEchoCommand();
+        ConsoleCommand replacing = ConsoleCommand.of("/echo", "", "say nothing").whenEmpty("say nothing", arguments -> "");
+
+        registry.register(first);
+
+        Assertions.assertTrue(registry.unregister(first));
+        Assertions.assertFalse(registry.unregister(first), "a removed command is no longer held");
+        Assertions.assertEquals(UNKNOWN_COMMAND_REPLY, registry.run("/echo a"));
+
+        registry.register(first);
+        registry.register(replacing);
+
+        Assertions.assertFalse(registry.unregister(first), "the replaced command is no longer held");
+        Assertions.assertEquals("", registry.run("/echo"), "the replacing command stays");
+        Assertions.assertTrue(registry.unregister(replacing));
+        Assertions.assertTrue(registry.getCommands().isEmpty());
+    }
+
+    @Test
     void run_paged_should_page_long_reply_with_more() {
         ConsoleCommandRegistry registry = new ConsoleCommandRegistry(PAGE_LINES);
         List<String> lines = new ArrayList<>();

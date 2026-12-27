@@ -5,17 +5,17 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Represents a part of the simulation state that contributes to the state hashes.
  * <p>
- * The game computes each state hash in one pass over its parts with a scope: the shared state hash
- * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeSharedStateHash()}) in a {@link StateScope#SHARED} pass, the full state hash
- * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash()}) in a {@link StateScope#MACHINE} pass. No pass has the
- * {@link StateScope#LOCAL} scope, as both hashes leave local state out. A contributor mixes all its state in the full pass; in the shared pass
- * it leaves out what it holds as machine state ({@link #hasMachineState()}), such as its {@link StateScope#MACHINE} columns. A part whose whole
- * state is machine state is left out of the shared pass by its owner, such as a {@link StateScope#MACHINE} system
- * ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setSystemScope}), and sees the full pass only.
+ * A game mixes its own parts, its pools and the parts registered while its systems attach
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#addStateContributor}), in that order. It computes each state hash in one pass over its parts
+ * with a scope: the shared state hash ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeSharedStateHash()}) in a {@link StateScope#SHARED}
+ * pass, the full state hash ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash()}) in a {@link StateScope#MACHINE} pass. No pass
+ * has the {@link StateScope#LOCAL} scope, as both hashes leave local state out. A contributor mixes all its state in the full pass; in the
+ * shared pass it leaves out what it holds as machine state ({@link #hasMachineState()}), such as its {@link StateScope#MACHINE} columns. A part
+ * whose whole state is machine state is registered with the {@link StateScope#MACHINE} scope and sees the full pass only.
  * <p>
  * Determinism contract: a contributor mixes the same values in the same order for the same state and scope, on every machine. It iterates
- * arrays and lists by index, never a hash-ordered collection, mixes no identity hash code, no clock and no floating-point value, and changes no
- * state.
+ * arrays and lists by index, never a hash-ordered collection, mixes no identity hash code and no clock, mixes a floating-point value only as its
+ * raw bits ({@link StateHash#mixFloat}, {@link StateHash#mixFloats}), and changes no state.
  */
 public interface StateHashContributor {
     /**

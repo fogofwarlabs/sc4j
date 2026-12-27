@@ -176,6 +176,19 @@ final class ScriptMachineTest {
     }
 
     @Test
+    void non_ascii_names_name_their_own_globals() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine()) {
+            machine.evaluate("names.js", "globalThis['\u00c3\u00a9'] = function () { return 'other'; }; " +
+                                         "var \u00e9 = function () { return 'own'; }; globalThis['\u00c3\u00bc'] = 1;");
+            machine.defineFunction("\u00fc", 0, call -> "host");
+
+            Assertions.assertEquals("own", machine.call("\u00e9"));
+            Assertions.assertEquals("other", machine.evaluate("<test>", "globalThis['\u00c3\u00a9']()"));
+            Assertions.assertEquals("host,1", machine.evaluate("<test>", "\u00fc() + ',' + globalThis['\u00c3\u00bc']"));
+        }
+    }
+
+    @Test
     void host_function_takes_arguments_and_returns_values() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine()) {
             machine.defineFunction("hostSum", 2, call -> call.getInt(0) + call.getInt(1));

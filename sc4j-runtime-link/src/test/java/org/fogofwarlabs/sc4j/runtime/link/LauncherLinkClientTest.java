@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -47,7 +48,7 @@ final class LauncherLinkClientTest {
     void client_fails_pending_requests_and_runs_close_listeners_when_the_server_closes(@TempDir(factory = SocketTempDirFactory.class) @NotNull Path directory) throws Exception {
         CompletableFuture<Void> closeSeen = new CompletableFuture<>();
         CompletableFuture<Void> requestReceived = new CompletableFuture<>();
-        LauncherLinkServer server = LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION);
+        LauncherLinkServer server = this.openServer(directory.resolve(SOCKET_NAME));
 
         server.register(WAITING_SERVICE, payload -> {
             requestReceived.complete(null);
@@ -76,7 +77,7 @@ final class LauncherLinkClientTest {
         AtomicInteger closeCount = new AtomicInteger();
         AtomicInteger lateCloseCount = new AtomicInteger();
 
-        try (LauncherLinkServer server = LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION)) {
+        try (LauncherLinkServer server = this.openServer(directory.resolve(SOCKET_NAME))) {
             server.register(WAITING_SERVICE, payload -> new CompletableFuture<>());
 
             LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot());
@@ -98,5 +99,9 @@ final class LauncherLinkClientTest {
         LauncherLinkAddress address = LauncherLinkAddress.create(directory.resolve(SOCKET_NAME));
 
         Assertions.assertThrows(LauncherLinkException.class, () -> LauncherLinkClient.connect(address, VERSION, this.service.getRoot()));
+    }
+
+    private @NotNull LauncherLinkServer openServer(@NotNull Path socket) throws IOException {
+        return LauncherLinkServer.open(LauncherLinkAddress.create(socket), VERSION, this.service.getRoot());
     }
 }

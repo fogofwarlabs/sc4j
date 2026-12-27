@@ -9,11 +9,13 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapPopulator;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -63,8 +65,8 @@ final class ConstructActionTest {
     }
 
     @Test
-    void issue_should_refuse_a_blocked_site_when_the_construction_system_checks_the_site_on_order() {
-        Game game = this.createGame(true);
+    void issue_should_refuse_a_blocked_site() {
+        Game game = this.createGame();
         ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
         Unit worker = this.createWorker(game);
         ExecutingSink sink = new ExecutingSink(game);
@@ -72,24 +74,27 @@ final class ConstructActionTest {
 
         Assertions.assertFalse(action.issue(this.createIssuer(game, sink, worker), CommandTarget.at(BLOCKED_SITE_X, BLOCKED_SITE_Y), false));
         Assertions.assertEquals(0, sink.count, "no command for a refused site");
-        Assertions.assertNull(construction.getConstructionType(worker));
+        Assertions.assertNull(construction.findConstructionType(worker));
 
         Assertions.assertTrue(action.issue(this.createIssuer(game, sink, worker), CommandTarget.at(FREE_SITE_X, FREE_SITE_Y), false));
         Assertions.assertEquals(1, sink.count);
-        Assertions.assertSame(this.scenario.getGranary(), construction.getConstructionType(worker));
+        Assertions.assertSame(this.scenario.getGranary(), construction.findConstructionType(worker));
     }
 
     @Test
-    void issue_should_submit_a_blocked_site_when_the_site_is_checked_where_the_worker_places_the_building() {
-        Game game = this.createGame(false);
+    void issue_should_queue_a_construction_after_the_worker_s_orders() {
+        Game game = this.createGame();
         ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
         Unit worker = this.createWorker(game);
         ExecutingSink sink = new ExecutingSink(game);
         ConstructAction action = this.createAction(game);
 
-        Assertions.assertTrue(action.issue(this.createIssuer(game, sink, worker), CommandTarget.at(BLOCKED_SITE_X, BLOCKED_SITE_Y), false));
-        Assertions.assertEquals(1, sink.count);
-        Assertions.assertSame(this.scenario.getGranary(), construction.getConstructionType(worker));
+        Assertions.assertTrue(action.issue(this.createIssuer(game, sink, worker), CommandTarget.at(FREE_SITE_X, FREE_SITE_Y), false));
+        Assertions.assertTrue(action.issue(this.createIssuer(game, sink, worker), CommandTarget.at(FREE_SITE_X, FREE_SITE_Y), true));
+
+        Assertions.assertEquals(2, sink.count);
+        Assertions.assertSame(this.scenario.getGranary(), construction.findConstructionType(worker));
+        Assertions.assertEquals(1, game.getSystem(OrderSystem.KEY).getQueuedOrderCount(worker), "the second construction waits in the queue");
     }
 
     private @NotNull ConstructAction createAction(@NotNull Game game) {
@@ -120,6 +125,9 @@ final class ConstructActionTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.scenario.getGold(), GOLD);
 
+        // The player sees the building from the first tick.
+        new Simulation(game).tick();
+
         ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
 
         Assertions.assertFalse(construction.checkConstruction(worker, granary, BLOCKED_SITE_X, BLOCKED_SITE_Y).isAllowed());
@@ -128,17 +136,16 @@ final class ConstructActionTest {
         return worker;
     }
 
-    private @NotNull Game createGame(boolean siteCheckedOnOrder) {
+    private @NotNull Game createGame() {
         MapModel map = SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES);
         StandardRulesetSettings settings = this.scenario.createSettings().build();
         GameDefinition.Builder builder = this.scenario.createDefinition(map, settings)
                                                       .setMapPopulator(MapPopulator.NONE)
                                                       .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
                                                               .setBuildOrder(settings.getOrders().getBuild())
-                                                              .setSiteCheckedOnOrder(siteCheckedOnOrder)
                                                               .build());
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, this.scenario.getWardens()))
                 .build();
 
         return Game.create(builder.build(), setup);

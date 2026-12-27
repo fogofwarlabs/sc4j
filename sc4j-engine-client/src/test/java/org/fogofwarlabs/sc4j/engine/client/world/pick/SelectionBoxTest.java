@@ -2,9 +2,8 @@ package org.fogofwarlabs.sc4j.engine.client.world.pick;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
-import org.fogofwarlabs.sc4j.engine.client.command.SelectionRules;
+import org.fogofwarlabs.sc4j.engine.client.command.*;
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
@@ -18,11 +17,12 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that {@link SelectionBox} selects by click, Shift click, box and double press by the selection rules in the square and isometric
- * projections, and that {@link WorldPicker} gives the pointed unit or position.
+ * Tests that {@link SelectionBox} selects by click, Shift click, box and double press by the selection rules and the game's filter in the square
+ * and isometric projections, and that {@link WorldPicker} gives the pointed unit or position.
  */
 final class SelectionBoxTest {
     private static final int SCREEN_WIDTH = 800;
@@ -74,6 +74,26 @@ final class SelectionBoxTest {
             return true;
         }
     };
+
+    /**
+     * Chooses no unit of a box.
+     */
+    private static final class EmptyBoxFilter extends SelectionFilter<Unit> {
+        private EmptyBoxFilter(int capacity, @NotNull SelectionRules<Unit> rules) {
+            super(capacity, rules);
+        }
+
+        /**
+         * Chooses the units of a box: none.
+         *
+         * @param listed the units inside the box, in the game's search order
+         * @return an empty list
+         */
+        @Override
+        public @NotNull List<Unit> filterBox(@NotNull List<Unit> listed) {
+            return List.of();
+        }
+    }
 
     private static void click(@NotNull SelectionBox box, @NotNull PointerCapture capture, float x, float y, int modifiers) {
         box.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, modifiers, x, y, false));
@@ -242,5 +262,66 @@ final class SelectionBoxTest {
         drag(box, capture, scoutX - BOX_HALF_SIZE, scoutY - BOX_HALF_SIZE, scoutX + BOX_HALF_SIZE, scoutY + BOX_HALF_SIZE, 0);
 
         Assertions.assertEquals(List.of(scout), selection.getUnits(), "a screen box selects what it shows");
+    }
+
+    @Test
+    void selection_box_keeps_the_pointer_in_the_world_view_while_it_is_pressed() throws IOException {
+        GameView view = new SkirmishSessionScenario().getView();
+        Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
+        PointerCapture capture = new PointerCapture();
+        SelectionBox box = new SelectionBox(view, new WorldPicker(view, camera), new OrderedSelection(CAPACITY), capture);
+
+        camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+        box.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, GROUND_X, GROUND_Y, false));
+
+        Assertions.assertEquals(PointerClip.of(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT), capture.findClip());
+
+        capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, GROUND_X, GROUND_Y));
+
+        Assertions.assertNull(capture.findClip());
+    }
+
+    @Test
+    void selection_box_chooses_a_box_through_the_filter_of_the_game_s_factory() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameView view = skirmish.getView();
+        Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
+        OrderedSelection selection = new OrderedSelection(CAPACITY);
+        PointerCapture capture = new PointerCapture();
+        StandardSelectionRules rules = new StandardSelectionRules(view);
+        List<Integer> capacities = new ArrayList<>();
+        SelectionFilter.Factory<Unit> factory = (capacity, given) -> {
+            capacities.add(capacity);
+
+            Assertions.assertSame(rules, given);
+
+            return new EmptyBoxFilter(capacity, given);
+        };
+        SelectionBox box = new SelectionBox(view, new WorldPicker(view, camera), selection, capture, rules, factory);
+
+        skirmish.runTicks(TICKS);
+        camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+
+        Unit scout = view.findUnitAt((int) SCOUT_X, (int) SCOUT_Y);
+
+        Assertions.assertNotNull(scout);
+
+        click(box, capture, SCOUT_X, SCOUT_Y, 0);
+        drag(box, capture,
+             SCOUT_X - SCOUT_BOX_HALF_SIZE, SCOUT_Y - SCOUT_BOX_HALF_SIZE,
+             SCOUT_X + SCOUT_BOX_HALF_SIZE, SCOUT_Y + SCOUT_BOX_HALF_SIZE,
+             0);
+
+        Assertions.assertEquals(List.of(scout), selection.getUnits(), "a box the filter empties keeps the selection");
+
+        selection.setCapacity(1);
+        selection.clear();
+        drag(box, capture,
+             SCOUT_X - SCOUT_BOX_HALF_SIZE, SCOUT_Y - SCOUT_BOX_HALF_SIZE,
+             SCOUT_X + SCOUT_BOX_HALF_SIZE, SCOUT_Y + SCOUT_BOX_HALF_SIZE,
+             0);
+
+        Assertions.assertTrue(selection.isEmpty());
+        Assertions.assertEquals(List.of(CAPACITY, 1), capacities, "the factory creates the filter again for the new capacity");
     }
 }

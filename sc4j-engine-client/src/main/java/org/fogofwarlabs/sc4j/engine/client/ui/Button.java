@@ -61,14 +61,14 @@ public class Button extends TextWidget {
             box.draw(canvas, x, y, width, height);
 
             if (button.isFocused()) {
-                canvas.drawRectangle(x, y, width, height, theme.getSize(FRAME_THICKNESS), theme.getColor(FOCUS_COLOR));
+                FieldSkinUtils.drawFrame(canvas, x, y, width, height, theme.getSize(FRAME_THICKNESS), theme.getColor(FOCUS_COLOR));
             }
         } else {
             StyleKey<Integer> fill = shownPressed ? PRESSED_FILL_COLOR : FILL_COLOR;
             StyleKey<Integer> frame = button.isFocused() ? FOCUS_COLOR : FRAME_COLOR;
 
             canvas.fillRectangle(x, y, width, height, theme.getColor(button.selected ? SELECTION_COLOR : fill));
-            canvas.drawRectangle(x, y, width, height, theme.getSize(FRAME_THICKNESS), theme.getColor(frame));
+            FieldSkinUtils.drawFrame(canvas, x, y, width, height, theme.getSize(FRAME_THICKNESS), theme.getColor(frame));
         }
 
         Icon shownIcon = button.icon;

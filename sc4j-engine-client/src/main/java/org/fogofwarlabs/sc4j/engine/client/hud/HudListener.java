@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Receives the player's HUD actions and the local player's production waits, for feedback such as sounds and messages.
+ * Receives the player's HUD actions, for feedback such as sounds and messages.
  */
 public interface HudListener {
     /**
@@ -31,17 +31,5 @@ public interface HudListener {
      * @param message the refusal as a short message line in the HUD's locale, for example {@code Not enough Gold.}
      */
     default void onCommandRefused(@NotNull ActionVerdict refusal, @NotNull String message) {
-    }
-
-    /**
-     * Called when the front entry of a producer of the local player starts waiting
-     * ({@link org.fogofwarlabs.sc4j.engine.client.view.ProductionView#getWaitingVerdict}), once per producer and wait and for at most one producer
-     * per update.
-     *
-     * @param producer the producer
-     * @param refusal  the refused verdict of the wait, for example a missing capacity
-     * @param message  the wait as a short message line in the HUD's locale, for example {@code Not enough Supply.}
-     */
-    default void onProductionWaiting(@NotNull Unit producer, @NotNull ActionVerdict refusal, @NotNull String message) {
     }
 }

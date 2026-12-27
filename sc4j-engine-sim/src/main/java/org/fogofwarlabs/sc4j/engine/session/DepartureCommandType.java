@@ -1,43 +1,41 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
+import org.fogofwarlabs.sc4j.engine.game.PlayerDepartedEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.IOException;
-
 /**
- * Encodes a participant's departure from a network session ({@link DepartureCommand}): the session command a network session records for a
- * departure ({@link DepartureLog}, {@link Simulation#recordSessionCommand}). The command's player is the departed participant's, none for an
- * observer.
+ * Encodes a participant's departure from a network session ({@link DepartureCommand}). A network session puts the command into the departed
+ * player's input at the tick every machine agreed on (the turn step of a lockstep session, the confirmed tick of a rollback session), so it runs
+ * and is recorded like the player's own commands. An observer's departure is only recorded as a session command ({@link DepartureLog},
+ * {@link Simulation#recordSessionCommand}).
  * <p>
- * The payload is the ordinal of the departure kind in one byte, then the code of the departure reason in four bytes
- * ({@link DepartureReason#getCode()}). {@link #execute} changes nothing.
+ * The id is {@link #ID} in every command stream, past the ids a {@link CommandRegistry} holds: a lockstep turn writer refuses to queue it, a
+ * turn received from a participant that names it is refused like any id without type, and a replay reads it. The payload is empty.
+ * {@link #execute} announces the departure ({@link PlayerDepartedEvent}) and changes nothing else.
  */
 public final class DepartureCommandType implements CommandType<DepartureCommand> {
     /**
-     * The id of the type among the session commands, apart from the ids of the game's commands.
+     * The id of the type in every command stream, the one id no {@link CommandRegistry} holds.
      */
-    public static final int ID = 0;
+    public static final int ID = CommandRegistry.MAXIMUM_ID_COUNT;
     /**
      * The departure command type.
      */
     public static final @NotNull DepartureCommandType INSTANCE = new DepartureCommandType();
 
-    private static final @NotNull DepartureKind @NotNull [] KINDS = DepartureKind.values();
-
     private DepartureCommandType() {
     }
 
     /**
-     * @return the id of the type among the session commands, {@value #ID}
+     * @return the id of the type in every command stream, {@value #ID}
      */
     @Override
     public int getId() {
@@ -50,35 +48,27 @@ public final class DepartureCommandType implements CommandType<DepartureCommand>
      *
      * @param input the payload of one command, positioned at its first byte
      * @return the command
-     * @throws IOException if the payload is not a well-formed command of this type
      */
     @Override
-    public @NotNull DepartureCommand read(@NotNull CommandInput input) throws IOException {
-        int ordinal = input.readUnsignedByte();
-
-        if (ordinal >= KINDS.length) {
-            throw Exceptions.newIOException("Invalid departure kind: {0}", ordinal);
-        }
-
-        return new DepartureCommand(KINDS[ordinal], DepartureReason.of(input.readInt()));
+    public @NotNull DepartureCommand read(@NotNull CommandInput input) {
+        return DepartureCommand.INSTANCE;
     }
 
     /**
-     * Writes the encoded payload of a command.
+     * Writes the encoded payload of a command: nothing.
      *
      * @param command the command
      * @param output  the output the payload is appended to
      */
     @Override
     public void write(@NotNull DepartureCommand command, @NotNull CommandOutput output) {
-        output.writeByte(command.getKind().ordinal())
-              .writeInt(command.getReason().getCode());
+        // The command has no payload.
     }
 
     /**
      * Applies a command of a player to the game.
      * <p>
-     * A session command changes nothing in the game.
+     * Announces that the player's participant left ({@link PlayerDepartedEvent}).
      *
      * @param game    the game
      * @param player  the issuing player
@@ -86,6 +76,13 @@ public final class DepartureCommandType implements CommandType<DepartureCommand>
      */
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull DepartureCommand command) {
-        // The game does not run session commands.
+        EventChannel<PlayerDepartedEvent> channel = game.getEvents().getChannel(PlayerDepartedEvent.TYPE);
+
+        if (channel.isListened()) {
+            PlayerDepartedEvent event = channel.prepare();
+
+            event.set(player);
+            channel.publish(event);
+        }
     }
 }

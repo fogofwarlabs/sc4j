@@ -1,22 +1,25 @@
 package org.fogofwarlabs.sc4j.engine.action;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.ability.AbilitySystem;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Objects;
 
 /**
- * Says whether an action of a player may happen now, and why not, for an order, a training, a research, a construction, a cancel or a rally
- * point. {@link PlayerActions} returns the verdict of what it did or checked. A refused action changes nothing.
+ * Says whether an action of a player may happen now, and why not, for an order, a training, a research, a construction, a cancel, a rally
+ * point, a load or an ability. {@link PlayerActions} returns the verdict of what it did or checked. A refused action changes nothing.
  * <p>
- * Verdicts are immutable. The verdicts without detail are shared constants; a verdict that names a resource or capacity kind, a requirement
- * result or a site is created by its factory.
+ * Verdicts are immutable and compare by identity; {@link #hasSameValues} compares their values. The verdicts without detail are shared
+ * constants; a verdict that names a resource or capacity kind or a requirement result is created by its factory. A game creates the site
+ * refusals of its own rules once ({@link #ofSiteRefusal}) and keeps each as a constant.
+ * {@snippet :
+ * public static final ActionVerdict TOO_CLOSE = ActionVerdict.ofSiteRefusal("my-mod:too-close-to-resources");
+ *}
  */
 public final class ActionVerdict {
     /**
@@ -52,11 +55,26 @@ public final class ActionVerdict {
      * The verdict of a queued order whose type cannot be queued.
      */
     public static final @NotNull ActionVerdict NOT_QUEUEABLE = new ActionVerdict(Reason.NOT_QUEUEABLE, null, null, null, null);
-
     /**
-     * The verdicts of the refused sites, one per placement verdict in the order of their first refusal; reads and writes hold its lock.
+     * The verdict of an ability whose unit has less energy than the ability costs.
      */
-    private static final @NotNull List<@NotNull ActionVerdict> SITE_VERDICTS = new ArrayList<>();
+    public static final @NotNull ActionVerdict NOT_ENOUGH_ENERGY = new ActionVerdict(Reason.NOT_ENOUGH_ENERGY, null, null, null, null);
+    /**
+     * The verdict of an ability whose unit used it and may not use it again yet.
+     */
+    public static final @NotNull ActionVerdict COOLING_DOWN = new ActionVerdict(Reason.COOLING_DOWN, null, null, null, null);
+    /**
+     * The verdict of a load into a container that has no room for the unit.
+     */
+    public static final @NotNull ActionVerdict NO_ROOM = new ActionVerdict(Reason.NO_ROOM, null, null, null, null);
+    /**
+     * The verdict of a site whose terrain does not take buildings.
+     */
+    public static final @NotNull ActionVerdict NOT_BUILDABLE = new ActionVerdict(Reason.INVALID_SITE, null, null, null, "not-buildable");
+    /**
+     * The verdict of a site a unit that cannot be pushed aside stands on.
+     */
+    public static final @NotNull ActionVerdict BLOCKED = new ActionVerdict(Reason.INVALID_SITE, null, null, null, "blocked");
 
     /**
      * Names why an action is allowed or refused.
@@ -109,9 +127,22 @@ public final class ActionVerdict {
          */
         NOT_QUEUEABLE,
         /**
-         * The site of a building does not take it ({@link #getPlacement()}): an engine refusal or one the game defines.
+         * The container of a load has no room for the unit: its free space or its passenger slots are used up.
          */
-        INVALID_SITE
+        NO_ROOM,
+        /**
+         * The site of a building does not take it: an engine refusal ({@link #NOT_BUILDABLE}, {@link #BLOCKED}) or one the game defines
+         * ({@link #ofSiteRefusal}).
+         */
+        INVALID_SITE,
+        /**
+         * The acting unit has less energy than the ability costs ({@link AbilitySystem}).
+         */
+        NOT_ENOUGH_ENERGY,
+        /**
+         * The acting unit used the ability and may not use it again yet ({@link AbilitySystem#getCooldown}).
+         */
+        COOLING_DOWN
     }
 
     /**
@@ -150,32 +181,14 @@ public final class ActionVerdict {
     }
 
     /**
-     * Returns the verdict of a site: {@link #ALLOWED} for a site that takes the building, else the shared verdict of the refused site, also of a
-     * refusal the game defines ({@link PlacementVerdict#ofRefusal}). Refusals are matched by identity. Thread-safe.
+     * Creates an {@link ActionVerdict} instance of a site refusal of the game's own rules. The game keeps it as a constant; verdicts compare by
+     * identity.
      *
-     * @param placement the verdict of the placement rules for the site
-     * @return the shared verdict of the site
+     * @param name the name of the refusal, for diagnostics and for the game's own texts
+     * @return the created {@link ActionVerdict} instance
      */
-    public static @NotNull ActionVerdict ofSite(@NotNull PlacementVerdict placement) {
-        if (placement.isPlaceable()) {
-            return ALLOWED;
-        }
-
-        synchronized (SITE_VERDICTS) {
-            for (int index = 0; index < SITE_VERDICTS.size(); index++) {
-                ActionVerdict verdict = SITE_VERDICTS.get(index);
-
-                if (verdict.placement == placement) {
-                    return verdict;
-                }
-            }
-
-            ActionVerdict created = new ActionVerdict(Reason.INVALID_SITE, null, null, null, placement);
-
-            SITE_VERDICTS.add(created);
-
-            return created;
-        }
+    public static @NotNull ActionVerdict ofSiteRefusal(@NotNull String name) {
+        return new ActionVerdict(Reason.INVALID_SITE, null, null, null, name);
     }
 
     private final @NotNull Reason reason;
@@ -183,18 +196,18 @@ public final class ActionVerdict {
     private final @Nullable RequirementResult requirement;
     private final @Nullable ResourceKind resourceKind;
     private final @Nullable CapacityKind capacityKind;
-    private final @Nullable PlacementVerdict placement;
+    private final @Nullable String siteRefusal;
 
     private ActionVerdict(@NotNull Reason reason,
                           @Nullable RequirementResult requirement,
                           @Nullable ResourceKind resourceKind, @Nullable CapacityKind capacityKind,
-                          @Nullable PlacementVerdict placement) {
+                          @Nullable String siteRefusal) {
         this.reason = reason;
 
         this.requirement  = requirement;
         this.resourceKind = resourceKind;
         this.capacityKind = capacityKind;
-        this.placement    = placement;
+        this.siteRefusal  = siteRefusal;
     }
 
     /**
@@ -249,10 +262,26 @@ public final class ActionVerdict {
     }
 
     /**
-     * @return the verdict of the placement rules for a refused site, or {@code null} if the verdict is not about a site
+     * @return the name of a refused site's refusal, or {@code null} if the verdict is not about a site
      */
-    public @Nullable PlacementVerdict getPlacement() {
-        return this.placement;
+    public @Nullable String findSiteRefusalName() {
+        return this.siteRefusal;
+    }
+
+    /**
+     * Tests whether another verdict has the same reason, requirement result, missing resource or capacity kind and site refusal name.
+     *
+     * @param other the other verdict, or {@code null}
+     * @return {@code true} if both verdicts have the same values, {@code false} otherwise or for {@code null}
+     */
+    public boolean hasSameValues(@Nullable ActionVerdict other) {
+        return other == this ||
+               other != null &&
+               other.reason == this.reason &&
+               Objects.equals(other.requirement, this.requirement) &&
+               other.resourceKind == this.resourceKind &&
+               other.capacityKind == this.capacityKind &&
+               Objects.equals(other.siteRefusal, this.siteRefusal);
     }
 
 
@@ -261,7 +290,7 @@ public final class ActionVerdict {
      */
     @Override
     public @NotNull String toString() {
-        for (Object detail : new Object[]{this.requirement, this.resourceKind, this.capacityKind, this.placement}) {
+        for (Object detail : new Object[]{this.requirement, this.resourceKind, this.capacityKind, this.siteRefusal}) {
             if (detail != null) {
                 return this.reason + " (" + detail + ")";
             }

@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.app.form;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.app.KeyStrokeUtils;
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
-import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditModel;
 import org.fogofwarlabs.sc4j.manifest.settings.KeyBindingSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.KeyStroke;
 import org.fogofwarlabs.sc4j.manifest.settings.form.FormField;
@@ -14,9 +15,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Shows the field of a {@code keyBindings} setting: one row per action of the setting, with the action's name and a text input of its key
- * stroke in the stroke's text form ({@link KeyStroke#parse}). An empty input leaves the action unbound; a text that is no key stroke is a problem
- * of the field.
+ * Shows the field of a {@code keyBindings} setting: one row per action of the setting, with the action's label
+ * ({@link KeyBindingSetting#getActionLabel}) and a {@link KeyCaptureField} that takes the action's next key press and shows the key stroke in
+ * its text form ({@link KeyStroke#toString}). A cleared field leaves the action unbound; a saved text that is no key stroke the client knows
+ * shows as it is and stays until a key replaces it.
  */
 public final class KeyBindingFieldView implements FieldView {
     private static final float NAME_SHARE = 0.5f;
@@ -28,16 +30,17 @@ public final class KeyBindingFieldView implements FieldView {
 
     private final @NotNull Container panel;
     private final @NotNull List<@NotNull Label> names;
-    private final @NotNull List<@NotNull TextInput> inputs;
+    private final @NotNull List<@NotNull KeyCaptureField> keyFields;
 
     /**
      * Creates a {@link KeyBindingFieldView} instance showing the field's current value.
      *
      * @param field    the field of a {@code keyBindings} setting
+     * @param language the display language of the actions' labels, such as {@code ko}
      * @param onChange called after the view passed an edit to the field
      * @throws IllegalArgumentException if the field's setting is not a {@code keyBindings} setting
      */
-    public KeyBindingFieldView(@NotNull FormField field, @NotNull Runnable onChange) {
+    public KeyBindingFieldView(@NotNull FormField field, @NotNull String language, @NotNull Runnable onChange) {
         if (!(field.getDefinition() instanceof KeyBindingSetting setting)) {
             throw Exceptions.newIllegalArgumentException("The setting {0} has no key bindings.", field.getDefinition().getName());
         }
@@ -47,18 +50,18 @@ public final class KeyBindingFieldView implements FieldView {
 
         this.actions = setting.getActions();
 
-        this.panel  = new Container();
-        this.names  = new ArrayList<>();
-        this.inputs = new ArrayList<>();
+        this.panel     = new Container();
+        this.names     = new ArrayList<>();
+        this.keyFields = new ArrayList<>();
 
         for (String action : this.actions) {
-            Label name = new Label(action);
-            TextInput input = new TextInput(TextEditModel.UNLIMITED);
+            Label name = new Label(setting.getActionLabel(action).get(language));
+            KeyCaptureField keyField = new KeyCaptureField();
 
             this.names.add(name);
-            this.inputs.add(input);
+            this.keyFields.add(keyField);
             this.panel.add(name);
-            this.panel.add(input);
+            this.panel.add(keyField);
         }
 
         this.panel.setLayout(this::arrange);
@@ -90,10 +93,10 @@ public final class KeyBindingFieldView implements FieldView {
     }
 
     /**
-     * @return the text inputs of the actions' key strokes, in the order of the setting's actions
+     * @return the fields of the actions' key strokes, in the order of the setting's actions
      */
-    public @NotNull List<@NotNull TextInput> getInputs() {
-        return List.copyOf(this.inputs);
+    public @NotNull List<@NotNull KeyCaptureField> getKeyFields() {
+        return List.copyOf(this.keyFields);
     }
 
 
@@ -105,8 +108,9 @@ public final class KeyBindingFieldView implements FieldView {
      */
     @Override
     public void bind(@NotNull LayerController controller) {
-        for (TextInput input : this.inputs) {
-            controller.bind(input).onChanged(changed -> {
+        for (KeyCaptureField keyField : this.keyFields) {
+            controller.bind(keyField).onChanged(changed -> {
+                showStroke(keyField);
                 this.readValue();
                 this.onChange.run();
             });
@@ -122,8 +126,12 @@ public final class KeyBindingFieldView implements FieldView {
 
         for (int index = 0; index < this.actions.size(); index++) {
             Object stroke = bindings.get(this.actions.get(index));
+            String text = stroke == null ? "" : String.valueOf(stroke);
+            KeyStroke parsed = KeyStroke.parse(text);
+            KeyCaptureField keyField = this.keyFields.get(index);
 
-            this.inputs.get(index).setText(stroke == null ? "" : String.valueOf(stroke));
+            keyField.setCapturedKey(parsed != null ? KeyStrokeUtils.toHotkey(parsed) : null);
+            keyField.setText(text);
         }
     }
 
@@ -135,7 +143,7 @@ public final class KeyBindingFieldView implements FieldView {
         Map<String, Object> bindings = new LinkedHashMap<>();
 
         for (int index = 0; index < this.actions.size(); index++) {
-            String text = this.inputs.get(index).getText().strip();
+            String text = this.keyFields.get(index).getText().strip();
 
             if (!text.isEmpty()) {
                 bindings.put(this.actions.get(index), text);
@@ -143,6 +151,15 @@ public final class KeyBindingFieldView implements FieldView {
         }
 
         this.field.setInput(bindings);
+    }
+
+    /**
+     * Shows the captured key of a field in the text form of key strokes, empty for none.
+     */
+    private static void showStroke(@NotNull KeyCaptureField keyField) {
+        Hotkey key = keyField.getCapturedKey();
+
+        keyField.setText(key != null ? KeyStrokeUtils.toKeyStroke(key).toString() : "");
     }
 
     private void arrange(@NotNull Container container) {
@@ -153,7 +170,7 @@ public final class KeyBindingFieldView implements FieldView {
             float top = rowHeight * index;
 
             this.names.get(index).setBounds(0, top, nameWidth, rowHeight);
-            this.inputs.get(index).setBounds(nameWidth, top, container.getWidth() - nameWidth, rowHeight);
+            this.keyFields.get(index).setBounds(nameWidth, top, container.getWidth() - nameWidth, rowHeight);
         }
     }
 }

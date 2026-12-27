@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver;
 import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
@@ -12,10 +13,7 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.CursorController;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorPresenter;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.hud.*;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.InputHandler;
-import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
@@ -30,12 +28,20 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.*;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.PresentationEventBus;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.visibility.Sighting;
+import org.fogofwarlabs.sc4j.engine.visibility.SightingMemory;
+import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,7 +49,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 
 /**
  * Shows a headless {@link GameSession} through its read-only {@link GameView} as the engine default in-game screen.
@@ -53,8 +61,10 @@ import java.util.function.BooleanSupplier;
  *     <li>the {@link CameraDriver} of the {@link Camera}, by default a {@link StandardCameraDriver};</li>
  *     <li>the {@link ScreenSelection}, by default a {@link StandardScreenSelection};</li>
  *     <li>the {@link CommandIssuer} of the local player, by default a {@link StandardCommandIssuer} with the screen as its target picker;</li>
- *     <li>the {@link WorldView}, by default the terrain, unit, selection, rally, placement and fog layers;</li>
+ *     <li>the {@link PlacementLayer}, by default one that shows the queued sites of the selection;</li>
+ *     <li>the {@link WorldView}, by default the terrain, unit, selection, rally, placement and fog layers ({@link #createStandardWorldLayers});</li>
  *     <li>the {@link HudLayer}, by default with the console plate, resource bar, minimap, selection panel and command card;</li>
+ *     <li>the {@link WaitingDialog} of a network session, by default in the screen's font;</li>
  *     <li>the {@link ScreenNotices}, by default a {@link StandardScreenNotices};</li>
  *     <li>the {@link ScreenInput}, by default the pointer capture, the camera driver's keys, the issuer, the HUD and the selection in this
  *     order;</li>
@@ -62,8 +72,11 @@ import java.util.function.BooleanSupplier;
  *     <li>the {@link CursorResolver}, by default a {@link StandardCursorResolver}.</li>
  * </ul>
  * <p>
- * A network session shows the {@link WaitingDialog} on the client's layer stack while it waits for participants. A replay session has no local
- * player: the screen issues nothing and the HUD shows the viewed player ({@link #setViewedPlayer}).
+ * A network session shows the waiting dialog on the client's layer stack while it waits for participants. A replay session has no local
+ * player: the screen issues nothing. The HUD's resources and overview show the view's viewed player ({@link GameView#findViewedPlayer()}) by
+ * the screen's player names ({@link #setPlayerNames}). With the settings of a sighting memory ({@link Builder#setSightingMemory}) the screen
+ * keeps what the viewed player last saw ({@link #findSightingMemory()}) and sets it on the world view ({@link WorldLayer#setSightingMemory}),
+ * whose unit layers draw it under the fog, and a target picked on a remembered unit is its seen position.
  * <p>
  * Sizes, positions and pointer events are in the logical units of the canvas ({@link UiSurface}).
  */
@@ -83,6 +96,25 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * The tick of the interface pacer, which only counts the ticks.
      */
     private static final @NotNull BooleanSupplier COUNTED_TICK = () -> true;
+    /**
+     * The name of the sighting memory among the local snapshot parts of the session's game.
+     */
+    private static final @NotNull String SIGHTING_PART = "screen sighting memory";
+
+    /**
+     * Tells the screen's notices of the refused actions of the command issuer.
+     */
+    private final class RefusalNotices implements CommandIssuer.Listener {
+        /**
+         * Called when an action the player tries to run is refused.
+         *
+         * @param refusal the refused verdict
+         */
+        @Override
+        public void onCommandRefused(@NotNull ActionVerdict refusal) {
+            GameScreen.this.notices.reportRefusal(refusal);
+        }
+    }
 
     /**
      * Creates a part of a game screen while the screen is built.
@@ -103,8 +135,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Holds what a {@link PartFactory} creates its part from: the screen's context, its target picker and input steps, and the parts created before.
      * <p>
-     * The parts are created in the order camera driver, selection, command issuer, placement layer, world view, HUD, notices and input route.
-     * The target picker and the input steps act once the screen is built.
+     * The parts are created in the order camera driver, selection, command issuer, placement layer, world view, HUD, waiting dialog, notices and
+     * input route. The target picker and the input steps act once the screen is built.
      */
     public static final class PartContext {
         private static <T> @NotNull T requirePart(@Nullable T part, @NotNull String name) {
@@ -137,6 +169,14 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
+         * @return the presentation bus of the shown session that the parts subscribe to ({@link Builder#setPresentationEvents}), or
+         *         {@code null} if the screen has none
+         */
+        public @Nullable PresentationEventBus findPresentationEvents() {
+            return this.screen.presentationEvents;
+        }
+
+        /**
          * @return the canvas the screen draws on
          */
         public @NotNull Canvas getCanvas() {
@@ -165,7 +205,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * @return the engine texts of the run's locale
+         * @return the engine HUD texts in the screen's locale
          */
         public @NotNull HudTexts getTexts() {
             return this.screen.texts;
@@ -295,22 +335,29 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         private final @NotNull ContentNames names;
         private final @NotNull Locale locale;
 
+        private @Nullable PresentationEventBus presentationEvents;
+
         private @NotNull TerrainColors terrainColors;
         private @Nullable WorldLayer terrainLayer;
         private @Nullable WorldLayer unitLayer;
+        private boolean damagedUnitBarsShown;
 
         private @Nullable Camera camera;
         private @Nullable PartFactory<CameraDriver> cameraDriverFactory;
         private @Nullable PartFactory<ScreenSelection> selectionFactory;
         private @Nullable PartFactory<CommandIssuer> issuerFactory;
+        private @Nullable PartFactory<PlacementLayer> placementFactory;
         private @Nullable PartFactory<WorldView> worldViewFactory;
         private @Nullable PartFactory<HudLayer> hudFactory;
+        private @Nullable PartFactory<WaitingDialog> waitingDialogFactory;
         private @Nullable PartFactory<ScreenNotices> noticesFactory;
         private @Nullable PartFactory<ScreenInput> inputFactory;
         private @Nullable ScreenPointer pointer;
 
+        private SightingMemory.@Nullable Builder sightingMemory;
+
         /**
-         * Creates a {@link Builder} instance with the default terrain colours, the colour terrain layer, the footprint unit layer and the engine
+         * Creates a {@link Builder} instance with the default terrain colours, the colour terrain layer, the shape unit layer and the engine
          * parts.
          *
          * @param session    the session the screen shows
@@ -320,7 +367,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          * @param font       the font of the HUD texts
          * @param projection the projection of the camera the screen creates, unused with a camera set by {@link #setCamera}
          * @param names      the shown names of the content
-         * @param locale     the run's locale, the language of the engine HUD texts
+         * @param locale     the first locale of the engine HUD texts, changed by {@link GameScreen#setLocale}
          */
         public Builder(@NotNull GameSession session, @NotNull GameView view,
                        @NotNull Canvas canvas, @NotNull UiLayerStack layers, @NotNull Font font,
@@ -338,19 +385,26 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             this.names  = names;
             this.locale = locale;
 
-            this.terrainColors = new TerrainColors();
-            this.terrainLayer  = null;
-            this.unitLayer     = null;
+            this.presentationEvents = null;
 
-            this.camera              = null;
-            this.cameraDriverFactory = null;
-            this.selectionFactory    = null;
-            this.issuerFactory       = null;
-            this.worldViewFactory    = null;
-            this.hudFactory          = null;
-            this.noticesFactory      = null;
-            this.inputFactory        = null;
-            this.pointer             = null;
+            this.terrainColors        = new TerrainColors();
+            this.terrainLayer         = null;
+            this.unitLayer            = null;
+            this.damagedUnitBarsShown = false;
+
+            this.camera               = null;
+            this.cameraDriverFactory  = null;
+            this.selectionFactory     = null;
+            this.issuerFactory        = null;
+            this.placementFactory     = null;
+            this.worldViewFactory     = null;
+            this.hudFactory           = null;
+            this.waitingDialogFactory = null;
+            this.noticesFactory       = null;
+            this.inputFactory         = null;
+            this.pointer              = null;
+
+            this.sightingMemory = null;
         }
 
         /**
@@ -384,11 +438,37 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          * <p>
          * The caller closes a layer that holds resources.
          *
-         * @param unitLayer the layer, or {@code null} for the footprint {@link UnitLayer}
+         * @param unitLayer the layer, or {@code null} for the shapes and projectile dots of {@link UnitLayer#createStandardView}
          * @return this instance for chaining
          */
         public @NotNull Builder setUnitLayer(@Nullable WorldLayer unitLayer) {
             this.unitLayer = unitLayer;
+
+            return this;
+        }
+
+        /**
+         * Sets whether the engine selection layer also draws the bars of the damaged units that are not selected
+         * ({@link SelectionLayer#setDamagedUnitBarsShown}). The default unit layer always shows them.
+         *
+         * @param damagedUnitBarsShown {@code true} to draw the bars of damaged units, {@code false} to draw the bars of selected units only
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setDamagedUnitBarsShown(boolean damagedUnitBarsShown) {
+            this.damagedUnitBarsShown = damagedUnitBarsShown;
+
+            return this;
+        }
+
+        /**
+         * Sets the presentation bus that the screen's parts subscribe to ({@link PartContext#findPresentationEvents()}). Its owner attaches it to
+         * the simulation of the session and closes the subscriptions of the parts it creates; the screen neither attaches nor detaches it.
+         *
+         * @param events the presentation bus, or {@code null} for none, the default
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setPresentationEvents(@Nullable PresentationEventBus events) {
+            this.presentationEvents = events;
 
             return this;
         }
@@ -435,7 +515,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         /**
          * Sets the factory of the command issuer.
          * <p>
-         * The screen sets the issuer's refusal listener to its notices.
+         * The screen adds its notices as a listener of the issuer's refusals.
          *
          * @param factory the factory, or {@code null} for the {@link StandardCommandIssuer} with the screen as its target picker
          * @return this instance for chaining
@@ -447,10 +527,25 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
+         * Sets the factory of the placement layer, which shows the footprint of a building while the pending action waits for its site.
+         * <p>
+         * The screen moves, shows and hides the layer and picks the site from it; the world view draws it where it includes it.
+         *
+         * @param factory the factory, or {@code null} for the engine {@link PlacementLayer} that shows the queued sites of the selection
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setPlacement(@Nullable PartFactory<PlacementLayer> factory) {
+            this.placementFactory = factory;
+
+            return this;
+        }
+
+        /**
          * Sets the factory of the world view.
          * <p>
-         * The factory may include the placement layer ({@link PartContext#getPlacement}). A factory replaces the terrain and unit layers set on
-         * the builder, and the screen creates no colour terrain layer.
+         * The factory may include the placement layer ({@link PartContext#getPlacement}) and start from the engine layers
+         * ({@link #createStandardWorldLayers}). A factory replaces the terrain and unit layers set on the builder, and the screen creates no colour
+         * terrain layer.
          *
          * @param factory the factory, or {@code null} for the engine world view
          * @return this instance for chaining
@@ -469,6 +564,20 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          */
         public @NotNull Builder setHud(@Nullable PartFactory<HudLayer> factory) {
             this.hudFactory = factory;
+
+            return this;
+        }
+
+        /**
+         * Sets the factory of the waiting dialog, created only for a network session ({@link GameSession#getNetworkStatus}).
+         * <p>
+         * The screen places the dialog at the center of the free view and keeps it on the layer stack while the session waits.
+         *
+         * @param factory the factory, or {@code null} for the engine {@link WaitingDialog} in the screen's font
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setWaitingDialog(@Nullable PartFactory<WaitingDialog> factory) {
+            this.waitingDialogFactory = factory;
 
             return this;
         }
@@ -513,6 +622,24 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             return this;
         }
 
+        /**
+         * Sets the settings of the memory the screen keeps of what the viewed player last saw ({@link GameView#findViewedPlayer()}).
+         * <p>
+         * The screen builds a memory of the viewed player from the settings, updates it after each tick of the session's game and builds a new
+         * one when the viewed player changes. It sets the memory on the world view ({@link WorldLayer#setSightingMemory}), whose engine unit
+         * layers draw the sightings. A view without viewed player shows everything and has no memory, and so does a game without
+         * {@link VisibilitySystem}. The memory is a local snapshot part of the game ({@link Game#getLocalParts()}): a restore brings back the
+         * memory of the restored tick, or starts it again from the restored sight when the snapshot holds no memory of the viewed player.
+         *
+         * @param sightingMemory the settings, or {@code null} for no memory, the default
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setSightingMemory(SightingMemory.@Nullable Builder sightingMemory) {
+            this.sightingMemory = sightingMemory;
+
+            return this;
+        }
+
 
         /**
          * Builds a {@link GameScreen} instance of the builder's context and parts.
@@ -523,6 +650,102 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          */
         public @NotNull GameScreen build() {
             return new GameScreen(this);
+        }
+    }
+
+    /**
+     * Keeps the screen's sighting memory with the session's game: follows the viewed player and updates the memory after each tick, and holds the
+     * memory in the local section of the game's state snapshots.
+     */
+    private final class SightingKeeper implements TickListener, LocalSnapshotContributor {
+        private boolean restored;
+
+        /**
+         * Creates a {@link SightingKeeper} instance before any restore.
+         */
+        private SightingKeeper() {
+            this.restored = false;
+        }
+
+        /**
+         * Follows the viewed player and updates the sighting memory after a tick of the session's game.
+         *
+         * @param game the game in its state after the tick
+         * @param tick the tick, {@code 0} for the first
+         */
+        @Override
+        public void onTick(@NotNull Game game, int tick) {
+            GameScreen.this.updateSightingMemory();
+        }
+
+        /**
+         * Clears the sighting memory unless the restore read it back, then follows the viewed player and updates the memory from the restored
+         * sight.
+         *
+         * @param game the game in its restored state
+         * @param tick the tick that runs next
+         */
+        @Override
+        public void onRestore(@NotNull Game game, int tick) {
+            SightingMemory memory = GameScreen.this.sightingMemory;
+            boolean read = this.restored;
+
+            this.restored = false;
+
+            if (memory != null && !read) {
+                memory.clear();
+            }
+
+            GameScreen.this.updateSightingMemory();
+        }
+
+        /**
+         * Writes whether the screen keeps a sighting memory, then its player and its sightings.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+            SightingMemory memory = GameScreen.this.sightingMemory;
+
+            writer.writeBoolean(memory != null);
+
+            if (memory != null) {
+                writer.writePlayer(memory.getPlayer());
+                memory.writeLocalSnapshot(writer);
+            }
+        }
+
+        /**
+         * Reads the sightings back into the sighting memory if it is the memory of the written player, else skips them.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the local section ends early or its values do not fit a sighting memory
+         */
+        @Override
+        public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            SightingMemory.Builder settings = GameScreen.this.sightingSettings;
+            SightingMemory memory = GameScreen.this.sightingMemory;
+
+            this.restored = false;
+
+            if (!reader.readBoolean()) {
+                return;
+            }
+
+            Player player = reader.readPlayer();
+
+            if (player == null || settings == null) {
+                throw Exceptions.newIOException("The state snapshot holds a sighting memory without player.");
+            }
+
+            if (memory != null && memory.getPlayer() == player) {
+                memory.readLocalSnapshot(reader);
+
+                this.restored = true;
+            } else {
+                settings.build(GameScreen.this.simulation.getGame(), player).readLocalSnapshot(reader);
+            }
         }
     }
 
@@ -549,24 +772,58 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
                                          new KeyBindingTable<>(StandardCommandIssuer.COMPARED_MODIFIERS), context.getTargetPicker());
     }
 
+    private static @NotNull PlacementLayer createStandardPlacement(@NotNull PartContext context) {
+        GameView view = context.getView();
+
+        return new PlacementLayer(context.getCanvas(), view, new WorldPicker(view, context.getCamera()), context.getScreenSelection().getSelection());
+    }
+
     /**
-     * Creates the engine world view: terrain, units (footprints without a unit layer), selection, rally points, placement and fog.
+     * Creates the layers of the engine world view in drawing order: terrain, units (shapes and projectile dots without a unit layer), selection
+     * with the unit bars, rally points, placement and fog.
+     * <p>
+     * A world view factory ({@link Builder#setWorldView}) inserts, replaces or removes layers in the list and wraps it in a {@link WorldView}.
+     * The caller closes a given layer that holds resources and the created {@link FogLayer}, which holds a texture from its first drawing.
+     *
+     * @param context              the context of the screen that is being built, with its selection and placement layer created
+     * @param terrainLayer         the terrain layer, drawn first
+     * @param unitLayer            the unit layer, or {@code null} for the shapes and projectile dots of {@link UnitLayer#createStandardView}
+     * @param damagedUnitBarsShown whether the selection layer also draws the bars of damaged units that are not selected, always with no unit layer
+     * @return the created layers, a new modifiable list
+     * @throws IllegalStateException if the selection or the placement layer is not created yet
      */
-    private static @NotNull WorldView createStandardWorldView(@NotNull PartContext context,
-                                                              @NotNull WorldLayer terrainLayer, @Nullable WorldLayer unitLayer) {
+    public static @NotNull List<@NotNull WorldLayer> createStandardWorldLayers(@NotNull PartContext context,
+                                                                               @NotNull WorldLayer terrainLayer, @Nullable WorldLayer unitLayer,
+                                                                               boolean damagedUnitBarsShown) {
         Canvas canvas = context.getCanvas();
         GameView view = context.getView();
         ScreenSelection selection = context.getScreenSelection();
+        PlacementLayer placement = context.getPlacement();
+        SelectionLayer selectionLayer = new SelectionLayer(canvas, view, selection.getSelection(), selection.getDrag());
         List<WorldLayer> worldLayers = new ArrayList<>();
 
+        selectionLayer.setDamagedUnitBarsShown(damagedUnitBarsShown || unitLayer == null);
+
         worldLayers.add(terrainLayer);
-        worldLayers.add(unitLayer != null ? unitLayer : new UnitLayer(canvas, view));
-        worldLayers.add(new SelectionLayer(canvas, view, selection.getSelection(), selection.getDrag()));
+        worldLayers.add(unitLayer != null ? unitLayer : UnitLayer.createStandardView(canvas, view));
+        worldLayers.add(selectionLayer);
         worldLayers.add(new RallyLayer(canvas, view, selection.getSelection()));
-        worldLayers.add(context.getPlacement());
+        worldLayers.add(placement);
         worldLayers.add(new FogLayer(canvas, view));
 
-        return new WorldView(worldLayers);
+        return worldLayers;
+    }
+
+    private static @Nullable FogLayer findFogLayer(@NotNull WorldView worldView) {
+        List<WorldLayer> layers = worldView.getLayers();
+
+        for (int index = layers.size() - 1; index >= 0; index--) {
+            if (layers.get(index) instanceof FogLayer fogLayer) {
+                return fogLayer;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -584,13 +841,20 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         created.setResourceDisplay(new ResourceBar(view, font, names));
         created.setMinimapDisplay(new Minimap(view, context.getCamera(), context.getTerrainColors(), context.getLayers().getPointerCapture()));
         created.setSelectionDisplay(new SelectionPanel(view, context.getScreenSelection().getSelection(), font, names, texts));
-        created.setCommandDisplay(new CommandCard(context.getIssuer(), font, names, texts, layout.getCommandColumns(), layout.getCommandRows()));
+        created.setCommandDisplay(new CommandCard(view, context.getIssuer(), font, names, texts,
+                                                  layout.getCommandColumns(), layout.getCommandRows()));
 
         return created;
     }
 
+    private static @NotNull WaitingDialog createStandardWaitingDialog(@NotNull PartContext context, @NotNull SessionStatus network) {
+        Font font = context.getFont();
+
+        return new WaitingDialog(network, font, context.getTexts(), createFontTheme(font));
+    }
+
     private static @NotNull ScreenNotices createStandardNotices(@NotNull PartContext context) {
-        return new StandardScreenNotices(context.getView(), context.getTexts(), context.getNames());
+        return new StandardScreenNotices(context.getTexts(), context.getNames());
     }
 
     /**
@@ -623,6 +887,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private final @NotNull GameSession session;
     private final @NotNull GameView view;
     private final @NotNull Simulation simulation;
+    private final @Nullable PresentationEventBus presentationEvents;
 
     private final @NotNull Canvas canvas;
     private final @NotNull UiLayerStack layers;
@@ -636,6 +901,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private final @NotNull Camera camera;
 
     private final @NotNull SimulationPacer interfacePacer;
+    private final @NotNull FrameTime frameTime;
+    private int frameGameTime;
+    private boolean paused;
+    private boolean timeJumped;
 
     private final @NotNull CameraDriver cameraDriver;
     private final @NotNull ScreenSelection selection;
@@ -644,12 +913,13 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private final @NotNull PlacementLayer placement;
     private final @Nullable TerrainLayer standardTerrainLayer;
     private final @NotNull WorldView worldView;
+    private final @Nullable FogLayer standardFogLayer;
 
     private final @NotNull HudLayer hud;
     private final @Nullable WaitingDialog waitingDialog;
     private final @NotNull ScreenNotices notices;
 
-    private final @NotNull ProductionWaitListener waitListener;
+    private final @NotNull RefusalNotices refusalNotices;
 
     private final @NotNull ScreenInput input;
     private final @NotNull ScreenPointer pointer;
@@ -663,18 +933,28 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private @Nullable CursorPresenter cursor;
     private @NotNull CursorResolver cursorResolver;
 
-    private @Nullable Player viewedPlayer;
-    private @NotNull String viewedPlayerName;
+    private @NotNull Function<@NotNull Player, @NotNull String> playerNames;
 
+    private @Nullable Player viewedPlayer;
     private @Nullable ResourceDisplay viewedResources;
     private @Nullable SelectionDisplay viewedSelection;
+
+    private final SightingMemory.@Nullable Builder sightingSettings;
+    private final @Nullable VisibilitySystem sightingVisibility;
+    private final @Nullable SightingKeeper sightingKeeper;
+    private @Nullable SightingMemory sightingMemory;
 
     private @Nullable CommandCardSource commandCardSource;
 
     private @Nullable CommandDisplay commandCardDisplay;
     private int commandCardChanges;
     private int commandCardTime;
-    private final @NotNull List<@NotNull String> commandCardLabels;
+    private @NotNull CommandPage commandCardPage;
+    private final @NotNull List<@NotNull CommandButton> commandCardButtons;
+
+    private @NotNull CommandPage commandPage;
+    private int commandPageChanges;
+    private boolean commandPageWaiting;
 
     private GameScreen(@NotNull Builder builder) {
         PartContext context = new PartContext(this);
@@ -684,11 +964,13 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         PartFactory<WorldView> worldViewFactory = builder.worldViewFactory;
         Camera givenCamera = builder.camera;
         ScreenPointer givenPointer = builder.pointer;
+        VisibilitySystem sightingSystem = builder.sightingMemory != null ? shownSession.getGame().findSystem(VisibilitySystem.KEY) : null;
         TerrainLayer standardTerrain = null;
 
         if (worldViewFactory == null) {
             WorldLayer givenTerrain = builder.terrainLayer;
             WorldLayer unitLayer = builder.unitLayer;
+            boolean damagedUnitBarsShown = builder.damagedUnitBarsShown;
             WorldLayer terrainLayer;
 
             if (givenTerrain != null) {
@@ -698,12 +980,13 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
                 terrainLayer    = standardTerrain;
             }
 
-            worldViewFactory = parts -> createStandardWorldView(parts, terrainLayer, unitLayer);
+            worldViewFactory = parts -> new WorldView(createStandardWorldLayers(parts, terrainLayer, unitLayer, damagedUnitBarsShown));
         }
 
-        this.session    = shownSession;
-        this.view       = shownView;
-        this.simulation = shownSession.getSimulation();
+        this.session            = shownSession;
+        this.view               = shownView;
+        this.simulation         = shownSession.getSimulation();
+        this.presentationEvents = builder.presentationEvents;
 
         this.canvas = builder.canvas;
         this.layers = builder.layers;
@@ -717,20 +1000,26 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.camera = givenCamera != null ? givenCamera : new Camera(builder.projection, shownView.getMapWidth(), shownView.getMapHeight());
 
         this.interfacePacer = new SimulationPacer(shownSession.getGame().getDefinition().getTickRate(), INTERFACE_MAXIMUM_TICKS_PER_UPDATE);
+        this.frameTime      = new FrameTime();
+        this.frameGameTime  = shownView.getGameTime();
+        this.paused         = false;
+        this.timeJumped     = false;
 
         this.cameraDriver = create(context, builder.cameraDriverFactory, GameScreen::createStandardCameraDriver);
         this.selection    = create(context, builder.selectionFactory, GameScreen::createStandardSelection);
         this.issuer       = create(context, builder.issuerFactory, GameScreen::createStandardIssuer);
 
-        this.placement            = new PlacementLayer(this.canvas, shownView, new WorldPicker(shownView, this.camera));
+        this.placement            = create(context, builder.placementFactory, GameScreen::createStandardPlacement);
         this.standardTerrainLayer = standardTerrain;
         this.worldView            = worldViewFactory.create(context);
+        this.standardFogLayer     = builder.worldViewFactory == null ? findFogLayer(this.worldView) : null;
 
         this.hud           = create(context, builder.hudFactory, GameScreen::createStandardHud);
-        this.waitingDialog = network != null ? new WaitingDialog(network, this.font, this.texts, createFontTheme(this.font)) : null;
+        this.waitingDialog = network != null ? create(context, builder.waitingDialogFactory, parts -> createStandardWaitingDialog(parts, network))
+                                             : null;
         this.notices       = create(context, builder.noticesFactory, GameScreen::createStandardNotices);
 
-        this.waitListener = new ProductionWaitListener(this.simulation.getEffects(), this.notices);
+        this.refusalNotices = new RefusalNotices();
 
         this.input                  = create(context, builder.inputFactory, GameScreen::createStandardInput);
         this.pointer                = givenPointer != null ? givenPointer : this.input;
@@ -746,21 +1035,37 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.cursor         = null;
         this.cursorResolver = this.standardCursorResolver;
 
-        this.viewedPlayer     = null;
-        this.viewedPlayerName = "";
+        this.playerNames = player -> "";
 
-        this.viewedResources = this.hud.getResourceDisplay();
-        this.viewedSelection = this.hud.getSelectionDisplay();
+        this.viewedPlayer    = null;
+        this.viewedResources = null;
+        this.viewedSelection = null;
+
+        this.sightingSettings   = sightingSystem != null ? builder.sightingMemory : null;
+        this.sightingVisibility = sightingSystem;
+        this.sightingKeeper     = sightingSystem != null ? new SightingKeeper() : null;
+        this.sightingMemory     = null;
 
         this.commandCardSource = null;
 
         this.commandCardDisplay = this.hud.getCommandDisplay();
         this.commandCardChanges = STALE_CARD;
         this.commandCardTime    = 0;
-        this.commandCardLabels  = new ArrayList<>();
+        this.commandCardPage    = CommandPage.ROOT;
+        this.commandCardButtons = new ArrayList<>();
 
-        this.simulation.addTickListener(this.waitListener);
-        this.issuer.setRefusalListener(this.notices::reportRefusal);
+        this.commandPage        = CommandPage.ROOT;
+        this.commandPageChanges = 0;
+        this.commandPageWaiting = false;
+
+        this.issuer.addListener(this.refusalNotices);
+
+        if (this.sightingKeeper != null) {
+            this.simulation.addTickListener(this.sightingKeeper);
+            this.simulation.getGame().getLocalParts().add(SIGHTING_PART, this.sightingKeeper);
+            this.followViewedPlayer();
+        }
+
         this.hud.setCommanding(shownSession.getLocalPlayer() != null);
         this.hud.getController().bindAll().onActivated(widget -> this.notices.notePress());
 
@@ -781,6 +1086,14 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      */
     public @NotNull GameView getView() {
         return this.view;
+    }
+
+    /**
+     * @return the presentation bus of the shown session that the screen's parts subscribe to ({@link Builder#setPresentationEvents}), or
+     *         {@code null} if the screen has none
+     */
+    public @Nullable PresentationEventBus findPresentationEvents() {
+        return this.presentationEvents;
     }
 
     /**
@@ -812,10 +1125,23 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the engine texts of the run's locale
+     * @return the engine HUD texts in the screen's locale, which every engine part of the screen reads
      */
     public @NotNull HudTexts getTexts() {
         return this.texts;
+    }
+
+    /**
+     * Sets the locale of the engine HUD texts ({@link HudTexts#setLocale}): the engine parts show the texts of the locale from the next
+     * frame, and the next update asks the command card source for the buttons again.
+     *
+     * @param locale the locale
+     */
+    public void setLocale(@NotNull Locale locale) {
+        this.texts.setLocale(locale);
+
+        this.commandCardChanges = STALE_CARD;
+        this.commandCardButtons.clear();
     }
 
     /**
@@ -834,6 +1160,40 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      */
     public @NotNull SimulationPacer getInterfacePacer() {
         return this.interfacePacer;
+    }
+
+    /**
+     * Returns the time of the last frame the parts step updated, which the world view's layers received ({@link WorldLayer#update}).
+     *
+     * @return the frame time, filled again every frame
+     */
+    public @NotNull FrameTime getFrameTime() {
+        return this.frameTime;
+    }
+
+    /**
+     * @return {@code true} if the frame time reports the shown game paused, {@code false} otherwise
+     */
+    public boolean isPaused() {
+        return this.paused;
+    }
+
+    /**
+     * Sets whether the frame time reports the shown game paused, from the next parts step on; its owner, such as the scene that paces the
+     * game, sets it. A screen starts not paused.
+     *
+     * @param paused whether the game is paused
+     */
+    public void setPaused(boolean paused) {
+        this.paused = paused;
+    }
+
+    /**
+     * Reports that the time of the shown game jumped instead of running on, such as for a replay seek: the next parts step reports the jump in
+     * the frame time ({@link FrameTime#hasJumped}). A game time that went back since the last parts step counts as a jump without a report.
+     */
+    public void reportTimeJump() {
+        this.timeJumped = true;
     }
 
     /**
@@ -908,10 +1268,20 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the notices of the HUD's listener
+     * @return the notices of the HUD's listeners
      */
     public @NotNull ScreenNotices getNotices() {
         return this.notices;
+    }
+
+    /**
+     * Finds the memory of what the viewed player last saw, which the screen keeps with the builder's settings
+     * ({@link Builder#setSightingMemory}).
+     *
+     * @return the memory of the viewed player, or {@code null} without settings or without viewed player
+     */
+    public @Nullable SightingMemory findSightingMemory() {
+        return this.sightingMemory;
     }
 
     /**
@@ -968,27 +1338,14 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the player that the resource display and the selection display's overview show while the session has no local player.
-     * <p>
-     * A display set later shows the player from the next update. With a theme table ({@link #setThemes}) the HUD takes the theme of the
-     * player's faction.
+     * Sets the names the resource display shows for the viewed player ({@link ResourceDisplay#setViewedPlayer}). The display gets the name again at
+     * the next update.
      *
-     * @param player the player, or {@code null} for an empty resource display
-     * @param name   the player's shown name
+     * @param playerNames the name of each player; by default every name is empty
      */
-    public void setViewedPlayer(@Nullable Player player, @NotNull String name) {
-        ThemeTable table = this.themes;
-
-        this.viewedPlayer     = player;
-        this.viewedPlayerName = name;
-        this.viewedResources  = null;
-        this.viewedSelection  = null;
-
-        this.showViewedPlayer();
-
-        if (table != null) {
-            this.applyTheme(this.findTheme(table));
-        }
+    public void setPlayerNames(@NotNull Function<@NotNull Player, @NotNull String> playerNames) {
+        this.playerNames     = playerNames;
+        this.viewedResources = null;
     }
 
     /**
@@ -1010,8 +1367,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Sets the source of the command display's buttons and the action of a right press on the map.
      * <p>
-     * Each update asks the source for the buttons of the local player's selection when the selection, the game time or the command display
-     * changed, and shows them when their labels changed.
+     * Each update asks the source for the buttons of the local player's selection and the command display's open page when the selection, the
+     * game time, the page or the command display changed, and shows them when the page or their labels or descriptions changed. The update
+     * closes the open page when the selection changed since the page opened and when the action that waited for its target while the page was
+     * open waits no longer; Escape closes it while no action waits ({@link #handleIssuerInput}). Setting a source closes the open page.
      *
      * @param source        the source, or {@code null} to keep the buttons set with {@link #setCommands}
      * @param defaultAction the action of a right press on the map, or {@code null} for none
@@ -1021,10 +1380,11 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
         this.commandCardSource  = source;
         this.commandCardChanges = STALE_CARD;
-        this.commandCardLabels.clear();
+        this.commandCardButtons.clear();
         this.issuer.setDefaultAction(defaultAction);
 
         if (commands != null) {
+            commands.closePage();
             commands.setButtons(List.of());
         }
     }
@@ -1063,12 +1423,22 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the listener of the HUD's button presses, selections, refused actions and waiting producers.
+     * Adds a listener of the HUD's button presses, selections and refused actions, called after the listeners added before it.
      *
-     * @param listener the listener, or {@code null} for none
+     * @param listener the listener
      */
-    public void setListener(@Nullable HudListener listener) {
-        this.notices.setListener(listener);
+    public void addListener(@NotNull HudListener listener) {
+        this.notices.addListener(listener);
+    }
+
+    /**
+     * Removes a listener of the HUD's button presses, selections and refused actions.
+     *
+     * @param listener the listener
+     * @return {@code true} if the screen held the listener, {@code false} otherwise
+     */
+    public boolean removeListener(@NotNull HudListener listener) {
+        return this.notices.removeListener(listener);
     }
 
 
@@ -1129,8 +1499,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * Updates the screen's parts for the time since the last frame and the interface ticks due since, the second step of
      * {@link #update(long, int)}.
      * <p>
-     * Updates the selection, the camera driver once per interface tick and once for the time, the world view, the minimap, the viewed player,
-     * the command card, the notices, the message display and the theme of the theme table.
+     * Updates the selection, the camera driver once per interface tick and once for the time, the frame time and with it the world view, the
+     * minimap, the sighting memory and the HUD of the viewed player, the command card, the notices, the message display and the theme of the
+     * theme table.
      *
      * @param milliseconds   the time since the last frame in milliseconds
      * @param interfaceTicks the number of interface ticks due since the last frame
@@ -1155,12 +1526,14 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         this.cameraDriver.update(milliseconds, pointerX, pointerY, dragging);
-        this.worldView.update(milliseconds, interfaceTicks);
+        this.updateFrameTime(milliseconds, interfaceTicks);
+        this.worldView.update(this.frameTime);
 
         if (minimap != null) {
             minimap.update(milliseconds);
         }
 
+        this.followViewedPlayer();
         this.showViewedPlayer();
         this.updateCommandCard(player);
         this.notices.update();
@@ -1172,6 +1545,24 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         if (table != null) {
             this.applyTheme(this.findTheme(table));
         }
+    }
+
+    /**
+     * Fills the frame time: the time and interface ticks of the frame, the game ticks since the last parts step, the pause and the jump.
+     */
+    private void updateFrameTime(long milliseconds, int interfaceTicks) {
+        FrameTime time = this.frameTime;
+        int gameTime = this.view.getGameTime();
+        boolean jumped = this.timeJumped || gameTime < this.frameGameTime;
+
+        time.setMilliseconds(milliseconds);
+        time.setInterfaceTicks(interfaceTicks);
+        time.setGameTicks(jumped ? 0 : gameTime - this.frameGameTime);
+        time.setPaused(this.paused);
+        time.setJumped(jumped);
+
+        this.frameGameTime = gameTime;
+        this.timeJumped    = false;
     }
 
     /**
@@ -1290,14 +1681,20 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Hands a key event, or a pointer press while an action is pending or of a button other than the left one, to the issuer.
      * <p>
-     * An event the issuer takes cancels the selection drag.
+     * Escape while no action is pending closes the command display's open page instead ({@link CommandDisplay#closePage}), whatever button
+     * holds the key. An event the issuer takes cancels the selection drag.
      *
      * @param event the event
-     * @return {@code true} if the issuer took the event, {@code false} otherwise
+     * @return {@code true} if the issuer took the event or Escape closed a page, {@code false} otherwise
      */
     public boolean handleIssuerInput(@NotNull InputEvent event) {
         boolean pointerPress = event.getType() == InputEvent.Type.BUTTON_PRESSED;
         boolean translated = this.issuer.getPendingAction() != null || event.getButton() != PointerButton.LEFT;
+        CommandDisplay card = this.hud.getCommandDisplay();
+
+        if (event.isKeyDown() && event.getKey() == Key.ESCAPE && this.issuer.getPendingAction() == null && card != null && card.closePage()) {
+            return true;
+        }
 
         if ((event.isKeyEvent() || pointerPress && translated) && this.issuer.handleInput(event)) {
             this.selection.cancelDrag();
@@ -1329,7 +1726,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Picks the target at a position of the screen, the target picker of the screen's command issuer: the minimap's map position, nothing on the
      * other HUD widgets, the snapped site while the placement footprint is shown (nothing where the game's placement rules do not take it), else
-     * the selection's world target.
+     * the selection's world target; a world position on a unit of the sighting memory becomes the unit's seen position.
      *
      * @param x the logical column
      * @param y the logical row
@@ -1353,31 +1750,80 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             return this.placement.isBuildable() ? CommandTarget.at(this.placement.getCenterX(), this.placement.getCenterY()) : null;
         }
 
-        return this.selection.getPicker().pick(x, y);
+        CommandTarget target = this.selection.getPicker().pick(x, y);
+        SightingMemory memory = this.sightingMemory;
+        Sighting sighting = memory != null && target != null && target.getUnit() == null ? memory.findSightingAt(target.getX(), target.getY()) : null;
+
+        return sighting != null ? CommandTarget.at(sighting.getX(), sighting.getY()) : target;
     }
 
     /**
-     * Shows the viewed player on the resource display and the selection display's overview if the display changed since it was last shown.
+     * Shows the view's viewed player on the resource display and the selection display's overview if the player or the display changed since it
+     * was last shown.
      */
     private void showViewedPlayer() {
         ResourceDisplay resources = this.hud.getResourceDisplay();
         SelectionDisplay selected = this.hud.getSelectionDisplay();
+        Player viewed = this.view.findViewedPlayer();
+        boolean changed = viewed != this.viewedPlayer;
 
-        if (resources != null && resources != this.viewedResources) {
-            resources.setViewedPlayer(this.viewedPlayer, this.viewedPlayerName);
+        if (resources != null && (changed || resources != this.viewedResources)) {
+            resources.setViewedPlayer(viewed, viewed != null ? this.playerNames.apply(viewed) : "");
         }
 
-        if (selected != null && selected != this.viewedSelection) {
-            selected.setOverviewPlayer(this.viewedPlayer);
+        if (selected != null && (changed || selected != this.viewedSelection)) {
+            selected.setOverviewPlayer(viewed);
         }
 
+        this.viewedPlayer    = viewed;
         this.viewedResources = resources;
         this.viewedSelection = selected;
     }
 
     /**
-     * Asks the card source for the buttons of the selection when the selection, the game time or the command display changed, and shows them
-     * when their labels changed.
+     * Builds a new sighting memory when the view's viewed player changed since the last one was built, sets it (or none) on the world view
+     * ({@link WorldLayer#setSightingMemory}) and updates it from the current sight.
+     */
+    private void followViewedPlayer() {
+        SightingMemory.Builder settings = this.sightingSettings;
+        VisibilitySystem visibility = this.sightingVisibility;
+        SightingMemory memory = this.sightingMemory;
+        Player viewed = this.view.findViewedPlayer();
+
+        if (settings == null || visibility == null || (memory != null ? memory.getPlayer() == viewed : viewed == null)) {
+            return;
+        }
+
+        Game game = this.session.getGame();
+        SightingMemory followed = viewed != null ? settings.build(game, viewed) : null;
+
+        this.sightingMemory = followed;
+        this.worldView.setSightingMemory(followed);
+
+        if (followed != null) {
+            followed.update(visibility);
+        }
+    }
+
+    /**
+     * Follows the viewed player and updates the sighting memory from the current sight.
+     */
+    private void updateSightingMemory() {
+        VisibilitySystem visibility = this.sightingVisibility;
+
+        this.followViewedPlayer();
+
+        SightingMemory memory = this.sightingMemory;
+
+        if (memory != null && visibility != null) {
+            memory.update(visibility);
+        }
+    }
+
+    /**
+     * Closes the command display's open page when it is due ({@link #updateCommandPage}), then asks the card source for the buttons of the
+     * selection and the open page when the selection, the game time, the page or the command display changed, and shows them when the selection,
+     * the page or their labels or descriptions changed.
      */
     private void updateCommandCard(@Nullable Player player) {
         CommandCardSource source = this.commandCardSource;
@@ -1389,42 +1835,77 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         if (card != this.commandCardDisplay) {
             this.commandCardDisplay = card;
             this.commandCardChanges = STALE_CARD;
-            this.commandCardLabels.clear();
+            this.commandCardButtons.clear();
         }
 
-        if (source == null || player == null || card == null || changes == this.commandCardChanges && time == this.commandCardTime) {
+        CommandPage page = card != null ? this.updateCommandPage(card, changes) : CommandPage.ROOT;
+
+        if (source == null || player == null || card == null ||
+            changes == this.commandCardChanges && time == this.commandCardTime && page == this.commandCardPage) {
             return;
         }
+
+        boolean turned = page != this.commandCardPage || changes != this.commandCardChanges;
 
         this.commandCardChanges = changes;
         this.commandCardTime    = time;
+        this.commandCardPage    = page;
 
         List<Unit> units = selected.getUnits();
-        List<CommandButton> buttons = units.isEmpty() ? List.of() : source.createButtons(player, units, card.getCellCount());
+        List<CommandButton> buttons = units.isEmpty() ? List.of() : source.createButtons(player, units, card.getCellCount(), page);
 
-        if (this.hasLabels(buttons)) {
+        if (!turned && this.hasTexts(buttons)) {
             return;
         }
 
-        this.commandCardLabels.clear();
-
-        for (CommandButton button : buttons) {
-            this.commandCardLabels.add(button.getLabel());
-        }
+        this.commandCardButtons.clear();
+        this.commandCardButtons.addAll(buttons);
 
         card.setButtons(buttons);
     }
 
     /**
-     * Checks whether buttons have the labels of the shown command card, in order.
+     * Closes the command display's open page when the selection changed since the page opened and when the action that waited for its target
+     * while the page was open waits no longer.
+     *
+     * @param card    the command display
+     * @param changes the selection's change count
+     * @return the open page afterwards
      */
-    private boolean hasLabels(@NotNull List<@NotNull CommandButton> buttons) {
-        if (buttons.size() != this.commandCardLabels.size()) {
+    private @NotNull CommandPage updateCommandPage(@NotNull CommandDisplay card, int changes) {
+        CommandPage page = card.getPage();
+        boolean waiting = this.issuer.getPendingAction() != null;
+
+        if (page != this.commandPage) {
+            this.commandPage        = page;
+            this.commandPageChanges = changes;
+        } else if (page != CommandPage.ROOT && (changes != this.commandPageChanges || this.commandPageWaiting && !waiting)) {
+            card.closePage();
+
+            page = card.getPage();
+
+            this.commandPage        = page;
+            this.commandPageChanges = changes;
+        }
+
+        this.commandPageWaiting = waiting;
+
+        return page;
+    }
+
+    /**
+     * Checks whether buttons have the labels and descriptions of the shown command card, in order.
+     */
+    private boolean hasTexts(@NotNull List<@NotNull CommandButton> buttons) {
+        if (buttons.size() != this.commandCardButtons.size()) {
             return false;
         }
 
         for (int index = 0; index < buttons.size(); index++) {
-            if (!buttons.get(index).getLabel().equals(this.commandCardLabels.get(index))) {
+            CommandButton button = buttons.get(index);
+            CommandButton shown = this.commandCardButtons.get(index);
+
+            if (!button.getLabel().equals(shown.getLabel()) || !Objects.equals(button.getDescription(), shown.getDescription())) {
                 return false;
             }
         }
@@ -1434,7 +1915,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
     private @NotNull Theme findTheme(@NotNull ThemeTable themes) {
         Player local = this.view.getLocalPlayer();
-        Player player = local != null ? local : this.viewedPlayer;
+        Player player = local != null ? local : this.view.findViewedPlayer();
 
         return themes.findTheme(player != null ? this.view.getPlayerView(player).getFaction() : null);
     }
@@ -1498,16 +1979,27 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Disposes resources.
      * <p>
-     * Removes the production wait listener and the waiting dialog, and closes the HUD and the colour terrain layer the screen created. A camera
-     * and world layers given by the mod stay open.
+     * Cancels the running selection drag, removes the issuer's refusal listener, the sighting memory's tick listener and local snapshot part,
+     * the world view's sighting memory and the waiting dialog, and closes the HUD and the colour terrain and fog layers the screen created. A
+     * camera and world layers given by the mod stay open.
      */
     @Override
     public void close() {
         WaitingDialog dialog = this.waitingDialog;
         TerrainLayer terrainLayer = this.standardTerrainLayer;
+        FogLayer fogLayer = this.standardFogLayer;
+        SightingKeeper keeper = this.sightingKeeper;
 
         IgnoreException.execute(
-                () -> this.simulation.removeTickListener(this.waitListener),
+                this.selection::cancelDrag,
+                () -> this.issuer.removeListener(this.refusalNotices),
+                () -> {
+                    if (keeper != null) {
+                        this.simulation.removeTickListener(keeper);
+                        this.simulation.getGame().getLocalParts().remove(keeper);
+                        this.worldView.setSightingMemory(null);
+                    }
+                },
                 () -> {
                     if (dialog != null) {
                         this.layers.remove(dialog);
@@ -1517,6 +2009,11 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
                 () -> {
                     if (terrainLayer != null) {
                         terrainLayer.close();
+                    }
+                },
+                () -> {
+                    if (fogLayer != null) {
+                        fogLayer.close();
                     }
                 }
         );

@@ -19,7 +19,7 @@ public enum UnitLifecycleState {
     COMPLETE,
     /**
      * The unit died and plays its death. It is removed from the game
-     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener#onRemoved}) and its slot is retired: no iteration of the used slots
+     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent}) and its slot is retired: no iteration of the used slots
      * visits it and no reference resolves to it. The slot is freed at the release time ({@link Unit#getReleaseTime()}).
      */
     DYING,

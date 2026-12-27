@@ -16,12 +16,16 @@ import java.util.*;
 
 /**
  * Reads the animation library that a content file declares: the animation kinds of its {@code animationKinds} section and the animation
- * sets of its {@code animationSets} section, each set with the JSON animations of its sprite sheet.
+ * sets of its {@code animationSets} section, each set with the JSON animations of its sprite sheet ({@code "spriteSheet"}, by default the
+ * sheet of its own name) or of its own sprite sheets ({@code "spriteSheets"}).
  * <p>
- * A set with animations is also one program of the same id: the sheet's animations in file order, each a label at its first instruction. An
- * animation named by a kind of the file or an engine kind ({@link AnimationKind#getEngineKinds()}) is that kind's animation of the set;
- * others are blocks to jump to or call. An object {@code {"label": name}} labels the next instruction. Labels are resolved in a first pass,
- * so an instruction may name a later label; content ids resolve through the content reader.
+ * The animations of a sheet are one program: the sheet's animations in file order, each a label at its first instruction. The program of a
+ * set with one sheet has the id of the set, its frames are drawn from the sheet of the visual; the program of the sheet at index {@code n} of a
+ * set with own sheets has the id of the set followed by {@code /n}, its clips draw their frames from that sheet with the sheet's
+ * {@code rows} as facing rows ({@link AnimationClip#getSheet()}). An animation named by a kind of the file or an engine kind
+ * ({@link AnimationKind#getEngineKinds()}) is that kind's animation of the set, once per set; others are blocks to jump to or call. An object
+ * {@code {"label": name}} labels the next instruction. Labels are resolved in a first pass, so an instruction may name a later label; content
+ * ids resolve through the content reader.
  */
 final class PackAnimationReader {
     /**
@@ -38,9 +42,21 @@ final class PackAnimationReader {
      */
     private static final @NotNull String SPRITE_SHEET_FIELD = "spriteSheet";
     /**
+     * The field of an animation set that lists its own sprite sheets.
+     */
+    private static final @NotNull String SPRITE_SHEETS_FIELD = "spriteSheets";
+    /**
      * The field of the frame columns of a sprite sheet definition, the number of frames of its animations.
      */
     private static final @NotNull String COLUMNS_FIELD = "columns";
+    /**
+     * The field of the frame rows of a sprite sheet definition, the facing rows of its clips.
+     */
+    private static final @NotNull String ROWS_FIELD = "rows";
+    /**
+     * The separator of a set id and the sheet index in the id of the program of an own sheet.
+     */
+    private static final char PROGRAM_SEPARATOR = '/';
 
     /**
      * Collects the instruction types of a pack reader: the engine types and the mod's.
@@ -133,18 +149,30 @@ final class PackAnimationReader {
         for (String name : names) {
             String location = objects != null ? objects.getLocation(name) : file.getLocation(section);
             ContentId id = this.content.declareId(name, location);
-            ResourceKey sheet = this.readSpriteSheetKey(objects, name, location);
+            JsonObjectReader object = objects != null ? objects.getObject(name) : null;
             AnimationSet.Builder set = new AnimationSet.Builder(id);
-            String definitionPath = this.pack.findPath(ResourceTypes.SPRITE_SHEET, sheet);
 
-            if (definitionPath == null) {
-                throw Exceptions.newIOException("{0}: the pack has no sprite sheet {1}.", location, sheet);
-            }
+            if (object != null && object.has(SPRITE_SHEETS_FIELD)) {
+                List<String> sheets = object.getTextList(SPRITE_SHEETS_FIELD);
 
-            JsonObjectReader definition = JsonObjectReader.parse(this.pack.getSource().read(definitionPath), definitionPath);
+                this.checkFields(object, SPRITE_SHEETS_FIELD);
 
-            if (definition.has(ANIMATIONS_FIELD)) {
-                programs.add(this.readProgram(definition, id, kindsByName, set));
+                for (int index = 0; index < sheets.size(); index++) {
+                    String sheetLocation = JsonObjectReader.getElementLocation(object.getLocation(SPRITE_SHEETS_FIELD), index);
+                    ResourceKey sheet = this.createKey(sheets.get(index), sheetLocation);
+                    JsonObjectReader definition = this.readDefinition(sheet, sheetLocation);
+                    ContentId programId = ContentId.of(id.getNamespace(), id.getName() + PROGRAM_SEPARATOR + index);
+
+                    if (definition.has(ANIMATIONS_FIELD)) {
+                        programs.add(this.readProgram(definition, programId, kindsByName, set, sheet));
+                    }
+                }
+            } else {
+                JsonObjectReader definition = this.readDefinition(this.readSpriteSheetKey(object, name, location), location);
+
+                if (definition.has(ANIMATIONS_FIELD)) {
+                    programs.add(this.readProgram(definition, id, kindsByName, set, null));
+                }
             }
 
             sets.add(set.build());
@@ -183,22 +211,34 @@ final class PackAnimationReader {
         return List.copyOf(kinds);
     }
 
-    private @NotNull ResourceKey readSpriteSheetKey(@Nullable JsonObjectReader objects, @NotNull String name, @NotNull String location) throws IOException {
-        if (objects == null) {
+    private @NotNull ResourceKey readSpriteSheetKey(@Nullable JsonObjectReader set, @NotNull String name, @NotNull String location) throws IOException {
+        if (set == null) {
             return this.createKey(name, location);
         }
 
-        JsonObjectReader set = objects.getObject(name);
-
-        for (Object field : set.getNames()) {
-            if (!SPRITE_SHEET_FIELD.equals(field)) {
-                throw Exceptions.newIOException("{0}: unknown field.", set.getLocation(String.valueOf(field)));
-            }
-        }
+        this.checkFields(set, SPRITE_SHEET_FIELD);
 
         String sheet = set.findText(SPRITE_SHEET_FIELD);
 
         return this.createKey(sheet != null ? sheet : name, location);
+    }
+
+    private void checkFields(@NotNull JsonObjectReader set, @NotNull String allowedField) throws IOException {
+        for (Object field : set.getNames()) {
+            if (!allowedField.equals(field)) {
+                throw Exceptions.newIOException("{0}: unknown field.", set.getLocation(String.valueOf(field)));
+            }
+        }
+    }
+
+    private @NotNull JsonObjectReader readDefinition(@NotNull ResourceKey sheet, @NotNull String location) throws IOException {
+        String definitionPath = this.pack.findPath(ResourceTypes.SPRITE_SHEET, sheet);
+
+        if (definitionPath == null) {
+            throw Exceptions.newIOException("{0}: the pack has no sprite sheet {1}.", location, sheet);
+        }
+
+        return JsonObjectReader.parse(this.pack.getSource().read(definitionPath), definitionPath);
     }
 
     private @NotNull ResourceKey createKey(@NotNull String name, @NotNull String location) throws IOException {
@@ -211,7 +251,7 @@ final class PackAnimationReader {
 
     private @NotNull AnimationProgram readProgram(@NotNull JsonObjectReader definition, @NotNull ContentId id,
                                                   @NotNull Map<@NotNull String, @NotNull AnimationKind> kinds,
-                                                  @NotNull AnimationSet.Builder set) throws IOException {
+                                                  @NotNull AnimationSet.Builder set, @Nullable ResourceKey sheet) throws IOException {
         JsonObjectReader animations = definition.getObject(ANIMATIONS_FIELD);
         int frameLimit = definition.getInt(COLUMNS_FIELD);
         Map<String, Integer> labels = new LinkedHashMap<>();
@@ -269,12 +309,23 @@ final class PackAnimationReader {
         }
 
         AnimationProgram program = new AnimationProgram(id, instructions, programLabels);
+        int facings = sheet != null ? definition.getInt(ROWS_FIELD) : 0;
 
         for (Map.Entry<String, AnimationKind> kind : kinds.entrySet()) {
             Integer start = labels.get(kind.getKey());
 
-            if (start != null && animations.has(kind.getKey())) {
-                set.setAnimation(kind.getValue(), program, start);
+            if (start == null || !animations.has(kind.getKey())) {
+                continue;
+            }
+
+            try {
+                if (sheet != null) {
+                    set.setAnimation(kind.getValue(), program, start, sheet, facings);
+                } else {
+                    set.setAnimation(kind.getValue(), program, start);
+                }
+            } catch (IllegalArgumentException exception) {
+                throw Exceptions.newIOException(exception, "{0}: {1}", animations.getLocation(kind.getKey()), exception.getMessage());
             }
         }
 

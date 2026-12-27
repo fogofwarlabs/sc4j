@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
@@ -25,7 +26,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the paths of {@link StandardPathfindingSystem} around terrain and structures.
+ * Tests the paths, the room and straight-walk queries and the failed-path event of {@link StandardPathfindingSystem} around terrain and
+ * structures.
  */
 final class StandardPathfindingSystemTest {
     private static final int TILE_SIZE = 32;
@@ -120,6 +122,43 @@ final class StandardPathfindingSystemTest {
         List<int[]> straight = this.walkPath(game, unit, targetX, targetY);
 
         Assertions.assertEquals(1, straight.size(), "without the structure the way is straight");
+    }
+
+    @Test
+    void room_and_straight_walks_follow_terrain_and_standing_structures_and_failed_paths_are_announced() {
+        List<String> failures = new ArrayList<>();
+        Game game = this.createGame(createWalledTerrain(MAP_TILES), (context, events) -> events.addListener(PathFailedEvent.TYPE, event -> {
+            failures.add(event.getUnit().getIndex() + " " + event.getDestinationX());
+        }));
+        Simulation simulation = new Simulation(game);
+        Unit unit = this.createUnit(game, this.soldier, 2 * TILE_SIZE, 2 * TILE_SIZE);
+        Unit structure = this.createUnit(game, this.tower, 4 * TILE_SIZE, 6 * TILE_SIZE);
+        PathfindingSystem paths = game.getSystem(PathfindingSystem.KEY);
+        int wallX = WALL_COLUMN * TILE_SIZE + WALK_CELL_SIZE / 2;
+        int structureX = structure.getPositionX();
+        int structureY = structure.getPositionY();
+
+        Assertions.assertTrue(paths.hasRoom(unit, 2 * TILE_SIZE, 4 * TILE_SIZE));
+        Assertions.assertFalse(paths.hasRoom(unit, wallX, 2 * TILE_SIZE), "a wall leaves no room");
+        Assertions.assertFalse(paths.hasRoom(unit, structureX, structureY), "a structure leaves no room");
+        Assertions.assertTrue(paths.isClear(unit, 2 * TILE_SIZE, 2 * TILE_SIZE, 2 * TILE_SIZE, 4 * TILE_SIZE));
+        Assertions.assertFalse(paths.isClear(unit, 2 * TILE_SIZE, 2 * TILE_SIZE, (WALL_COLUMN + 4) * TILE_SIZE, 2 * TILE_SIZE));
+        Assertions.assertFalse(paths.isClear(unit, TILE_SIZE, structureY, 7 * TILE_SIZE, structureY));
+
+        game.getUnitLifecycle().enterContainer(structure, null);
+        simulation.tick();
+
+        Assertions.assertTrue(paths.hasRoom(unit, structureX, structureY), "a structure off the map is no obstacle");
+        Assertions.assertTrue(paths.isClear(unit, TILE_SIZE, structureY, 7 * TILE_SIZE, structureY));
+
+        Assertions.assertTrue(paths.updatePath(unit, 2 * TILE_SIZE, 4 * TILE_SIZE));
+        Assertions.assertFalse(paths.updatePath(unit, (WALL_COLUMN + 4) * TILE_SIZE, 2 * TILE_SIZE));
+        Assertions.assertEquals(List.of(unit.getIndex() + " " + (WALL_COLUMN + 4) * TILE_SIZE), failures);
+
+        PathfindingSystem straight = new StraightLinePathfinding();
+
+        Assertions.assertTrue(straight.hasRoom(unit, wallX, 2 * TILE_SIZE));
+        Assertions.assertTrue(straight.isClear(unit, 2 * TILE_SIZE, 2 * TILE_SIZE, (WALL_COLUMN + 4) * TILE_SIZE, 2 * TILE_SIZE));
     }
 
     @Test
@@ -352,11 +391,17 @@ final class StandardPathfindingSystemTest {
     }
 
     private @NotNull Game createGame(@NotNull TerrainGrid terrain) {
+        return this.createGame(terrain, (context, events) -> {
+        });
+    }
+
+    private @NotNull Game createGame(@NotNull TerrainGrid terrain, @NotNull EventListenerFactory listeners) {
         MapModel map = new MapModel.Builder("walled", terrain).build();
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setMaps(setup -> map)
-                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem());
+                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem())
+                .addEventListeners(listeners);
 
         builder.getContent().register(this.soldier,
                                       new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
@@ -372,7 +417,7 @@ final class StandardPathfindingSystemTest {
                                                                                  .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .build();
 
         return Game.create(builder.build(), setup);

@@ -86,6 +86,17 @@ public final class Conversations {
                !author.equals(self);
     }
 
+    /**
+     * Tells whether an entry is a line another player said or emoted in a channel after the chat entered it: a line that is no backlog.
+     *
+     * @param entry the entry
+     * @param self  the account's own friend code
+     * @return {@code true} if the entry is another player's line in a channel and no backlog, {@code false} otherwise
+     */
+    static boolean isNewOtherLine(@NotNull ChatEntryView entry, @NotNull FriendCode self) {
+        return !entry.isBacklog() && isOtherLine(entry, self);
+    }
+
     private static @Nullable WhisperView findNewestIncoming(@NotNull List<@NotNull WhisperView> whispers) {
         for (int index = whispers.size() - 1; index >= 0; index--) {
             if (whispers.get(index).isIncoming()) {
@@ -209,7 +220,8 @@ public final class Conversations {
     }
 
     /**
-     * Counts the lines other players said in a channel after the newest line the user has read there.
+     * Counts the lines other players said in a channel after the newest line the user has read there; backlog lines, said before the chat
+     * entered the channel, do not count.
      *
      * @param channel the channel's name, as the chat joined it
      * @return the number of unread lines
@@ -220,7 +232,7 @@ public final class Conversations {
         int unread = 0;
 
         for (int index = read == null ? 0 : entries.lastIndexOf(read) + 1; index < entries.size(); index++) {
-            if (channel.equals(entries.get(index).getChannel()) && isOtherLine(entries.get(index), this.session.getFriendCode())) {
+            if (channel.equals(entries.get(index).getChannel()) && isNewOtherLine(entries.get(index), this.session.getFriendCode())) {
                 unread++;
             }
         }

@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * default {@link CameraDriver}. A {@link ContinuousScrollRate} scrolls at {@link #update} by the elapsed time, a {@link SteppedScrollRate} one
  * step at {@link #updateTick}. The edge scroll pauses while a drag runs.
  */
-public final class StandardCameraDriver implements CameraDriver {
+public class StandardCameraDriver implements CameraDriver {
     private static final @NotNull ScrollDirection @NotNull [] DIRECTIONS = ScrollDirection.values();
 
     /**

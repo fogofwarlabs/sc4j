@@ -98,16 +98,4 @@ public final class NoRallyPoints implements RallyPoints {
     @Override
     public void clearRallyPoint(@NotNull Unit producer) {
     }
-
-    /**
-     * Sends a unit a producer made to the producer's rally point, if it has one.
-     * <p>
-     * Does nothing.
-     *
-     * @param producer the producing unit
-     * @param unit     the unit it made
-     */
-    @Override
-    public void sendToRallyPoint(@NotNull Unit producer, @NotNull Unit unit) {
-    }
 }

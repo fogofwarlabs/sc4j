@@ -34,7 +34,7 @@ final class PeerRoutingTest {
 
     private static final int PROOF_DIFFICULTY = 8;
     private static final long ROUND_MILLIS = 1_000L;
-    private static final long DEAD_NODE_MILLIS = 4_000L;
+    private static final long DEAD_PEER_MILLIS = 4_000L;
     private static final long CONTACT_MEMORY_MILLIS = 2_000L;
     private static final int MAXIMUM_ROUNDS = 60;
 
@@ -49,7 +49,7 @@ final class PeerRoutingTest {
     private static @NotNull PeerConfiguration.Builder createConfiguration() {
         return PeerScenario.createNodeBuilder().setProofDifficulty(PROOF_DIFFICULTY)
                            .setGossipIntervalMillis(ROUND_MILLIS)
-                           .setDeadNodeMillis(DEAD_NODE_MILLIS)
+                           .setDeadPeerMillis(DEAD_PEER_MILLIS)
                            .setDialBackRetryMillis(ROUND_MILLIS)
                            .setDialBackIntervalMillis(ROUND_MILLIS)
                            .setContactMemoryMillis(CONTACT_MEMORY_MILLIS)
@@ -57,7 +57,7 @@ final class PeerRoutingTest {
     }
 
     private static boolean knows(@NotNull PeerSocket node, @NotNull PeerSocket other) {
-        for (NodeEndpoint endpoint : node.getPeer().getLiveNodes()) {
+        for (NodeEndpoint endpoint : node.getPeer().getLivePeers()) {
             if (endpoint.getKey().equals(other.getPeer().getKey())) {
                 return true;
             }
@@ -239,14 +239,14 @@ final class PeerRoutingTest {
         second.getPeer().addSeed(first.getLocalAddress());
         this.scenario.awaitRounds(() -> knows(first, second) && knows(second, first), ROUND_MILLIS, MAXIMUM_ROUNDS, "both peers proved");
         this.scenario.closeNode(second);
-        this.scenario.awaitRounds(() -> first.getPeer().getLiveNodes().isEmpty(), ROUND_MILLIS, MAXIMUM_ROUNDS, "the closed peer is dropped");
+        this.scenario.awaitRounds(() -> first.getPeer().getLivePeers().isEmpty(), ROUND_MILLIS, MAXIMUM_ROUNDS, "the closed peer is dropped");
 
-        Assertions.assertTrue(first.getPeer().getLiveNodes().stream().noneMatch(endpoint -> endpoint.getKey().equals(secondKey)));
+        Assertions.assertTrue(first.getPeer().getLivePeers().stream().noneMatch(endpoint -> endpoint.getKey().equals(secondKey)));
     }
 
 
     private @NotNull RoomAdvertisement publish(@NotNull PeerScenario.Client host, @NotNull PeerSocket node) throws IOException {
-        AdvertisedRoomBody description = new AdvertisedRoomBody(FINGERPRINT, "Mesh room", "Ashen Ford", 1, CAPACITY);
+        AdvertisedRoomBody description = new AdvertisedRoomBody(FINGERPRINT, "Mesh room", "Crossing", 1, CAPACITY);
         RoomAdvertisement room = RoomAdvertisement.signPublication(host.getKeyPair(), PeerScenario.DEFAULT_CONNECTION, TOPIC, 1L, 1L,
                                                                    this.scenario.getClock().getEpochMillis() + ROOM_LIFETIME_MILLIS, description,
                                                                    List.of(), null);

@@ -9,7 +9,8 @@ import java.util.concurrent.*;
  * Runs tasks one at a time, in their order, on one dedicated platform thread of a scope, for state that belongs to one thread or a thread
  * with a special stack ({@link WorkScope#startExecutor}). A call from the executor's own thread runs inline.
  * <p>
- * The close lets the tasks given before it run, then ends the thread; the scope's close closes its executors and waits for their threads.
+ * The close lets the tasks given before it run, ends the thread and waits for it; the scope's close stops its executors and waits for their
+ * threads up to its stop timeout.
  */
 public final class DedicatedExecutor implements Executor, AutoCloseable {
     /**
@@ -177,11 +178,40 @@ public final class DedicatedExecutor implements Executor, AutoCloseable {
 
 
     /**
-     * Closes the executor: the tasks given before the close still run, then the thread ends. Later tasks are refused. Does not wait for the
-     * thread. Closing again does nothing.
+     * Closes the executor: the tasks given before the close still run, then the thread ends, and the close waits for it without being
+     * interruptible, keeping the caller's interrupt flag. Later tasks are refused. A close from the executor's own thread does not wait. Closing
+     * again does nothing.
      */
     @Override
     public void close() {
+        this.stop();
+
+        if (this.isCurrentThread()) {
+            return;
+        }
+
+        boolean interrupted = false;
+
+        while (true) {
+            try {
+                this.thread.join();
+
+                break;
+            } catch (InterruptedException exception) {
+                interrupted = true;
+            }
+        }
+
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * Stops the executor without waiting for its thread: the tasks given before still run, then the thread ends. Later tasks are refused.
+     * Stopping again does nothing.
+     */
+    void stop() {
         synchronized (this.queue) {
             if (this.closed) {
                 return;

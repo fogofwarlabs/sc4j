@@ -94,6 +94,7 @@ final class StateSnapshotBufferTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -128,6 +129,7 @@ final class StateSnapshotBufferTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(INTERFACE_KEY.getName(), this, StateScope.LOCAL);
         }
 
         @Override
@@ -167,6 +169,7 @@ final class StateSnapshotBufferTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(TABLE_KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -210,6 +213,7 @@ final class StateSnapshotBufferTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(ARCHIVE_KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -249,6 +253,7 @@ final class StateSnapshotBufferTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(NESTING_KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -289,11 +294,13 @@ final class StateSnapshotBufferTest {
      * Writes one value or fails with a set failure, and counts its writes; it can be written concurrently when set so.
      */
     private static final class FailingSystem implements GameSystem, SnapshotContributor {
+        final @NotNull String name;
         final boolean concurrent;
         @Nullable RuntimeException failure;
         int writes;
 
-        FailingSystem(boolean concurrent) {
+        FailingSystem(@NotNull String name, boolean concurrent) {
+            this.name       = name;
             this.concurrent = concurrent;
             this.failure    = null;
             this.writes     = 0;
@@ -301,6 +308,7 @@ final class StateSnapshotBufferTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(this.name, this, StateScope.SHARED);
         }
 
         @Override
@@ -332,16 +340,19 @@ final class StateSnapshotBufferTest {
      * they all came. Keeps the thread of its last write.
      */
     private static final class MeetingSystem implements GameSystem, SnapshotContributor {
+        final @NotNull String name;
         @Nullable CountDownLatch meeting;
         @Nullable Thread thread;
 
-        MeetingSystem() {
+        MeetingSystem(@NotNull String name) {
+            this.name    = name;
             this.meeting = null;
             this.thread  = null;
         }
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(this.name, this, StateScope.SHARED);
         }
 
         @Override
@@ -386,6 +397,8 @@ final class StateSnapshotBufferTest {
         @Override
         public void attach(@NotNull Game game) {
             this.owner = game.getSystem(NESTING_KEY);
+
+            game.addStateContributor(FOREIGN_KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -417,6 +430,7 @@ final class StateSnapshotBufferTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(VALUES_KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -438,10 +452,17 @@ final class StateSnapshotBufferTest {
      * Keeps a value that it writes, and can be written concurrently.
      */
     private static final class SharedValueSystem implements GameSystem, SnapshotContributor {
+        final @NotNull String name;
         int value;
+
+        SharedValueSystem(@NotNull String name) {
+            this.name  = name;
+            this.value = 0;
+        }
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(this.name, this, StateScope.SHARED);
         }
 
         @Override
@@ -471,6 +492,8 @@ final class StateSnapshotBufferTest {
         public void attach(@NotNull Game game) {
             this.before = game.getSystem(BEFORE_KEY);
             this.after  = game.getSystem(AFTER_KEY);
+
+            game.addStateContributor(REFRESHING_KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -625,14 +648,14 @@ final class StateSnapshotBufferTest {
 
     private static @NotNull Game createRefreshingGame() {
         return createSystemGame(new GameDefinition.Builder()
-                                        .useSystem(BEFORE_KEY, context -> new SharedValueSystem())
+                                        .useSystem(BEFORE_KEY, context -> new SharedValueSystem(BEFORE_KEY.getName()))
                                         .useSystem(REFRESHING_KEY, context -> new RefreshingSystem())
-                                        .useSystem(AFTER_KEY, context -> new SharedValueSystem()));
+                                        .useSystem(AFTER_KEY, context -> new SharedValueSystem(AFTER_KEY.getName())));
     }
 
     private static @NotNull Game createSystemGame(@NotNull GameDefinition.Builder builder) {
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .build();
 
         return Game.create(builder.build(), setup);
@@ -1012,8 +1035,8 @@ final class StateSnapshotBufferTest {
     @Test
     void capture_throws_the_failure_of_the_lowest_part_index() {
         Game game = createSystemGame(new GameDefinition.Builder()
-                                             .useSystem(LOW_KEY, context -> new FailingSystem(true))
-                                             .useSystem(HIGH_KEY, context -> new FailingSystem(false)));
+                                             .useSystem(LOW_KEY, context -> new FailingSystem(LOW_KEY.getName(), true))
+                                             .useSystem(HIGH_KEY, context -> new FailingSystem(HIGH_KEY.getName(), false)));
         FailingSystem low = game.getSystem(LOW_KEY);
         FailingSystem high = game.getSystem(HIGH_KEY);
         StateSnapshotBuffer buffer = new StateSnapshotBuffer();
@@ -1187,8 +1210,8 @@ final class StateSnapshotBufferTest {
     @Test
     void capture_through_a_pooled_compute_lane_writes_the_parts_of_a_batch_at_once() throws IOException {
         Game game = createSystemGame(new GameDefinition.Builder()
-                                             .useSystem(FIRST_MEETING_KEY, context -> new MeetingSystem())
-                                             .useSystem(SECOND_MEETING_KEY, context -> new MeetingSystem()));
+                                             .useSystem(FIRST_MEETING_KEY, context -> new MeetingSystem(FIRST_MEETING_KEY.getName()))
+                                             .useSystem(SECOND_MEETING_KEY, context -> new MeetingSystem(SECOND_MEETING_KEY.getName())));
         MeetingSystem first = game.getSystem(FIRST_MEETING_KEY);
         MeetingSystem second = game.getSystem(SECOND_MEETING_KEY);
         CountDownLatch meeting = new CountDownLatch(MEETING_PARTS);
@@ -1213,9 +1236,9 @@ final class StateSnapshotBufferTest {
     @Test
     void capture_through_a_pooled_compute_lane_throws_the_failure_of_the_lowest_part_index() {
         Game game = createSystemGame(new GameDefinition.Builder()
-                                             .useSystem(LOW_KEY, context -> new FailingSystem(true))
-                                             .useSystem(MIDDLE_KEY, context -> new FailingSystem(true))
-                                             .useSystem(HIGH_KEY, context -> new FailingSystem(false)));
+                                             .useSystem(LOW_KEY, context -> new FailingSystem(LOW_KEY.getName(), true))
+                                             .useSystem(MIDDLE_KEY, context -> new FailingSystem(MIDDLE_KEY.getName(), true))
+                                             .useSystem(HIGH_KEY, context -> new FailingSystem(HIGH_KEY.getName(), false)));
         FailingSystem low = game.getSystem(LOW_KEY);
         FailingSystem middle = game.getSystem(MIDDLE_KEY);
         FailingSystem high = game.getSystem(HIGH_KEY);

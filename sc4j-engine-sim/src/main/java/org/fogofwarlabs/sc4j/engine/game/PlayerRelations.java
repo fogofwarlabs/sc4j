@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
@@ -18,11 +19,12 @@ import java.util.List;
 /**
  * Holds how the players of a game treat each other: the relation of each player to each other player ({@link PlayerRelation}) and whether a
  * player shares its vision with another. Relations are directed. A player is always its own ally and always shares its vision with itself.
- * {@link Game#create} sets the relations from the teams of the setup; rules may change them during the game.
+ * {@link Game#create} sets the relations from the teams of the setup; rules may change them during the game. Each change of a pair is announced
+ * ({@link PlayerRelationChangedEvent}); setting the value a pair already has announces nothing.
  * <p>
- * Determinism contract: the queries read the state only and allocate nothing; the sets of {@link #getAllies}, {@link #getEnemies} and
- * {@link #getVisionRecipients} are kept per player and replaced only when a change touches them. The relations and the shared vision of every
- * ordered pair are mixed into the state hash and written to the snapshot in player order.
+ * Determinism contract: a change publishes its event after the state changed; the queries read the state only and allocate nothing; the sets
+ * of {@link #getAllies}, {@link #getEnemies} and {@link #getVisionRecipients} are kept per player and replaced only when a change touches them.
+ * The relations and the shared vision of every ordered pair are mixed into the state hash and written to the snapshot in player order.
  */
 public final class PlayerRelations implements StateHashContributor, SnapshotContributor {
     /**
@@ -36,6 +38,7 @@ public final class PlayerRelations implements StateHashContributor, SnapshotCont
     private static final int SHARED = 1;
 
     private final @NotNull Player @NotNull [] players;
+    private final @NotNull EventChannel<PlayerRelationChangedEvent> changed;
 
     private final int @NotNull [] relations;
     private final int @NotNull [] vision;
@@ -48,13 +51,15 @@ public final class PlayerRelations implements StateHashContributor, SnapshotCont
      * Creates a {@link PlayerRelations} instance for the players of a game, with every pair of players neutral and without shared vision.
      *
      * @param players the players of the game, in slot index order
+     * @param changed the channel of {@link PlayerRelationChangedEvent} of the game
      * @throws IllegalArgumentException if a player's slot index is not its position in the list
      */
     @ApiStatus.Internal
-    public PlayerRelations(@NotNull List<@NotNull Player> players) {
+    public PlayerRelations(@NotNull List<@NotNull Player> players, @NotNull EventChannel<PlayerRelationChangedEvent> changed) {
         int count = players.size();
 
         this.players = players.toArray(new Player[0]);
+        this.changed = changed;
 
         this.relations = new int[count * count];
         this.vision    = new int[count * count];
@@ -101,7 +106,8 @@ public final class PlayerRelations implements StateHashContributor, SnapshotCont
     }
 
     /**
-     * Sets how a player treats another player; the other player's relation to the player is not changed.
+     * Sets how a player treats another player and announces a change ({@link PlayerRelationChangedEvent}); the other player's relation to the
+     * player is not changed.
      *
      * @param player      the player
      * @param otherPlayer the other player
@@ -123,6 +129,7 @@ public final class PlayerRelations implements StateHashContributor, SnapshotCont
         this.relations[pair] = relation.ordinal();
 
         this.refreshRelations(player.getIndex());
+        this.announceChange(player, otherPlayer, pair);
     }
 
     /**
@@ -162,7 +169,8 @@ public final class PlayerRelations implements StateHashContributor, SnapshotCont
     }
 
     /**
-     * Sets whether a player shares its vision with another player; the other player's vision is not changed.
+     * Sets whether a player shares its vision with another player and announces a change ({@link PlayerRelationChangedEvent}); the other
+     * player's vision is not changed.
      *
      * @param player      the player
      * @param otherPlayer the other player
@@ -186,6 +194,7 @@ public final class PlayerRelations implements StateHashContributor, SnapshotCont
         this.vision[pair] = value;
 
         this.refreshVision(player.getIndex());
+        this.announceChange(player, otherPlayer, pair);
     }
 
     /**
@@ -297,6 +306,20 @@ public final class PlayerRelations implements StateHashContributor, SnapshotCont
 
     private int getPairIndex(@NotNull Player player, @NotNull Player otherPlayer) {
         return this.checkPlayer(player) * this.players.length + this.checkPlayer(otherPlayer);
+    }
+
+    /**
+     * Publishes the relation and the shared vision of a changed pair if the event is listened.
+     */
+    private void announceChange(@NotNull Player player, @NotNull Player otherPlayer, int pair) {
+        EventChannel<PlayerRelationChangedEvent> channel = this.changed;
+
+        if (channel.isListened()) {
+            PlayerRelationChangedEvent event = channel.prepare();
+
+            event.set(player, otherPlayer, RELATIONS[this.relations[pair]], this.vision[pair] == SHARED);
+            channel.publish(event);
+        }
     }
 
     /**

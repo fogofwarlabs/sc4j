@@ -30,7 +30,7 @@ import org.jetbrains.annotations.NotNull;
  * The target kinds are read once; queueable and interruptible are read from the game's order type table on each check. Every request gets the
  * same checks, whatever command carries it and whether it is a preview. The operand of the target is not checked.
  */
-public final class StandardOrderValidator implements OrderValidator {
+public class StandardOrderValidator implements OrderValidator {
     private static boolean isTaken(@NotNull OrderTargetKind kind, @NotNull OrderTarget target) {
         return switch (kind) {
             case NONE -> true;

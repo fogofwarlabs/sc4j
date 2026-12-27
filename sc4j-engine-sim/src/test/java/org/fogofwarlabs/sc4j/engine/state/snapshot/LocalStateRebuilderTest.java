@@ -39,6 +39,7 @@ final class LocalStateRebuilderTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -70,7 +71,7 @@ final class LocalStateRebuilderTest {
     private static @NotNull Game createGame() {
         GameDefinition definition = new GameDefinition.Builder().useSystem(KEY, context -> new TallySystem()).build();
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .build();
 
         return Game.create(definition, setup);

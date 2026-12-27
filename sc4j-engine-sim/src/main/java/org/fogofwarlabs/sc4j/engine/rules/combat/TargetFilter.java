@@ -21,8 +21,8 @@ import java.util.*;
  *     <li>the movement layers a target may move on, any layer when none is listed;</li>
  *     <li>the tags a target must have, the tags of which it must have at least one (no condition when none is listed) and the tags it must not
  *     have;</li>
- *     <li>the relations a target's owner may have to the attacker's owner ({@link TargetRelation}); when none is listed, the attacking system
- *     decides;</li>
+ *     <li>the relations a target's owner may have to the attacker's owner ({@link TargetRelation}), which choose the mount for a target and limit
+ *     the targets a unit acquires on its own; when none is listed, the attacking system decides;</li>
  *     <li>whether the weapon may target a ground position instead of a unit ({@link #isPositionTarget()}).</li>
  * </ul>
  * A filter is immutable; its resolved form ({@link #resolve}) tests targets without allocation. A data file writes

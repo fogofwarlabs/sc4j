@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextLayout;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -15,7 +16,11 @@ import java.util.List;
  * wheel scrolls back; a new line scrolls to the bottom. The log keeps its newest lines up to a limit.
  */
 public final class ChatLogBox extends Widget {
-    private static final float TEXT_INSET = 3;
+    /**
+     * The least distance of a chat log's lines from its edges; a larger field padding wins.
+     */
+    public static final @NotNull StyleKey<Float> TEXT_INSET = StyleKey.of("chat-log-box-text-inset", 3f);
+
     private static final int BOTH_SIDES = 2;
 
     /**
@@ -159,7 +164,7 @@ public final class ChatLogBox extends Widget {
         float width = this.getWidth();
         float height = this.getHeight();
         Font font = theme.get(FONT);
-        float inset = Math.max(TEXT_INSET, theme.getSize(FIELD_PADDING));
+        float inset = FieldSkinUtils.getInset(theme, theme.getSize(TEXT_INSET));
         float textWidth = width - inset * BOTH_SIDES;
 
         if (this.rows.isEmpty() || this.wrappedFont != font || this.wrappedWidth != textWidth) {

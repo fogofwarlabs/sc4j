@@ -17,6 +17,7 @@ import javafx.scene.shape.Path;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
@@ -31,7 +32,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Tests the chat log: text selection and copy, links, the selection while lines change, and translated lines.
@@ -40,15 +44,15 @@ final class ChatLogTest {
     private static final double SCENE_WIDTH = 900;
     private static final double SCENE_HEIGHT = 500;
 
-    private static final @NotNull String KERRIGAN = "Kerrigan#a1b2c3";
-    private static final @NotNull String RAYNOR = "Raynor#60bf07";
-    private static final @NotNull String ARTANIS = "Artanis#0a0b0c";
-    private static final @NotNull String ZERATUL = "Zeratul#d4e5f6";
+    private static final @NotNull String KRISTINA = "Kristina#a1b2c3";
+    private static final @NotNull String RACHEL = "Rachel#60bf07";
+    private static final @NotNull String ANNABEL = "Annabel#0a0b0c";
+    private static final @NotNull String ZACHARY = "Zachary#d4e5f6";
 
     private static final @NotNull String ADDRESS = "https://example.com/maps?id=7";
     private static final @NotNull String GREETING = "gg all";
     private static final @NotNull String LINK_TEXT = "see " + ADDRESS + " for the map";
-    private static final @NotNull String JOINED = ZERATUL + " joined";
+    private static final @NotNull String JOINED = ZACHARY + " joined";
     private static final @NotNull String WRAPPED_ADDRESS = "https://example.com/replays/2026/11/22/final-match-of-the-evening.rep";
     /**
      * A line wider than the log, with a link at its wrap.
@@ -74,11 +78,11 @@ final class ChatLogTest {
     }
 
     private static @NotNull List<ChatLog.@NotNull Line> createLines() {
-        return List.of(new ChatLog.Line(KERRIGAN + ":", createCode(1), KERRIGAN, GREETING, "text-body", null),
-                       new ChatLog.Line(RAYNOR + ":", createCode(2), RAYNOR, LINK_TEXT, "text-body", null),
+        return List.of(new ChatLog.Line(KRISTINA + ":", createCode(1), KRISTINA, GREETING, "text-body", null),
+                       new ChatLog.Line(RACHEL + ":", createCode(2), RACHEL, LINK_TEXT, "text-body", null),
                        new ChatLog.Line("", null, "", JOINED, "text-caption", null),
-                       new ChatLog.Line(ARTANIS + ":", createCode(3), ARTANIS, OTHER_SCHEMES, "text-body", null),
-                       new ChatLog.Line(ZERATUL + ":", createCode(4), ZERATUL, WRAPPED_TEXT, "text-body", null));
+                       new ChatLog.Line(ANNABEL + ":", createCode(3), ANNABEL, OTHER_SCHEMES, "text-body", null),
+                       new ChatLog.Line(ZACHARY + ":", createCode(4), ZACHARY, WRAPPED_TEXT, "text-body", null));
     }
 
     /**
@@ -230,7 +234,7 @@ final class ChatLogTest {
      * Presses a key with the platform's shortcut modifier in the log.
      */
     private static void pressShortcut(@NotNull Shown shown, @NotNull KeyCode key) {
-        boolean mac = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("mac");
+        boolean mac = OperatingSystemUtils.isCurrentSystemMac();
 
         Event.fireEvent(shown.log.getView(), new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, !mac, false, mac));
     }
@@ -266,10 +270,10 @@ final class ChatLogTest {
             ListCell<?> pressed = findCell(greeting);
 
             // From "all" of the first line into the third: the lines between come whole with their names.
-            drag(pressed, findPoint(greeting, GREETING.indexOf("all")), findPoint(joined, "Zeratul".length()));
+            drag(pressed, findPoint(greeting, GREETING.indexOf("all")), findPoint(joined, "Zachary".length()));
             layOut(shown.shell);
 
-            Assertions.assertEquals("all\n" + RAYNOR + ": " + LINK_TEXT + "\nZeratul", copySelection(shown));
+            Assertions.assertEquals("all\n" + RACHEL + ": " + LINK_TEXT + "\nZachary", copySelection(shown));
             Assertions.assertEquals(4, countHighlights(shown), "the selected parts of the three lines are highlighted");
 
             // The log's menu copies too; on a name it is the player's menu.
@@ -279,14 +283,14 @@ final class ChatLogTest {
             layOut(shown.shell);
             LauncherFxScenario.findButton(shown.shell.getRoot().lookup(MENU_SELECTOR), texts.get("chat.log.copy")).fire();
 
-            Assertions.assertEquals("all\n" + RAYNOR + ": " + LINK_TEXT + "\nZeratul", shown.actions.copied.getLast());
+            Assertions.assertEquals("all\n" + RACHEL + ": " + LINK_TEXT + "\nZachary", shown.actions.copied.getLast());
             Assertions.assertNull(shown.shell.getRoot().lookup(MENU_SELECTOR), "an entry closes the menu");
 
-            Point2D onName = findPoint(findFlow(shown, KERRIGAN + ":"), 2);
+            Point2D onName = findPoint(findFlow(shown, KRISTINA + ":"), 2);
 
             Event.fireEvent(pressed, new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED, onName.getX(), onName.getY(), 0, 0, false, null));
 
-            Assertions.assertEquals(List.of(KERRIGAN), shown.playerMenus);
+            Assertions.assertEquals(List.of(KRISTINA), shown.playerMenus);
             Assertions.assertNull(shown.shell.getRoot().lookup(MENU_SELECTOR));
 
             return null;
@@ -301,14 +305,14 @@ final class ChatLogTest {
             Shown shown = show(texts, directory);
             TextFlow greeting = findFlow(shown, GREETING);
             TextFlow link = findFlow(shown, LINK_TEXT);
-            TextFlow name = findFlow(shown, RAYNOR + ":");
+            TextFlow name = findFlow(shown, RACHEL + ":");
 
             // A press on the first line, then Shift with a press in the second line's name.
             click(findCell(greeting), findPoint(greeting, 0));
-            fireMouse(findCell(name), MouseEvent.MOUSE_PRESSED, findPoint(name, "Raynor".length()), 1, true, true);
-            fireMouse(findCell(name), MouseEvent.MOUSE_RELEASED, findPoint(name, "Raynor".length()), 1, true, true);
+            fireMouse(findCell(name), MouseEvent.MOUSE_PRESSED, findPoint(name, "Rachel".length()), 1, true, true);
+            fireMouse(findCell(name), MouseEvent.MOUSE_RELEASED, findPoint(name, "Rachel".length()), 1, true, true);
 
-            Assertions.assertEquals(GREETING + "\nRaynor", copySelection(shown));
+            Assertions.assertEquals(GREETING + "\nRachel", copySelection(shown));
 
             // A double press selects the word under it.
             fireMouse(findCell(link), MouseEvent.MOUSE_PRESSED, findPoint(link, LINK_TEXT.indexOf("example") + 2), 2, false, true);
@@ -418,15 +422,15 @@ final class ChatLogTest {
             Shown shown = show(texts, directory);
             TextFlow link = findFlow(shown, LINK_TEXT);
             TextFlow joined = findFlow(shown, JOINED);
-            String selected = "for the map\nZeratul";
+            String selected = "for the map\nZachary";
             List<ChatLog.Line> lines = new ArrayList<>(createLines());
 
-            drag(findCell(link), findPoint(link, LINK_TEXT.indexOf("for")), findPoint(joined, "Zeratul".length()));
+            drag(findCell(link), findPoint(link, LINK_TEXT.indexOf("for")), findPoint(joined, "Zachary".length()));
 
             Assertions.assertEquals(selected, copySelection(shown));
 
             // A line comes in.
-            lines.add(new ChatLog.Line(KERRIGAN + ":", createCode(1), KERRIGAN, "rematch?", "text-body", null));
+            lines.add(new ChatLog.Line(KRISTINA + ":", createCode(1), KRISTINA, "rematch?", "text-body", null));
             shown.log.show(lines, true);
             layOut(shown.shell);
 
@@ -441,7 +445,7 @@ final class ChatLogTest {
             Assertions.assertEquals(2, countHighlights(shown), "the highlight follows its lines");
 
             // Another conversation ends the selection.
-            shown.log.show(List.of(new ChatLog.Line(RAYNOR + ":", createCode(2), RAYNOR, "hi", "text-body", null)), false);
+            shown.log.show(List.of(new ChatLog.Line(RACHEL + ":", createCode(2), RACHEL, "hi", "text-body", null)), false);
             layOut(shown.shell);
 
             Assertions.assertNull(copySelection(shown));
@@ -463,7 +467,7 @@ final class ChatLogTest {
             List<String> toggles = new ArrayList<>();
             TextFlow line;
 
-            lines.add(new ChatLog.Line(KERRIGAN + ":", createCode(1), KERRIGAN, translated, "text-body", null, mark, () -> toggles.add("toggle"),
+            lines.add(new ChatLog.Line(KRISTINA + ":", createCode(1), KRISTINA, translated, "text-body", null, mark, () -> toggles.add("toggle"),
                                        "original"));
             shown.log.show(lines, true);
             layOut(shown.shell);

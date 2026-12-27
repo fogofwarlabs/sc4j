@@ -1,7 +1,7 @@
 /**
- * Defines the interfaces of Beacon.Link, the network of peers that anyone runs, shared by the launcher, the runtime and a mod.
+ * Defines the interfaces of Beacon.Link, the network of nodes that anyone runs, shared by the launcher, the runtime and a mod.
  * <p>
- * A session ({@link org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession}) registers at the run's seeds and at learned nodes and learns
+ * A session ({@link org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession}) registers at the run's seeds and at learned peers and learns
  * the observed address. It publishes rooms ({@link org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom}) and searches the topic of the run's mod
  * ({@link org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch}); a search tells the joinable rooms of the run's session identity from the
  * rooms of the mod's other versions and estimates the round trip time to each host ({@link org.fogofwarlabs.sc4j.net.LatencyEstimate}).

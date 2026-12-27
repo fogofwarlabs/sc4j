@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
@@ -22,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
@@ -36,7 +38,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Implements {@link VisibilitySystem} over the cells of the map's topology ({@link MapModel#getTopology()}), square or isometric, for any number
@@ -51,22 +55,34 @@ import java.util.Arrays;
  * ({@link PlayerRelations#getVisionRecipients}). A sight spreads from the unit's cell ring by ring ({@link GridTopology#getRingColumn}): a cell is
  * revealed if its center lies within the sight range, it lies no higher than the walk cell the unit stands on, and a neighbour of it on an
  * inner ring was revealed by the same sight. The elevation of a cell is the highest elevation of the walk cells whose centers lie in it; terrain
- * changes update it ({@link TerrainChangeListener}).
+ * changes update it ({@link TerrainChangeListener}). A unit in the game off the map ({@link Unit#isInWorld()}) gives no sight, detects nothing
+ * and is seen by no player.
  * <p>
- * A cloaked unit is detected by its owner and the players its owner shares its vision with. After each phase it is also detected by the vision
- * recipients of the owner of every complete detector (a unit whose type has the tag {@link UnitTag#DETECTOR}) whose sight range reaches the
- * unit's position by Euclidean distance. The relations are read when used.
+ * A unit is in sight when the cell of its position is visible or, while its bounds are placed ({@link UnitBounds#isPlaced}), any cell they overlap.
+ * <p>
+ * A concealed unit is detected by its owner and the players its owner shares its vision with. A unit is concealed while it is cloaked; after
+ * each phase a cloaked unit is also detected by the vision recipients of the owner of every complete detector (a unit whose type has the tag
+ * {@link UnitTag#DETECTOR}) whose detection range ({@link #getDetectionRange}) reaches the unit's position by Euclidean distance. When
+ * {@link UnitConcealingEvent} is listened, the phase asks it for every unit in pool order and keeps the answer, whether the unit is concealed
+ * and which players detect it, until the next phase; {@link #setCloaked} also sets whether the unit is concealed until then. The relations are
+ * read when used.
  * <p>
  * Determinism contract: the phase visits the units in pool order and the cells of a sight in the topology's ring order; the queries read the
- * state of the last update. Nothing draws a random value or allocates. The visible, explored and detection bits, one bit per player in the
+ * state of the last update. Nothing draws a random value; the phase allocates only when a listened {@link UnitConcealingEvent} needs a set of
+ * detecting players that did not occur before, which the system keeps. The visible, explored and detection bits, one bit per player in the
  * words of a {@link PlayerSet}, are part of the state hash and the snapshot; the detection words follow the capacity of the unit pool
- * ({@link PoolCapacityListener}). The cloaked flags are a unit column.
+ * ({@link PoolCapacityListener}). The cloaked and concealed flags are unit columns.
  */
-public final class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor, TickPhase, TerrainChangeListener {
+public class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor, TickPhase, TerrainChangeListener {
     /**
      * The unit column of whether a unit is cloaked.
      */
     private static final @NotNull ColumnKey<BooleanColumn> CLOAKED = ColumnKey.ofBoolean("visibility.cloaked", false, ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column of whether a unit is concealed.
+     */
+    private static final @NotNull ColumnKey<BooleanColumn> CONCEALED = ColumnKey.ofBoolean("visibility.concealed", false,
+                                                                                           ColumnReset.ON_ALLOCATE);
     /**
      * The walk cell that ends the walk cells of a cell.
      */
@@ -84,10 +100,18 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     private @Nullable GameContent content;
     private @Nullable StatQuery<UnitType> statQuery;
     private @NotNull BooleanColumn cloaked;
+    private @NotNull BooleanColumn concealed;
     private @Nullable PlayerRelations relations;
+
+    private @Nullable EventChannel<UnitConcealingEvent> concealing;
+    private @Nullable PlayerSet noPlayers;
+    private long @NotNull [] unionWords;
+    private final @NotNull List<@NotNull PlayerSet> unionSets;
 
     private @Nullable GridTopology cells;
     private @Nullable GameTerrain terrain;
+    private @Nullable UnitBounds bounds;
+    private @Nullable GroundSight ground;
 
     private int wordCount;
     private long @NotNull [] visible;
@@ -113,10 +137,18 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         this.content   = null;
         this.statQuery = null;
         this.cloaked   = CLOAKED.createColumn(1);
+        this.concealed = CONCEALED.createColumn(1);
         this.relations = null;
+
+        this.concealing = null;
+        this.noPlayers  = null;
+        this.unionWords = new long[0];
+        this.unionSets  = new ArrayList<>();
 
         this.cells   = null;
         this.terrain = null;
+        this.bounds  = null;
+        this.ground  = null;
 
         this.wordCount  = 0;
         this.visible    = new long[0];
@@ -139,20 +171,23 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
      * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
      * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
-     * Declares the unit column of the cloaked flag.
+     * Declares the unit columns of the cloaked and the concealed flag.
      *
      * @param registrar receives the columns
      */
     @Override
     public void declareColumns(@NotNull ColumnRegistrar registrar) {
         registrar.addColumn(Unit.KIND, CLOAKED);
+        registrar.addColumn(Unit.KIND, CONCEALED);
     }
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool, the content, the player relations and the map, creates the words for the player count, reads the elevation of every
-     * cell and follows the capacity of the unit pool.
+     * Binds the unit pool, the content, the player relations, the channel of {@link UnitConcealingEvent}, the map and the unit bounds, creates
+     * the words for the player count, reads the elevation of every cell and follows the capacity of the unit pool.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no map
@@ -168,10 +203,18 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         this.content   = game.getContent();
         this.statQuery = new StatQuery<>(game);
         this.cloaked   = this.units.getColumn(CLOAKED);
+        this.concealed = this.units.getColumn(CONCEALED);
         this.relations = game.getRelations();
+
+        this.concealing = game.getEvents().getChannel(UnitConcealingEvent.TYPE);
+        this.noPlayers  = PlayerSet.none(game.getPlayerCount());
+        this.unionWords = new long[PlayerSet.getWordCount(game.getPlayerCount())];
+        this.unionSets.clear();
 
         this.cells   = topology;
         this.terrain = gameTerrain;
+        this.bounds  = game.getUnitBounds();
+        this.ground  = new GroundSight(game);
 
         this.wordCount  = PlayerSet.getWordCount(game.getPlayerCount());
         this.visible    = new long[cellCount * this.wordCount];
@@ -196,6 +239,8 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         }
 
         this.units.addCapacityListener(this::resizeDetections);
+
+        game.addStateContributor(VisibilitySystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**
@@ -269,7 +314,11 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Checks whether a player sees a unit: the unit is in the player's sight and, if it is cloaked, detected by the player.
+     * Checks whether a player sees a unit: any part of the ground it covers is in the player's sight and, if it is concealed, the player detects
+     * it.
+     * <p>
+     * A unit covers the cell of its position and, while its bounds are placed ({@link UnitBounds#isPlaced}), every cell they overlap. A unit in the
+     * game off the map is seen by no player.
      *
      * @param player the player
      * @param unit   the unit
@@ -278,13 +327,18 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
      */
     @Override
     public boolean isUnitVisible(@NotNull Player player, @NotNull Unit unit) {
-        return this.isVisible(player, unit.getPositionX(), unit.getPositionY()) && this.isDetected(player, unit);
+        if (unit.isInGame() && !unit.isInWorld()) {
+            return false;
+        }
+
+        return (this.isVisible(player, unit.getPositionX(), unit.getPositionY()) || this.isGroundVisible(player, unit)) &&
+               this.isDetected(player, unit);
     }
 
     /**
      * Checks whether a player detects a unit that may be hidden from it, such as a cloaked unit.
      * <p>
-     * Detects a cloaked unit for its owner, the players its owner shares its vision with and the players the detectors of the last phase reached.
+     * Detects a concealed unit for its owner, the players its owner shares its vision with and the detecting players of the last phase.
      *
      * @param player the player
      * @param unit   the unit
@@ -298,7 +352,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         int index = unit.getIndex();
         Player owner = unit.getOwner();
 
-        if (!this.cloaked.get(index) || owner == player || this.hasBit(this.detections, index, player)) {
+        if (!this.concealed.get(index) || owner == player || this.hasBit(this.detections, index, player)) {
             return true;
         }
 
@@ -335,9 +389,39 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
+     * Returns the current detection range of a detector: the detection range of its type ({@link UnitProperties#DETECTION_RANGE}), or its
+     * current sight range if the type detects within it, after the owner's {@link Stat#DETECTION_RANGE} modifiers; a unit without a type
+     * detects nothing.
+     *
+     * @param unit the detector
+     * @return the detection range in world units
+     * @throws IllegalStateException if the system is not attached
+     */
+    public int getDetectionRange(@NotNull Unit unit) {
+        GameContent attachedContent = requireAttached(this.content);
+        UnitType type = unit.getType();
+
+        if (type == null) {
+            return 0;
+        }
+
+        int typeRange = attachedContent.getTable(UnitType.KIND).get(UnitProperties.DETECTION_RANGE, type);
+        int detectionRange = typeRange == UnitProperties.DETECTION_WITHIN_SIGHT ? this.getSightRange(unit) : typeRange;
+        Player owner = unit.getOwner();
+
+        if (owner == null) {
+            return detectionRange;
+        }
+
+        return attachedContent.getDefinition().getRules().apply(Stat.DETECTION_RANGE, requireAttached(this.statQuery).set(owner, type, type, unit),
+                                                                detectionRange);
+    }
+
+    /**
      * Updates the sight a unit gives its owner after it moved, changed type or changed its sight range.
      * <p>
-     * Reveals the unit's sight to the vision recipients of its owner. A unit without an owner or sight, or outside the map, reveals nothing.
+     * Reveals the unit's sight to the vision recipients of its owner. A unit without an owner or sight, outside the map's bounds or in the game
+     * off the map, reveals nothing.
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
@@ -353,7 +437,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         int column = topology.findColumn(x, y);
         int row = topology.findRow(x, y);
 
-        if (owner == null || sightRange <= 0 || !topology.contains(column, row)) {
+        if (owner == null || sightRange <= 0 || !topology.contains(column, row) || unit.isInGame() && !unit.isInWorld()) {
             return;
         }
 
@@ -390,6 +474,8 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
 
     /**
      * Sets whether a unit is cloaked: hidden from the players that do not detect it.
+     * <p>
+     * Also sets whether the unit is concealed until the next phase.
      *
      * @param unit    the unit
      * @param cloaked whether the unit is cloaked
@@ -400,12 +486,14 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         requireAttached(this.units);
 
         this.cloaked.set(unit.getIndex(), cloaked);
+        this.concealed.set(unit.getIndex(), cloaked);
     }
 
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Hides every cell, reveals the sight of every unit in pool order, then detects every cloaked unit in pool order.
+     * Hides every cell, reveals the sight of every unit in pool order, then detects every cloaked unit in pool order. When
+     * {@link UnitConcealingEvent} is listened, asks it for every unit in pool order instead and keeps its answer.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -413,6 +501,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     @Override
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
+        EventChannel<UnitConcealingEvent> channel = requireAttached(this.concealing);
 
         Arrays.fill(this.visible, 0L);
 
@@ -425,7 +514,9 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
 
             Arrays.fill(this.detections, start, start + this.wordCount, 0L);
 
-            if (this.cloaked.get(unit.getIndex())) {
+            if (channel.isListened()) {
+                this.askListeners(channel, pool, unit);
+            } else if (this.cloaked.get(unit.getIndex())) {
                 this.detect(pool, unit);
             }
         }
@@ -601,24 +692,17 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Adds to the detection words of a cloaked unit the vision recipients of the owner of every complete detector whose sight range reaches it.
+     * Adds to the detection words of a cloaked unit the vision recipients of the owner of every complete detector on the map whose detection
+     * range reaches it.
      */
     private void detect(@NotNull EntityPool<Unit> pool, @NotNull Unit unit) {
-        GameContent attachedContent = requireAttached(this.content);
         PlayerRelations attachedRelations = requireAttached(this.relations);
         int start = unit.getIndex() * this.wordCount;
 
         for (Unit detector = pool.getFirstUsed(); detector != null; detector = pool.getNextUsed(detector)) {
-            UnitType type = detector.getType();
             Player owner = detector.getOwner();
 
-            if (type == null || owner == null || !detector.isComplete() ||
-                !attachedContent.getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.DETECTOR)) {
-                continue;
-            }
-
-            if (IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), detector.getPositionX(), detector.getPositionY(),
-                                                  this.getSightRange(detector))) {
+            if (owner != null && this.reaches(detector, unit)) {
                 PlayerSet recipients = attachedRelations.getVisionRecipients(owner);
 
                 for (int word = 0; word < this.wordCount; word++) {
@@ -626,6 +710,128 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
                 }
             }
         }
+    }
+
+    /**
+     * Asks the listeners whether a unit is concealed and which players detect it, filling what the detectors decided, and keeps the answer.
+     */
+    private void askListeners(@NotNull EventChannel<UnitConcealingEvent> channel, @NotNull EntityPool<Unit> pool, @NotNull Unit unit) {
+        int index = unit.getIndex();
+        int start = index * this.wordCount;
+        boolean cloakedUnit = this.cloaked.get(index);
+        UnitConcealingEvent event = channel.prepare();
+
+        event.reset(unit, cloakedUnit, cloakedUnit ? this.findDetectingPlayers(pool, unit) : requireAttached(this.noPlayers));
+        channel.publish(event);
+
+        boolean concealedUnit = event.isConcealed();
+        PlayerSet detecting = event.getDetectingPlayers();
+
+        if (this.concealed.get(index) != concealedUnit) {
+            this.concealed.set(index, concealedUnit);
+        }
+
+        for (int word = 0; word < this.wordCount; word++) {
+            this.detections[start + word] = detecting.getWord(word);
+        }
+    }
+
+    /**
+     * Returns the vision recipients of the owners of every complete detector on the map whose detection range reaches a unit; a single owner's
+     * recipients are returned as they are.
+     */
+    private @NotNull PlayerSet findDetectingPlayers(@NotNull EntityPool<Unit> pool, @NotNull Unit unit) {
+        PlayerRelations attachedRelations = requireAttached(this.relations);
+        PlayerSet detecting = requireAttached(this.noPlayers);
+
+        for (Unit detector = pool.getFirstUsed(); detector != null; detector = pool.getNextUsed(detector)) {
+            Player owner = detector.getOwner();
+
+            if (owner == null || !this.reaches(detector, unit)) {
+                continue;
+            }
+
+            PlayerSet recipients = attachedRelations.getVisionRecipients(owner);
+
+            if (detecting.isEmpty()) {
+                detecting = recipients;
+            } else if (!this.includes(detecting, recipients)) {
+                detecting = this.findUnion(detecting, recipients);
+            }
+        }
+
+        return detecting;
+    }
+
+    /**
+     * Returns the union of two sets of players: the equal union this system built before, or a new one it keeps for the next time.
+     */
+    private @NotNull PlayerSet findUnion(@NotNull PlayerSet set, @NotNull PlayerSet other) {
+        long[] words = this.unionWords;
+
+        for (int word = 0; word < this.wordCount; word++) {
+            words[word] = set.getWord(word) | other.getWord(word);
+        }
+
+        for (int index = 0; index < this.unionSets.size(); index++) {
+            PlayerSet union = this.unionSets.get(index);
+
+            if (this.hasWords(union, words)) {
+                return union;
+            }
+        }
+
+        PlayerSet union = set.union(other);
+
+        this.unionSets.add(union);
+
+        return union;
+    }
+
+    /**
+     * Checks whether a unit is a complete detector in the world whose detection range reaches the position of another unit.
+     */
+    private boolean reaches(@NotNull Unit detector, @NotNull Unit unit) {
+        UnitType type = detector.getType();
+
+        if (type == null || !detector.isComplete() || !detector.isInWorld() ||
+            !requireAttached(this.content).getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.DETECTOR)) {
+            return false;
+        }
+
+        return IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), detector.getPositionX(), detector.getPositionY(),
+                                                 this.getDetectionRange(detector));
+    }
+
+    private boolean includes(@NotNull PlayerSet set, @NotNull PlayerSet subset) {
+        for (int word = 0; word < this.wordCount; word++) {
+            if ((set.getWord(word) | subset.getWord(word)) != set.getWord(word)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private boolean hasWords(@NotNull PlayerSet set, long @NotNull [] words) {
+        for (int word = 0; word < this.wordCount; word++) {
+            if (set.getWord(word) != words[word]) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Checks whether a player sees any cell under the placed bounds of a unit.
+     */
+    private boolean isGroundVisible(@NotNull Player player, @NotNull Unit unit) {
+        UnitBounds attachedBounds = requireAttached(this.bounds);
+
+        return attachedBounds.isPlaced(unit) &&
+               requireAttached(this.ground).isVisible(this, player, attachedBounds.getLeft(unit), attachedBounds.getTop(unit),
+                                                      attachedBounds.getRight(unit), attachedBounds.getBottom(unit));
     }
 
     private boolean hasBit(long @NotNull [] words, int index, @NotNull Player player) {

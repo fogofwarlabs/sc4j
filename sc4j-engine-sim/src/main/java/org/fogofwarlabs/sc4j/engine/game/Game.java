@@ -16,14 +16,12 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.*;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
+import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.system.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
-import org.fogofwarlabs.sc4j.engine.hook.HookTable;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapPopulator;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
@@ -52,55 +50,61 @@ import java.util.Map;
  * <p>
  * {@link #create} builds the parts in this order: pool capacities (the definition's, replaced by the setup's), random generator, game clock,
  * content tables, players, player relations, map ({@link #findMap}), systems, terrain ({@link #getTerrain}), unit bounds, column declarations
- * ({@link GameSystem#declareColumns}), pools, reference column bindings, hooks, game outcome, unit lifecycle, player actions, tick phases and
- * tick runner. It then attaches the systems and the hooks that are systems, runs the definition's initializers and, for a game with a map, the
- * map populator ({@link MapPopulator}). Each step over systems, hooks or entity kinds follows registration
- * order. A game that builds its own map attaches it during creation ({@link #attachMap}).
+ * ({@link GameSystem#declareColumns}), pools, reference column bindings, event bus, game outcome, unit lifecycle, player actions, tick phases
+ * and tick runner. It then attaches the systems, which register the parts of the state they hold and their event listeners
+ * ({@link #addStateContributor}), calls the definition's event listener factories ({@link EventListenerFactory}), runs the definition's
+ * initializers and, for a game with a map, the map populator ({@link MapPopulator}), and closes the registration of event listeners
+ * ({@link EventBus#closeRegistration()}). Each step over systems, event listener factories or entity kinds follows registration order.
+ * A game that builds its own map attaches it during creation ({@link #attachMap}).
  * <p>
- * The player relations start from the setup: the players of non-neutral slots are allies with shared vision within a team and enemies across
- * teams; every other pair is neutral. The players of non-neutral slots are the participants of the game outcome.
+ * The player relations start from the setup: the players of the slots a person or a computer plays ({@link ControllerKind#isPlaying()})
+ * are allies with shared vision within a team and enemies across teams and for a slot without team ({@link Team#NONE}); every other pair is
+ * neutral. The same players are the participants of the game outcome.
  * <p>
  * A system is reached by its key ({@link #getSystem}, {@link #findSystem}) in {@link GameSystem#attach}, not per tick. The definition registers
  * a default for every required engine system the mod leaves out ({@link GameDefinition.Builder#build()}).
  * <p>
  * {@link #computeStateHash()} mixes the game clock, the random generator state, the content tables, the player relations, the game outcome, the
- * terrain, the pools in kind registration order and the {@link StateHashContributor} systems in registration order, each in a
- * {@link StateScope#MACHINE} pass ({@link StateHashContributor#contributeStateHash}). Taken between ticks with the clock at tick {@code n}, it
- * is the state hash of tick {@code n}. {@link #computeSharedStateHash()} mixes the same parts in a {@link StateScope#SHARED} pass without the
- * {@link StateScope#MACHINE} pools and systems ({@link GameDefinition#getSystemScope}); in that pass the other parts leave out what they hold
- * as machine state, such as their machine columns ({@link #hasMachineState()}). {@link #computeSharedStateHashBreakdown()} also hashes each of
- * its parts alone, and {@link #computeDetailedStateHashBreakdown()} each part of the full state hash.
+ * event bus, the terrain, the pools in kind registration order, the unit lifecycle and the registered parts in registration order
+ * ({@link #addStateContributor}), each in a {@link StateScope#MACHINE} pass ({@link StateHashContributor#contributeStateHash}). Taken between
+ * ticks with the clock at tick {@code n}, it is the state hash of tick {@code n}. {@link #computeSharedStateHash()} mixes the same parts in a
+ * {@link StateScope#SHARED} pass without the {@link StateScope#MACHINE} pools and registered parts; in that pass the other parts leave out what
+ * they hold as machine state, such as their machine columns ({@link #hasMachineState()}). {@link #computeSharedStateHashBreakdown()} also
+ * hashes each of its parts alone, and {@link #computeDetailedStateHashBreakdown()} each part of the full state hash.
  * <p>
- * {@link #writeSnapshot} writes the same parts in the same order, each as one part ({@link StateSnapshotWriter#writePart}), with the
- * {@link SnapshotContributor} systems last. A system that contributes to the state hash but not to the snapshot, or cannot snapshot in this
- * game ({@link SnapshotContributor#canSnapshot()}), makes the game unable to snapshot.
+ * {@link #writeSnapshot} writes the game's own parts and pools in the same order, each as one part ({@link StateSnapshotWriter#writePart}),
+ * then the unit lifecycle and the registered {@link SnapshotContributor} parts in registration order. A registered part of the state hashes
+ * that is no snapshot contributor, or a part that cannot snapshot in this game ({@link SnapshotContributor#canSnapshot()}), makes the game
+ * unable to snapshot.
  * <p>
  * Both state hashes and the snapshot leave out the {@link StateScope#LOCAL} pools and columns; a restore keeps them. {@link #create} rejects a
  * link column ({@link EntityLinkColumn}) that refers to a pool of a later scope than its own. The local section of the snapshot
- * ({@link #writeLocalSnapshot}) holds the {@link LocalSnapshotContributor} systems and the position of the local action journal
- * ({@link #getLocalActions()}). After a restore, every {@link LocalStateRebuilder} brings its local state in line ({@link #rebuildLocalState()}).
+ * ({@link #writeLocalSnapshot}) holds the registered {@link LocalSnapshotContributor} parts, the position of the local action journal
+ * ({@link #getLocalActions()}) and the local parts added while the game runs ({@link #getLocalParts()}). After a restore, every registered
+ * {@link LocalStateRebuilder} brings its local state in line ({@link #rebuildLocalState()}).
  * <p>
  * The game also keeps the per-tick machine inputs ({@link #getMachineInputs()}) and the local action journal, which its
  * {@link Simulation} drives across restores.
  */
 public final class Game implements SnapshotSubject {
     /**
-     * The number of state hash parts before the pools, the terrain included: clock, random, content, relations, outcome and terrain
+     * The number of state hash parts before the pools, the terrain included: clock, random, content, relations, outcome, events and terrain
      * ({@link #computeSharedStateHashBreakdown()}).
      */
-    private static final int FIXED_HASH_PART_COUNT = 6;
+    private static final int FIXED_HASH_PART_COUNT = 7;
 
     private static final @NotNull String CLOCK_HASH_PART = "clock";
     private static final @NotNull String RANDOM_HASH_PART = "random";
     private static final @NotNull String CONTENT_HASH_PART = "content";
     private static final @NotNull String RELATIONS_HASH_PART = "relations";
     private static final @NotNull String OUTCOME_HASH_PART = "outcome";
+    private static final @NotNull String EVENTS_HASH_PART = "events";
     private static final @NotNull String TERRAIN_HASH_PART = "terrain";
+    private static final @NotNull String LIFECYCLE_HASH_PART = "lifecycle";
     private static final @NotNull String CONTENT_HASH_PART_PREFIX = "content ";
     private static final @NotNull String CONTENT_PLAYER_HASH_PART_PREFIX = "content player ";
     private static final @NotNull String PLAYER_HASH_PART_INFIX = " player ";
     private static final @NotNull String POOL_HASH_PART_PREFIX = "pool ";
-    private static final @NotNull String SYSTEM_HASH_PART_PREFIX = "system ";
 
     /**
      * How far a state hash breakdown names the parts below the parts of the state hash.
@@ -116,11 +120,11 @@ public final class Game implements SnapshotSubject {
             }
 
             @Override
-            void addSystemParts(@NotNull StateHashParts parts, @NotNull String name, @NotNull StateHashContributor contributor) {
+            void addNamedParts(@NotNull StateHashParts parts, @NotNull String name, @NotNull StateHashContributor contributor) {
             }
         },
         /**
-         * Also names the values of each player in each column of a player table, and the parts each system names of its own hash
+         * Also names the values of each player in each column of a player table, and the parts each registered part names of its own hash
          * ({@link StateHashPartContributor}).
          */
         DETAILED {
@@ -134,7 +138,7 @@ public final class Game implements SnapshotSubject {
             }
 
             @Override
-            void addSystemParts(@NotNull StateHashParts parts, @NotNull String name, @NotNull StateHashContributor contributor) {
+            void addNamedParts(@NotNull StateHashParts parts, @NotNull String name, @NotNull StateHashContributor contributor) {
                 if (contributor instanceof StateHashPartContributor partContributor) {
                     parts.addParts(name, partContributor);
                 }
@@ -155,13 +159,13 @@ public final class Game implements SnapshotSubject {
                                      @NotNull TypeProperty<?> property, @NotNull List<@NotNull Player> players);
 
         /**
-         * Appends the parts a system names of its own hash to a breakdown under construction, each named after the system's part.
+         * Appends the parts a registered part names of its own hash to a breakdown under construction, each named after the registered part.
          *
          * @param parts       the breakdown under construction
-         * @param name        the name of the system's part
-         * @param contributor the system
+         * @param name        the name of the registered part
+         * @param contributor the registered part
          */
-        abstract void addSystemParts(@NotNull StateHashParts parts, @NotNull String name, @NotNull StateHashContributor contributor);
+        abstract void addNamedParts(@NotNull StateHashParts parts, @NotNull String name, @NotNull StateHashContributor contributor);
     }
 
     /**
@@ -246,18 +250,18 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Holds a system that contributes to the state hashes, with the name of its state hash part and its scope: a {@link StateScope#SHARED}
-     * system takes part in both passes, a {@link StateScope#MACHINE} one in the full pass only.
+     * Holds a registered part of the state hashes ({@link #addStateContributor}) with its name and its scope: a {@link StateScope#SHARED}
+     * part takes part in both passes, a {@link StateScope#MACHINE} one in the full pass only.
      */
-    private static final class HashedSystem {
+    private static final class HashedPart {
         /**
-         * Counts the systems that take part in the shared pass.
+         * Counts the parts that take part in the shared pass.
          */
-        static int countShared(@NotNull HashedSystem @NotNull [] systems) {
+        static int countShared(@NotNull List<@NotNull HashedPart> parts) {
             int count = 0;
 
-            for (HashedSystem system : systems) {
-                if (system.getScope() == StateScope.SHARED) {
+            for (int index = 0; index < parts.size(); index++) {
+                if (parts.get(index).getScope() == StateScope.SHARED) {
                     count++;
                 }
             }
@@ -266,11 +270,13 @@ public final class Game implements SnapshotSubject {
         }
 
         /**
-         * Checks whether a system is {@link StateScope#MACHINE} or holds machine state ({@link StateHashContributor#hasMachineState()}).
+         * Checks whether a part is {@link StateScope#MACHINE} or holds machine state ({@link StateHashContributor#hasMachineState()}).
          */
-        static boolean hasMachineState(@NotNull HashedSystem @NotNull [] systems) {
-            for (HashedSystem system : systems) {
-                if (system.getScope() != StateScope.SHARED || system.getContributor().hasMachineState()) {
+        static boolean hasMachineState(@NotNull List<@NotNull HashedPart> parts) {
+            for (int index = 0; index < parts.size(); index++) {
+                HashedPart part = parts.get(index);
+
+                if (part.getScope() != StateScope.SHARED || part.getContributor().hasMachineState()) {
                     return true;
                 }
             }
@@ -283,34 +289,34 @@ public final class Game implements SnapshotSubject {
         private final @NotNull StateScope scope;
 
         /**
-         * Creates a {@link HashedSystem} instance.
+         * Creates a {@link HashedPart} instance.
          *
-         * @param name        the name of the system's state hash part
-         * @param contributor the system
-         * @param scope       the scope of the system's state hash part
+         * @param name        the name of the part in a state hash breakdown
+         * @param contributor the contributor of the part's values
+         * @param scope       the scope of the part
          */
-        HashedSystem(@NotNull String name, @NotNull StateHashContributor contributor, @NotNull StateScope scope) {
+        HashedPart(@NotNull String name, @NotNull StateHashContributor contributor, @NotNull StateScope scope) {
             this.name        = name;
             this.contributor = contributor;
             this.scope       = scope;
         }
 
         /**
-         * @return the name of the system's state hash part
+         * @return the name of the part in a state hash breakdown
          */
         @NotNull String getName() {
             return this.name;
         }
 
         /**
-         * @return the system
+         * @return the contributor of the part's values
          */
         @NotNull StateHashContributor getContributor() {
             return this.contributor;
         }
 
         /**
-         * @return the scope of the system's state hash part
+         * @return the scope of the part
          */
         @NotNull StateScope getScope() {
             return this.scope;
@@ -318,14 +324,15 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Creates a {@link Game} instance from a definition and a setup in the order of the class description, attaches its systems and hooks and
+     * Creates a {@link Game} instance from a definition and a setup in the order of the class description, attaches its systems and
      * runs the definition's initializers ({@link GameInitializer}) in registration order inside an active random range.
      * <p>
      * The definition or setup is rejected if a phase system, a column's entity kind or a referenced content type is not registered, a link
-     * column refers to a pool of a later scope than its own ({@link StateScope}), a {@link StateScope#MACHINE} system contributes to no state
-     * hash, or a zero-based pool has a scratch slot.
+     * column refers to a pool of a later scope than its own ({@link StateScope}) or a zero-based pool has a scratch slot. It is also rejected if
+     * a system registers a part of the state that fulfils no state contract, a part or a part name twice or a reserved part name
+     * ({@link #addStateContributor}).
      * <p>
-     * A failure after the attach began closes every attached system and hook system that implements {@link AutoCloseable}, the failing one
+     * A failure after the attach began closes every attached system that implements {@link AutoCloseable}, the failing one
      * included, in reverse attach order; close failures are added as suppressed. A created game closes none of its systems.
      *
      * @param definition the definition the mod registered
@@ -338,14 +345,9 @@ public final class Game implements SnapshotSubject {
         Game game = new Game(definition, setup);
 
         try {
-            game.systems.attach(game);
-            game.hooks.attach(game);
-
-            boolean machineState = game.hasMachinePoolState() || game.content.hasMachineState() || HashedSystem.hasMachineState(game.hashedSystems);
-
-            game.hashParts.setKeepingScope(machineState ? StateScope.SHARED : StateScope.MACHINE);
-
+            game.addEventListeners();
             game.runInitializers();
+            game.events.closeRegistration();
         } catch (RuntimeException | Error failure) {
             game.closeAttachedSystems(failure);
 
@@ -366,12 +368,10 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Closes an attached system or hook once if it is a system that implements {@link AutoCloseable}. A close failure is added to
-     * {@code failure} as suppressed.
+     * Closes an attached system once if it implements {@link AutoCloseable}. A close failure is added to {@code failure} as suppressed.
      */
-    private static void closeAttachedSystem(@NotNull Object attached, @NotNull List<@NotNull Object> closed, @NotNull Throwable failure) {
-        if (!(attached instanceof GameSystem) || !(attached instanceof AutoCloseable closeable) ||
-            closed.stream().anyMatch(other -> other == attached)) {
+    private static void closeAttachedSystem(@NotNull GameSystem attached, @NotNull List<@NotNull GameSystem> closed, @NotNull Throwable failure) {
+        if (!(attached instanceof AutoCloseable closeable) || closed.stream().anyMatch(other -> other == attached)) {
             return;
         }
 
@@ -389,7 +389,17 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Collects the systems of a type, such as the state hash contributors, in registration order.
+     * Checks whether a name is the name or the start of the name of a part of the game's own state in a state hash breakdown.
+     */
+    private static boolean isReservedPartName(@NotNull String name) {
+        return name.equals(CLOCK_HASH_PART) || name.equals(RANDOM_HASH_PART) || name.equals(CONTENT_HASH_PART) ||
+               name.equals(RELATIONS_HASH_PART) || name.equals(OUTCOME_HASH_PART) || name.equals(EVENTS_HASH_PART) ||
+               name.equals(TERRAIN_HASH_PART) || name.equals(LIFECYCLE_HASH_PART) || name.startsWith(CONTENT_HASH_PART_PREFIX) ||
+               name.startsWith(POOL_HASH_PART_PREFIX);
+    }
+
+    /**
+     * Collects the systems of a type, such as the machine input sources, in registration order.
      */
     private static <T> @NotNull List<@NotNull T> collectSystems(@NotNull SystemSet systems, @NotNull Class<T> type) {
         List<T> collected = new ArrayList<>();
@@ -403,29 +413,6 @@ public final class Game implements SnapshotSubject {
         }
 
         return collected;
-    }
-
-    /**
-     * Collects the systems that contribute to the state hashes in registration order, each with its scope ({@link GameDefinition#getSystemScope}).
-     *
-     * @throws IllegalArgumentException if the definition sets the {@link StateScope#MACHINE} scope for a system that contributes to no state hash
-     */
-    private static @NotNull HashedSystem @NotNull [] collectHashedSystems(@NotNull GameDefinition definition, @NotNull SystemSet systems) {
-        List<HashedSystem> collected = new ArrayList<>();
-
-        for (int index = 0; index < systems.getCount(); index++) {
-            GameSystem system = systems.get(index);
-            SystemKey<?> key = systems.getKey(index);
-            StateScope scope = definition.getSystemScope(key);
-
-            if (system instanceof StateHashContributor contributor) {
-                collected.add(new HashedSystem(SYSTEM_HASH_PART_PREFIX + key.getName(), contributor, scope));
-            } else if (scope != StateScope.SHARED) {
-                throw Exceptions.newIllegalArgumentException("The system {0} has the {1} scope but contributes to no state hash.", system, scope);
-            }
-        }
-
-        return collected.toArray(new HashedSystem[0]);
     }
 
     private final @NotNull GameDefinition definition;
@@ -452,12 +439,16 @@ public final class Game implements SnapshotSubject {
     private final @NotNull String @NotNull [] poolHashPartNames;
 
     private final @NotNull SystemSet systems;
-    private final @NotNull HashedSystem @NotNull [] hashedSystems;
-    private final int sharedSystemCount;
-    private final @NotNull LocalSnapshotContributor @NotNull [] localContributors;
-    private final @NotNull LocalStateRebuilder @NotNull [] localStateRebuilders;
 
-    private final @NotNull HookTable hooks;
+    private final @NotNull List<@NotNull Object> namedParts;
+    private final @NotNull List<@NotNull String> partNames;
+    private final @NotNull List<@NotNull HashedPart> hashedParts;
+    private final @NotNull List<@NotNull SnapshotContributor> snapshotContributors;
+    private final @NotNull List<@NotNull LocalSnapshotContributor> localContributors;
+    private final @NotNull List<@NotNull LocalStateRebuilder> localStateRebuilders;
+    private final int sharedPartCount;
+
+    private final @NotNull EventBus events;
     private final @NotNull GameOutcome outcome;
     private final @NotNull UnitLifecycle unitLifecycle;
     private final @NotNull PlayerActions playerActions;
@@ -468,8 +459,10 @@ public final class Game implements SnapshotSubject {
 
     private final @NotNull MachineInputRecord machineInputs;
     private final @NotNull LocalActionJournal localActions;
+    private final @NotNull LocalSnapshotParts localParts;
 
     private boolean creating;
+    private boolean attaching;
 
     private Game(@NotNull GameDefinition definition, @NotNull GameSetup setup) {
         this.definition     = definition;
@@ -490,17 +483,21 @@ public final class Game implements SnapshotSubject {
             }
         }
 
-        this.relations = new PlayerRelations(this.players);
+        this.events    = new EventBus();
+        this.relations = new PlayerRelations(this.players, this.events.getChannel(PlayerRelationChangedEvent.TYPE));
 
         this.setRelations(setup.getPlayers());
 
         this.map = definition.findMap(setup);
 
-        this.systems              = definition.createSystems(setup, this.map);
-        this.hashedSystems        = collectHashedSystems(definition, this.systems);
-        this.sharedSystemCount    = HashedSystem.countShared(this.hashedSystems);
-        this.localContributors    = collectSystems(this.systems, LocalSnapshotContributor.class).toArray(new LocalSnapshotContributor[0]);
-        this.localStateRebuilders = collectSystems(this.systems, LocalStateRebuilder.class).toArray(new LocalStateRebuilder[0]);
+        this.systems = definition.createSystems(setup, this.map);
+
+        this.namedParts           = new ArrayList<>();
+        this.partNames            = new ArrayList<>();
+        this.hashedParts          = new ArrayList<>();
+        this.snapshotContributors = new ArrayList<>();
+        this.localContributors    = new ArrayList<>();
+        this.localStateRebuilders = new ArrayList<>();
 
         this.terrain    = this.map != null ? this.createTerrain(this.map) : null;
         this.unitBounds = definition.getUnitBounds().create(this);
@@ -527,27 +524,48 @@ public final class Game implements SnapshotSubject {
 
         this.bindReferences();
 
-        this.hooks         = definition.createHooks(setup, this.map, this.systems);
-        this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.hooks.get(GameOutcome.PLAYER_DECIDED));
+        this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.events.getChannel(PlayerOutcomeDecidedEvent.TYPE));
         this.unitLifecycle = new UnitLifecycle(this.claimAllocator(Unit.KIND), this.content, this.clock, definition.isCountingUnits(),
-                                               collectSystems(this.systems, UnitLifecycleListener.class));
+                                               this.events);
         this.playerActions = new PlayerActions(this);
         this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
 
         this.stateHash = new StateHash();
-        this.hashParts = new StateHashPartsRecorder(FIXED_HASH_PART_COUNT + this.allocators.length + this.sharedSystemCount);
 
         List<MachineInputSource> inputSources = collectSystems(this.systems, MachineInputSource.class);
 
         this.machineInputs = new MachineInputRecord(definition.getContentDefinition(), this.players, inputSources);
         this.localActions  = new LocalActionJournal(this);
+        this.localParts    = new LocalSnapshotParts(this);
 
-        this.creating = true;
+        this.creating  = true;
+        this.attaching = true;
+
+        this.namedParts.add(this.unitLifecycle);
+        this.partNames.add(LIFECYCLE_HASH_PART);
+        this.hashedParts.add(new HashedPart(LIFECYCLE_HASH_PART, this.unitLifecycle, StateScope.SHARED));
+        this.snapshotContributors.add(this.unitLifecycle);
+
+        try {
+            this.systems.attach(this);
+        } catch (RuntimeException | Error failure) {
+            this.closeAttachedSystems(failure);
+
+            throw failure;
+        }
+
+        this.attaching = false;
+
+        boolean machineState = this.hasMachinePoolState() || this.content.hasMachineState() || HashedPart.hasMachineState(this.hashedParts);
+
+        this.sharedPartCount = HashedPart.countShared(this.hashedParts);
+        this.hashParts       = new StateHashPartsRecorder(FIXED_HASH_PART_COUNT + this.allocators.length + this.sharedPartCount,
+                                                          machineState ? StateScope.SHARED : StateScope.MACHINE);
     }
 
     /**
-     * Sets the relations of the players of the setup slots that are not neutral: allies sharing their vision within a team, enemies across
-     * teams.
+     * Sets the relations of the players that take part in the game: allies sharing their vision within a team, enemies across
+     * teams and for a slot without team ({@link Team#isAlliedWith}).
      */
     private void setRelations(@NotNull List<@NotNull PlayerSlot> slots) {
         for (PlayerSlot slot : slots) {
@@ -558,7 +576,7 @@ public final class Game implements SnapshotSubject {
 
                 Player player = this.players.get(slot.getSlotIndex());
                 Player otherPlayer = this.players.get(otherSlot.getSlotIndex());
-                boolean allied = slot.getTeam() == otherSlot.getTeam();
+                boolean allied = slot.getTeam().isAlliedWith(otherSlot.getTeam());
 
                 this.relations.setRelation(player, otherPlayer, allied ? PlayerRelation.ALLY : PlayerRelation.ENEMY);
                 this.relations.setSharedVision(player, otherPlayer, allied);
@@ -611,10 +629,10 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Checks whether a setup slot takes part in the game: it is not neutral and names a player of the game.
+     * Checks whether a setup slot takes part in the game: a person or a computer plays it and it names a player of the game.
      */
     private boolean isParticipant(@NotNull PlayerSlot slot) {
-        return slot.getControllerKind() != ControllerKind.NEUTRAL && slot.getSlotIndex() < this.players.size();
+        return slot.getControllerKind().isPlaying() && slot.getSlotIndex() < this.players.size();
     }
 
     /**
@@ -699,18 +717,31 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Closes every attached system and every attached hook that is a system and implements {@link AutoCloseable}, in reverse attach order and
-     * each object once. Close failures are added to {@code failure} as suppressed.
+     * Closes every attached system that implements {@link AutoCloseable}, in reverse attach order and each object once. Close failures are
+     * added to {@code failure} as suppressed.
      */
     private void closeAttachedSystems(@NotNull Throwable failure) {
-        List<Object> closed = new ArrayList<>();
-
-        for (int index = this.hooks.getAttachedCount() - 1; index >= 0; index--) {
-            closeAttachedSystem(this.hooks.get(index), closed, failure);
-        }
+        List<GameSystem> closed = new ArrayList<>();
 
         for (int index = this.systems.getAttachedCount() - 1; index >= 0; index--) {
             closeAttachedSystem(this.systems.get(index), closed, failure);
+        }
+    }
+
+    /**
+     * Calls the definition's event listener factories in registration order with the context of the attached systems.
+     */
+    private void addEventListeners() {
+        List<EventListenerFactory> factories = this.definition.getEventListenerFactories();
+
+        if (factories.isEmpty()) {
+            return;
+        }
+
+        SystemContext context = this.systems.createContext(this.setup, this.map);
+
+        for (EventListenerFactory factory : factories) {
+            factory.addListeners(context, this.events);
         }
     }
 
@@ -1040,7 +1071,7 @@ public final class Game implements SnapshotSubject {
     /**
      * Attaches the map of a game that builds its map from its own setup or systems. Creates the game's terrain with the definition's terrain
      * layers ({@link #getTerrain}), subscribes every {@link TerrainChangeListener} system in registration order and runs the map populator after
-     * the initializers. Called from the attach of a system or hook or from an initializer; the systems attached before the call see no map.
+     * the initializers. Called from the attach of a system or from an initializer; the systems attached before the call see no map.
      *
      * @param map the map of the game
      * @throws IllegalStateException if the game has a map already or its initializers ran
@@ -1056,6 +1087,89 @@ public final class Game implements SnapshotSubject {
 
         this.map     = map;
         this.terrain = this.createTerrain(map);
+    }
+
+    /**
+     * Registers a part of the simulation state with a scope. The game holds the part in each place its state contracts and its scope name, in
+     * registration order and after its own parts and pools: the state hashes for a {@link StateHashContributor} ({@link #computeStateHash()},
+     * and {@link #computeSharedStateHash()} for a {@link StateScope#SHARED} part), the snapshot for a {@link SnapshotContributor}
+     * ({@link #writeSnapshot}), the local section of the snapshot for a {@link LocalSnapshotContributor} ({@link #writeLocalSnapshot}) and the
+     * rebuild after a restore for a {@link LocalStateRebuilder} ({@link #rebuildLocalState()}). A {@link StateScope#LOCAL} part is left out of
+     * both state hashes and the shared values of the snapshot. The state hash breakdowns and the snapshot diagnostics name the part by its name
+     * ({@link StateHashBreakdown}, {@link #getSnapshotPartName}).
+     * <p>
+     * Called from the attach of a system ({@link GameSystem#attach}). A system that registers its own state there
+     * keeps its place in the system registration order, also when it replaces another system under the same key.
+     *
+     * @param name  the name of the part, unique in the game; not a name of the game's own parts and not starting with {@code "content "} or {@code "pool "}
+     * @param part  the part, such as a system, a listener or a script machine
+     * @param scope the scope of the part
+     * @throws IllegalArgumentException if the part fulfils no state contract, or the part or its name is registered already or reserved
+     * @throws IllegalStateException    if the systems of the game are attached
+     */
+    public void addStateContributor(@NotNull String name, @NotNull Object part, @NotNull StateScope scope) {
+        this.requireAttaching();
+
+        boolean stateful = part instanceof StateHashContributor || part instanceof SnapshotContributor ||
+                           part instanceof LocalSnapshotContributor || part instanceof LocalStateRebuilder;
+
+        if (!stateful) {
+            throw Exceptions.newIllegalArgumentException("The state part {0} fulfils no state contract.", name);
+        }
+
+        String registeredName = this.findPartName(part);
+
+        if (registeredName != null) {
+            throw Exceptions.newIllegalArgumentException("The state part {0} is already registered as {1}.", name, registeredName);
+        }
+
+        if (this.partNames.contains(name) || isReservedPartName(name)) {
+            throw Exceptions.newIllegalArgumentException("The state part name {0} is registered already or reserved.", name);
+        }
+
+        this.namedParts.add(part);
+        this.partNames.add(name);
+
+        if (scope != StateScope.LOCAL && part instanceof StateHashContributor contributor) {
+            this.hashedParts.add(new HashedPart(name, contributor, scope));
+        }
+
+        if (scope != StateScope.LOCAL && part instanceof SnapshotContributor contributor) {
+            this.snapshotContributors.add(contributor);
+        }
+
+        if (part instanceof LocalSnapshotContributor contributor) {
+            this.localContributors.add(contributor);
+        }
+
+        if (part instanceof LocalStateRebuilder rebuilder) {
+            this.localStateRebuilders.add(rebuilder);
+        }
+    }
+
+    /**
+     * Finds the name a part is registered under, comparing parts by identity.
+     */
+    private @Nullable String findPartName(@NotNull Object part) {
+        for (int index = 0; index < this.namedParts.size(); index++) {
+            if (this.namedParts.get(index) == part) {
+                return this.partNames.get(index);
+            }
+        }
+
+        return null;
+    }
+
+    private void requireAttaching() {
+        if (!this.attaching) {
+            throw Exceptions.newIllegalStateException("The state parts of a game are registered while its systems attach.");
+        }
+    }
+
+    private void requireAttached() {
+        if (this.attaching) {
+            throw Exceptions.newIllegalStateException("The state hashes of a game are computed once its systems are attached.");
+        }
     }
 
     /**
@@ -1094,14 +1208,10 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Returns the hooks of a point, for use in {@link GameSystem#attach} rather than per tick.
-     *
-     * @param <H>   the hook interface
-     * @param point the hook point
-     * @return the hooks of the point in registration order, empty if the mod registered none
+     * @return the event bus of the game, where systems add their listeners in their attach and initializers while the game is created
      */
-    public <H> @NotNull HookList<H> getHooks(@NotNull HookPoint<H> point) {
-        return this.hooks.get(point);
+    public @NotNull EventBus getEvents() {
+        return this.events;
     }
 
     /**
@@ -1119,17 +1229,28 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
+     * @return the local snapshot parts added while the game runs, written into the local section of its snapshots after the local action journal
+     */
+    public @NotNull LocalSnapshotParts getLocalParts() {
+        return this.localParts;
+    }
+
+    /**
      * Tests whether this part can write and read its state in its game.
      * <p>
-     * The game can snapshot if every system that contributes to the state hash contributes to the snapshot and can snapshot in this game
-     * ({@link SnapshotContributor#canSnapshot()}). A game that cannot snapshot runs forward only.
+     * The game can snapshot if every registered part of the state hashes is a snapshot contributor and every registered snapshot contributor
+     * can snapshot in this game ({@link SnapshotContributor#canSnapshot()}). A game that cannot snapshot runs forward only.
      *
      * @return {@code true} if this part can write and read its state, {@code false} otherwise
      */
     @Override
     public boolean canSnapshot() {
-        for (int index = 0; index < this.systems.getCount(); index++) {
-            if (!SnapshotContributor.isSnapshotReady(this.systems.get(index))) {
+        if (this.findUnsnapshottedPart() != null) {
+            return false;
+        }
+
+        for (int index = 0; index < this.snapshotContributors.size(); index++) {
+            if (!this.snapshotContributors.get(index).canSnapshot()) {
                 return false;
             }
         }
@@ -1139,7 +1260,8 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Returns the name of a part of the game's snapshot ({@link #writeSnapshot}), for diagnostics: the kind name of a pool's allocator followed
-     * by {@code " pool"}, the key name of a system, and the simple class name of any other part.
+     * by {@code " pool"}, the name of a registered part ({@link #addStateContributor}), the key name of a system, and the simple class name of
+     * any other part.
      *
      * @param part the part
      * @return the name
@@ -1149,6 +1271,12 @@ public final class Game implements SnapshotSubject {
             if (this.allocators[index] == part) {
                 return this.kinds[index].getName() + " pool";
             }
+        }
+
+        String registeredName = this.findPartName(part);
+
+        if (registeredName != null) {
+            return registeredName;
         }
 
         for (int index = 0; index < this.systems.getCount(); index++) {
@@ -1163,21 +1291,25 @@ public final class Game implements SnapshotSubject {
     /**
      * Checks whether the game has a {@link StateScope#MACHINE} pool, a {@link StateScope#MACHINE} column or an entity that holds machine state
      * in a shared pool ({@link EntityPool#hasMachineState()}), a {@link StateScope#MACHINE} column of a content table
-     * ({@link GameContent#hasMachineState()}), a {@link StateScope#MACHINE} system or a shared system that holds machine state
-     * ({@link StateHashContributor#hasMachineState()}). The game checks once, after its systems and hooks are attached.
+     * ({@link GameContent#hasMachineState()}), a registered {@link StateScope#MACHINE} part or a registered shared part that holds machine state
+     * ({@link #addStateContributor}, {@link StateHashContributor#hasMachineState()}). The game checks once, after its systems are attached.
      *
      * @return {@code true} if the shared state hash leaves a part of the full one out, {@code false} otherwise
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     public boolean hasMachineState() {
+        this.requireAttached();
+
         return this.hashParts.hasMachineState();
     }
 
     /**
-     * Computes the shared state hash: the full state hash without the {@link StateScope#MACHINE} pools and systems and without the machine
+     * Computes the shared state hash: the full state hash without the {@link StateScope#MACHINE} pools and parts and without the machine
      * state of the other parts, such as their {@link StateScope#MACHINE} columns ({@link #hasMachineState()}), the same on every machine that
      * runs the game with the same inputs. Allocates nothing.
      *
      * @return the shared state hash
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     public long computeSharedStateHash() {
         return this.computeStateHash(StateScope.SHARED);
@@ -1189,6 +1321,7 @@ public final class Game implements SnapshotSubject {
      * Mixes the parts in the order of the class description and allocates nothing.
      *
      * @return the state hash
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     @Override
     public long computeStateHash() {
@@ -1197,11 +1330,13 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Computes a state hash in a pass of a scope: {@link StateScope#SHARED} for the shared state hash, {@link StateScope#MACHINE} for the full
-     * one. The pass mixes the pools and systems of the scope or an earlier one, each part as the pass holds it. The shared state hash, and the
-     * full one of a game without machine state, keeps the hash of each part alone, taken in the same pass, for the breakdown
+     * one. The pass mixes the pools and registered parts of the scope or an earlier one, each part as the pass holds it. The shared state hash,
+     * and the full one of a game without machine state, keeps the hash of each part alone, taken in the same pass, for the breakdown
      * ({@link #computeSharedStateHashBreakdown(long)}, {@link StateHashPartsRecorder}).
      */
     private long computeStateHash(@NotNull StateScope scope) {
+        this.requireAttached();
+
         StateHash hash = this.stateHash.reset();
         StateHashPartsRecorder recorder = this.hashParts;
         GameTerrain gameTerrain = this.terrain;
@@ -1218,6 +1353,8 @@ public final class Game implements SnapshotSubject {
         recorder.endPart(hash, RELATIONS_HASH_PART, this.relations);
         this.outcome.contributeStateHash(hash, scope);
         recorder.endPart(hash, OUTCOME_HASH_PART, this.outcome);
+        this.events.contributeStateHash(hash, scope);
+        recorder.endPart(hash, EVENTS_HASH_PART, this.events);
 
         if (gameTerrain != null) {
             gameTerrain.contributeStateHash(hash, scope);
@@ -1233,12 +1370,14 @@ public final class Game implements SnapshotSubject {
             }
         }
 
-        for (HashedSystem system : this.hashedSystems) {
-            if (system.getScope().compareTo(scope) <= 0) {
-                StateHashContributor contributor = system.getContributor();
+        for (int index = 0; index < this.hashedParts.size(); index++) {
+            HashedPart part = this.hashedParts.get(index);
+
+            if (part.getScope().compareTo(scope) <= 0) {
+                StateHashContributor contributor = part.getContributor();
 
                 contributor.contributeStateHash(hash, scope);
-                recorder.endPart(hash, system.getName(), contributor);
+                recorder.endPart(hash, part.getName(), contributor);
             }
         }
 
@@ -1249,14 +1388,15 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Computes the shared state hash with the hash of each of its parts, in the order of the shared state hash: {@code clock}, {@code random},
-     * {@code content}, {@code relations}, {@code outcome} and {@code terrain} (for a game with terrain), then {@code pool <kind name>} for each
-     * {@link StateScope#SHARED} pool and {@code system <key name>} for each shared system. After {@code content} come its tables and their
-     * shared columns, each hashed alone as the shared state hash holds it: {@code content <kind name>} for the type table of each content kind,
-     * then {@code content player <kind name>} for each player table, each table followed by {@code <table name> <property name>} for each of its
-     * {@link StateScope#SHARED} columns. The parts a system names of its own hash are left out
-     * ({@link #computeDetailedSharedStateHashBreakdown()}). Changes no state.
+     * {@code content}, {@code relations}, {@code outcome}, {@code events} and {@code terrain} (for a game with terrain), then {@code pool <kind name>} for each
+     * {@link StateScope#SHARED} pool, {@code lifecycle} and the registered name of each shared registered part. After {@code content} come its
+     * tables and their shared columns, each hashed alone as the shared state hash holds it: {@code content <kind name>} for the type table of
+     * each content kind, then {@code content player <kind name>} for each player table, each table followed by
+     * {@code <table name> <property name>} for each of its {@link StateScope#SHARED} columns. The parts a registered part names of its own hash
+     * are left out ({@link #computeDetailedSharedStateHashBreakdown()}). Changes no state.
      *
      * @return the created breakdown of the current state
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     public @NotNull StateHashBreakdown computeSharedStateHashBreakdown() {
         return this.computeSharedStateHashBreakdown(this.computeSharedStateHash());
@@ -1273,6 +1413,7 @@ public final class Game implements SnapshotSubject {
      *
      * @param sharedStateHash the shared state hash of the current state ({@link #computeSharedStateHash()})
      * @return the created breakdown of the current state
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     @ApiStatus.Internal
     public @NotNull StateHashBreakdown computeSharedStateHashBreakdown(long sharedStateHash) {
@@ -1281,11 +1422,12 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Computes the shared state hash with the hash of each of its parts as {@link #computeSharedStateHashBreakdown()} does, each shared column
-     * of a player table followed by the values of each player, named {@code <column part name> player <slot index>}, and each shared system
-     * that names the parts of its hash ({@link StateHashPartContributor}) followed by those parts, each named
-     * {@code system <key name> <part name>}. Hashes every named part alone, so it costs more than the breakdown without them. Changes no state.
+     * of a player table followed by the values of each player, named {@code <column part name> player <slot index>}, and each shared
+     * registered part that names the parts of its hash ({@link StateHashPartContributor}) followed by those parts, each named
+     * {@code <registered name> <part name>}. Hashes every named part alone, so it costs more than the breakdown without them. Changes no state.
      *
      * @return the created breakdown of the current state
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     public @NotNull StateHashBreakdown computeDetailedSharedStateHashBreakdown() {
         return this.createSharedStateHashBreakdown(this.computeSharedStateHash(), HashPartDetail.DETAILED);
@@ -1294,16 +1436,17 @@ public final class Game implements SnapshotSubject {
     /**
      * Computes the full state hash with the hash of each of its parts, in the order of the full state hash, each hashed alone as the full state
      * hash holds it ({@link StateScope#MACHINE}): the parts of {@link #computeDetailedSharedStateHashBreakdown()} under the same names, with the
-     * {@link StateScope#MACHINE} pools, columns and systems among them, and each system that names the parts of its hash
+     * {@link StateScope#MACHINE} pools, columns and registered parts among them, and each registered part that names the parts of its hash
      * ({@link StateHashPartContributor}) followed by those parts. Hashes every part alone and keeps nothing, so it costs more than the full state
      * hash. Changes no state.
      *
      * @return the created breakdown of the current state
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     public @NotNull StateHashBreakdown computeDetailedStateHashBreakdown() {
         long stateHash = this.computeStateHash();
         List<ContentKind<?>> contentKinds = this.content.getDefinition().getKinds();
-        int capacity = FIXED_HASH_PART_COUNT + this.countContentHashParts(contentKinds) + this.allocators.length + this.hashedSystems.length;
+        int capacity = FIXED_HASH_PART_COUNT + this.countContentHashParts(contentKinds) + this.allocators.length + this.hashedParts.size();
         StateHashParts parts = new StateHashParts(capacity, StateScope.MACHINE);
 
         parts.add(CLOCK_HASH_PART, this.clock);
@@ -1314,6 +1457,7 @@ public final class Game implements SnapshotSubject {
 
         parts.add(RELATIONS_HASH_PART, this.relations);
         parts.add(OUTCOME_HASH_PART, this.outcome);
+        parts.add(EVENTS_HASH_PART, this.events);
 
         GameTerrain gameTerrain = this.terrain;
 
@@ -1327,10 +1471,12 @@ public final class Game implements SnapshotSubject {
             }
         }
 
-        for (HashedSystem system : this.hashedSystems) {
-            parts.add(system.getName(), system.getContributor());
+        for (int index = 0; index < this.hashedParts.size(); index++) {
+            HashedPart part = this.hashedParts.get(index);
 
-            HashPartDetail.DETAILED.addSystemParts(parts, system.getName(), system.getContributor());
+            parts.add(part.getName(), part.getContributor());
+
+            HashPartDetail.DETAILED.addNamedParts(parts, part.getName(), part.getContributor());
         }
 
         return parts.createBreakdown(stateHash);
@@ -1341,12 +1487,14 @@ public final class Game implements SnapshotSubject {
      * parts of the detail below it.
      */
     private @NotNull StateHashBreakdown createSharedStateHashBreakdown(long sharedStateHash, @NotNull HashPartDetail detail) {
+        this.requireAttached();
+
         if (!this.hashParts.holds(sharedStateHash)) {
             this.computeSharedStateHash();
         }
 
         List<ContentKind<?>> contentKinds = this.content.getDefinition().getKinds();
-        int capacity = FIXED_HASH_PART_COUNT + this.countContentHashParts(contentKinds) + this.allocators.length + this.sharedSystemCount;
+        int capacity = FIXED_HASH_PART_COUNT + this.countContentHashParts(contentKinds) + this.allocators.length + this.sharedPartCount;
         StateHashParts parts = new StateHashParts(capacity, StateScope.SHARED);
 
         for (StateHashPartsRecorder.KeptPart kept : this.hashParts.getKeptParts()) {
@@ -1355,7 +1503,7 @@ public final class Game implements SnapshotSubject {
             if (kept.getContributor() == this.content) {
                 this.addContentHashParts(parts, detail);
             } else {
-                detail.addSystemParts(parts, kept.getName(), kept.getContributor());
+                detail.addNamedParts(parts, kept.getName(), kept.getContributor());
             }
         }
 
@@ -1434,6 +1582,7 @@ public final class Game implements SnapshotSubject {
         writer.writePart(this.content);
         writer.writePart(this.relations);
         writer.writePart(this.outcome);
+        writer.writePart(this.events);
 
         GameTerrain gameTerrain = this.terrain;
 
@@ -1447,10 +1596,8 @@ public final class Game implements SnapshotSubject {
             }
         }
 
-        for (int index = 0; index < this.systems.getCount(); index++) {
-            if (this.systems.get(index) instanceof SnapshotContributor contributor) {
-                writer.writePart(contributor);
-            }
+        for (int index = 0; index < this.snapshotContributors.size(); index++) {
+            writer.writePart(this.snapshotContributors.get(index));
         }
     }
 
@@ -1473,6 +1620,7 @@ public final class Game implements SnapshotSubject {
         reader.readPart(this.content);
         reader.readPart(this.relations);
         reader.readPart(this.outcome);
+        reader.readPart(this.events);
 
         GameTerrain gameTerrain = this.terrain;
 
@@ -1486,27 +1634,27 @@ public final class Game implements SnapshotSubject {
             }
         }
 
-        for (int index = 0; index < this.systems.getCount(); index++) {
-            if (this.systems.get(index) instanceof SnapshotContributor contributor) {
-                reader.readPart(contributor);
-            }
+        for (int index = 0; index < this.snapshotContributors.size(); index++) {
+            reader.readPart(this.snapshotContributors.get(index));
         }
     }
 
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the {@link LocalSnapshotContributor} systems, then the position of the local action journal.
+     * Writes the registered {@link LocalSnapshotContributor} parts ({@link #addStateContributor}), then the position of the local action journal,
+     * then the parts added while the game runs ({@link #getLocalParts()}).
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
-        for (LocalSnapshotContributor contributor : this.localContributors) {
-            contributor.writeLocalSnapshot(writer);
+        for (int index = 0; index < this.localContributors.size(); index++) {
+            this.localContributors.get(index).writeLocalSnapshot(writer);
         }
 
         this.localActions.writeLocalSnapshot(writer);
+        this.localParts.writeLocalSnapshot(writer);
     }
 
     /**
@@ -1519,43 +1667,61 @@ public final class Game implements SnapshotSubject {
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        for (LocalSnapshotContributor contributor : this.localContributors) {
-            contributor.readLocalSnapshot(reader);
+        for (int index = 0; index < this.localContributors.size(); index++) {
+            this.localContributors.get(index).readLocalSnapshot(reader);
         }
 
         this.localActions.readLocalSnapshot(reader);
+        this.localParts.readLocalSnapshot(reader);
     }
 
     /**
-     * Checks that the game can write and read a state snapshot ({@link #canSnapshot()}), naming the first system that keeps it from one.
+     * Checks that the game can write and read a state snapshot ({@link #canSnapshot()}), naming the first part that keeps it from one.
      *
-     * @throws IllegalStateException if a system contributes to the state hash but not to the snapshot, or cannot write and read its state in this game
+     * @throws IllegalStateException if a part contributes to the state hash but not to the snapshot, or cannot write and read its state in this game
      */
     private void checkSnapshot() {
-        for (int index = 0; index < this.systems.getCount(); index++) {
-            GameSystem system = this.systems.get(index);
+        StateHashContributor unsnapshotted = this.findUnsnapshottedPart();
 
-            if (system instanceof SnapshotContributor contributor) {
-                if (!contributor.canSnapshot()) {
-                    throw Exceptions.newIllegalStateException("The system {0} cannot write or read its state in this game.", system);
-                }
-            } else if (system instanceof StateHashContributor) {
-                throw Exceptions.newIllegalStateException("The system {0} contributes to the state hash but not to the state snapshot.", system);
+        if (unsnapshotted != null) {
+            throw Exceptions.newIllegalStateException("The part {0} contributes to the state hash but not to the state snapshot.", unsnapshotted);
+        }
+
+        for (int index = 0; index < this.snapshotContributors.size(); index++) {
+            SnapshotContributor contributor = this.snapshotContributors.get(index);
+
+            if (!contributor.canSnapshot()) {
+                throw Exceptions.newIllegalStateException("The part {0} cannot write or read its state in this game.", contributor);
             }
         }
+    }
+
+    /**
+     * Finds the first registered part of the state hashes that is no snapshot contributor.
+     */
+    private @Nullable StateHashContributor findUnsnapshottedPart() {
+        for (int index = 0; index < this.hashedParts.size(); index++) {
+            StateHashContributor contributor = this.hashedParts.get(index).getContributor();
+
+            if (!(contributor instanceof SnapshotContributor)) {
+                return contributor;
+            }
+        }
+
+        return null;
     }
 
     /**
      * Rebuilds the local state outside the snapshot from the shared state just read by an unchecked restore
      * ({@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}).
      * <p>
-     * Calls every {@link LocalStateRebuilder} in registration order, then clears a tick runner failure at the restored tick or a later one
-     * ({@link TickRunner#onRestore}).
+     * Calls every registered {@link LocalStateRebuilder} in registration order ({@link #addStateContributor}), then clears a tick runner
+     * failure at the restored tick or a later one ({@link TickRunner#onRestore}).
      */
     @Override
     public void rebuildLocalState() {
-        for (LocalStateRebuilder rebuilder : this.localStateRebuilders) {
-            rebuilder.rebuildLocalState();
+        for (int index = 0; index < this.localStateRebuilders.size(); index++) {
+            this.localStateRebuilders.get(index).rebuildLocalState();
         }
 
         this.tickRunner.onRestore(this.clock.getTick());
@@ -1565,20 +1731,22 @@ public final class Game implements SnapshotSubject {
      * Rebuilds the local state as {@link #rebuildLocalState()} does after a checked restore, then checks that the state hash is still the
      * captured one.
      * <p>
-     * Checks the state hash after each {@link LocalStateRebuilder}. A game without such a system computes no hash.
+     * Checks the state hash after each registered {@link LocalStateRebuilder}. A game without one computes no hash.
      *
      * @param capturedHash the state hash of the captured game
      * @throws IllegalStateException if the rebuild changed the state hash
      */
     @Override
     public void rebuildLocalState(long capturedHash) {
-        for (LocalStateRebuilder rebuilder : this.localStateRebuilders) {
+        for (int index = 0; index < this.localStateRebuilders.size(); index++) {
+            LocalStateRebuilder rebuilder = this.localStateRebuilders.get(index);
+
             rebuilder.rebuildLocalState();
 
             long rebuiltHash = this.computeStateHash();
 
             if (rebuiltHash != capturedHash) {
-                throw Exceptions.newIllegalStateException("The system {0} changed the state hash from {1} to {2} when it rebuilt its local state.",
+                throw Exceptions.newIllegalStateException("The part {0} changed the state hash from {1} to {2} when it rebuilt its local state.",
                                                           rebuilder, Long.toHexString(capturedHash), Long.toHexString(rebuiltHash));
             }
         }

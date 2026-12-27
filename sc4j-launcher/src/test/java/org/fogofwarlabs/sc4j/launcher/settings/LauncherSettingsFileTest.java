@@ -90,9 +90,9 @@ final class LauncherSettingsFileTest {
     void write_should_leave_out_the_language_that_follows_the_system(@TempDir @NotNull Path directory) throws IOException {
         LauncherSettingsFile file = new LauncherSettingsFile(directory.resolve("launcher.json"));
 
-        file.write(LauncherSettings.DEFAULT.withLastMod("demo.jar"));
+        file.write(LauncherSettings.DEFAULT.withLastMod("example.jar"));
 
-        Assertions.assertEquals("{\"format\": 1, \"lastMod\": \"demo.jar\"}\n", Files.readString(file.getPath(), StandardCharsets.UTF_8));
+        Assertions.assertEquals("{\"format\": 1, \"lastMod\": \"example.jar\"}\n", Files.readString(file.getPath(), StandardCharsets.UTF_8));
         Assertions.assertNull(file.read().getLanguage());
         Assertions.assertNull(file.read().getWindow());
         Assertions.assertEquals(LauncherSettings.DEFAULT_UPDATE_REPOSITORY, file.read().getUpdateRepository());

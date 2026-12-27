@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.launcher.ui;
 
 import javafx.scene.Scene;
 import javafx.scene.layout.VBox;
-import javafx.scene.text.Font;
+import org.fogofwarlabs.sc4j.base.system.PlatformFonts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -25,13 +25,13 @@ final class ThemeUtilsTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"en, ''", "ko, Malgun Gothic", "zh, Microsoft YaHei"})
+    @CsvSource({"en, ''", "ko, malgun.ttf", "zh, msyh.ttc"})
     void apply_should_add_the_font_stylesheet_of_the_language_when_its_font_is_installed(@NotNull String languageCode,
-                                                                                         @NotNull String fontFamily) throws Exception {
+                                                                                         @NotNull String fontFile) throws Exception {
         UiLanguage language = LauncherFxScenario.requireLanguage(languageCode);
 
         LauncherFxScenario.run(() -> {
-            boolean installed = !fontFamily.isEmpty() && Font.getFamilies().contains(fontFamily);
+            boolean installed = !fontFile.isEmpty() && PlatformFonts.ofSystem().findFont(List.of(fontFile)) != null;
             Scene scene = new Scene(new VBox());
 
             ThemeUtils.apply(scene, language);

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app.form;
 
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
+import org.fogofwarlabs.sc4j.engine.client.ui.Slider;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -11,9 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the fields of a {@link SettingsForm} in widgets a dialog already has, for example the combo boxes of a dialog file: each attached view
- * shows a field in one of the dialog's widgets and passes the user's edits to it, and {@link #apply} sets the shown values on the typed values,
- * for example on OK of the dialog. A form whose widgets the form builds itself is a {@link SettingsFormPanel}.
+ * Shows the fields of a {@link SettingsForm} in widgets a dialog already has, for example the combo boxes and sliders of a dialog file: each
+ * attached view shows a field in one of the dialog's widgets and passes the user's edits to it, and {@link #apply} sets the shown values on the
+ * typed values, for example on OK of the dialog. A form whose widgets the form builds itself is a {@link SettingsFormPanel}.
  */
 public final class SettingsFormBinding {
     private static final @NotNull Runnable NO_REACTION = () -> {
@@ -63,6 +64,45 @@ public final class SettingsFormBinding {
     public <T> @NotNull ChoiceFieldView attachChoice(@NotNull LayerController controller, @NotNull ComboBox box, @NotNull SettingKey<T> key,
                                                      @NotNull List<? extends T> values, @NotNull List<@NotNull String> names) {
         ChoiceFieldView view = ChoiceFieldView.ofValues(this.form.getField(key), box, values, names, NO_REACTION);
+
+        this.attach(controller, view);
+
+        return view;
+    }
+
+    /**
+     * Shows the field of a setting of whole numbers in a slider of the dialog: the slider's value, in the range and steps the slider is given,
+     * starting at the stop nearest to the field's current value ({@link SliderFieldView#ofRange}); the view binds the slider in the dialog's
+     * controller.
+     *
+     * @param controller the controller of the dialog's layer
+     * @param slider     the slider, with its range and steps set
+     * @param key        the setting's key
+     * @return the created {@link SliderFieldView} instance, showing the field's current value
+     * @throws IllegalArgumentException if the form has no field of the setting
+     */
+    public @NotNull SliderFieldView attachSlider(@NotNull LayerController controller, @NotNull Slider slider, @NotNull SettingKey<Integer> key) {
+        SliderFieldView view = SliderFieldView.ofRange(this.form.getField(key), slider, NO_REACTION);
+
+        this.attach(controller, view);
+
+        return view;
+    }
+
+    /**
+     * Shows the field of a setting of whole numbers in a slider of the dialog over some offered values, a stop each, starting at the value
+     * nearest to the field's current value ({@link SliderFieldView#ofValues}); the view binds the slider in the dialog's controller.
+     *
+     * @param controller the controller of the dialog's layer
+     * @param slider     the slider, whose range and steps the view sets
+     * @param key        the setting's key
+     * @param values     the offered values in the order of the stops
+     * @return the created {@link SliderFieldView} instance, showing the field's current value
+     * @throws IllegalArgumentException if the form has no field of the setting, or no value is offered
+     */
+    public @NotNull SliderFieldView attachSlider(@NotNull LayerController controller, @NotNull Slider slider, @NotNull SettingKey<Integer> key,
+                                                 @NotNull List<@NotNull Integer> values) {
+        SliderFieldView view = SliderFieldView.ofValues(this.form.getField(key), slider, values, NO_REACTION);
 
         this.attach(controller, view);
 

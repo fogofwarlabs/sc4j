@@ -1,0 +1,12 @@
+plugins {
+    id 'org.fogofwarlabs.sc4j.mod'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// The example client: a tiny game of its own (one faction with a worker, a hall and a fighter, one map) with its own client, a code-drawn
+// title scene and a watch scene of a computer game, mixed with the engine's scenes. It depends on the engine only and draws no pictures; the
+// launcher icon and banner come from docs/branding/example-client-mod.
+dependencies {
+    // The engine's mod host of the tests, which boots the mod in the test's process (org.fogofwarlabs.sc4j.engine.mod.test.TestModHost).
+    testImplementation testFixtures(project(':sc4j-engine'))
+}

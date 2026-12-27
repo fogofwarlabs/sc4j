@@ -56,10 +56,8 @@ final class StandardWeaponEffectsTest {
         Unit spearman = this.spawnUnit(game, 0, this.scenario.getSpearman(), 300);
         Unit target = this.spawnUnit(game, 1, this.scenario.getBrute(), 300 + TARGET_DISTANCE);
         Unit reference = this.spawnUnit(game, 1, this.scenario.getBrute(), 600);
-        WeaponType spear = combat.getWeapon(spearman, 0);
+        WeaponType spear = combat.getMounts(spearman).get(0).getWeapon();
         int hitPoints = combat.getHitPoints(target);
-
-        Assertions.assertNotNull(spear);
 
         game.getSystem(OrderSystem.KEY).setOrderTargetUnit(spearman, target);
         this.fire(game, spearman, FIRE_FIRST_MOUNT);
@@ -97,7 +95,7 @@ final class StandardWeaponEffectsTest {
 
         int hitPoints = combat.getHitPoints(target);
 
-        Assertions.assertTrue(combat.getRemainingCooldown(spearman, 0) > 0);
+        Assertions.assertTrue(combat.getRemainingCooldown(spearman, combat.getMounts(spearman).get(0)) > 0);
 
         this.fire(game, spearman, FIRE_FIRST_MOUNT);
 
@@ -113,7 +111,7 @@ final class StandardWeaponEffectsTest {
         Unit target = this.spawnUnit(game, 1, this.scenario.getBrute(), 900 + TARGET_DISTANCE);
         int hitPoints = combat.getHitPoints(target);
 
-        Assertions.assertEquals(1, combat.getMountCount(oneMount));
+        Assertions.assertEquals(1, combat.getMounts(oneMount).size());
 
         game.getSystem(OrderSystem.KEY).setOrderTargetUnit(oneMount, target);
         this.fire(game, idle, FIRE_FIRST_MOUNT);
@@ -163,8 +161,8 @@ final class StandardWeaponEffectsTest {
                                                                                                                  .setServices(services)
                                                                                                                  .build());
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, this.scenario.getRaiders()))
                 .build();
 
         builder.getContent().setAnimations(new AnimationLibrary(List.of(FIRE_FIRST_MOUNT, FIRE_SECOND_MOUNT),

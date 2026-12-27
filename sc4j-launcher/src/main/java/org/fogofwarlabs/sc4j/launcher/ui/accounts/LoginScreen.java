@@ -8,6 +8,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
@@ -82,6 +83,7 @@ public final class LoginScreen {
     private final @NotNull AccountStore store;
     private final @NotNull LauncherTexts texts;
     private final @NotNull Actions actions;
+    private final @NotNull WorkLane lane;
 
     private final @NotNull SecureRandom random;
     private final @NotNull DateTimeFormatter dateFormat;
@@ -107,14 +109,16 @@ public final class LoginScreen {
      * @param store   the install's accounts
      * @param texts   the launcher texts of the display language
      * @param actions receives the login and the file questions
+     * @param lane    the lane that runs the account work: the stamp search, the import and the export
      */
-    public LoginScreen(@NotNull AccountStore store, @NotNull LauncherTexts texts, @NotNull Actions actions) {
+    public LoginScreen(@NotNull AccountStore store, @NotNull LauncherTexts texts, @NotNull Actions actions, @NotNull WorkLane lane) {
         Button create = ButtonUtils.createSmallButton(texts.get("accounts.new"), ButtonRole.SECONDARY);
         Button importButton = ButtonUtils.createSmallButton(texts.get("accounts.import"), ButtonRole.SECONDARY);
 
         this.store   = store;
         this.texts   = texts;
         this.actions = actions;
+        this.lane    = lane;
 
         this.random     = new SecureRandom();
         this.dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(texts.getLocale()).withZone(ZoneId.systemDefault());
@@ -233,7 +237,7 @@ public final class LoginScreen {
 
             name.setDisable(true);
             create.setDisable(true);
-            shown.runWork(this.texts.get("accounts.creating"), cancelled, search, stamp -> {
+            shown.runWork(this.lane, this.texts.get("accounts.creating"), cancelled, search, stamp -> {
                 this.select(this.store.create(keyPair, stamp, PlayerStamp.DEFAULT_DIFFICULTY, System.currentTimeMillis()).getId());
                 this.closeDialog(shown);
             }, this::describe, () -> {
@@ -306,7 +310,7 @@ public final class LoginScreen {
 
             password.setDisable(true);
             importButton.setDisable(true);
-            shown.runWork(this.texts.get("accounts.importing"), cancelled, progress -> {
+            shown.runWork(this.lane, this.texts.get("accounts.importing"), cancelled, progress -> {
                 try {
                     return plain != null ? plain : AccountBackup.read(contents, typed);
                 } finally {
@@ -372,7 +376,7 @@ public final class LoginScreen {
             password.setDisable(true);
             repeated.setDisable(true);
             export.setDisable(true);
-            shown.runWork(this.texts.get("accounts.exporting"), cancelled, progress -> {
+            shown.runWork(this.lane, this.texts.get("accounts.exporting"), cancelled, progress -> {
                 try {
                     return AccountBackup.create(account, typed, this.random);
                 } finally {

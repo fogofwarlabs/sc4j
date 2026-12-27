@@ -10,11 +10,15 @@ import org.jetbrains.annotations.NotNull;
  * {@link #MINIMAP_WIDTH_SHARE} of the console's inner width where that is wider than square, the command display at the right in a grid of
  * {@link #COMMAND_COLUMNS} by {@link #COMMAND_ROWS}, and between them the selection display and the queue region.
  * <p>
- * The queue region takes up to the theme's {@link HudStyles#QUEUE_PANEL_WIDTH}, at most half the room, while its part's widget is visible. The
- * command display gets no room while the HUD does not command. The message display covers the free part of the world, {@link #MESSAGE_MARGIN} in
- * from its edges. An empty role takes its room all the same.
+ * The queue region takes up to the theme's {@link HudStyles#QUEUE_PANEL_WIDTH}, at most half the room, while the widget of its queue display or
+ * of the replay controls is visible ({@link #placeSelection}). The replay controls stand over the region, whose box backs them while it hosts no
+ * queue display. The command display gets no room while the HUD does not command. The message display covers the free part of the world,
+ * {@link #MESSAGE_MARGIN} in from its edges.
+ * <p>
+ * A HUD without resource display covers no top bar, and a HUD without console plate, minimap, selection display, command display, queue display
+ * and replay controls covers no console. Inside a shown console an empty role takes its room all the same.
  */
-public final class StandardHudLayout implements HudLayout {
+public class StandardHudLayout implements HudLayout {
     /**
      * The height of the resource bar in logical units.
      */
@@ -76,6 +80,53 @@ public final class StandardHudLayout implements HudLayout {
         return Math.min(PANEL_HEIGHT, Math.round(height * CONSOLE_HEIGHT_SHARE));
     }
 
+    /**
+     * Places the selection display and the queue region of a HUD side by side in a rectangle. While the widget of the replay controls, or of the
+     * queue display of a HUD without them, is visible the queue region takes the right part at the theme's
+     * {@link HudStyles#QUEUE_PANEL_WIDTH}, at most half the room less the gap, and the selection display the rest left of the gap; else the
+     * selection display takes the whole rectangle and the queue region is hidden. The replay controls are placed over the queue region.
+     *
+     * @param hud    the HUD layer
+     * @param left   the left edge of the rectangle
+     * @param top    the top edge of the rectangle
+     * @param width  the width of the rectangle
+     * @param height the height of the rectangle
+     * @param gap    the room between the selection display and the queue region
+     */
+    public static void placeSelection(@NotNull HudLayer hud, float left, float top, float width, float height, float gap) {
+        SelectionDisplay selection = hud.getSelectionDisplay();
+        ReplayControls replay = hud.getReplayControls();
+        HudPart regionPart = replay != null ? replay : hud.getQueueDisplay();
+        Widget region = hud.getQueueRegion();
+        Widget panel = regionPart != null ? regionPart.getWidget() : null;
+
+        if (panel == null || !panel.isVisible()) {
+            region.setBounds(left + width, top, 0, height);
+            region.setVisible(false);
+
+            if (selection != null) {
+                selection.getWidget().setBounds(left, top, width, height);
+            }
+
+            if (panel != null) {
+                panel.setBounds(replay != null ? region.getLeft() : 0, replay != null ? top : 0, 0, height);
+            }
+
+            return;
+        }
+
+        float queueWidth = Math.min(hud.getTheme().getSize(HudStyles.QUEUE_PANEL_WIDTH), Math.max(width - gap, 0) / 2);
+        float selectionWidth = Math.max(width - gap - queueWidth, 0);
+
+        region.setBounds(left + selectionWidth + gap, top, queueWidth, height);
+        region.setVisible(true);
+        panel.setBounds(replay != null ? region.getLeft() : 0, replay != null ? top : 0, queueWidth, height);
+
+        if (selection != null) {
+            selection.getWidget().setBounds(left, top, selectionWidth, height);
+        }
+    }
+
 
     /**
      * @return the number of button columns of the command display: {@link #COMMAND_COLUMNS}
@@ -102,19 +153,22 @@ public final class StandardHudLayout implements HudLayout {
      */
     @Override
     public void layOut(@NotNull HudLayer hud, float width, float height) {
-        int consoleHeight = getConsoleHeight(height);
-        float consoleTop = height - consoleHeight;
-        float sectionTop = consoleTop + SECTION_GAP;
-        float sectionHeight = consoleHeight - 2 * SECTION_GAP;
-        float innerWidth = Math.max(width - 2 * SECTION_GAP, 0);
-
         HudPart plate = hud.getConsolePlate();
         ResourceDisplay resources = hud.getResourceDisplay();
         MinimapDisplay minimap = hud.getMinimapDisplay();
         SelectionDisplay selection = hud.getSelectionDisplay();
         CommandDisplay commands = hud.getCommandDisplay();
         MessageDisplay messages = hud.getMessageDisplay();
-        HudPart regionPart = hud.findQueueRegionPart();
+        ReplayControls replay = hud.getReplayControls();
+        HudPart regionPart = replay != null ? replay : hud.getQueueDisplay();
+
+        boolean consoleShown = plate != null || minimap != null || selection != null || commands != null || regionPart != null;
+        int barHeight = resources != null ? RESOURCE_BAR_HEIGHT : 0;
+        int consoleHeight = consoleShown ? getConsoleHeight(height) : 0;
+        float consoleTop = height - consoleHeight;
+        float sectionTop = consoleTop + SECTION_GAP;
+        float sectionHeight = Math.max(consoleHeight - 2 * SECTION_GAP, 0);
+        float innerWidth = Math.max(width - 2 * SECTION_GAP, 0);
 
         float mapAspect = minimap != null ? minimap.getMapAspect() : 1;
         float minimapHeight = Math.min(sectionHeight, innerWidth);
@@ -124,11 +178,8 @@ public final class StandardHudLayout implements HudLayout {
                           ? Math.min(COMMAND_CARD_WIDTH, Math.max(width - minimapWidth - GAPS_WITH_CARD * SECTION_GAP, 0) / COMMAND_CARD_SHARE)
                           : 0;
         float room = Math.max(width - minimapWidth - cardWidth - (commanding ? GAPS_WITH_CARD : GAPS_WITHOUT_CARD) * SECTION_GAP, 0);
-        float selectionLeft = minimapWidth + 2 * SECTION_GAP;
-        Widget region = hud.getQueueRegion();
-        Widget panel = regionPart != null ? regionPart.getWidget() : null;
 
-        hud.setViewInsets(0, RESOURCE_BAR_HEIGHT, 0, consoleHeight);
+        hud.setViewInsets(0, barHeight, 0, consoleHeight);
 
         if (resources != null) {
             resources.getWidget().setBounds(0, 0, width, RESOURCE_BAR_HEIGHT);
@@ -147,35 +198,10 @@ public final class StandardHudLayout implements HudLayout {
         }
 
         if (messages != null) {
-            messages.getWidget().setBounds(MESSAGE_MARGIN, RESOURCE_BAR_HEIGHT + MESSAGE_MARGIN,
-                                           Math.max(width - 2 * MESSAGE_MARGIN, 0),
-                                           Math.max(consoleTop - RESOURCE_BAR_HEIGHT - 2 * MESSAGE_MARGIN, 0));
+            messages.getWidget().setBounds(MESSAGE_MARGIN, barHeight + MESSAGE_MARGIN, Math.max(width - 2 * MESSAGE_MARGIN, 0),
+                                           Math.max(consoleTop - barHeight - 2 * MESSAGE_MARGIN, 0));
         }
 
-        if (panel == null || !panel.isVisible()) {
-            region.setBounds(selectionLeft + room, sectionTop, 0, sectionHeight);
-            region.setVisible(false);
-
-            if (selection != null) {
-                selection.getWidget().setBounds(selectionLeft, sectionTop, room, sectionHeight);
-            }
-
-            if (panel != null) {
-                panel.setBounds(0, 0, 0, sectionHeight);
-            }
-
-            return;
-        }
-
-        float queueWidth = Math.min(hud.getTheme().getSize(HudStyles.QUEUE_PANEL_WIDTH), Math.max(room - SECTION_GAP, 0) / 2);
-        float selectionWidth = Math.max(room - SECTION_GAP - queueWidth, 0);
-
-        region.setBounds(selectionLeft + selectionWidth + SECTION_GAP, sectionTop, queueWidth, sectionHeight);
-        region.setVisible(true);
-        panel.setBounds(0, 0, queueWidth, sectionHeight);
-
-        if (selection != null) {
-            selection.getWidget().setBounds(selectionLeft, sectionTop, selectionWidth, sectionHeight);
-        }
+        placeSelection(hud, minimapWidth + 2 * SECTION_GAP, sectionTop, room, sectionHeight, SECTION_GAP);
     }
 }

@@ -1,20 +1,26 @@
 package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
+import org.fogofwarlabs.sc4j.engine.client.command.Selection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
-import org.fogofwarlabs.sc4j.engine.production.AttachedFootprint;
+import org.fogofwarlabs.sc4j.engine.order.QueuedOrder;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
-import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Engine default placement {@link WorldLayer}: shows where a building would stand by the game's {@link PlacementRules}
@@ -22,11 +28,14 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * While a footprint is shown ({@link #show}), the layer snaps it to the rules' site grid under the pointer and draws each covered cell in its own
  * shape and the colour of its verdict ({@link PlacementRules#checkCell}), then the {@link PlacementGhost} and the outline in the colour of the
- * site's verdict ({@link PlacementRules#checkSite}), in the theme's {@link WorldStyles}. A footprint that comes with the site
- * ({@link PlacementRules#findAttachedFootprint}) is drawn the same way at its offset. The builder is the builder of every check. Rules without a
- * site grid show the footprint alone; a view without placement rules shows none.
+ * site's verdict ({@link PlacementRules#checkSite}), in the theme's {@link WorldStyles}. The builder is the builder of every check. Rules
+ * without a site grid show the footprint alone; a view without placement rules shows none.
+ * <p>
+ * A layer with a selection also shows the sites of the queued construction orders of each selected, placed unit of the local player (any
+ * selected unit without a local player) the same way, with the unit as builder: every queued order ({@link UnitView#getQueuedOrders}) at a
+ * point whose operand is a unit type with a footprint.
  */
-public final class PlacementLayer implements WorldLayer {
+public class PlacementLayer implements WorldLayer {
     /**
      * The colour the ghost of a building is drawn in where it may stand: its own colours, see-through.
      */
@@ -42,6 +51,7 @@ public final class PlacementLayer implements WorldLayer {
     private final @NotNull Canvas canvas;
     private final @NotNull GameView view;
     private final @NotNull WorldPicker picker;
+    private final @Nullable Selection selection;
 
     private final float @NotNull [] corners;
     private final @NotNull VisibleCellRange cellOutlines;
@@ -56,7 +66,6 @@ public final class PlacementLayer implements WorldLayer {
 
     private @Nullable UnitType type;
     private @Nullable Unit builder;
-    private @Nullable AttachedFootprint attached;
 
     private int footprintWidth;
     private int footprintHeight;
@@ -64,16 +73,29 @@ public final class PlacementLayer implements WorldLayer {
     private int top;
 
     /**
-     * Creates a {@link PlacementLayer} instance that shows no footprint and no ghost.
+     * Creates a {@link PlacementLayer} instance that shows no footprint, no ghost and no queued site.
      *
      * @param canvas the canvas the layer draws on
      * @param view   the game view
      * @param picker the picker that converts the pointer to the world
      */
     public PlacementLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull WorldPicker picker) {
-        this.canvas = canvas;
-        this.view   = view;
-        this.picker = picker;
+        this(canvas, view, picker, null);
+    }
+
+    /**
+     * Creates a {@link PlacementLayer} instance that shows no footprint and no ghost, and the queued sites of a selection's units.
+     *
+     * @param canvas    the canvas the layer draws on
+     * @param view      the game view
+     * @param picker    the picker that converts the pointer to the world
+     * @param selection the local player's selection, or {@code null} to show no queued site
+     */
+    public PlacementLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull WorldPicker picker, @Nullable Selection selection) {
+        this.canvas    = canvas;
+        this.view      = view;
+        this.picker    = picker;
+        this.selection = selection;
 
         this.corners        = new float[WorldProjection.OUTLINE_LENGTH];
         this.cellOutlines   = new VisibleCellRange();
@@ -86,9 +108,8 @@ public final class PlacementLayer implements WorldLayer {
         this.placeableOutlineColor = Theme.EMPTY.getColor(WorldStyles.PLACEABLE_OUTLINE_COLOR);
         this.blockedOutlineColor   = Theme.EMPTY.getColor(WorldStyles.BLOCKED_OUTLINE_COLOR);
 
-        this.type     = null;
-        this.builder  = null;
-        this.attached = null;
+        this.type    = null;
+        this.builder = null;
 
         this.footprintWidth  = 0;
         this.footprintHeight = 0;
@@ -115,13 +136,6 @@ public final class PlacementLayer implements WorldLayer {
      */
     public @Nullable Unit findBuilder() {
         return this.builder;
-    }
-
-    /**
-     * @return the second footprint that comes with the shown site, or {@code null} if it has none or none is shown
-     */
-    public @Nullable AttachedFootprint findAttachedFootprint() {
-        return this.attached;
     }
 
     /**
@@ -178,8 +192,7 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * Shows the footprint of a building type that a builder places, with the footprint that comes with the site, until {@link #hide}; a view
-     * without placement rules shows none.
+     * Shows the footprint of a building type that a builder places until {@link #hide}; a view without placement rules shows none.
      *
      * @param type    the building type
      * @param builder the unit that places the building, or {@code null} for a site without builder
@@ -193,7 +206,6 @@ public final class PlacementLayer implements WorldLayer {
 
         this.type            = type;
         this.builder         = builder;
-        this.attached        = rules.findAttachedFootprint(builder, type);
         this.footprintWidth  = Math.max(rules.getFootprintWidth(type), 1);
         this.footprintHeight = Math.max(rules.getFootprintHeight(type), 1);
     }
@@ -202,9 +214,8 @@ public final class PlacementLayer implements WorldLayer {
      * Hides the footprint.
      */
     public void hide() {
-        this.type     = null;
-        this.builder  = null;
-        this.attached = null;
+        this.type    = null;
+        this.builder = null;
     }
 
     /**
@@ -238,14 +249,15 @@ public final class PlacementLayer implements WorldLayer {
     /**
      * Checks the snapped site by the game's placement rules as the local player knows it, counting every unit if there is no local player.
      *
-     * @return the verdict of the site, {@link PlacementVerdict#NOT_BUILDABLE} while no footprint is shown
+     * @return {@link ActionVerdict#ALLOWED} if the site takes the building, else why not, {@link ActionVerdict#NOT_BUILDABLE} while no
+     *         footprint is shown
      */
-    public @NotNull PlacementVerdict checkSite() {
+    public @NotNull ActionVerdict checkSite() {
         UnitType shown = this.type;
         PlacementRules rules = this.view.findPlacementRules();
 
         if (shown == null || rules == null) {
-            return PlacementVerdict.NOT_BUILDABLE;
+            return ActionVerdict.NOT_BUILDABLE;
         }
 
         return rules.checkSite(this.builder, shown, this.getCenterX(), this.getCenterY(), this.view.getLocalPlayer());
@@ -257,11 +269,11 @@ public final class PlacementLayer implements WorldLayer {
      * @return {@code true} if the building may stand on the snapped site, {@code false} otherwise
      */
     public boolean isBuildable() {
-        return this.checkSite().isPlaceable();
+        return this.checkSite().isAllowed();
     }
 
     /**
-     * Draws the layer for a frame: the cells, ghost and outline of the shown footprint and of the footprint that comes with the site.
+     * Draws the layer for a frame: the cells, ghost and outline of each queued site of the selection, then of the shown footprint.
      *
      * @param viewport the frame's viewport
      */
@@ -270,18 +282,53 @@ public final class PlacementLayer implements WorldLayer {
         UnitType shown = this.type;
         PlacementRules rules = this.view.findPlacementRules();
 
-        if (shown == null || rules == null) {
+        if (rules == null) {
             return;
         }
 
-        boolean placeable = this.checkSite().isPlaceable();
-        AttachedFootprint shownAttached = this.attached;
+        this.drawQueuedSites(viewport, rules);
 
-        this.drawFootprint(viewport, rules, shown, this.getCenterX(), this.getCenterY(), placeable);
+        if (shown != null) {
+            this.drawFootprint(viewport, rules, shown, this.builder, this.getCenterX(), this.getCenterY(), this.checkSite().isAllowed());
+        }
+    }
 
-        if (shownAttached != null) {
-            this.drawFootprint(viewport, rules, shownAttached.getType(),
-                               shownAttached.getCenterX(this.getCenterX()), shownAttached.getCenterY(this.getCenterY()), placeable);
+    /**
+     * Draws the footprints of the queued construction orders of the selected units.
+     */
+    private void drawQueuedSites(@NotNull ViewTransform viewport, @NotNull PlacementRules rules) {
+        Selection shownSelection = this.selection;
+
+        if (shownSelection == null) {
+            return;
+        }
+
+        Player player = this.view.getLocalPlayer();
+        List<Unit> units = shownSelection.getUnits();
+
+        for (int index = 0; index < units.size(); index++) {
+            Unit unit = units.get(index);
+            UnitView unitView = this.view.getUnitView(unit);
+
+            if (!unitView.isPlaced() || player != null && unitView.getOwner() != player) {
+                continue;
+            }
+
+            List<QueuedOrder> orders = unitView.getQueuedOrders();
+
+            for (int position = 0; position < orders.size(); position++) {
+                QueuedOrder order = orders.get(position);
+                ContentType operand = order.findOperand();
+
+                if (order.findTargetUnit() != null || !(operand instanceof UnitType site) || rules.getFootprintWidth(site) <= 0) {
+                    continue;
+                }
+
+                int centerX = order.getTargetX();
+                int centerY = order.getTargetY();
+
+                this.drawFootprint(viewport, rules, site, unit, centerX, centerY, rules.checkSite(unit, site, centerX, centerY, player).isAllowed());
+            }
         }
     }
 
@@ -289,7 +336,7 @@ public final class PlacementLayer implements WorldLayer {
      * Draws one footprint centered on a point: its site grid cells in the colours of their verdicts, the ghost and the outline in the colour of the
      * site's verdict.
      */
-    private void drawFootprint(@NotNull ViewTransform viewport, @NotNull PlacementRules rules, @NotNull UnitType shown,
+    private void drawFootprint(@NotNull ViewTransform viewport, @NotNull PlacementRules rules, @NotNull UnitType shown, @Nullable Unit siteBuilder,
                                int centerX, int centerY, boolean placeable) {
         GridTopology grid = rules.findSiteGrid();
         int width = Math.max(rules.getFootprintWidth(shown), 1);
@@ -310,10 +357,10 @@ public final class PlacementLayer implements WorldLayer {
                         continue;
                     }
 
-                    PlacementVerdict verdict = rules.checkCell(this.builder, shown, centerX, centerY, column, row, this.view.getLocalPlayer());
+                    ActionVerdict verdict = rules.checkCell(siteBuilder, shown, centerX, centerY, column, row, this.view.getLocalPlayer());
 
                     this.cellOutlines.outlineCell(viewport, grid, column, row, this.corners);
-                    this.canvas.fillQuadrilateral(this.corners, verdict.isPlaceable() ? this.placeableColor : this.blockedColor);
+                    this.canvas.fillQuadrilateral(this.corners, verdict.isAllowed() ? this.placeableColor : this.blockedColor);
                 }
             }
         }

@@ -41,7 +41,7 @@ final class LocalColumnTest {
 
     private static @NotNull Game createGame(@NotNull GameDefinition definition) {
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .build();
 
         return Game.create(definition, setup);

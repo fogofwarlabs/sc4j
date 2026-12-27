@@ -18,7 +18,7 @@ final class LinkNetworkTest {
     @Test
     void a_session_without_an_overlay_backs_a_network_and_its_room_directory() {
         RecordingCommunitySession community = new RecordingCommunitySession(
-                RecordingCommunitySession.createPresence(SELF_KEY, "Rowan", "demo", "1.0.0", true, PlayerStatus.AVAILABLE)
+                RecordingCommunitySession.createPresence(SELF_KEY, "Rowan", "example", "1.0.0", true, PlayerStatus.AVAILABLE)
         );
         BeaconLinkSession session = new RecordingBeaconLink(community, List.of(), null, null).open();
         LinkNetwork network = new LinkNetwork(session);

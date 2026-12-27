@@ -9,9 +9,23 @@ import java.util.List;
  * Shows the units a local player has selected, in selection order, each unit once and at most {@link #getCapacity} of them.
  * <p>
  * The engine default {@link OrderedSelection} changes by the client's own input; a mod that keeps the selection in the shared simulation state
- * supplies its own implementation.
+ * supplies its own implementation. Its listeners ({@link #addListener}) hear each change.
  */
 public interface Selection {
+    /**
+     * Receives the changes of a selection.
+     */
+    @FunctionalInterface
+    interface Listener {
+        /**
+         * Called after the selection changed. A change that left the units as they were may be told as well.
+         *
+         * @param selection the changed selection
+         */
+        void onSelectionChanged(@NotNull Selection selection);
+    }
+
+
     /**
      * @return the most units the selection holds
      */
@@ -51,4 +65,20 @@ public interface Selection {
      * @return {@code true} if the unit is selected, {@code false} otherwise
      */
     boolean contains(@NotNull Unit unit);
+
+
+    /**
+     * Adds a listener of the selection's changes, called after the listeners added before it.
+     *
+     * @param listener the listener
+     */
+    void addListener(@NotNull Listener listener);
+
+    /**
+     * Removes a listener of the selection's changes.
+     *
+     * @param listener the listener
+     * @return {@code true} if the selection held the listener, {@code false} otherwise
+     */
+    boolean removeListener(@NotNull Listener listener);
 }

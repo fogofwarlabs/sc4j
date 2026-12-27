@@ -19,7 +19,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Keeps the learned peers of a peers file ({@value #FILE_NAME}), which every Beacon.Link process of an install shares (the launcher's peer
+ * Keeps the learned peers of a peers file ({@value #FILE_NAME}), which every Beacon.Link process of an install shares (the launcher's node
  * and every game) and a headless node keeps in its state folder: a peer's key, address, first seen time, last success time and failed starts
  * in a row. Each user of the file holds its own {@link PeerStore}; the file is a {@link SharedFile}, so any number of processes merge into
  * it at the same time.

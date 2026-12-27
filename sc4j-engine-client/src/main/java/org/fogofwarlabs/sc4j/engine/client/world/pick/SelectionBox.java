@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.command.SelectionFilter;
 import org.fogofwarlabs.sc4j.engine.client.command.SelectionRules;
 import org.fogofwarlabs.sc4j.engine.client.command.StandardSelectionRules;
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
@@ -18,7 +19,7 @@ import java.util.List;
 
 /**
  * Engine default {@link SelectionDrag}: selects units with the pointer in the world view by a game's {@link SelectionRules} through a
- * {@link SelectionFilter}, by default with the {@link StandardSelectionRules}:
+ * {@link SelectionFilter} of the selection's capacity, by default with the {@link StandardSelectionRules} and the engine filter:
  * <ul>
  * <li>a left click selects the listed unit the player sees there alone; with Shift held it removes a selected unit or merges it into the
  * selection;</li>
@@ -27,7 +28,8 @@ import java.util.List;
  * ({@link SelectionFilter#filterBox}) and Shift held merges them into the selection; a box without such units keeps the selection.</li>
  * </ul>
  * Each unit stands for its main unit. A left press begins the box's drag in the {@link PointerCapture}; cancelling the capture drops the box
- * without selecting. The box edges are in logical units. A unit overlaps the box when the screen box of its footprint outline does.
+ * without selecting. The drag keeps the pointer in the world view. The box edges are in logical units. A unit overlaps the box when the screen
+ * box of its footprint outline does.
  */
 public final class SelectionBox implements SelectionDrag {
     /**
@@ -39,6 +41,17 @@ public final class SelectionBox implements SelectionDrag {
      * Follows the pointer from the left press and selects on the left release.
      */
     private final class BoxDrag implements PointerDrag {
+        /**
+         * Returns the rectangle the pointer stays in while the drag runs: the world view.
+         *
+         * @return the rectangle in the coordinates of {@link #move}
+         */
+        @Override
+        public @NotNull PointerClip findClip() {
+            return PointerClip.of(0, 0, SelectionBox.this.picker.getScreenWidth(), SelectionBox.this.picker.getScreenHeight());
+        }
+
+
         /**
          * Follows a pointer move while the drag runs: moves the box's end to the pointer; from {@link #DRAG_DISTANCE} pixels on, the press is
          * a box.
@@ -84,6 +97,7 @@ public final class SelectionBox implements SelectionDrag {
     private final @NotNull OrderedSelection selection;
     private final @NotNull PointerCapture capture;
     private final @NotNull SelectionRules<Unit> rules;
+    private final SelectionFilter.@NotNull Factory<Unit> filterFactory;
 
     private final @NotNull List<@NotNull Unit> found;
     private final float @NotNull [] corners;
@@ -111,7 +125,7 @@ public final class SelectionBox implements SelectionDrag {
     }
 
     /**
-     * Creates a {@link SelectionBox} instance.
+     * Creates a {@link SelectionBox} instance that selects through the engine {@link SelectionFilter}.
      *
      * @param view      the game view
      * @param picker    the picker of the world view, which converts positions in logical units to the world
@@ -121,18 +135,34 @@ public final class SelectionBox implements SelectionDrag {
      */
     public SelectionBox(@NotNull GameView view, @NotNull WorldPicker picker, @NotNull OrderedSelection selection, @NotNull PointerCapture capture,
                         @NotNull SelectionRules<Unit> rules) {
-        this.view      = view;
-        this.picker    = picker;
-        this.selection = selection;
-        this.capture   = capture;
-        this.rules     = rules;
+        this(view, picker, selection, capture, rules, SelectionFilter::new);
+    }
+
+    /**
+     * Creates a {@link SelectionBox} instance.
+     *
+     * @param view          the game view
+     * @param picker        the picker of the world view, which converts positions in logical units to the world
+     * @param selection     the local player's selection
+     * @param capture       the client's pointer capture, which holds the box's drag
+     * @param rules         the selection rules of the game
+     * @param filterFactory the factory of the filter, called again with the selection's new capacity after it changed
+     */
+    public SelectionBox(@NotNull GameView view, @NotNull WorldPicker picker, @NotNull OrderedSelection selection, @NotNull PointerCapture capture,
+                        @NotNull SelectionRules<Unit> rules, SelectionFilter.@NotNull Factory<Unit> filterFactory) {
+        this.view          = view;
+        this.picker        = picker;
+        this.selection     = selection;
+        this.capture       = capture;
+        this.rules         = rules;
+        this.filterFactory = filterFactory;
 
         this.found   = new ArrayList<>();
         this.corners = new float[WorldProjection.OUTLINE_LENGTH];
 
         this.drag = new BoxDrag();
 
-        this.filter = new SelectionFilter<>(selection.getCapacity(), rules);
+        this.filter = filterFactory.create(selection.getCapacity(), rules);
 
         this.dragging = false;
         this.startX   = 0;
@@ -298,7 +328,7 @@ public final class SelectionBox implements SelectionDrag {
      */
     private @NotNull SelectionFilter<Unit> findFilter() {
         if (this.filter.getCapacity() != this.selection.getCapacity()) {
-            this.filter = new SelectionFilter<>(this.selection.getCapacity(), this.rules);
+            this.filter = this.filterFactory.create(this.selection.getCapacity(), this.rules);
         }
 
         return this.filter;

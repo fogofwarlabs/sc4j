@@ -8,22 +8,32 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * Keeps the departures a network session took from its transport, in their order, and which participants departed. The
- * {@link PeerDepartureListener} hears each departure before the tick it takes effect at ({@link #take}, {@link #notifyDue}), or at once
- * ({@link #report}). Before the listener, the simulation records each departure as a session command ({@link DepartureCommandType},
- * {@link Simulation#recordSessionCommand}).
+ * Keeps the departures a network session took from its transport, in their order, which participants departed and the tick each departure
+ * takes effect at. The {@link PeerDepartureListener} hears each departure before the tick it takes effect at ({@link #take}, {@link #notifyDue}),
+ * or at once ({@link #report}).
+ * <p>
+ * A departure taken with its tick goes into the departed player's input of that tick ({@link #isDepartureTick}, {@link DepartureCommandType}).
+ * The departure of an observer, which plays no player, is recorded as a session command instead, before the listener hears it
+ * ({@link Simulation#recordSessionCommand}).
  */
 public final class DepartureLog {
+    /**
+     * The tick of a participant without a departure that takes effect at a tick.
+     */
+    private static final int NO_TICK = -1;
+
     private final @NotNull SessionRoster roster;
     private final @Nullable Simulation simulation;
     private final @Nullable PeerDepartureListener listener;
 
     private final @NotNull List<@NotNull PeerDeparture> departures;
     private final boolean @NotNull [] departed;
+    private final int @NotNull [] departureTicks;
 
     private final @NotNull List<@NotNull PeerDeparture> dueDepartures;
     private int @NotNull [] dueTicks;
@@ -40,11 +50,14 @@ public final class DepartureLog {
         this.simulation = simulation;
         this.listener   = listener;
 
-        this.departures = new ArrayList<>();
-        this.departed   = new boolean[roster.getCount()];
+        this.departures     = new ArrayList<>();
+        this.departed       = new boolean[roster.getCount()];
+        this.departureTicks = new int[roster.getCount()];
 
         this.dueDepartures = new ArrayList<>();
         this.dueTicks      = new int[roster.getCount()];
+
+        Arrays.fill(this.departureTicks, NO_TICK);
     }
 
     /**
@@ -76,14 +89,32 @@ public final class DepartureLog {
         return index >= 0 && this.departed[index];
     }
 
+    /**
+     * Tests whether the departure of a participant takes effect at a tick, so the tick's input of the participant's player holds the departure.
+     *
+     * @param index the participant's index in execution order
+     * @param tick  the tick
+     * @return {@code true} if a departure of the participant was taken with the tick ({@link #take}), {@code false} otherwise
+     */
+    public boolean isDepartureTick(int index, int tick) {
+        return this.departureTicks[index] == tick;
+    }
+
 
     /**
-     * Takes a departure that takes effect at a tick; the listener hears it at the {@link #notifyDue} of that tick.
+     * Takes a departure that takes effect at a tick; the listener hears it at the {@link #notifyDue} of that tick. The first departure taken of a
+     * participant marks the tick as its departure tick ({@link #isDepartureTick}).
      *
      * @param departure the departure
      * @param tick      the tick it takes effect at, the same on every machine for another participant's departure
      */
     public void take(@NotNull PeerDeparture departure, int tick) {
+        int index = this.roster.indexOf(departure.getPeer());
+
+        if (index >= 0 && this.departureTicks[index] == NO_TICK) {
+            this.departureTicks[index] = tick;
+        }
+
         this.add(departure);
 
         if (this.dueDepartures.size() == this.dueTicks.length) {
@@ -134,15 +165,14 @@ public final class DepartureLog {
     }
 
     /**
-     * Records a departure as a session command, then hands it to the listener.
+     * Records the departure of an observer as a session command, then hands the departure to the listener.
      */
     private void hear(@NotNull PeerDeparture departure, int tick) {
         Simulation recorded = this.simulation;
         PeerDepartureListener receiver = this.listener;
 
-        if (recorded != null) {
-            recorded.recordSessionCommand(this.roster.getPlayer(departure.getPeer()), DepartureCommandType.INSTANCE,
-                                          new DepartureCommand(departure.getKind(), departure.getReason()));
+        if (recorded != null && this.roster.getPlayer(departure.getPeer()) == null) {
+            recorded.recordSessionCommand(null, DepartureCommandType.INSTANCE, DepartureCommand.INSTANCE);
         }
 
         if (receiver != null) {

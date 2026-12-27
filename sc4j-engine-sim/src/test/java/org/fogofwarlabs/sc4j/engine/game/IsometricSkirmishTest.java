@@ -49,9 +49,9 @@ final class IsometricSkirmishTest {
         MapModel map = this.createMap();
         GridTopology cells = map.getTopology();
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
-                .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, NEUTRAL_SLOT, NEUTRAL_SLOT, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.NONE, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, Team.NONE, NEUTRAL_SLOT, null))
                 .setSeed(SEED)
                 .build();
         Game game = Game.create(this.scenario.createDefinition(map, StandardTriggerUtils.createAnnihilation()).build(), setup);

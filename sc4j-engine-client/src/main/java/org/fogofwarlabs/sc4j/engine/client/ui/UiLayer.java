@@ -87,6 +87,8 @@ public class UiLayer extends Container {
     private @NotNull Placement placement;
     private float margin;
     private @Nullable UiSpace space;
+    private float surfaceWidth;
+    private float surfaceHeight;
 
     private boolean hoveringWhilePressed;
     private @NotNull MoveRouting moveRouting;
@@ -99,6 +101,7 @@ public class UiLayer extends Container {
     private @Nullable Widget hovered;
     private @Nullable Widget pressed;
     private int modifiers;
+    private boolean doublePress;
 
     /**
      * Creates an empty {@link UiLayer} instance at the origin with the fixed placement, a controller without bindings, the hover kept while a
@@ -112,9 +115,11 @@ public class UiLayer extends Container {
     public UiLayer(@NotNull String name, @NotNull Theme theme, boolean modal) {
         this.modal = modal;
 
-        this.placement = Placement.FIXED;
-        this.margin    = 0;
-        this.space     = null;
+        this.placement     = Placement.FIXED;
+        this.margin        = 0;
+        this.space         = null;
+        this.surfaceWidth  = 0;
+        this.surfaceHeight = 0;
 
         this.hoveringWhilePressed = false;
         this.moveRouting          = MoveRouting.PRESS_HOLDER;
@@ -124,9 +129,10 @@ public class UiLayer extends Container {
 
         this.theme = theme;
 
-        this.hovered   = null;
-        this.pressed   = null;
-        this.modifiers = 0;
+        this.hovered     = null;
+        this.pressed     = null;
+        this.modifiers   = 0;
+        this.doublePress = false;
 
         this.setName(name);
     }
@@ -235,6 +241,20 @@ public class UiLayer extends Container {
     }
 
     /**
+     * @return the width of the surface or space the layer was last placed on ({@link #place}), {@code 0} before the first placement
+     */
+    public final float getSurfaceWidth() {
+        return this.surfaceWidth;
+    }
+
+    /**
+     * @return the height of the surface or space the layer was last placed on ({@link #place}), {@code 0} before the first placement
+     */
+    public final float getSurfaceHeight() {
+        return this.surfaceHeight;
+    }
+
+    /**
      * @return the theme its widgets draw in
      */
     @Override
@@ -337,15 +357,27 @@ public class UiLayer extends Container {
         return this.modifiers;
     }
 
+    /**
+     * Returns whether the input event the layer is handling is a button press that completes a double press ({@link InputEvent#isDoublePress}).
+     *
+     * @return {@code true} if the handled event completes a double press, {@code false} otherwise and outside input handling
+     */
+    public final boolean isDoublePress() {
+        return this.doublePress;
+    }
+
 
     /**
      * Places the layer on a surface as its placement says: a fixed layer stays, a centered layer moves to the center, a filling layer takes the
-     * whole surface.
+     * whole surface. The layer keeps the surface's size ({@link #getSurfaceHeight}).
      *
      * @param surfaceWidth  the surface width
      * @param surfaceHeight the surface height
      */
     public final void place(float surfaceWidth, float surfaceHeight) {
+        this.surfaceWidth  = surfaceWidth;
+        this.surfaceHeight = surfaceHeight;
+
         switch (this.placement) {
             case FIXED -> {
                 // A fixed layer keeps its position.
@@ -723,17 +755,18 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Takes wheel steps: the hovered widget, else the focused one.
+     * Takes wheel steps: the hovered widget, else the nearest of its containers that uses them, else the focused widget.
      *
      * @param steps the steps, positive toward the end
      * @return {@code true} if a widget used the steps, {@code false} otherwise
      */
     public boolean handleWheel(int steps) {
-        Widget currentHovered = this.hovered;
         Widget currentFocused = this.keyRouter.getFocused();
 
-        if (currentHovered != null && currentHovered.handleWheel(steps)) {
-            return true;
+        for (Widget widget = this.hovered; widget != null && widget != this; widget = widget.getParent()) {
+            if (widget.handleWheel(steps)) {
+                return true;
+            }
         }
 
         return currentFocused != null && currentFocused.handleWheel(steps);
@@ -743,10 +776,11 @@ public class UiLayer extends Container {
      * Handles an input event whose pointer position is relative to the layer's surface.
      * <p>
      * A pointer move drags the held press or updates the hover ({@link #findHoverAt}). A left press and release go to {@link #pressAt} and
-     * {@link #release}; a press or release of another button is taken on a solid widget only. A key press or repeat goes to {@link #handleKey}
-     * ({@link UiKey#find}), a typed character to {@link #handleCharacter}, a wheel movement to {@link #handleWheel} as one step per unit toward
-     * the user, a composition event to {@link #handleComposition}, and dropped files to the widget a press there goes to
-     * ({@link Widget#handleFilesDropped}), else to a solid widget there.
+     * {@link #release}; a press or release of another button is taken on a solid widget only. A key press goes to the focused widget as the
+     * key itself first ({@link Widget#handleKeyPressed}), and a key press or repeat to {@link #handleKey} ({@link UiKey#find}), a typed character
+     * to {@link #handleCharacter}, a wheel movement to {@link #handleWheel} as one step per unit toward the user, a composition event to
+     * {@link #handleComposition}, and dropped files to the widget a press there goes to ({@link Widget#handleFilesDropped}), else to a solid
+     * widget there.
      *
      * @param event the event
      * @return {@code true} if the layer used the event (a modal layer uses every left press and release and every drop), {@code false} otherwise
@@ -755,7 +789,8 @@ public class UiLayer extends Container {
         float x = event.getX() - this.getX();
         float y = event.getY() - this.getY();
 
-        this.modifiers = event.getModifiers();
+        this.modifiers   = event.getModifiers();
+        this.doublePress = event.isDoublePress();
 
         try {
             return switch (event.getType()) {
@@ -783,6 +818,10 @@ public class UiLayer extends Container {
                 case KEY_PRESSED, KEY_REPEATED -> {
                     UiKey key = UiKey.find(event.getKey());
 
+                    if (event.getType() == InputEvent.Type.KEY_PRESSED && this.keyRouter.handleKeyPressed(event.getKey(), event.getModifiers())) {
+                        yield true;
+                    }
+
                     yield key != null && this.handleKey(key);
                 }
                 case CHARACTER_TYPED -> this.handleCharacter(event.getCodePoint());
@@ -809,7 +848,8 @@ public class UiLayer extends Container {
                 case KEY_RELEASED -> false;
             };
         } finally {
-            this.modifiers = 0;
+            this.modifiers   = 0;
+            this.doublePress = false;
         }
     }
 

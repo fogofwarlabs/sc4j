@@ -12,8 +12,7 @@ import java.util.Objects;
 
 /**
  * Describes one node of a node list: its host and port as listed ({@code host:port}, an IPv6 host in brackets) and, optionally, the key
- * the node must answer with. A node of the launcher's list may pin its key; a node learned from another node always carries the key that
- * node reported.
+ * the node must answer with. A node of the launcher's list may pin its key; a learned peer always carries the key the peer that named it reported.
  */
 public final class ConfiguredNode {
     /**
@@ -116,7 +115,7 @@ public final class ConfiguredNode {
     }
 
     /**
-     * Creates a {@link ConfiguredNode} instance for a node learned from another node: its IP literal, port and key.
+     * Creates a {@link ConfiguredNode} instance for a node endpoint (a learned peer or a room host's home node): its IP literal, port and key.
      *
      * @param endpoint the node's key and address
      * @return the created {@link ConfiguredNode} instance

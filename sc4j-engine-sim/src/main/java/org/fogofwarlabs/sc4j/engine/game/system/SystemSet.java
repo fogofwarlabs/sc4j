@@ -119,7 +119,7 @@ public final class SystemSet {
 
 
     /**
-     * Creates the context of the hook factories of the game: its setup, its map and every system of this set.
+     * Creates the context of the event listener factories of the game: its setup, its map and every system of this set.
      *
      * @param setup the setup of the game
      * @param map   the map of the game, or {@code null} for none

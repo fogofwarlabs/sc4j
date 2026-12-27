@@ -9,10 +9,10 @@ import org.jetbrains.annotations.Nullable;
 import java.net.InetSocketAddress;
 
 /**
- * Answers a {@link PingMessage}: the source address the node observed and the node software version. The sender of the ping learns that the
+ * Answers a {@link PingMessage}: the source address the node observed and the peer software version. The sender of the ping learns that the
  * node is reachable, the node's key (the envelope's sender key, checked by its signature), its own observed address and the version.
  * <p>
- * Body: the observed address and the node software version (UTF-8, at most {@value HelloMessage#MAXIMUM_SOFTWARE_LENGTH} bytes).
+ * Body: the observed address and the peer software version (UTF-8, at most {@value HelloMessage#MAXIMUM_SOFTWARE_LENGTH} bytes).
  */
 public final class PongMessage extends Message {
     /**
@@ -40,7 +40,7 @@ public final class PongMessage extends Message {
      * Creates a {@link PongMessage} instance.
      *
      * @param address  the observed source address of the ping, resolved
-     * @param software the node software version
+     * @param software the peer software version
      * @throws IllegalArgumentException if the address is not resolved or the version is longer than {@value HelloMessage#MAXIMUM_SOFTWARE_LENGTH} UTF-8 bytes
      */
     public PongMessage(@NotNull InetSocketAddress address, @NotNull String software) {
@@ -69,7 +69,7 @@ public final class PongMessage extends Message {
     }
 
     /**
-     * @return the node software version
+     * @return the peer software version
      */
     public @NotNull String getSoftware() {
         return this.software;

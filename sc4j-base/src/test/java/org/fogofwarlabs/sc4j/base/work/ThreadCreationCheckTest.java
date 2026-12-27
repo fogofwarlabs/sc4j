@@ -30,12 +30,12 @@ final class ThreadCreationCheckTest {
         writeSource(root, "game/src/main/java/org/example/Game.java");
         writeSource(root, "game/src/test/java/org/example/GameTest.java");
         writeSource(root, "launcher/src/main/java/org/example/Launcher.java");
-        writeSource(root, "mods/demo/src/main/java/org/example/Demo.java");
+        writeSource(root, "mods/example/src/main/java/org/example/Example.java");
 
         ThreadCreationCheck check = new ThreadCreationCheck(root, List.of("*/src/main/java", "mods/*/src/main/java"), List.of("launcher/"));
 
         Assertions.assertEquals(List.of("game/src/main/java/org/example/Game.java:2: new Thread(",
-                                        "mods/demo/src/main/java/org/example/Demo.java:2: new Thread("),
+                                        "mods/example/src/main/java/org/example/Example.java:2: new Thread("),
                                 check.findThreadCreations());
     }
 

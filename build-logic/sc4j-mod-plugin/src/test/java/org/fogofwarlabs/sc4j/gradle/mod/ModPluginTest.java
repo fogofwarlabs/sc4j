@@ -13,13 +13,15 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
 
 /**
  * Tests the mod plugin on a throwaway mod: the mod id it reads from {@code sc4j-mod.json}, the versions it writes into it, the source
- * manifests it refuses, the mod API every mod compiles against and the script host natives of its tests and runs.
+ * manifests it refuses, the mod API every mod compiles against, the script host natives of its tests and runs, the Javadoc of its other
+ * source sets and the local Beacon.Link node.
  */
 final class ModPluginTest {
     private static final @NotNull String MOD_VERSION = "1.2.0-SNAPSHOT";
@@ -51,6 +53,18 @@ final class ModPluginTest {
                                                             }
                                                         }
                                                         
+                                                        tasks.register('printBeaconLinkNode') {
+                                                            def node = provider { tasks.named('runBeaconLinkNode', JavaExec).get().mainClass.get() }
+                                                            def modules = provider {
+                                                                configurations.sc4jBeaconLinkNode.allDependencies.collect { dependency ->
+                                                                    dependency.group + ':' + dependency.name + ':' + dependency.version
+                                                                }
+                                                            }
+                                                            doLast {
+                                                                println('Beacon.Link node: ' + node.get() + ' ' + modules.get().join(' '))
+                                                            }
+                                                        }
+                                                        
                                                         tasks.register('printScriptNatives') {
                                                             def property = 'org.fogofwarlabs.sc4j.wasmtime.librarypath'
                                                             def folders = provider {
@@ -72,9 +86,65 @@ final class ModPluginTest {
                                                             id = '%s'
                                                         }
                                                         """;
+    private static final @NotNull String MOD_SOURCE_SET_BLOCK = """
+                                                                
+                                                                sourceSets {
+                                                                    mod
+                                                                }
+                                                                
+                                                                sc4jMod {
+                                                                    sourceSets = [project.sourceSets.mod]
+                                                                }
+                                                                
+                                                                tasks.register('printModJavadoc') {
+                                                                    def sources = provider {
+                                                                        tasks.named('modJavadoc', Javadoc).get().source.files.collect { file ->
+                                                                            file.name
+                                                                        }
+                                                                    }
+                                                                    def checked = provider {
+                                                                        tasks.named('check').get().dependsOn.any { dependency ->
+                                                                            dependency instanceof TaskProvider && dependency.name == 'modJavadoc'
+                                                                        }
+                                                                    }
+                                                                    def folders = provider {
+                                                                        ['modJavadoc', 'javadoc'].collect { name ->
+                                                                            project.relativePath(tasks.named(name, Javadoc).get().destinationDir)
+                                                                                   .replace(File.separator, '/')
+                                                                        }
+                                                                    }
+                                                                    doLast {
+                                                                        println('Mod Javadoc: ' + sources.get().join(' ') + ' ' + checked.get() + ' ' +
+                                                                                folders.get().join(' '))
+                                                                    }
+                                                                }
+                                                                """;
+    private static final @NotNull String MOD_SOURCE_FILE = "src/mod/java/com/example/ModPart.java";
+    private static final @NotNull String NODE_STUB_BLOCK = """
+                                                           
+                                                           sourceSets {
+                                                               nodeStub
+                                                           }
+                                                           
+                                                           tasks.named('runBeaconLinkNode', JavaExec) {
+                                                               classpath = sourceSets.nodeStub.runtimeClasspath
+                                                               mainClass = 'NodeStub'
+                                                           }
+                                                           """;
+    private static final @NotNull String NODE_STUB_FILE = "src/nodeStub/java/NodeStub.java";
+    private static final @NotNull String NODE_STUB_SOURCE = """
+                                                            public final class NodeStub {
+                                                                public static void main(String[] args) {
+                                                                    System.out.println("Node args: " + String.join(" ", args));
+                                                                }
+                                                            }
+                                                            """;
     private static final @NotNull String PRINT_JAR_NAME_TASK = "printJarName";
     private static final @NotNull String PRINT_COMPILE_MODULES_TASK = "printCompileModules";
     private static final @NotNull String PRINT_SCRIPT_NATIVES_TASK = "printScriptNatives";
+    private static final @NotNull String PRINT_BEACON_LINK_NODE_TASK = "printBeaconLinkNode";
+    private static final @NotNull String PRINT_MOD_JAVADOC_TASK = "printModJavadoc";
+    private static final @NotNull String RUN_BEACON_LINK_NODE_TASK = "runBeaconLinkNode";
     private static final @NotNull String PROCESS_RESOURCES_TASK = "processResources";
 
     private static @NotNull Properties readEngineProperties() throws IOException {
@@ -246,5 +316,53 @@ final class ModPluginTest {
         String folder = project.toRealPath().resolve("build/sc4j-run/script-natives").toString();
 
         Assertions.assertTrue(result.getOutput().contains("Script natives: " + folder + " true, " + folder + " true"), result.getOutput());
+    }
+
+    @Test
+    void a_mod_source_set_other_than_main_should_get_a_javadoc_task_that_check_runs(@TempDir @NotNull Path project) throws IOException {
+        Path sourceFile = project.resolve(MOD_SOURCE_FILE);
+        BuildResult result;
+
+        writeProject(project, MOD_VERSION, "{\n  \"format\": 1,\n  \"id\": \"test-mod\"\n}\n");
+        Files.writeString(project.resolve("build.gradle"), MOD_SOURCE_SET_BLOCK, StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+        Files.createDirectories(sourceFile.getParent());
+        Files.writeString(sourceFile, "package com.example;\n\n/** A part of the mod. */\npublic final class ModPart {\n}\n", StandardCharsets.UTF_8);
+        result = createRunner(project, PRINT_MOD_JAVADOC_TASK).build();
+
+        Assertions.assertTrue(result.getOutput().contains("Mod Javadoc: ModPart.java true build/docs/modJavadoc build/docs/javadoc"),
+                              result.getOutput());
+    }
+
+    @Test
+    void run_beacon_link_node_should_run_the_node_of_the_plugin_engine_version(@TempDir @NotNull Path project) throws IOException {
+        Properties engine = readEngineProperties();
+        BuildResult result;
+
+        writeProject(project, MOD_VERSION, "{\n  \"format\": 1,\n  \"id\": \"test-mod\"\n}\n");
+        result = createRunner(project, PRINT_BEACON_LINK_NODE_TASK).build();
+
+        Assertions.assertTrue(result.getOutput().contains("Beacon.Link node: org.fogofwarlabs.sc4j.beaconlink.node.NodeMain " +
+                                                          engine.getProperty("group") + ":sc4j-beaconlink-node:" + engine.getProperty("version")),
+                              result.getOutput());
+    }
+
+    @Test
+    void run_beacon_link_node_should_pass_the_default_state_and_bind_unless_its_args_name_them(@TempDir @NotNull Path project) throws IOException {
+        Path stubFile = project.resolve(NODE_STUB_FILE);
+        String state;
+        BuildResult defaults;
+        BuildResult bind;
+
+        writeProject(project, MOD_VERSION, "{\n  \"format\": 1,\n  \"id\": \"test-mod\"\n}\n");
+        Files.writeString(project.resolve("build.gradle"), NODE_STUB_BLOCK, StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+        Files.createDirectories(stubFile.getParent());
+        Files.writeString(stubFile, NODE_STUB_SOURCE, StandardCharsets.UTF_8);
+        state    = project.toRealPath().resolve("build").resolve("sc4j-run").resolve("beaconlink-node").toString();
+        defaults = createRunner(project, RUN_BEACON_LINK_NODE_TASK).build();
+        bind     = createRunner(project, RUN_BEACON_LINK_NODE_TASK, "--args=--bind 127.0.0.1:9000").build();
+
+        Assertions.assertTrue(defaults.getOutput().contains("Node args: --state " + state + " --bind 127.0.0.1:7455"), defaults.getOutput());
+        Assertions.assertTrue(bind.getOutput().contains("Node args: --state " + state + " --bind 127.0.0.1:9000"), bind.getOutput());
+        Assertions.assertFalse(bind.getOutput().contains("127.0.0.1:7455"), bind.getOutput());
     }
 }

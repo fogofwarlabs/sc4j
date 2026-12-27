@@ -4,15 +4,16 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
 import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds one button of a {@link CommandCard}: its label, its {@link Hotkey}, the {@link CommandAction} it runs, how it finds its icon in the
- * theme's icon catalog ({@link HudStyles#ICONS}), the grid cell it names, if any, and whether it is enabled. A disabled button shows unavailable
- * and neither its press nor its hotkey runs it.
+ * Holds one button of a {@link CommandCard}: its label, the description its tooltip shows, if any, its {@link Hotkey}, the {@link CommandAction} it
+ * runs, how it finds its icon in the theme's icon catalog ({@link HudStyles#ICONS}), the grid cell it names, if any, and whether it is enabled. A
+ * disabled button shows unavailable and neither its press nor its hotkey runs it.
  */
 public final class CommandButton {
     /**
@@ -41,6 +42,7 @@ public final class CommandButton {
         private final @NotNull String label;
         private final @NotNull CommandAction action;
 
+        private @Nullable StyledText description;
         private @Nullable Hotkey hotkey;
         private @Nullable IconLookup icon;
 
@@ -53,13 +55,26 @@ public final class CommandButton {
             this.label  = label;
             this.action = action;
 
-            this.hotkey = null;
-            this.icon   = null;
+            this.description = null;
+            this.hotkey      = null;
+            this.icon        = null;
 
             this.column = NO_CELL;
             this.row    = NO_CELL;
 
             this.enabled = true;
+        }
+
+        /**
+         * Sets the description of the button, which its tooltip shows under the label and the cost.
+         *
+         * @param description the line, whose text outside the spans shows in the theme's {@link HudStyles#STAT_COLOR}, or {@code null} for none
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setDescription(@Nullable StyledText description) {
+            this.description = description;
+
+            return this;
         }
 
         /**
@@ -128,7 +143,7 @@ public final class CommandButton {
     }
 
     /**
-     * Creates a {@link Builder} instance of an enabled button without hotkey, icon and cell.
+     * Creates a {@link Builder} instance of an enabled button without description, hotkey, icon and cell.
      *
      * @param label  the shown label
      * @param action the action the button runs
@@ -142,6 +157,7 @@ public final class CommandButton {
     private final @NotNull String label;
     private final @NotNull CommandAction action;
 
+    private final @Nullable StyledText description;
     private final @Nullable Hotkey hotkey;
     private final @Nullable IconLookup icon;
 
@@ -151,7 +167,7 @@ public final class CommandButton {
     private final boolean enabled;
 
     /**
-     * Creates an enabled {@link CommandButton} instance without icon and cell.
+     * Creates an enabled {@link CommandButton} instance without description, icon and cell.
      *
      * @param label  the shown label
      * @param hotkey the key that presses the button without modifiers, or {@code null} for none
@@ -163,7 +179,7 @@ public final class CommandButton {
     }
 
     /**
-     * Creates an enabled {@link CommandButton} instance without cell.
+     * Creates an enabled {@link CommandButton} instance without description and cell.
      *
      * @param label  the shown label
      * @param hotkey the key that presses the button without modifiers, or {@code null} for none
@@ -179,8 +195,9 @@ public final class CommandButton {
         this.label  = builder.label;
         this.action = builder.action;
 
-        this.hotkey = builder.hotkey;
-        this.icon   = builder.icon;
+        this.description = builder.description;
+        this.hotkey      = builder.hotkey;
+        this.icon        = builder.icon;
 
         this.column = builder.column;
         this.row    = builder.row;
@@ -193,6 +210,13 @@ public final class CommandButton {
      */
     public @NotNull String getLabel() {
         return this.label;
+    }
+
+    /**
+     * @return the line the button's tooltip shows under the label and the cost, or {@code null} for none
+     */
+    public @Nullable StyledText getDescription() {
+        return this.description;
     }
 
     /**

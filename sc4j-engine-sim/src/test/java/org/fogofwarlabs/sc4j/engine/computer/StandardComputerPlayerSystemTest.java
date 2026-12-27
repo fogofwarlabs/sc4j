@@ -305,10 +305,11 @@ final class StandardComputerPlayerSystemTest {
     }
 
     private static @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
-                                                                                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
-                                                                                .addPlayer(new PlayerSlot(3, ControllerKind.COMPUTER, 3, 3, null))
-                                                                                .build();
+        return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, Team.NONE, 2, null))
+                .addPlayer(new PlayerSlot(3, ControllerKind.COMPUTER, Team.NONE, 3, null))
+                .build();
     }
 }

@@ -17,7 +17,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that the {@link SessionFactory} builds a session of every kind around a game's own {@link SimulationDriver}.
+ * Tests that the {@link SessionFactory} builds a session of every kind around a game's own {@link SimulationDriver}, and a local game without
+ * local player.
  */
 final class SessionFactoryTest {
     private static final int TICK_LIMIT = 3;
@@ -60,7 +61,7 @@ final class SessionFactoryTest {
 
     private static @NotNull Game createGame() {
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .build();
 
         return Game.create(new GameDefinition.Builder().build(), setup);
@@ -101,6 +102,25 @@ final class SessionFactoryTest {
         }
 
         Assertions.assertEquals(TICK_LIMIT, game.getClock().getTick(), "the session runs as the driver says");
+    }
+
+    @Test
+    void create_local_should_run_a_game_without_local_player_whenever_asked() {
+        Game game = createGame();
+        CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);
+
+        commands.freeze();
+
+        GameSession session = SessionFactory.createLocal(new DirectWorkService().getRoot(), game, commands);
+
+        Assertions.assertEquals(GameSession.Kind.LOCAL, session.getKind());
+        Assertions.assertNull(session.getLocalPlayer());
+        Assertions.assertNull(session.getCommandSink());
+        Assertions.assertTrue(session.runTick());
+        Assertions.assertTrue(session.runTick());
+        Assertions.assertEquals(2, game.getClock().getTick());
+
+        session.close();
     }
 
     @Test

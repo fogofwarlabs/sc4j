@@ -12,47 +12,12 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds when a player has enemies ({@link PlayerRelations#getEnemies}) and each has the outcome {@link PlayerOutcome#DEFEAT} in the
- * {@link GameOutcome}. It does not hold when the player selector names no player of the game.
+ * Holds when every selected player has enemies ({@link PlayerRelations#getEnemies}) and each of them has the outcome
+ * {@link PlayerOutcome#DEFEAT} in the {@link GameOutcome}. It does not hold when the player selector names no player of the game.
  */
 public final class OpponentsDefeatedCondition implements TriggerCondition {
-    private final @NotNull PlayerSelector player;
-
-    /**
-     * Creates an {@link OpponentsDefeatedCondition} instance.
-     *
-     * @param player the player whose opponents are looked at
-     */
-    public OpponentsDefeatedCondition(@NotNull PlayerSelector player) {
-        this.player = player;
-    }
-
-    /**
-     * @return the player whose opponents are looked at
-     */
-    public @NotNull PlayerSelector getPlayer() {
-        return this.player;
-    }
-
-
-    /**
-     * Tests the condition for the player whose triggers run.
-     * <p>
-     * Checks the outcome of every enemy of the player.
-     *
-     * @param context the context of the evaluation
-     * @return {@code true} if the condition holds, {@code false} otherwise
-     */
-    @Override
-    public boolean test(@NotNull TriggerContext context) {
-        Player resolved = this.player.resolve(context);
-
-        if (resolved == null) {
-            return false;
-        }
-
-        Game game = context.getGame();
-        PlayerSet enemies = game.getRelations().getEnemies(resolved);
+    private static boolean areEnemiesDefeated(@NotNull Game game, @NotNull Player player) {
+        PlayerSet enemies = game.getRelations().getEnemies(player);
         GameOutcome outcome = game.getOutcome();
 
         for (int index = enemies.findNextIndex(0); index >= 0; index = enemies.findNextIndex(index + 1)) {
@@ -62,5 +27,55 @@ public final class OpponentsDefeatedCondition implements TriggerCondition {
         }
 
         return !enemies.isEmpty();
+    }
+
+
+    private final @NotNull PlayerSelector player;
+
+    /**
+     * Creates an {@link OpponentsDefeatedCondition} instance.
+     *
+     * @param player the players whose opponents are looked at
+     */
+    public OpponentsDefeatedCondition(@NotNull PlayerSelector player) {
+        this.player = player;
+    }
+
+    /**
+     * @return the players whose opponents are looked at
+     */
+    public @NotNull PlayerSelector getPlayer() {
+        return this.player;
+    }
+
+
+    /**
+     * Tests the condition for the player whose triggers run.
+     * <p>
+     * Checks the outcome of every enemy of each selected player.
+     *
+     * @param context the context of the evaluation
+     * @return {@code true} if the condition holds, {@code false} otherwise
+     */
+    @Override
+    public boolean test(@NotNull TriggerContext context) {
+        Game game = context.getGame();
+        boolean selected = false;
+
+        for (int index = 0; index < game.getPlayerCount(); index++) {
+            Player winner = game.getPlayer(index);
+
+            if (!this.player.selects(context, winner)) {
+                continue;
+            }
+
+            if (!areEnemiesDefeated(game, winner)) {
+                return false;
+            }
+
+            selected = true;
+        }
+
+        return selected;
     }
 }

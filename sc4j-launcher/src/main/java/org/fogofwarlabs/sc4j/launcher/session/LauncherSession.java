@@ -16,20 +16,18 @@ import org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountLock;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.install.BeaconLinkFiles;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
+import org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram;
 import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.Executor;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.function.Consumer;
 
 /**
@@ -43,21 +41,26 @@ import java.util.function.Consumer;
  * Whispers are recorded from the community's whisper events: those the launcher sends, with their outcome, and those the account receives.
  * The chat's own whisper entries are not kept; its notices after a whisper are.
  * <p>
- * The session is a {@link ClientBeaconLink} without an embedded peer. It runs single-threaded on its own thread: the thread holds a shared
- * {@link AccountLock} on the account, opens the session, then polls it, runs the commands the launcher queues and, when the shown state
- * changed, hands new immutable views to the publisher (the JavaFX thread in the launcher), which installs them and calls the change listener.
- * {@link #close()} ends the thread.
+ * The session is a {@link ClientBeaconLink} without an embedded peer. It runs single-threaded in a durable task of the blocking lane of a
+ * work scope of its own, which its close closes: the task holds a shared {@link AccountLock} on the account, opens the session, then polls it, runs the commands the launcher
+ * queues and, when the shown state changed, hands new immutable views to the publisher (the JavaFX thread in the launcher), which installs them
+ * and calls the change listener. {@link #close()} or the close of the work scope ends the task; the time between connection tries is read from
+ * the session's clock.
  */
 public final class LauncherSession implements LauncherSessionView {
     /**
      * The most chat entries the session keeps: the chat's history for each channel it can be in.
      */
     public static final int MAXIMUM_CHAT_ENTRIES = ChannelChat.HISTORY * CommunitySession.MAXIMUM_CHANNELS;
+    /**
+     * The time from a connection try to the next while the session runs no connection, in milliseconds of the session's clock.
+     */
+    static final long RECONNECT_MILLIS = 10_000L;
 
     private static final @NotNull Logger LOGGER = Logger.of(LauncherSession.class);
-    private static final @NotNull String THREAD_NAME = "sc4j-launcher-session";
+    private static final @NotNull String WORK_SCOPE_NAME = "launcher-session";
+    private static final @NotNull String TASK_LABEL = "sc4j-launcher-session";
     private static final long POLL_MILLIS = 20L;
-    private static final long RECONNECT_MILLIS = 10_000L;
     private static final @NotNull SemanticVersion DEVELOPMENT_VERSION = SemanticVersion.parse("0.0.0-development");
 
     /**
@@ -69,11 +72,13 @@ public final class LauncherSession implements LauncherSessionView {
      * @param account         the account
      * @param launcherVersion the launcher's version, shown in the session's presence
      * @param publisher       runs the publication of new views: the JavaFX thread
-     * @param work            the work scope of the session's Beacon.Link and firewall check
+     * @param parent          the scope the session's work scope opens in
      * @return the started {@link LauncherSession} instance
+     * @throws IllegalStateException if the parent scope is closed
      */
     public static @NotNull LauncherSession open(@NotNull InstallLayout install, @NotNull Account account, @NotNull String launcherVersion,
-                                                @NotNull Executor publisher, @NotNull WorkScope work) {
+                                                @NotNull Executor publisher, @NotNull WorkScope parent) {
+        WorkScope work = parent.openChild(WORK_SCOPE_NAME);
         BeaconLinkFiles beaconLinkFiles = install.getBeaconLinkFiles();
         List<ConfiguredNode> configuredNodes;
 
@@ -88,28 +93,45 @@ public final class LauncherSession implements LauncherSessionView {
 
         ClientSetup setup = ClientSetup.of(account, configuredNodes, beaconLinkFiles.getPeersFile());
         RuntimeFirewall firewall = RuntimeFirewall.create(
-                RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows()),
+                RuntimeProgram.getCurrentJavaProgram(),
                 work.getBlocking()
         );
 
-        return start(account, ClientBeaconLink.createWithoutPeer(setup, createIdentity(launcherVersion), work), firewall, publisher);
+        try {
+            return start(account, ClientBeaconLink.createWithoutPeer(setup, createIdentity(launcherVersion), work), firewall, publisher,
+                         ProtocolClock.SYSTEM, work);
+        } catch (RuntimeException exception) {
+            work.close();
+
+            throw exception;
+        }
     }
 
     /**
-     * Creates a {@link LauncherSession} instance for an account and starts it on its own thread; the session shows
-     * {@link SessionState#CONNECTING} until the thread published its first views.
+     * Creates a {@link LauncherSession} instance for an account and starts it in a durable task of the blocking lane of the session's work
+     * scope; the session shows {@link SessionState#CONNECTING} until the task published its first views.
      *
      * @param account   the account
      * @param link      the account's Beacon.Link, whose sessions run no embedded peer; the session closes it
      * @param firewall  the firewall check of the Java program the launcher starts runs with, which the session starts
      * @param publisher runs the publication of new views: the JavaFX thread in the launcher
+     * @param clock     the clock of the time between connection tries
+     * @param work      the session's work scope, which runs its task, its Beacon.Link and its firewall check; the session closes it
      * @return the started {@link LauncherSession} instance
+     * @throws IllegalStateException if the work scope is closed
      */
     public static @NotNull LauncherSession start(@NotNull Account account, @NotNull ClientBeaconLink link, @NotNull RuntimeFirewall firewall,
-                                                 @NotNull Executor publisher) {
-        LauncherSession session = new LauncherSession(account, link, firewall, publisher);
+                                                 @NotNull Executor publisher, @NotNull ProtocolClock clock, @NotNull WorkScope work) {
+        LauncherSession session = new LauncherSession(account, link, firewall, publisher, clock, work);
 
-        session.thread.start();
+        try {
+            work.getBlocking().executeDurable(TASK_LABEL, session::run);
+        } catch (IllegalStateException exception) {
+            link.close();
+
+            throw exception;
+        }
+
         firewall.check();
 
         return session;
@@ -158,11 +180,13 @@ public final class LauncherSession implements LauncherSessionView {
     private final @NotNull ClientBeaconLink link;
     private final @NotNull RuntimeFirewall firewall;
     private final @NotNull Executor publisher;
+    private final @NotNull ProtocolClock clock;
+    private final @NotNull WorkScope work;
 
     private final @NotNull FriendCode friendCode;
 
     private final @NotNull BlockingQueue<@NotNull Runnable> commands;
-    private final @NotNull Thread thread;
+    private final @NotNull CountDownLatch stopped;
 
     private final @NotNull Map<@NotNull FriendCode, @NotNull String> names;
     private final @NotNull WhisperLog whispers;
@@ -170,7 +194,7 @@ public final class LauncherSession implements LauncherSessionView {
 
     private @Nullable BeaconLinkClient connection;
     private @Nullable CommunitySession community;
-    private long connectNanos;
+    private long connectMillis;
 
     private @NotNull SelfStatus status;
     private @NotNull String awayText;
@@ -194,24 +218,26 @@ public final class LauncherSession implements LauncherSessionView {
     private volatile boolean closed;
 
     private LauncherSession(@NotNull Account account, @NotNull ClientBeaconLink link, @NotNull RuntimeFirewall firewall,
-                            @NotNull Executor publisher) {
+                            @NotNull Executor publisher, @NotNull ProtocolClock clock, @NotNull WorkScope work) {
         this.account   = account;
         this.link      = link;
         this.firewall  = firewall;
         this.publisher = publisher;
+        this.clock     = clock;
+        this.work      = work;
 
         this.friendCode = FriendCode.of(account.getKey().getBytes());
 
         this.commands = new LinkedBlockingQueue<>();
-        this.thread   = new Thread(this::run, THREAD_NAME);
+        this.stopped  = new CountDownLatch(1);
 
         this.names    = new HashMap<>();
         this.whispers = new WhisperLog(this.names);
         this.chat     = new SessionChat();
 
-        this.connection   = null;
-        this.community    = null;
-        this.connectNanos = 0L;
+        this.connection    = null;
+        this.community     = null;
+        this.connectMillis = 0L;
 
         this.status   = SelfStatus.ONLINE;
         this.awayText = "";
@@ -234,8 +260,6 @@ public final class LauncherSession implements LauncherSessionView {
         this.listener = null;
 
         this.closed = false;
-
-        this.thread.setDaemon(true);
     }
 
     /**
@@ -396,6 +420,17 @@ public final class LauncherSession implements LauncherSessionView {
     }
 
     /**
+     * Changes the locale of the chat's notices and command answers: the entries the chat adds from then on use it. Before {@link #openChat}
+     * it does nothing.
+     *
+     * @param locale the locale
+     */
+    @Override
+    public void setChatLocale(@NotNull Locale locale) {
+        this.commands.add(() -> this.chat.setLocale(locale));
+    }
+
+    /**
      * Joins a channel; the chat keeps the channels it is in. A refused name or the channel limit shows as an error entry.
      *
      * @param name the channel name
@@ -478,6 +513,14 @@ public final class LauncherSession implements LauncherSessionView {
 
 
     private void run() {
+        try {
+            this.runLocked();
+        } finally {
+            this.stopped.countDown();
+        }
+    }
+
+    private void runLocked() {
         AccountLock use;
 
         try {
@@ -494,7 +537,7 @@ public final class LauncherSession implements LauncherSessionView {
         try {
             this.openConnection();
 
-            while (!this.closed) {
+            while (this.isRunning()) {
                 this.runCommands();
                 this.reconnect();
                 this.poll();
@@ -522,7 +565,7 @@ public final class LauncherSession implements LauncherSessionView {
      */
     private void runWithoutConnection() {
         try {
-            while (!this.closed) {
+            while (this.isRunning()) {
                 this.runCommands();
                 this.publish();
             }
@@ -531,8 +574,12 @@ public final class LauncherSession implements LauncherSessionView {
         }
     }
 
+    private boolean isRunning() {
+        return !this.closed && !this.work.isClosed();
+    }
+
     private void openConnection() {
-        this.connectNanos = System.nanoTime();
+        this.connectMillis = this.clock.getEpochMillis();
 
         try {
             BeaconLinkClient opened = this.link.open();
@@ -553,7 +600,7 @@ public final class LauncherSession implements LauncherSessionView {
      * Opens the connection again {@value #RECONNECT_MILLIS} ms after the last try while the session runs none.
      */
     private void reconnect() {
-        if (this.connection == null && System.nanoTime() - this.connectNanos >= TimeUnit.MILLISECONDS.toNanos(RECONNECT_MILLIS)) {
+        if (this.connection == null && this.clock.getEpochMillis() - this.connectMillis >= RECONNECT_MILLIS) {
             this.openConnection();
         }
     }
@@ -746,8 +793,8 @@ public final class LauncherSession implements LauncherSessionView {
      * Ends the session: other players stop seeing the account in this launcher. The views do not change after it and the listener is no longer
      * called. The account's other connections stay open, and a running game goes on.
      * <p>
-     * It waits for the session's thread, which publishes a presence that expires within seconds, unregisters, merges the learned nodes into the
-     * shared peers file and releases the account. Closing a closed session does nothing.
+     * It waits for the session's task, which publishes a presence that expires within seconds, unregisters, merges the learned peers into the
+     * shared peers file and releases the account, then closes the session's work scope. Closing a closed session does nothing.
      */
     @Override
     public synchronized void close() {
@@ -758,14 +805,16 @@ public final class LauncherSession implements LauncherSessionView {
         this.closed   = true;
         this.listener = null;
 
-        // Wakes the thread from its wait for a command.
+        // Wakes the task from its wait for a command.
         this.commands.add(() -> {
         });
 
         try {
-            this.thread.join();
+            this.stopped.await();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
         }
+
+        this.work.close();
     }
 }

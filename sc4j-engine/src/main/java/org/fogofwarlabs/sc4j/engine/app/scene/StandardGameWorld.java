@@ -1,21 +1,20 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.*;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Shows a game's world without pictures, the engine default {@link GameWorld}: the world from above ({@link SquareProjection}), the terrain in
- * the default terrain colours ({@link TerrainLayer}) and the units as footprints ({@link UnitLayer}). It uploads nothing; closing it stops the
- * terrain layer listening to the game's terrain.
+ * the default terrain colours ({@link TerrainLayer}), the units as shapes in team colours ({@link UnitLayer}) with the projectiles as dots over
+ * them ({@link ProjectileLayer}), and the bars of the damaged units ({@link SelectionLayer#setDamagedUnitBarsShown}). It uploads nothing; closing
+ * it stops the terrain layer listening to the game's terrain.
  */
-public final class StandardGameWorld implements GameWorld {
+public class StandardGameWorld implements GameWorld {
     private final @NotNull WorldProjection projection;
     private final @NotNull TerrainColors terrainColors;
 
@@ -35,7 +34,7 @@ public final class StandardGameWorld implements GameWorld {
         this.terrainColors = colors;
 
         this.terrainLayer = new TerrainLayer(canvas, view, colors);
-        this.unitLayer    = new UnitLayer(canvas, view);
+        this.unitLayer    = UnitLayer.createStandardView(canvas, view);
     }
 
     /**
@@ -63,11 +62,22 @@ public final class StandardGameWorld implements GameWorld {
     }
 
     /**
-     * @return the unit layer of the world view, drawn over the terrain
+     * @return the unit layer of the world view, drawn over the terrain: the units, then the projectiles
      */
     @Override
     public @NotNull WorldLayer getUnitLayer() {
         return this.unitLayer;
+    }
+
+    /**
+     * Tells whether the screen's selection layer also draws the bars of the damaged units that are not selected
+     * ({@link GameScreen.Builder#setDamagedUnitBarsShown}): it always does.
+     *
+     * @return {@code true}: damaged units show their bars
+     */
+    @Override
+    public boolean isDamagedUnitBarsShown() {
+        return true;
     }
 
     /**

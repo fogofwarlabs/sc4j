@@ -41,6 +41,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.random.RandomGenerator;
 
@@ -68,7 +69,7 @@ import java.util.random.RandomGenerator;
  * use. The session keeps the channel datagrams, the replies to its own waiting requests from the requests' nodes (and to its whispers from
  * the targets' home nodes), the signals and whispers for its key from its registered nodes and the topic pushes of its registered nodes for
  * every topic the peer does not take part in; every other datagram goes to the peer, which checks and counts it. The peer greets the
- * session's nodes as seeds, and the session does not learn the peer's own key as a node.
+ * session's nodes as seeds, and the session does not learn the peer's own key as a learned peer.
  * <p>
  * The session ends when the account signs out everywhere else from another connection after this one started: when the sign-out comes in
  * the account's own topic, or when a node refuses its registration for it ({@code SIGNED_OUT}). It then closes its channels, withdraws its
@@ -82,7 +83,8 @@ import java.util.random.RandomGenerator;
  * The session settles what it knows of its network's direct connections ({@link #getConnectivity()}) from its port mapping and the public
  * addresses its registered nodes observed ({@link ClientReachability}). When the configuration names a firewall, the session checks on a
  * thread of its own whether the firewall lets other machines start connections to the process's executable, logs it and exposes it
- * ({@link #getFirewallState()}); the owner shows it and may ask the user to allow them ({@link #requestFirewallAllow()}).
+ * ({@link #getFirewallState()}, its changes to the listeners in {@link #poll()}); the owner shows it and may ask the user to allow them
+ * ({@link #requestFirewallAllow()}).
  * <p>
  * The session is single-threaded: the owner calls {@link #poll()} from its loop.
  */
@@ -149,9 +151,13 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     private final @NotNull ClientChannels channels;
     private final @NotNull ClientReachability reachability;
 
+    private final @NotNull List<@NotNull LinkSessionListener> listeners;
+
     private @Nullable ChannelOverlay overlay;
     private @Nullable MeshPeer peer;
     private @Nullable ClientCommunity community;
+
+    private @NotNull FirewallState heardFirewallState;
 
     private int droppedCount;
 
@@ -217,14 +223,20 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         this.channels     = new ClientChannels(this, random, this.keyRandom);
         this.reachability = new ClientReachability(this);
 
+        this.listeners = new ArrayList<>();
+
         this.overlay   = null;
         this.peer      = null;
         this.community = null;
+
+        this.heardFirewallState = this.reachability.getFirewallState();
 
         this.droppedCount = 0;
 
         this.signedOut = false;
         this.closed    = false;
+
+        this.reachability.startFirewallCheck();
 
         LOGGER.info("BEACON.LINK: session {0} opened with {1} nodes at {2}", this.participant, this.nodes.getAll().size(), this.getLocalAddress());
     }
@@ -238,7 +250,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * @return the session's nodes in list order: the run's configured nodes, then the nodes learned in earlier sessions
+     * @return the session's nodes in list order: the run's configured nodes, then the learned peers it contacts
      */
     @Override
     public @NotNull List<@NotNull LinkNode> getNodes() {
@@ -317,6 +329,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      *
      * @return the firewall state of the process's executable
      */
+    @Override
     public @NotNull FirewallState getFirewallState() {
         return this.reachability.getFirewallState();
     }
@@ -334,6 +347,26 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     @Override
     public boolean isClosed() {
         return this.closed;
+    }
+
+    /**
+     * Adds a listener, which hears what happens to the session from the next {@link #poll()} on.
+     *
+     * @param listener the listener
+     */
+    @Override
+    public void addListener(@NotNull LinkSessionListener listener) {
+        this.listeners.add(listener);
+    }
+
+    /**
+     * Removes a listener. Removing a listener that was not added does nothing.
+     *
+     * @param listener the listener
+     */
+    @Override
+    public void removeListener(@NotNull LinkSessionListener listener) {
+        this.listeners.remove(listener);
     }
 
     /**
@@ -505,7 +538,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     /**
      * Receives the waiting datagrams and carries out the due work: registrations and their refresh, resends and timeouts, room publication,
      * refresh and withdrawal, room listings, the work of the channels, and new channels to the overlay's kept participants
-     * ({@link LinkOverlay#keepParticipant}). Returns without waiting.
+     * ({@link LinkOverlay#keepParticipant}); then tells the listeners what changed ({@link LinkSessionListener}). Returns without waiting.
      * <p>
      * A datagram that a handler fails on is dropped and logged; nothing a received datagram causes is thrown into the owner's loop.
      *
@@ -538,6 +571,25 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         }
 
         this.maintain(nowMillis);
+        this.notifyFirewallState();
+    }
+
+    /**
+     * Tells the listeners the firewall state when it changed since they last heard it.
+     */
+    private void notifyFirewallState() {
+        FirewallState previous = this.heardFirewallState;
+        FirewallState current = this.reachability.getFirewallState();
+
+        if (current == previous) {
+            return;
+        }
+
+        this.heardFirewallState = current;
+
+        for (LinkSessionListener listener : List.copyOf(this.listeners)) {
+            listener.onFirewallStateChanged(previous, current);
+        }
     }
 
     /**
@@ -579,7 +631,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     /**
      * Starts publishing a room at every registered node; the session refreshes it until it is withdrawn or the session closes. A room with a
      * password is private: its advertisement says so, and its host refuses a room guest that does not prove the password
-     * ({@link JoinRefusal#WRONG_PASSWORD}); the password itself is never sent. The advertisement carries no host name.
+     * ({@link JoinRefusal#WRONG_PASSWORD}); the password itself is never sent. The advertisement carries the room, host and map names.
      *
      * @param description the room's description; its privacy follows from the password
      * @param password    the password a room guest must prove, empty for a public room

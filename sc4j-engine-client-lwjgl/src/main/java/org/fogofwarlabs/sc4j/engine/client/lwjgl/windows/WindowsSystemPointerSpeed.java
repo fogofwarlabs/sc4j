@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.windows;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -8,7 +9,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
-import java.util.Locale;
 
 /**
  * Reads and sets the Windows system pointer speed for the running session through {@code SystemParametersInfoW} of {@code user32.dll};
@@ -16,8 +16,6 @@ import java.util.Locale;
  */
 @ApiStatus.Internal
 public final class WindowsSystemPointerSpeed implements SystemPointerSpeed {
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String WINDOWS_PREFIX = "windows";
     private static final @NotNull String LIBRARY_NAME = "user32.dll";
     private static final @NotNull String FUNCTION_NAME = "SystemParametersInfoW";
 
@@ -33,7 +31,7 @@ public final class WindowsSystemPointerSpeed implements SystemPointerSpeed {
      */
     @SuppressWarnings("restricted")
     public static @Nullable WindowsSystemPointerSpeed create() {
-        if (!System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_PREFIX)) {
+        if (!OperatingSystemUtils.isCurrentSystemWindows()) {
             return null;
         }
 

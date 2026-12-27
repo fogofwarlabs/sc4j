@@ -3,7 +3,8 @@
  * transform ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView}), and the engine default layers: terrain
  * ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer}, {@link org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer}), units
  * ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer}, {@link org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer}),
- * projectiles ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer}), selection
+ * projectiles ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileLayer},
+ * {@link org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer}), selection
  * ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.SelectionLayer}), rally points
  * ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.RallyLayer}), placement footprint
  * ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer}) and fog

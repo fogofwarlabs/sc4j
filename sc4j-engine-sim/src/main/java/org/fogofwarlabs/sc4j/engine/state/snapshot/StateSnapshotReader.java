@@ -299,6 +299,16 @@ public final class StateSnapshotReader {
     }
 
     /**
+     * Reads a {@code float} value from its raw IEEE 754 bits ({@link StateSnapshotWriter#writeFloat}).
+     *
+     * @return the value
+     * @throws IOException if the snapshot ends
+     */
+    public float readFloat() throws IOException {
+        return Float.intBitsToFloat(this.readInt());
+    }
+
+    /**
      * Reads a {@code boolean} value.
      *
      * @return the value
@@ -405,6 +415,23 @@ public final class StateSnapshotReader {
 
         for (int index = 0; index < values.length; index++) {
             values[index] = (long) LONGS.get(source, offset + index * Long.BYTES);
+        }
+    }
+
+    /**
+     * Reads a {@code float} array written by {@link StateSnapshotWriter#writeFloats} into an array of the same length.
+     *
+     * @param values receives the values
+     * @throws IOException if the snapshot ends or the written array has another length
+     */
+    public void readFloats(float @NotNull [] values) throws IOException {
+        this.readLength(values.length);
+
+        int offset = this.take(Math.multiplyExact(values.length, Float.BYTES));
+        byte[] source = this.values;
+
+        for (int index = 0; index < values.length; index++) {
+            values[index] = Float.intBitsToFloat((int) INTS.get(source, offset + index * Float.BYTES));
         }
     }
 

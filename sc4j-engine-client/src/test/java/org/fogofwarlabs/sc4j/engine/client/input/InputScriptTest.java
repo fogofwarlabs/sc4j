@@ -21,8 +21,12 @@ final class InputScriptTest {
     private static final class Recorder implements InputScript.Sink {
         private final @NotNull List<String> events;
 
+        private boolean capturePending;
+
         private Recorder() {
             this.events = new ArrayList<>();
+
+            this.capturePending = false;
         }
 
         /**
@@ -105,6 +109,16 @@ final class InputScriptTest {
         }
 
         /**
+         * Returns whether the frame a {@link #captureNext} call asked for is not saved yet.
+         *
+         * @return {@code true} if the asked frame is not saved yet, {@code false} otherwise
+         */
+        @Override
+        public boolean isCapturePending() {
+            return this.capturePending;
+        }
+
+        /**
          * Closes the client as the window's close button does.
          */
         @Override
@@ -149,6 +163,34 @@ final class InputScriptTest {
                                         "key B KEY_RELEASED 0",
                                         "shot out.png"),
                                 recorder.events);
+        Assertions.assertTrue(script.isFinished());
+    }
+
+    @Test
+    void advance_should_hold_the_steps_after_a_shot_until_the_frame_is_saved() {
+        InputScript script = InputScript.parse(List.of("key A", "shot first.png", "key B", "shot second.png", "exit"));
+        Recorder recorder = new Recorder();
+
+        script.advance(0, recorder);
+
+        Assertions.assertEquals(List.of("key A KEY_PRESSED 0", "char a", "key A KEY_RELEASED 0", "shot first.png"), recorder.events);
+
+        recorder.capturePending = true;
+        script.advance(1, recorder);
+
+        Assertions.assertEquals(4, recorder.events.size(), "nothing runs while the frame is not saved");
+
+        recorder.capturePending = false;
+        script.advance(2, recorder);
+
+        Assertions.assertEquals(List.of("key A KEY_PRESSED 0", "char a", "key A KEY_RELEASED 0", "shot first.png",
+                                        "key B KEY_PRESSED 0", "char b", "key B KEY_RELEASED 0", "shot second.png"),
+                                recorder.events);
+        Assertions.assertFalse(script.isFinished());
+
+        script.advance(3, recorder);
+
+        Assertions.assertEquals("exit", recorder.events.getLast());
         Assertions.assertTrue(script.isFinished());
     }
 

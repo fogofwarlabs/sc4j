@@ -33,7 +33,7 @@ import java.util.Objects;
  */
 final class RoomJoinTest {
     private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
-    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Crossing", 1, 4);
     private static final @NotNull String OTHER_ENGINE = "0.2";
 
     private static final long CHANNEL_STEP_MILLIS = 100L;

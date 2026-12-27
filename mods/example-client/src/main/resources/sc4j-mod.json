@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "example-client",
+  "name": {"en": "SC4J Example Client", "ko": "SC4J 예제 클라이언트"},
+  "entry": "org.fogofwarlabs.sc4j.exampleclient.ExampleClientMod",
+  "description": {
+    "en": "A mod with its own client on the SC4J engine. Two computer players on one small map.",
+    "ko": "자체 클라이언트를 가진 SC4J 엔진 모드. 작은 맵 하나에서 컴퓨터 둘이 겨룹니다."
+  },
+  "authors": ["Fog of War Labs"],
+  "website": "https://github.com/fogofwarlabs/sc4j",
+  "images": {"icon": "meta/icon.png", "banner": "meta/banner.png"},
+  "engineSettings": ["soundVolume", "musicVolume", "uiScale", "windowMode", "vsync", "gameFrameLimit", "gameSpeed", "scrollSpeed"]
+}

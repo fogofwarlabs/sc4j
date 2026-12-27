@@ -8,11 +8,13 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -21,16 +23,20 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
+import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Tests the network waiting dialog of the engine game screen: when it shows, its countdowns, its drop button and the presses it ends.
+ * Tests the network waiting dialog of the engine game screen: when it shows, its countdowns, its drop button, the presses it ends and a game's own
+ * dialog.
  */
 final class WaitingDialogTest {
     private static final int WIDTH = 800;
@@ -157,6 +163,28 @@ final class WaitingDialogTest {
         return SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, localPlayer);
     }
 
+    /**
+     * Creates a screen whose waiting dialog factory adds each dialog it creates to a list.
+     */
+    private static @NotNull GameScreen createScreenOfDialog(@NotNull GameSession session, @NotNull SkirmishSessionScenario skirmish,
+                                                            @NotNull Canvas canvas, @NotNull UiLayerStack layers,
+                                                            @NotNull List<@NotNull WaitingDialog> created) {
+        return new GameScreen.Builder(session, skirmish.getView(), canvas, layers, new FixedFont(), new SquareProjection(),
+                                      type -> type.getId().getName(), Locale.ENGLISH)
+                .setWaitingDialog(context -> {
+                    SessionStatus network = context.getSession().getNetworkStatus();
+
+                    Assertions.assertNotNull(network);
+
+                    WaitingDialog dialog = new WaitingDialog(network, context.getFont(), context.getTexts(), Theme.EMPTY);
+
+                    created.add(dialog);
+
+                    return dialog;
+                })
+                .build();
+    }
+
     private static void press(@NotNull UiLayerStack layers, @NotNull GameScreen screen, float x, float y) {
         InputEvent press = InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false);
         InputEvent release = InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y);
@@ -188,7 +216,7 @@ final class WaitingDialogTest {
             Assertions.assertNull(localScreen.getWaitingDialog(), "a local game has no waiting dialog");
             Assertions.assertNotNull(dialog);
 
-            screen.setListener(listener);
+            screen.addListener(listener);
             dialog.setPeerNames(peer -> peer == remote ? REMOTE_NAME : "");
             transport.getWaitingState().update(List.of(remote), 0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
@@ -337,5 +365,34 @@ final class WaitingDialogTest {
             Assertions.assertEquals(1, presses.cancelCount);
             Assertions.assertTrue(layers.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y)), "the dialog takes the release");
         }
+    }
+
+    @Test
+    void a_game_builds_the_screen_with_its_own_waiting_dialog_which_only_a_network_session_creates() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        LockstepPeer remote = new LockstepPeer(1);
+        StalledTransport transport = new StalledTransport();
+        GameSession session = createNetworkSession(skirmish, transport, remote);
+        Canvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        UiLayerStack layers = new UiLayerStack();
+        List<WaitingDialog> created = new ArrayList<>();
+        WaitingDialog shown;
+
+        try (GameScreen localScreen = createScreenOfDialog(skirmish.getSession(), skirmish, canvas, new UiLayerStack(), created);
+             GameScreen screen = createScreenOfDialog(session, skirmish, canvas, layers, created)) {
+            shown = created.getFirst();
+
+            Assertions.assertNull(localScreen.getWaitingDialog(), "a local session creates no waiting dialog");
+            Assertions.assertEquals(1, created.size());
+            Assertions.assertSame(shown, screen.getWaitingDialog());
+
+            transport.getWaitingState().update(List.of(remote), 0);
+            transport.getWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            screen.layOut(WIDTH, HEIGHT);
+
+            Assertions.assertTrue(layers.contains(shown), "the screen shows the game's dialog while the session waits");
+        }
+
+        Assertions.assertFalse(layers.contains(shown), "the closed screen removes the dialog");
     }
 }

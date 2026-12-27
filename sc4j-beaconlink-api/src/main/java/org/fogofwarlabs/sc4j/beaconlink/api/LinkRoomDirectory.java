@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.beaconlink.api;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
 import org.jetbrains.annotations.NotNull;
@@ -17,7 +18,8 @@ import java.util.List;
  * the channel opens, and shows the channel's state and failure ({@link LinkRoomJoin}). The directory's poll hands every
  * participant whose join a published room accepted to the directory's {@link LinkAdmission}, which may apply a game's own rules, such as a
  * member cap or an address the game assigns each member; an admitted participant joins the overlay, and a refused participant's channel is
- * closed. A guest's lobby reads the channel's refusal from the join.
+ * closed. A guest's lobby reads the channel's refusal from the join and greets without the password, which the host's lobby does not check
+ * again ({@link HostedRoom#isCheckingPassword()}).
  * <p>
  * The directory is used by the session's thread; the network polls the session.
  */
@@ -111,23 +113,25 @@ public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
             throw exception;
         }
 
-        return new LinkRoomJoin(channel, room.isPrivate() ? password : "");
+        return new LinkRoomJoin(channel);
     }
 
     /**
      * Hands the participants whose join a published room accepted to the admission: adds an admitted participant to the overlay and closes the
-     * channel of a refused one. An admitted participant the overlay cannot take (the overlay is closed or the session holds the most channels it
-     * allows) has its channel closed too; the failure is logged and reported to the admission ({@link LinkAdmission#onAdmissionFailed}), and the
-     * poll goes on with the other participants. Then forgets the withdrawn rooms.
+     * channel of a refused one with the refusal ({@link ParticipantChannel#refuse}). An admitted participant the overlay cannot take (the overlay
+     * is closed or the session holds the most channels it allows) has its channel closed too; the failure is logged and reported to the admission
+     * ({@link LinkAdmission#onAdmissionFailed}), and the poll goes on with the other participants. Then forgets the withdrawn rooms.
      */
     @Override
     public void poll() {
         for (HostedRoom room : this.rooms) {
             for (ParticipantChannel accepted = room.acceptChannel(); accepted != null; accepted = room.acceptChannel()) {
-                if (this.admission.admit(room, accepted)) {
+                JoinRefusal refusal = this.admission.findRefusal(room, accepted);
+
+                if (refusal == null) {
                     this.addParticipant(room, accepted);
                 } else {
-                    accepted.close();
+                    accepted.refuse(refusal);
                 }
             }
         }

@@ -5,6 +5,10 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Holds the engine facets of the unit views. A {@link StandardGameView} gives each of them by default through the game's systems; a mod replaces
  * a factory or adds its own facets with {@link StandardGameView.Builder#setFacet}.
+ * <p>
+ * The default factories are public, so a mod's factory can reuse or wrap them: {@link StandardCombatView#create},
+ * {@link StandardProductionView#create}, {@link StandardResearchView#create}, {@link StandardConstructionView#create},
+ * {@link StandardRallyPointView#create}, {@link StandardResourceView#create} and {@link StandardCargoView#create}.
  */
 public final class UnitFacets {
     /**
@@ -31,6 +35,10 @@ public final class UnitFacets {
      * The resource facet: the resources a container holds or a worker carries.
      */
     public static final @NotNull ViewFacet<ResourceView> RESOURCES = ViewFacet.of("resources", ResourceView.class);
+    /**
+     * The cargo facet: the passengers a unit carries.
+     */
+    public static final @NotNull ViewFacet<CargoView> CARGO = ViewFacet.of("cargo", CargoView.class);
 
     /**
      * Adds the engine default factory of every engine facet to a builder.
@@ -44,6 +52,7 @@ public final class UnitFacets {
         builder.setFacet(CONSTRUCTION, StandardConstructionView::create);
         builder.setFacet(RALLY_POINT, StandardRallyPointView::create);
         builder.setFacet(RESOURCES, StandardResourceView::create);
+        builder.setFacet(CARGO, StandardCargoView::create);
     }
 
     private UnitFacets() {

@@ -62,9 +62,9 @@ final class ProjectileLandingTest {
         Unit leaving = this.createUnit(game, 1, 130, 140);
         Unit neighbor = this.createUnit(game, 1, 140, 150);
 
-        Assertions.assertTrue(projectiles.launch(this.sling, attacker, standing));
-        Assertions.assertTrue(projectiles.launch(this.sling, attacker, leaving));
-        Assertions.assertTrue(projectiles.launch(this.mortar, attacker, neighbor));
+        Assertions.assertNotNull(projectiles.launch(this.sling, attacker, standing));
+        Assertions.assertNotNull(projectiles.launch(this.sling, attacker, leaving));
+        Assertions.assertNotNull(projectiles.launch(this.mortar, attacker, neighbor));
 
         leaving.setPosition(130, 240);
         neighbor.setPosition(130, 140);
@@ -128,8 +128,8 @@ final class ProjectileLandingTest {
                                                                                               .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, null))
                 .build();
 
         return Game.create(builder.build(), setup);

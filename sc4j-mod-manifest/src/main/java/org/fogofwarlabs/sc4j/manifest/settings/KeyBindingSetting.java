@@ -7,19 +7,18 @@ import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Defines a {@code keyBindings} setting, declared in code: the keys bound to actions ({@link KeyBindings}). The JSON value is an object of the
  * bound actions' names and the text forms of their key strokes ({@link KeyStroke#toString()}), such as
  * {@code {"scrollLeft": "LEFT", "save": "control+S", "attack": "'a'"}}. Every bound action must be one the setting declares. Unless the setting
- * shares strokes ({@link #isSharingStrokes}), no key stroke may be bound to two actions.
+ * shares strokes ({@link #isSharingStrokes}), no key stroke may be bound to two actions. A form shows each action by its label
+ * ({@link #withActionLabels}), else by its name.
  */
 public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
     private final @NotNull List<@NotNull String> actions;
+    private final @NotNull Map<@NotNull String, @NotNull LocalizedText> actionLabels;
     private final boolean sharingStrokes;
 
     /**
@@ -38,13 +37,40 @@ public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
     public KeyBindingSetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
                              boolean required, @Nullable KeyBindings defaultValue, @Nullable LocalizedText message,
                              @NotNull List<@NotNull String> actions, boolean sharingStrokes) {
+        this(key, label, description, required, defaultValue, message, actions, Map.of(), sharingStrokes);
+    }
+
+    /**
+     * Creates a {@link KeyBindingSetting} instance.
+     *
+     * @param key            the key of the value in the settings value file
+     * @param label          the label of the form field
+     * @param description    the longer description, or {@code null}
+     * @param required       whether a value (or a default) must exist before the mod runs
+     * @param defaultValue   the bindings used when none are saved, or {@code null}
+     * @param message        the localized message a form shows when a check fails, or {@code null} for the generic one
+     * @param actions        the names of the actions that may be bound, in the order a form shows them
+     * @param actionLabels   the labels of some actions
+     * @param sharingStrokes whether one key stroke may be bound to several actions
+     * @throws IllegalArgumentException if there is no action, an action repeats or a label belongs to no action
+     */
+    private KeyBindingSetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
+                              boolean required, @Nullable KeyBindings defaultValue, @Nullable LocalizedText message,
+                              @NotNull List<@NotNull String> actions, @NotNull Map<@NotNull String, @NotNull LocalizedText> actionLabels,
+                              boolean sharingStrokes) {
         super(SettingKey.of(key, KeyBindings.class), label, description, required, defaultValue, message);
 
         if (actions.isEmpty() || actions.stream().distinct().count() != actions.size()) {
             throw Exceptions.newIllegalArgumentException("The key binding setting {0} needs distinct actions: {1}", key, actions);
         }
 
+        if (!actions.containsAll(actionLabels.keySet())) {
+            throw Exceptions.newIllegalArgumentException("The key binding setting {0} labels names that are no action: {1}", key,
+                                                         actionLabels.keySet());
+        }
+
         this.actions        = List.copyOf(actions);
+        this.actionLabels   = Map.copyOf(actionLabels);
         this.sharingStrokes = sharingStrokes;
     }
 
@@ -64,6 +90,18 @@ public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
     }
 
     /**
+     * Returns the label a form shows for an action.
+     *
+     * @param action the action's name
+     * @return the action's label, or its name in every language when it has none
+     */
+    public @NotNull LocalizedText getActionLabel(@NotNull String action) {
+        LocalizedText label = this.actionLabels.get(action);
+
+        return label != null ? label : LocalizedText.of(Map.of(LocalizedText.FALLBACK_LANGUAGE, action));
+    }
+
+    /**
      * @return {@code true} if one key stroke may be bound to several actions, {@code false} if each key stroke is bound to one action at most
      */
     public boolean isSharingStrokes() {
@@ -79,7 +117,37 @@ public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
     @Override
     @NotNull KeyBindingSetting withDefaultValue(@Nullable KeyBindings defaultValue) {
         return new KeyBindingSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
-                                     this.actions, this.sharingStrokes);
+                                     this.actions, this.actionLabels, this.sharingStrokes);
+    }
+
+    /**
+     * Creates the same setting with labels of its actions, which a form shows in place of the names.
+     *
+     * @param actionLabels the labels of some actions, by name
+     * @return the created setting
+     * @throws IllegalArgumentException if a label belongs to no action
+     */
+    public @NotNull KeyBindingSetting withActionLabels(@NotNull Map<@NotNull String, @NotNull LocalizedText> actionLabels) {
+        return new KeyBindingSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), this.getDefaultValue(),
+                                     this.getMessage(), this.actions, actionLabels, this.sharingStrokes);
+    }
+
+    /**
+     * Describes what the checks expect: the labels of the actions in a language.
+     *
+     * @param code     the kind of the problem
+     * @param language the display language, such as {@code ko}
+     * @return the actions' labels, separated by commas
+     */
+    @Override
+    @NotNull String describeExpectation(@NotNull ProblemCode code, @NotNull String language) {
+        List<String> labels = new ArrayList<>();
+
+        for (String action : this.actions) {
+            labels.add(this.getActionLabel(action).get(language));
+        }
+
+        return String.join(LIST_SEPARATOR, labels);
     }
 
     /**

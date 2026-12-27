@@ -8,7 +8,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Finds units by area over their bounds: range, rectangle and nearest-unit searches. A unit is in the index while it is placed in the world and
- * is moved in it after every position change. Coordinates are world units; rectangles are inclusive.
+ * is moved in it after every position change; a unit in the game off the map ({@link Unit#isInWorld()}) is not in the index. Coordinates are
+ * world units; rectangles are inclusive.
  * <p>
  * Determinism contract: a query returns units in the index order the implementation documents, never in a hash order; queries change no
  * simulation state, draw no random value and collect into the caller's {@link UnitList} without allocating.

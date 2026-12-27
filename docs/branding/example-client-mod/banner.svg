@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1740 256" width="1740" height="256">
+  <title>SC4J example client mod banner</title>
+  <rect width="1740" height="256" fill="#11161d"/>
+  <rect x="900" width="840" height="256" fill="#1c2430"/>
+  <rect x="0" y="150" width="1740" height="40" fill="#2a3646"/>
+  <g stroke="#f0e6c8" stroke-width="3" stroke-linejoin="round">
+    <path d="M1000 140 L1030 170 L1000 200 L970 170 Z" fill="#d05a3c"/>
+    <path d="M1080 140 L1110 170 L1080 200 L1050 170 Z" fill="#d05a3c"/>
+    <path d="M1160 140 L1190 170 L1160 200 L1130 170 Z" fill="#d05a3c"/>
+    <path d="M1420 140 L1450 170 L1420 200 L1390 170 Z" fill="#3c7ad0"/>
+    <path d="M1500 140 L1530 170 L1500 200 L1470 170 Z" fill="#3c7ad0"/>
+    <path d="M1580 140 L1610 170 L1580 200 L1550 170 Z" fill="#3c7ad0"/>
+    <rect x="1255" y="56" width="70" height="70" fill="#b8a27a"/>
+  </g>
+  <path d="M1290 150 L1310 170 L1290 190 L1270 170 Z" fill="#f0e6c8"/>
+</svg>

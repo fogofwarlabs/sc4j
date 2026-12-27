@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.resource;
 
-import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
+import org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
@@ -8,17 +8,13 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Declares the engine resource types, the resources that the engine's client reads. A provider offers any of them and may offer types of
- * its own; the engine standard pack has a loader for every one but {@link #TEXTURE_SHEET}.
+ * its own; the engine standard pack has a loader for every one.
  */
 public final class ResourceTypes {
     /**
      * The frames of an animated picture.
      */
     public static final @NotNull ResourceType<SpriteSheet> SPRITE_SHEET = new ResourceType<>("sprite sheet", SpriteSheet.class);
-    /**
-     * An animated picture stored as block-compressed GPU textures.
-     */
-    public static final @NotNull ResourceType<TextureSheet> TEXTURE_SHEET = new ResourceType<>("texture sheet", TextureSheet.class);
     /**
      * A palette.
      */
@@ -36,9 +32,9 @@ public final class ResourceTypes {
      */
     public static final @NotNull ResourceType<Picture> PICTURE = new ResourceType<>("picture", Picture.class);
     /**
-     * A sound clip.
+     * A sound file, read without decoding its samples.
      */
-    public static final @NotNull ResourceType<SoundClip> SOUND = new ResourceType<>("sound", SoundClip.class);
+    public static final @NotNull ResourceType<EncodedSound> SOUND = new ResourceType<>("sound", EncodedSound.class);
     /**
      * A string table.
      */

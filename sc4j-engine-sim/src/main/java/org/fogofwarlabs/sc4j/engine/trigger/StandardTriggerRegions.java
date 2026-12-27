@@ -21,7 +21,7 @@ import java.util.List;
  * Determinism contract: the offsets change only through {@link #move} and {@link #readSnapshot}; the latter notifies the listeners in list
  * order after all offsets are read. Queries and moves allocate nothing. The state hash and the snapshot hold every offset in list order.
  */
-public final class StandardTriggerRegions implements TriggerRegions, StateHashContributor, SnapshotContributor {
+public class StandardTriggerRegions implements TriggerRegions, StateHashContributor, SnapshotContributor {
     /**
      * Reads a region of the list moved by its current offset.
      */

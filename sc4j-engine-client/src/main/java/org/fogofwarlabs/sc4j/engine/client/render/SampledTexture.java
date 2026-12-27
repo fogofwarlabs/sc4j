@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.render;
 
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -8,9 +9,9 @@ import org.jetbrains.annotations.NotNull;
  */
 public interface SampledTexture extends AutoCloseable {
     /**
-     * @return the texel layout
+     * @return the format the texel data comes in; a texture or texture array may store it converted ({@link TextureLayout#getStoredFormat})
      */
-    @NotNull TextureFormat getFormat();
+    @NotNull TexelFormat getFormat();
 
 
     /**

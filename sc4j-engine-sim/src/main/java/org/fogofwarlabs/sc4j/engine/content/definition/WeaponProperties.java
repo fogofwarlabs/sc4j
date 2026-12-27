@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
+import org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets;
 import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
 import org.jetbrains.annotations.NotNull;
 
@@ -57,9 +58,16 @@ public final class WeaponProperties {
      */
     public static final @NotNull ValueProperty<SplashProfile> SPLASH = new ValueProperty<>("splash", SplashProfile.NONE, SplashProfile::readJson,
                                                                                            SplashProfile.CODEC);
+    /**
+     * Which units around a hit the splash reaches ({@link SplashTargets}), a constant; {@link SplashTargets#ENEMIES} by default. A data file
+     * writes the value by its name, such as {@code "all"}.
+     */
+    public static final @NotNull ConstantProperty<SplashTargets> SPLASH_TARGETS = new ConstantProperty<>("splashTargets", SplashTargets.ENEMIES,
+                                                                                                         SplashTargets::readJson);
 
     private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(DAMAGE, DAMAGE_FACTOR, DAMAGE_KIND, COOLDOWN, MINIMUM_RANGE,
-                                                                                      MAXIMUM_RANGE, TARGETS, PROJECTILE, HOMING, SPLASH);
+                                                                                      MAXIMUM_RANGE, TARGETS, PROJECTILE, HOMING, SPLASH,
+                                                                                      SPLASH_TARGETS);
 
     /**
      * @return the engine properties of the kind in registration order

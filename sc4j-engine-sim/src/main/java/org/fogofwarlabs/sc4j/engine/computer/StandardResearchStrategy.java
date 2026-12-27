@@ -19,7 +19,7 @@ import java.util.List;
  * ({@link UnitTag#STRUCTURE}) of the player in pool order that may start one: the first tech in content order it may research
  * ({@link PlayerActions#checkResearch}), else the next level of the first upgrade it may research ({@link PlayerActions#checkUpgrade}).
  */
-public final class StandardResearchStrategy implements ResearchStrategy {
+public class StandardResearchStrategy implements ResearchStrategy {
     private final @NotNull List<@NotNull TechType> techs;
     private final @NotNull List<@NotNull UpgradeType> upgrades;
 
@@ -53,7 +53,7 @@ public final class StandardResearchStrategy implements ResearchStrategy {
         for (Unit producer = units.getFirstUsed(); producer != null; producer = units.getNextUsed(producer)) {
             UnitType type = producer.getType();
 
-            if (producer.getOwner() != player || type == null || !producer.isComplete() ||
+            if (producer.getOwner() != player || type == null || !producer.isInWorld() || !producer.isComplete() ||
                 !context.getUnitTypes().has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
                 continue;
             }

@@ -1,9 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.economy;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.collision.BlockingHook;
-import org.fogofwarlabs.sc4j.engine.collision.CollisionAnswer;
-import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.collision.UnitBlockingEvent;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
@@ -19,6 +17,8 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
@@ -27,17 +27,17 @@ import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
- * Holds the resources of containers and workers in unit columns and carries out the gathering trip steps ({@link HarvestTrips}): the default
- * {@link HarvestSystem}. The reach is measured between the unit bounds of the game ({@link UnitBounds#getGap}).
+ * Holds the resources of containers and workers in unit columns and carries out the gathering trip steps: the default {@link HarvestSystem}.
+ * The reach is measured between the unit bounds of the game ({@link UnitBounds#getGap}).
  * {@snippet :
- * builder.useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(4))
- *        .addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY);
+ * builder.useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(4));
  *}
  * <p>
  * One trip takes the gather time of the container's resource kind in ticks ({@link ResourceKindProperties#GATHER_TIME}, at least one). The
@@ -48,13 +48,17 @@ import java.util.List;
  * A drop-off is a completed unit of the worker's owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts the carried kind
  * ({@link UnitProperties#ACCEPTED_RESOURCES}, every kind if it names none). A delivery adds to the owner's amount
  * ({@link EconomySystem#setAmount}). Searches use the Euclidean distance between unit positions and visit the unit pool in allocation order
- * ({@link EntityPool#getFirstUsed()}); the first of equally near units is found.
+ * ({@link EntityPool#getFirstUsed()}); the first of equally near units is found. A unit in the game off the map ({@link Unit#isInWorld()}) is
+ * skipped by the searches and reaches nothing.
  * <p>
- * As a {@link CollisionSystem#BLOCKING} hook, the system lets two harvesting workers pass each other and gives no answer for any other pair.
+ * The events ({@link ResourcesGatheredEvent}, {@link ResourcesDeliveredEvent}) are filled only while they have a listener.
+ * <p>
+ * The system listens to {@link UnitBlockingEvent} ({@link #onUnitBlocking}): it lets two harvesting workers pass each other and leaves any
+ * other pair as it is.
  * <p>
  * Determinism contract: the system draws no random value and allocates nothing after it is attached. Its state is in its unit columns.
  */
-public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips, BlockingHook {
+public class StandardHarvestSystem implements HarvestSystem {
     /**
      * The gap in world units within which a worker gathers and delivers in {@link StandardRuleset}.
      */
@@ -63,29 +67,29 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     /**
      * The unit column holding the resource kind index of a container plus one, {@code 0} for a unit without resources.
      */
-    public static final @NotNull ColumnKey<IntColumn> RESOURCE_KIND = ColumnKey.ofInt("harvest.resource-kind", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> RESOURCE_KIND = ColumnKey.ofInt("harvest.resource-kind", 0, ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the amount a container holds.
      */
-    public static final @NotNull ColumnKey<IntColumn> RESOURCE_AMOUNT = ColumnKey.ofInt("harvest.resource-amount", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> RESOURCE_AMOUNT = ColumnKey.ofInt("harvest.resource-amount", 0, ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the resource kind index a worker carries plus one, {@code 0} for none.
      */
-    public static final @NotNull ColumnKey<IntColumn> CARRIED_KIND = ColumnKey.ofInt("harvest.carried-kind", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> CARRIED_KIND = ColumnKey.ofInt("harvest.carried-kind", 0, ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the amount a worker carries.
      */
-    public static final @NotNull ColumnKey<IntColumn> CARRIED_AMOUNT = ColumnKey.ofInt("harvest.carried-amount", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> CARRIED_AMOUNT = ColumnKey.ofInt("harvest.carried-amount", 0, ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the reference to the container a worker gathers from.
      */
-    public static final @NotNull ColumnKey<EntityRefColumn<Unit>> GATHER_TARGET = EntityRefColumn.key("harvest.gather-target", Unit.KIND,
-                                                                                                      ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<EntityRefColumn<Unit>> GATHER_TARGET = EntityRefColumn.key("harvest.gather-target", Unit.KIND,
+                                                                                                       ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the ticks a worker's gathering trip still needs, {@code 0} when it gathers nothing.
      */
-    public static final @NotNull ColumnKey<IntColumn> GATHER_REMAINING_TIME = ColumnKey.ofInt("harvest.gather-remaining-time", 0,
-                                                                                              ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> GATHER_REMAINING_TIME = ColumnKey.ofInt("harvest.gather-remaining-time", 0,
+                                                                                               ColumnReset.ON_ALLOCATE);
 
     /**
      * The column value of no kind.
@@ -107,6 +111,13 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
         }
 
         return value;
+    }
+
+    /**
+     * Checks whether a unit is in the game off the map, so harvesting skips it.
+     */
+    private static boolean isOffMap(@NotNull Unit unit) {
+        return unit.isInGame() && !unit.isInWorld();
     }
 
 
@@ -134,6 +145,9 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     private @Nullable IntColumn carriedAmounts;
     private @Nullable EntityRefColumn<Unit> gatherTargets;
     private @Nullable IntColumn gatherRemainingTimes;
+
+    private @Nullable EventChannel<ResourcesGatheredEvent> gathered;
+    private @Nullable EventChannel<ResourcesDeliveredEvent> delivered;
 
     /**
      * Creates a {@link StandardHarvestSystem} instance that serves nothing until it is attached.
@@ -170,6 +184,9 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
         this.carriedAmounts       = null;
         this.gatherTargets        = null;
         this.gatherRemainingTimes = null;
+
+        this.gathered  = null;
+        this.delivered = null;
     }
 
     /**
@@ -190,7 +207,8 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit bounds, the unit pool and its columns, the unit type table, the resource kinds and the table columns this system reads.
+     * Binds the unit bounds, the unit pool and its columns, the unit type table, the resource kinds, the table columns this system reads and the
+     * channels of its events, then registers its listener of {@link UnitBlockingEvent}.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #declareColumns})
@@ -223,6 +241,13 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
         this.carriedAmounts       = pool.getColumn(CARRIED_AMOUNT);
         this.gatherTargets        = pool.getColumn(GATHER_TARGET);
         this.gatherRemainingTimes = pool.getColumn(GATHER_REMAINING_TIME);
+
+        EventBus events = game.getEvents();
+
+        this.gathered  = events.getChannel(ResourcesGatheredEvent.TYPE);
+        this.delivered = events.getChannel(ResourcesDeliveredEvent.TYPE);
+
+        events.addListener(UnitBlockingEvent.TYPE, this::onUnitBlocking);
     }
 
     /**
@@ -237,6 +262,23 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     public void setResources(@NotNull Unit container, @NotNull ResourceKind kind, int amount) {
         requireAttached(this.resourceKindColumn).set(container.getIndex(), requireAttached(this.resourceKinds).requireIndex(kind) + 1);
         requireAttached(this.resourceAmounts).set(container.getIndex(), amount);
+    }
+
+    /**
+     * Sets what a worker carries.
+     *
+     * @param worker the worker unit
+     * @param kind   the kind of resource it carries, or {@code null} for none
+     * @param amount the amount it carries, at least {@code 0}; {@code 0} or no kind carries nothing
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void setCarried(@NotNull Unit worker, @Nullable ResourceKind kind, int amount) {
+        boolean carrying = kind != null && amount > 0;
+        int index = worker.getIndex();
+
+        requireAttached(this.carriedKinds).set(index, carrying ? requireAttached(this.resourceKinds).requireIndex(kind) + 1 : NONE);
+        requireAttached(this.carriedAmounts).set(index, carrying ? amount : 0);
     }
 
     /**
@@ -288,19 +330,20 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     }
 
     /**
-     * Finds the resource container nearest to a point that holds resources.
+     * Finds the resource container nearest to a point that holds resources and that a filter accepts.
      * <p>
-     * The search visits the units in the allocation order of the unit pool.
+     * The search visits the units in the allocation order of the unit pool and skips the units in the game off the map.
      *
-     * @param kind  the kind of resource, or {@code null} for any
-     * @param x     the x coordinate of the point
-     * @param y     the y coordinate of the point
-     * @param range the largest distance in world units from the point
+     * @param kind   the kind of resource, or {@code null} for any
+     * @param x      the x coordinate of the point
+     * @param y      the y coordinate of the point
+     * @param range  the largest distance in world units from the point
+     * @param filter selects the candidate containers, {@link UnitFilter#ANY} for every container
      * @return the container, the first the search visits among equally near ones, or {@code null} if none is within the range
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range) {
+    public @Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range, @NotNull UnitFilter filter) {
         EntityPool<Unit> pool = requireAttached(this.units);
         IntColumn kinds = requireAttached(this.resourceKindColumn);
         IntColumn amounts = requireAttached(this.resourceAmounts);
@@ -311,13 +354,13 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
         for (Unit candidate = pool.getFirstUsed(); candidate != null; candidate = pool.getNextUsed(candidate)) {
             int index = candidate.getIndex();
 
-            if (kinds.get(index) == NONE || amounts.get(index) <= 0 || kind != null && kinds.get(index) != kindValue) {
+            if (kinds.get(index) == NONE || amounts.get(index) <= 0 || kind != null && kinds.get(index) != kindValue || isOffMap(candidate)) {
                 continue;
             }
 
             long distance = IntegerMathUtils.getSquaredDistance(candidate.getPositionX(), candidate.getPositionY(), x, y);
 
-            if (distance <= nearestDistance && (nearest == null || distance < nearestDistance)) {
+            if (distance <= nearestDistance && (nearest == null || distance < nearestDistance) && filter.accepts(candidate)) {
                 nearest         = candidate;
                 nearestDistance = distance;
             }
@@ -327,18 +370,15 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     }
 
     /**
-     * Answers whether another unit blocks the movement of a unit. Called only for units that collide.
-     * <p>
-     * Two harvesting workers pass each other; any other pair gets no answer.
+     * Lets two harvesting workers pass each other; any other pair keeps the answer it has.
      *
-     * @param unit      the moving unit
-     * @param otherUnit the unit in the way
-     * @return {@link CollisionAnswer#BLOCKS} or {@link CollisionAnswer#PASSES}, or {@link CollisionAnswer#NONE} if this hook gives no answer
+     * @param event the event of two colliding units
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public @NotNull CollisionAnswer answerBlocking(@NotNull Unit unit, @NotNull Unit otherUnit) {
-        return this.isHarvesting(unit) && this.isHarvesting(otherUnit) ? CollisionAnswer.PASSES : CollisionAnswer.NONE;
+    protected void onUnitBlocking(@NotNull UnitBlockingEvent event) {
+        if (this.isHarvesting(event.getUnit()) && this.isHarvesting(event.getOtherUnit())) {
+            event.setBlocking(false);
+        }
     }
 
     /**
@@ -348,38 +388,26 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
      *
      * @param worker the worker
      * @param target the container or drop-off
-     * @return {@code true} if the gap between their bounds is at most the reach, {@code false} otherwise
+     * @return {@code true} if both units are on the map and the gap between their bounds is at most the reach, {@code false} otherwise
      * @throws IllegalStateException if the system is not attached
      */
     @Override
     public boolean isInReach(@NotNull Unit worker, @NotNull Unit target) {
-        return requireAttached(this.bounds).getGap(worker, target) <= this.reach;
+        return !isOffMap(worker) && !isOffMap(target) && requireAttached(this.bounds).getGap(worker, target) <= this.reach;
     }
 
     /**
      * Returns the container a worker gathers from.
      *
      * @param worker the worker
-     * @return the container, or {@code null} if the worker has none, or its container left the game or holds nothing
+     * @return the container, or {@code null} if the worker has none, or its container left the game or the map, or holds nothing
      * @throws IllegalStateException if the system is not attached
      */
     @Override
     public @Nullable Unit getGatherTarget(@NotNull Unit worker) {
         Unit container = requireAttached(this.gatherTargets).get(worker.getIndex());
 
-        return container != null && this.getResourceAmount(container) > 0 ? container : null;
-    }
-
-    /**
-     * Finds the steps of a worker's gathering trip this system carries out.
-     * <p>
-     * This system carries out every step itself.
-     *
-     * @return this system
-     */
-    @Override
-    public @NotNull HarvestTrips findTrips() {
-        return this;
+        return container != null && this.getResourceAmount(container) > 0 && !isOffMap(container) ? container : null;
     }
 
     /**
@@ -398,10 +426,10 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     }
 
     /**
-     * Runs one tick of a worker's gathering at a container in reach.
+     * Runs one tick of a worker's gathering at a container in reach. A completed trip publishes a {@link ResourcesGatheredEvent}.
      * <p>
      * Once the gather time of the container's kind has passed, the worker adds its gather amount, or what is left, to what it carries. An
-     * emptied container leaves the game.
+     * emptied container leaves the game after the event.
      *
      * @param worker    the worker, which carries nothing of another kind
      * @param container the container, which holds resources
@@ -429,10 +457,18 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
         int containerIndex = container.getIndex();
         int taken = Math.min(this.getGatherAmount(worker, kindIndex), amounts.get(containerIndex));
         IntColumn carried = requireAttached(this.carriedAmounts);
+        EventChannel<ResourcesGatheredEvent> channel = requireAttached(this.gathered);
 
         amounts.set(containerIndex, amounts.get(containerIndex) - taken);
         requireAttached(this.carriedKinds).set(index, requireAttached(this.resourceKindColumn).get(containerIndex));
         carried.set(index, carried.get(index) + taken);
+
+        if (channel.isListened() && kindIndex >= 0) {
+            ResourcesGatheredEvent event = channel.prepare();
+
+            event.set(worker, container, requireAttached(this.resourceKinds).get(kindIndex), taken);
+            channel.publish(event);
+        }
 
         if (amounts.get(containerIndex) == 0) {
             requireAttached(this.game).getUnitLifecycle().remove(container, RemovalCause.DEPLETED);
@@ -442,16 +478,17 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     }
 
     /**
-     * Delivers what a worker carries to its owner.
+     * Delivers what a worker carries to its owner at a drop-off. A delivery of a positive amount publishes a {@link ResourcesDeliveredEvent}.
      * <p>
      * Adds the carried amount to the owner's amount in the game's {@link EconomySystem}; the worker carries nothing afterwards.
      *
-     * @param worker the worker
+     * @param worker  the worker
+     * @param dropOff the drop-off the worker delivers to
      * @return the delivered amount, {@code 0} if the worker carried nothing or has no owner
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public int deliver(@NotNull Unit worker) {
+    public int deliver(@NotNull Unit worker, @NotNull Unit dropOff) {
         IntColumn kinds = requireAttached(this.carriedKinds);
         IntColumn amounts = requireAttached(this.carriedAmounts);
         int index = worker.getIndex();
@@ -468,8 +505,16 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
         }
 
         EconomySystem economy = attachedGame.getSystem(EconomySystem.KEY);
+        EventChannel<ResourcesDeliveredEvent> channel = requireAttached(this.delivered);
 
         economy.setAmount(owner, kind, economy.getAmount(owner, kind) + amount);
+
+        if (channel.isListened()) {
+            ResourcesDeliveredEvent event = channel.prepare();
+
+            event.set(worker, dropOff, kind, amount);
+            channel.publish(event);
+        }
 
         return amount;
     }
@@ -477,7 +522,8 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     /**
      * Finds where a worker delivers what it carries.
      * <p>
-     * Finds the nearest completed unit of the worker's owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts the carried kind.
+     * Finds the nearest completed unit on the map of the worker's owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts the
+     * carried kind.
      *
      * @param worker the worker
      * @return the drop-off, the first in allocation order among equally near ones, or {@code null} if the owner has none
@@ -504,7 +550,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
 
             if (candidate.getOwner() != owner || typeIndex == TypeRegistry.NO_INDEX ||
                 !TypeSetProperty.contains(tagColumn, this.tagWordCount, typeIndex, this.depotTagIndex) ||
-                !this.accepts(acceptedColumn, typeIndex, carriedKindIndex) || !candidate.isComplete()) {
+                !this.accepts(acceptedColumn, typeIndex, carriedKindIndex) || !candidate.isComplete() || isOffMap(candidate)) {
                 continue;
             }
 

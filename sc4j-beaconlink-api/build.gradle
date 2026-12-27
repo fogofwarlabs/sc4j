@@ -8,7 +8,8 @@ plugins {
 
 // The Beacon.Link interfaces that the launcher, the runtime and a mod share: Beacon.Link and its sessions, rooms, participant channels and
 // the overlay, the Beacon.Link game network and room directory over them, and the community (presence, channels, whispers). The Beacon.Link
-// client (sc4j-beaconlink) implements them. No simulation.
+// client (sc4j-beaconlink) implements them. No simulation. The firewall state of a session is the one of the firewall check (sc4j-net-nat).
 dependencies {
     api project(':sc4j-net')
+    api project(':sc4j-net-nat')
 }

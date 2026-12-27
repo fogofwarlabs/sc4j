@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
 import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest;
+import org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -115,6 +116,7 @@ final class PackContentReaderTest {
         Assertions.assertEquals(3, sling.get(WeaponProperties.SPLASH).getRingCount());
         Assertions.assertEquals(12, sling.get(WeaponProperties.SPLASH).getRadius(2));
         Assertions.assertEquals(50, sling.get(WeaponProperties.SPLASH).getPercent(1));
+        Assertions.assertSame(SplashTargets.ALL, sling.get(WeaponProperties.SPLASH_TARGETS));
         Assertions.assertEquals(Set.of(MovementLayer.GROUND), sling.get(WeaponProperties.TARGETS).getLayers());
         Assertions.assertSame(definition.getTypes(MotionProfile.KIND).get(1), sling.get(WeaponProperties.PROJECTILE));
         Assertions.assertEquals(Set.of(mounted), slingerDefinition.get(UnitProperties.TAGS));

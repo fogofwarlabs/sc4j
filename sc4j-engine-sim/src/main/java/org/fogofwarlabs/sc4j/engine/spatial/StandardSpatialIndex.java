@@ -1,18 +1,16 @@
 package org.fogofwarlabs.sc4j.engine.spatial;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.*;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -34,15 +32,16 @@ import java.util.Arrays;
  * builder.useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex());
  *}
  * <p>
- * The index inserts spawned units, removes removed units and reinserts units that change type ({@link UnitLifecycleListener}). It follows the
- * unit pool's capacity ({@link PoolCapacityListener}).
+ * The index inserts spawned units, removes removed units and reinserts units that change type ({@link UnitSpawnedEvent}, {@link UnitRemovedEvent},
+ * {@link UnitTypeChangedEvent}). It removes a unit that leaves the map ({@link UnitEnteredContainerEvent}) and inserts it when it comes back
+ * ({@link UnitExitedContainerEvent}); a unit off the map is not in the index. It follows the unit pool's capacity ({@link PoolCapacityListener}).
  * <p>
  * Determinism contract: a query visits the buckets row by row from the top, each row from the left, and the units of a bucket in ascending pool
  * slot order; a rectangle query returns the accepted units in that order, a nearest query the first nearest one by the Euclidean distance between
  * the point and the unit's bounds. Queries change no simulation state, draw no random value and allocate nothing. The index contributes nothing
  * to the state hash; the snapshot holds the bucket of every unit.
  */
-public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleListener, SnapshotContributor {
+public class StandardSpatialIndex implements SpatialIndex, SnapshotContributor {
     /**
      * The side of a bucket in world units when the mod names none.
      */
@@ -135,7 +134,10 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool and the unit bounds, creates the buckets over the map's world bounds and registers a capacity listener on the unit pool.
+     * Binds the unit pool and the unit bounds, creates the buckets over the map's world bounds, registers a capacity listener on the unit pool and
+     * listens to the units that leave and come back onto the map.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
@@ -159,6 +161,16 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
         Arrays.fill(this.buckets, NOT_INDEXED);
 
         this.units.addCapacityListener(this::resizeSlots);
+
+        game.addStateContributor(SpatialIndex.KEY.getName(), this, StateScope.SHARED);
+
+        EventBus events = game.getEvents();
+
+        events.addListener(UnitSpawnedEvent.TYPE, this::onUnitSpawned);
+        events.addListener(UnitTypeChangedEvent.TYPE, this::onUnitTypeChanged);
+        events.addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
+        events.addListener(UnitEnteredContainerEvent.TYPE, this::onUnitEnteredContainer);
+        events.addListener(UnitExitedContainerEvent.TYPE, this::onUnitExitedContainer);
     }
 
     /**
@@ -202,47 +214,62 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     }
 
     /**
-     * Called when a unit is spawned: it has its owner, type and position and is
-     * {@link UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
-     * <p>
      * Inserts the unit with its bounds.
      *
-     * @param unit the spawned unit
+     * @param event the event of the spawned unit
      * @throws IllegalStateException if the system is not attached or the index holds the unit
      */
-    @Override
-    public void onSpawned(@NotNull Unit unit) {
-        this.insert(unit);
+    protected void onUnitSpawned(@NotNull UnitSpawnedEvent event) {
+        this.insert(event.getUnit());
     }
 
     /**
-     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
-     * <p>
-     * Removes the unit.
+     * Removes a unit on the map.
      *
-     * @param unit  the removed unit
-     * @param cause why the unit leaves the game
-     * @throws IllegalStateException if the system is not attached or the index does not hold the unit
+     * @param event the event of the removed unit
+     * @throws IllegalStateException if the system is not attached or the index does not hold the unit on the map
      */
-    @Override
-    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
-        this.remove(unit);
+    protected void onUnitRemoved(@NotNull UnitRemovedEvent event) {
+        Unit unit = event.getUnit();
+
+        if (unit.isInWorld()) {
+            this.remove(unit);
+        }
     }
 
     /**
-     * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
-     * ({@link UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
-     * <p>
-     * Removes the unit and inserts it with the bounds of its new type.
+     * Removes a unit on the map and inserts it with the bounds of its new type.
      *
-     * @param unit         the unit with its new type
-     * @param previousType the type the unit had before, or {@code null} if it had none
+     * @param event the event of the unit with its new type
+     * @throws IllegalStateException if the system is not attached or the index does not hold the unit on the map
+     */
+    protected void onUnitTypeChanged(@NotNull UnitTypeChangedEvent event) {
+        Unit unit = event.getUnit();
+
+        if (unit.isInWorld()) {
+            this.remove(unit);
+            this.insert(unit);
+        }
+    }
+
+    /**
+     * Removes the unit, which left the map.
+     *
+     * @param event the event of the unit that left the map
      * @throws IllegalStateException if the system is not attached or the index does not hold the unit
      */
-    @Override
-    public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
-        this.remove(unit);
-        this.insert(unit);
+    protected void onUnitEnteredContainer(@NotNull UnitEnteredContainerEvent event) {
+        this.remove(event.getUnit());
+    }
+
+    /**
+     * Inserts the unit, which came back onto the map, with its bounds.
+     *
+     * @param event the event of the unit that came back onto the map
+     * @throws IllegalStateException if the system is not attached or the index holds the unit
+     */
+    protected void onUnitExitedContainer(@NotNull UnitExitedContainerEvent event) {
+        this.insert(event.getUnit());
     }
 
     /**

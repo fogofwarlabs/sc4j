@@ -4,13 +4,14 @@ import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.log.RollingLogFile;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.node.cli.NodeCommandLine;
 import org.fogofwarlabs.sc4j.beaconlink.node.cli.NodeExitCode;
 import org.fogofwarlabs.sc4j.beaconlink.node.state.NodeStateFolder;
 import org.fogofwarlabs.sc4j.beaconlink.peer.MeshPeer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
-import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.PeerBootstrap;
 import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
@@ -24,14 +25,13 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
 
 /**
  * Starts the Beacon.Link headless node: {@code sc4j-beaconlink-node --state <dir> --bind <ip>:<port>
- * [--peer <host>:<port>]...} opens the state folder (peer key, learned peers, logs), binds the socket and runs the same peer as the launcher's
- * node ({@link PeerBootstrap#run}: the default limits and timings, joining through the seeds and the learned peers) until the process
- * is stopped; the learned peers are merged into the state folder's peers file every five minutes and at the stop, the peer's counts are
- * logged every hour and at the stop.
+ * [--peer <host>:<port>]...} opens the state folder (peer key, learned peers, logs), binds the socket and runs the same node as the launcher's
+ * ({@link BeaconLinkNode}: the default limits and timings, joining through the seeds and the learned peers, no port mapping) until the
+ * process is stopped; the learned peers are merged into the state folder's peers file every five minutes and at the stop, the node's counts
+ * are logged every hour and at the stop.
  */
 public final class NodeMain {
     private static final @NotNull Logger LOGGER = Logger.of(NodeMain.class);
@@ -62,7 +62,7 @@ public final class NodeMain {
             if (nowMillis >= this.nextMillis) {
                 this.nextMillis = nowMillis + STATISTICS_INTERVAL_MILLIS;
 
-                LOGGER.info("Peer counts: {0}", this.peer.getStatistics());
+                LOGGER.info("Node counts: {0}", this.peer.getStatistics());
             }
         }
     }
@@ -129,31 +129,30 @@ public final class NodeMain {
         return NodeExitCode.SUCCESS;
     }
 
+    /**
+     * Runs the node on a work service that the JVM's shutdown closes, which stops the node, until the node has stopped.
+     */
     private static void runNode(@NotNull NodeStateFolder folder, @NotNull InetSocketAddress bind, @NotNull List<@NotNull ConfiguredNode> peers) throws IOException {
         SecureRandom random = new SecureRandom();
         IdentityKeyPair keyPair = folder.readOrCreateKey(random);
-        CountDownLatch finished = new CountDownLatch(1);
+        KnownNodes knownNodes = KnownNodes.open(peers, folder.getPeersFile());
 
-        try (PeerSocket socket = PeerSocket.open(PeerConfiguration.createDefault(), keyPair, bind, ProtocolClock.SYSTEM, random)) {
-            KnownNodes knownNodes = KnownNodes.open(peers, folder.getPeersFile());
-            PeerBootstrap bootstrap = new PeerBootstrap(socket.getPeer(), knownNodes, PeerBootstrap.DEFAULT_CONNECT_TIMEOUT_MILLIS);
-            Thread hook = new Thread(() -> {
-                socket.stop();
+        try (WorkService work = WorkService.create(WorkSettings.createDefault())) {
+            PeerSocket socket = PeerSocket.open(PeerConfiguration.createDefault(), keyPair, bind, ProtocolClock.SYSTEM, random);
+            BeaconLinkNode node = BeaconLinkNode.start(socket, knownNodes, ProtocolClock.SYSTEM, null, work.getRoot(),
+                                                       new StatisticsLog(socket.getPeer(), ProtocolClock.SYSTEM.getEpochMillis()));
 
-                try {
-                    finished.await();
-                } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                }
-            }, "sc4j-beaconlink-node-stop");
-
-            Runtime.getRuntime().addShutdownHook(hook);
-            LOGGER.info("Node {0} listens at {1}.", keyPair.getPublicKey(), socket.getLocalAddress());
+            work.closeOnShutdown();
+            LOGGER.info("Node {0} listens at {1}.", keyPair.getPublicKey(), node.getLocalAddress());
             LOGGER.info("Peer key: {0}", HexFormat.of().formatHex(keyPair.getPublicKey().getBytes()));
 
-            bootstrap.run(socket, ProtocolClock.SYSTEM, new StatisticsLog(socket.getPeer(), ProtocolClock.SYSTEM.getEpochMillis()));
-        } finally {
-            finished.countDown();
+            try {
+                node.join();
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+
+            node.close();
         }
     }
 

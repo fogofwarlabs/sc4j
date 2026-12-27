@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -71,16 +70,91 @@ final class FadeTransitionTest {
         }
 
         /**
+         * Saves nothing: the recording canvas keeps no drawing state.
+         *
+         * @return a state whose closing does nothing
+         */
+        @Override
+        public @NotNull CanvasState save() {
+            return () -> {
+            };
+        }
+
+        /**
+         * Ignores the offset: the recording canvas keeps no transform.
+         *
+         * @param x the offset across
+         * @param y the offset down
+         */
+        @Override
+        public void translate(float x, float y) {
+        }
+
+        /**
+         * Ignores the factors: the recording canvas keeps no transform.
+         *
+         * @param x the factor across
+         * @param y the factor down
+         */
+        @Override
+        public void scale(float x, float y) {
+        }
+
+        /**
+         * Ignores the angle: the recording canvas keeps no transform.
+         *
+         * @param radians the angle in radians
+         */
+        @Override
+        public void rotate(float radians) {
+        }
+
+        /**
+         * Ignores the transform: the recording canvas keeps no transform.
+         *
+         * @param transform the transform
+         */
+        @Override
+        public void transform(@NotNull Affine2 transform) {
+        }
+
+        /**
+         * @return {@code 1}; the recording canvas keeps no opacity
+         */
+        @Override
+        public float getOpacity() {
+            return 1;
+        }
+
+        /**
+         * Ignores the opacity: the recording canvas keeps no opacity.
+         *
+         * @param opacity the opacity
+         */
+        @Override
+        public void setOpacity(float opacity) {
+        }
+
+        /**
+         * @return {@link BlendMode#ALPHA_COVERAGE}; the recording canvas keeps no blend mode
+         */
+        @Override
+        public @NotNull BlendMode getBlendMode() {
+            return BlendMode.ALPHA_COVERAGE;
+        }
+
+        /**
          * Uploads an image as a texture of this canvas.
          *
-         * @param width  the image width in pixels
-         * @param height the image height in pixels
-         * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+         * @param width    the image width in pixels
+         * @param height   the image height in pixels
+         * @param colors   the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+         * @param sampling how the texture is sampled
          * @return never
          * @throws UnsupportedOperationException always
          */
         @Override
-        public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors) {
+        public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling) {
             throw Exceptions.newUnsupportedOperationException("The recording canvas holds no textures.");
         }
 

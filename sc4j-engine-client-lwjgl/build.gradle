@@ -5,8 +5,8 @@ plugins {
 }
 
 // The LWJGL platform of the engine client: the GLFW host with its windows, input, cursors and input method, the OpenGL graphics device
-// with its canvas, the OpenAL audio device, the Ogg Vorbis sound decoder (stb_vorbis) and the Windows extras (tick count, pointer speed, cursor
-// clip).
+// with its canvas, the OpenAL audio device, the Ogg Vorbis sound decoder (stb_vorbis), the TrueType font reader (stb_truetype) and the Windows
+// extras (tick count, pointer speed, cursor clip).
 tasks.withType(Test).configureEach {
     // The OpenGL and GLFW checks open a hidden window; false turns them off. On macOS GLFW runs only on the process's first thread, which no
     // test runs on, so they are off there.
@@ -28,4 +28,7 @@ dependencies {
     nativeLibraries "org.lwjgl:lwjgl-opengl:$LWJGL_VERSION:$LWJGL_NATIVES"
     nativeLibraries "org.lwjgl:lwjgl-openal:$LWJGL_VERSION:$LWJGL_NATIVES"
     nativeLibraries "org.lwjgl:lwjgl-stb:$LWJGL_VERSION:$LWJGL_NATIVES"
+
+    // The TrueType font of the font tests (org.fogofwarlabs.sc4j.engine.resource.test.TestFontUtils).
+    testImplementation testFixtures(project(':sc4j-engine-asset'))
 }

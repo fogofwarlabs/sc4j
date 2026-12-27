@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -21,12 +22,13 @@ import java.util.List;
 
 /**
  * Holds a network game as its lobby started it, the same on every machine: the session id, the room key of a network that does not
- * authenticate its datagrams itself, the session rules, the game setup with its seed, the room with its members and slots, and every
- * participant's address on the network in peer number order. It creates this machine's transport ({@link #createTransport}) and the network
+ * authenticate its datagrams itself, the session rules, the game setup with its seed, the room with its members and slots, every
+ * participant's address on the network in peer number order and the time the game started, which every machine records. It creates this machine's transport ({@link #createTransport}) and the network
  * session the rules name ({@link #createNetworkSession}); the mod creates the game from the setup.
  * <p>
  * The engine's lobbies ({@link LobbyHost}, {@link LobbyGuest}) create the start; a game's own lobby ({@link GameStartSource}) creates it with
- * the public constructor. The room ({@link RoomState}) gives the participants' players and names.
+ * the public constructor, or changes the room of a lobby's start ({@link #withRoom}), for example to seat the members by its own rules. The
+ * room ({@link RoomState}) gives the participants' players and names.
  *
  * @param <A> the type of the network's addresses
  */
@@ -41,8 +43,10 @@ public final class NetworkGameStart<A> {
     private final @NotNull List<@NotNull PeerRoute<A>> routes;
     private final @NotNull LockstepPeer localPeer;
 
+    private final long startMillis;
+
     /**
-     * Creates a {@link NetworkGameStart} instance.
+     * Creates a {@link NetworkGameStart} instance without a start time ({@link #withStartMillis}).
      *
      * @param sessionId the session id of the game's transport
      * @param roomKey   the key that authenticates the game's datagrams, or {@code null} on a network that authenticates them itself
@@ -56,6 +60,12 @@ public final class NetworkGameStart<A> {
     public NetworkGameStart(int sessionId, byte @Nullable [] roomKey,
                             @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull RoomState room,
                             @NotNull List<@NotNull PeerRoute<A>> routes, @NotNull LockstepPeer localPeer) {
+        this(sessionId, roomKey, rules, setup, room, routes, localPeer, GameFileSummary.NO_RECORDING_TIME);
+    }
+
+    private NetworkGameStart(int sessionId, byte @Nullable [] roomKey,
+                             @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull RoomState room,
+                             @NotNull List<@NotNull PeerRoute<A>> routes, @NotNull LockstepPeer localPeer, long startMillis) {
         if (routes.stream().noneMatch(route -> route.getPeer() == localPeer)) {
             throw Exceptions.newIllegalArgumentException("The local participant {0} has no route among {1}.", localPeer, routes);
         }
@@ -69,6 +79,8 @@ public final class NetworkGameStart<A> {
 
         this.routes    = List.copyOf(routes);
         this.localPeer = localPeer;
+
+        this.startMillis = startMillis;
     }
 
     /**
@@ -120,6 +132,34 @@ public final class NetworkGameStart<A> {
         return this.localPeer;
     }
 
+    /**
+     * @return the wall-clock time the host started the game in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME} for none
+     */
+    public long getStartMillis() {
+        return this.startMillis;
+    }
+
+    /**
+     * Returns this start with another room, for example the room a game's own rules resolved at the start. The session id, the room key, the
+     * rules, the setup, the routes, the local participant and the start time stay as they are.
+     *
+     * @param changed the room, with a member of every participant
+     * @return a copy of this start with the room
+     */
+    public @NotNull NetworkGameStart<A> withRoom(@NotNull RoomState changed) {
+        return new NetworkGameStart<>(this.sessionId, this.roomKey, this.rules, this.setup, changed, this.routes, this.localPeer,
+                                      this.startMillis);
+    }
+
+    /**
+     * Returns this start with another start time; everything else stays as it is.
+     *
+     * @param epochMillis the wall-clock time the game started in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME}
+     * @return a copy of this start with the start time
+     */
+    public @NotNull NetworkGameStart<A> withStartMillis(long epochMillis) {
+        return new NetworkGameStart<>(this.sessionId, this.roomKey, this.rules, this.setup, this.room, this.routes, this.localPeer, epochMillis);
+    }
 
     /**
      * Creates the delivery of the game's transport: a {@link RedundantDelivery} for a tick-stamped game, a {@link ResendDelivery} otherwise.
@@ -217,14 +257,14 @@ public final class NetworkGameStart<A> {
 
     /**
      * Creates the start a replay format records of the game on this machine: every member in peer number order with its name in the room and
-     * the game's player of its slot, an observer none, and the session's rules.
+     * the game's player of its slot, an observer none, the session's rules and the start time as the recording time.
      *
      * @param game this machine's game, created from the setup, before its first tick
      * @return the created {@link RecordingStart} instance
      * @throws IllegalStateException if a participant is no member of the room
      */
     public @NotNull RecordingStart createRecordingStart(@NotNull Game game) {
-        RecordingStart.Builder builder = new RecordingStart.Builder(game).setRules(this.rules);
+        RecordingStart.Builder builder = new RecordingStart.Builder(game).setRules(this.rules).setRecordingMillis(this.startMillis);
 
         for (PeerRoute<A> route : this.routes) {
             LockstepPeer peer = route.getPeer();

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.ui.session;
 
+import javafx.animation.AnimationTimer;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
@@ -9,6 +10,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -36,7 +38,9 @@ import java.util.*;
  * selection, a double press selects a word and a press without a drag ends it; above or below the shown lines the end goes to the start of
  * the top line or the end of the bottom line. Copy, by the platform shortcut or the log's menu, takes the selected text, one line (name and
  * text) per line. A press and release on a link without a move asks before the link opens ({@link LinkDialog}); a drag that starts on a link
- * selects. The selection stays on its lines when lines come in, when the log drops its oldest lines and when a line switches its text.
+ * selects. While a drag holds the pointer above or below the log, the log scrolls that way, the faster the farther the pointer is past its
+ * edge ({@link EdgeScrollSpeed#CHAT_LOG}), and the selection follows. The selection stays on its lines when lines come in, when the log
+ * drops its oldest lines and when a line switches its text.
  */
 final class ChatLog {
     private static final @NotNull String LINE_STYLE_CLASS = "chat-line";
@@ -47,6 +51,7 @@ final class ChatLog {
     private static final @NotNull KeyCombination SELECT_ALL = new KeyCodeCombination(KeyCode.A, KeyCombination.SHORTCUT_DOWN);
     private static final int DOUBLE_PRESS = 2;
     private static final double HALF = 2;
+    private static final @NotNull String VIRTUAL_FLOW_SELECTOR = ".virtual-flow";
 
     /**
      * Opens the menu of a player named in the log.
@@ -472,6 +477,21 @@ final class ChatLog {
     private @Nullable Runnable pressedToggle;
 
     /**
+     * Scrolls the log while a drag holds the pointer past its top or bottom edge.
+     */
+    private final @NotNull AnimationTimer edgeScroll;
+    /**
+     * The scene position of the pointer of the drag, and how far it is past the log's top (negative) or bottom (positive) edge.
+     */
+    private double dragSceneX;
+    private double dragSceneY;
+    private double edgeDistance;
+    /**
+     * The time of the last scroll step of the edge scroll, or {@code 0} before its first frame.
+     */
+    private long edgeScrollNanos;
+
+    /**
      * Creates a {@link ChatLog} instance without lines.
      *
      * @param shell      the shell that shows the log's menu and the link dialog
@@ -491,6 +511,23 @@ final class ChatLog {
 
         this.pressedLink   = null;
         this.pressedToggle = null;
+
+        this.edgeScroll = new AnimationTimer() {
+            /**
+             * Scrolls the log by the step since the last frame and drags the selection's end to the pointer again.
+             *
+             * @param now the time of the frame, in nanoseconds
+             */
+            @Override
+            public void handle(long now) {
+                ChatLog.this.scrollAtEdge(now);
+            }
+        };
+
+        this.dragSceneX      = 0;
+        this.dragSceneY      = 0;
+        this.edgeDistance    = 0;
+        this.edgeScrollNanos = 0L;
 
         this.view.setCellFactory(list -> {
             LineCell cell = new LineCell();
@@ -621,11 +658,32 @@ final class ChatLog {
             return;
         }
 
-        LineCell top = null;
-        LineCell bottom = null;
+        Bounds viewBounds = this.view.localToScene(this.view.getLayoutBounds());
 
         this.pressedLink   = null;
         this.pressedToggle = null;
+
+        this.dragSceneX   = event.getSceneX();
+        this.dragSceneY   = event.getSceneY();
+        this.edgeDistance = event.getSceneY() < viewBounds.getMinY() ? event.getSceneY() - viewBounds.getMinY()
+                                                                     : Math.max(event.getSceneY() - viewBounds.getMaxY(), 0);
+
+        if (this.edgeDistance == 0) {
+            this.stopEdgeScroll();
+        } else if (this.edgeScrollNanos == 0L) {
+            this.edgeScroll.start();
+        }
+
+        this.dragTo(event.getSceneX(), event.getSceneY());
+    }
+
+    /**
+     * Drags the end of the selection to a scene position: the position on the line under it, above or below the shown lines the start of the
+     * top line or the end of the bottom line.
+     */
+    private void dragTo(double sceneX, double sceneY) {
+        LineCell top = null;
+        LineCell bottom = null;
 
         for (LineCell cell : this.cells) {
             if (!cell.isShowingLine()) {
@@ -634,8 +692,8 @@ final class ChatLog {
 
             Bounds bounds = cell.localToScene(cell.getLayoutBounds());
 
-            if (event.getSceneY() >= bounds.getMinY() && event.getSceneY() < bounds.getMaxY()) {
-                this.selection.drag(cell.getIndex(), cell.findIndex(event.getSceneX(), event.getSceneY()));
+            if (sceneY >= bounds.getMinY() && sceneY < bounds.getMaxY()) {
+                this.selection.drag(cell.getIndex(), cell.findIndex(sceneX, sceneY));
                 this.showSelection();
 
                 return;
@@ -654,13 +712,38 @@ final class ChatLog {
             return;
         }
 
-        if (event.getSceneY() < top.localToScene(top.getLayoutBounds()).getMinY()) {
+        if (sceneY < top.localToScene(top.getLayoutBounds()).getMinY()) {
             this.selection.drag(top.getIndex(), 0);
         } else {
             this.selection.drag(bottom.getIndex(), this.view.getItems().get(bottom.getIndex()).getCopiedText().length());
         }
 
         this.showSelection();
+    }
+
+    /**
+     * Scrolls the log by the step since the last frame of the edge scroll and drags the selection's end to the pointer again; the first frame
+     * only takes its time.
+     *
+     * @param nowNanos the time of the frame, in nanoseconds
+     */
+    private void scrollAtEdge(long nowNanos) {
+        long last = this.edgeScrollNanos;
+        Object flow = this.view.lookup(VIRTUAL_FLOW_SELECTOR);
+
+        this.edgeScrollNanos = nowNanos;
+
+        if (last == 0L || !(flow instanceof VirtualFlow<?> virtualFlow)) {
+            return;
+        }
+
+        virtualFlow.scrollPixels(EdgeScrollSpeed.CHAT_LOG.getStep(this.edgeDistance, nowNanos - last));
+        this.dragTo(this.dragSceneX, this.dragSceneY);
+    }
+
+    private void stopEdgeScroll() {
+        this.edgeScroll.stop();
+        this.edgeScrollNanos = 0L;
     }
 
     /**
@@ -680,6 +763,7 @@ final class ChatLog {
         event.consume();
         this.pressedLink   = null;
         this.pressedToggle = null;
+        this.stopEdgeScroll();
         this.selection.release();
 
         if (!event.isStillSincePress()) {

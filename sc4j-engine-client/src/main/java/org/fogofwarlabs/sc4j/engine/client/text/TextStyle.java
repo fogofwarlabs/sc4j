@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds how a {@link Font} lays out and places a line: the colour codes, the kerning switch, the canvas units per font unit and the
- * snapping of glyphs to whole canvas pixels.
+ * snapping of glyphs to whole pixels.
  * <p>
  * The pen of a styled line is in canvas units and moves by each advance times the scale. A style is immutable.
  */
@@ -73,11 +73,11 @@ public final class TextStyle {
         }
 
         /**
-         * Sets whether the left and top edges of each glyph are rounded to the nearest whole canvas unit.
+         * Sets whether the font places the left and top edges of each glyph on whole pixels. The font decides how it rounds.
          * <p>
          * The pen keeps its exact position.
          *
-         * @param pixelSnapped {@code true} to place glyphs on whole canvas pixels, {@code false} otherwise
+         * @param pixelSnapped {@code true} to place glyphs on whole pixels, {@code false} otherwise
          * @return this instance for chaining
          */
         public @NotNull Builder setPixelSnapped(boolean pixelSnapped) {
@@ -155,7 +155,7 @@ public final class TextStyle {
     }
 
     /**
-     * @return {@code true} if each glyph is placed on whole canvas pixels, {@code false} if at its exact pen position
+     * @return {@code true} if the left and top edges of each glyph are placed on whole pixels, {@code false} if at its exact pen position
      */
     public boolean isPixelSnapped() {
         return this.pixelSnapped;

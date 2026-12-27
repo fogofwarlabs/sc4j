@@ -34,7 +34,7 @@ public final class GameSession implements AutoCloseable {
      */
     public enum Kind {
         /**
-         * A game on this machine: the local player's commands and the computer players' decisions.
+         * A game on this machine: the local player's commands, if it has one, and the computer players' decisions.
          */
         LOCAL,
         /**
@@ -133,14 +133,14 @@ public final class GameSession implements AutoCloseable {
     }
 
     /**
-     * @return the player this machine plays, or {@code null} for a replay and an observer
+     * @return the player this machine plays, or {@code null} for a replay, an observer and a local game without local player
      */
     public @Nullable Player getLocalPlayer() {
         return this.localPlayer;
     }
 
     /**
-     * @return the sink of the local player's commands, or {@code null} for a replay
+     * @return the sink of the local player's commands, or {@code null} for a session without local player
      */
     public @Nullable CommandSink getCommandSink() {
         return this.commandSink;

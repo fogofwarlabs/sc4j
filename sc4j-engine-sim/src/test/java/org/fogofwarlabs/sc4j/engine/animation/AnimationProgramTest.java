@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.animation.instruction.Jump;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -13,13 +14,14 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the checks of the animation model: resolved labels, branch targets and successor tables of a program, the entries of a set and the kinds,
- * with the engine kinds first, and references of a library.
+ * Tests the checks of the animation model: resolved labels, branch targets and successor tables of a program, the entries of a set with the
+ * sheets of its clips, the kinds, with the engine kinds first, and references of a library.
  */
 final class AnimationProgramTest {
     private static final @NotNull AnimationKind IDLE = new AnimationKind(ContentId.of("test", "idle"));
     private static final @NotNull AnimationKind WALK = new AnimationKind(ContentId.of("test", "walk"));
     private static final int ENGINE_KIND_COUNT = AnimationKind.getEngineKinds().size();
+    private static final int WALK_FACINGS = 8;
 
     @Test
     void program_resolves_labels_and_keeps_branch_targets_inside() {
@@ -88,6 +90,32 @@ final class AnimationProgramTest {
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> new AnimationSet.Builder(ContentId.of("test", "twice")).setAnimation(IDLE, program, 0)
                                                                                              .setAnimation(IDLE, program, 2));
+    }
+
+    @Test
+    void set_keeps_the_sheet_and_facings_of_each_clip() {
+        AnimationProgram program = new AnimationProgram(ContentId.of("test", "unit"),
+                                                        List.of(new ShowFrame(0), End.INSTANCE, new ShowFrame(1), End.INSTANCE),
+                                                        List.of());
+        ResourceKey walkSheet = ResourceKey.of("unit-walk");
+        AnimationSet set = new AnimationSet.Builder(ContentId.of("test", "unit")).setAnimation(IDLE, program, 0)
+                                                                                 .setAnimation(WALK, program, 2, walkSheet, WALK_FACINGS)
+                                                                                 .build();
+        AnimationClip idle = set.findClip(IDLE);
+        AnimationClip walk = set.findClip(WALK);
+
+        Assertions.assertNotNull(idle);
+        Assertions.assertNotNull(walk);
+        Assertions.assertSame(walk, set.getClip(1));
+        Assertions.assertNull(idle.getSheet());
+        Assertions.assertEquals(0, idle.getFacings());
+        Assertions.assertSame(program, walk.getProgram());
+        Assertions.assertEquals(2, walk.getStartPosition());
+        Assertions.assertEquals(walkSheet, walk.getSheet());
+        Assertions.assertEquals(WALK_FACINGS, walk.getFacings());
+        Assertions.assertNull(set.findClip(new AnimationKind(ContentId.of("test", "death"))));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new AnimationSet.Builder(ContentId.of("test", "flat")).setAnimation(IDLE, program, 0, walkSheet, 0));
     }
 
     @Test

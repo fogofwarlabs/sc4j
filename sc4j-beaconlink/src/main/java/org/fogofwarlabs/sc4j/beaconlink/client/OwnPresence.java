@@ -141,15 +141,15 @@ final class OwnPresence {
     /**
      * Creates the presence of this connection as the others see it.
      *
-     * @param channel     the first channel the connection takes part in, or {@code null} if none
+     * @param channels    the channels the connection takes part in, in the order it joined them
      * @param deviceCount the number of live connections of the player
      * @return the created {@link PlayerPresence} instance
      */
-    @NotNull PlayerPresence createPlayerPresence(@Nullable String channel, int deviceCount) {
+    @NotNull PlayerPresence createPlayerPresence(@NotNull List<@NotNull String> channels, int deviceCount) {
         ParticipantIdentity identity = this.client.getIdentity();
 
         return new PlayerPresence(this.client.getParticipant().getPlayer(), this.client.getDisplayName(), identity.getId(),
-                                  identity.getVersion().toString(), true, toPlayerStatus(this.status), this.awayText, channel,
+                                  identity.getVersion().toString(), true, toPlayerStatus(this.status), this.awayText, channels,
                                   LatencyEstimate.UNKNOWN, deviceCount);
     }
 
@@ -167,12 +167,12 @@ final class OwnPresence {
      *
      * @param homeNodes  the session's home nodes, which the presence names
      * @param topics     the community part's topics
-     * @param channel    the first channel the connection takes part in, empty if none
+     * @param channels   the channels the connection takes part in, in the order it joined them
      * @param whisperKey the public whisper key of this connection
      * @param nowMillis  the protocol clock time
      */
     void update(@NotNull List<@NotNull NodeSession> homeNodes, @NotNull Collection<@NotNull CommunityTopic> topics,
-                @NotNull String channel, byte @NotNull [] whisperKey, long nowMillis) {
+                @NotNull List<@NotNull String> channels, byte @NotNull [] whisperKey, long nowMillis) {
         if (this.appearOffline || homeNodes.isEmpty()) {
             return;
         }
@@ -195,8 +195,7 @@ final class OwnPresence {
                                        : previous.getCoordinate();
         PresenceContent current = new PresenceContent(this.client.getDisplayName(), identity.getId(), identity.getVersion().toString(),
                                                       this.identityDigest, this.status, this.status == PresenceStatus.AWAY ? this.awayText : "",
-                                                      channel, whisperKey,
-                                                      endpoints, coordinate);
+                                                      channels, whisperKey, endpoints, coordinate);
 
         if (current.equals(previous) && nowMillis < this.refreshMillis) {
             return;

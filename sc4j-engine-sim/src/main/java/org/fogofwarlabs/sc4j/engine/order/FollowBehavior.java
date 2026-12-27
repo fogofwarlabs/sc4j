@@ -2,35 +2,30 @@ package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Follows the target unit of the current order: the engine default behavior of a follow order, with the hooks of
- * {@link OrderSystem#FOLLOW_TARGET}.
+ * Follows the target unit of the current order: the engine default behavior of a follow order.
  * {@snippet :
- * new StandardOrderSystem((game, behaviors) -> behaviors.register(follow, new FollowBehavior(game.getHooks(OrderSystem.FOLLOW_TARGET), 96)));
+ * new StandardOrderSystem((game, behaviors) -> behaviors.register(follow, new FollowBehavior(96)));
  *}
  * <p>
- * Each update finishes the order when the target is gone. Otherwise it asks the follow target hooks in registration order whether the unit
- * uses its target. A unit that does not use its target stops within the follow range of it or moves after it
- * ({@link MovementSystem#setTargetUnit}). Distances are Euclidean distances between unit positions.
+ * Each update finishes the order when the target is gone. Otherwise the unit stops within the follow range of its target or moves after it
+ * ({@link MovementSystem#setTargetUnit}). Distances are Euclidean distances between unit positions. A game whose units use their target
+ * instead, for example by entering it, registers its own behavior for the follow order.
  * <p>
- * Determinism contract: the behavior draws no random value and allocates nothing; the hooks run in registration order until one answers.
+ * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class FollowBehavior implements OrderBehavior<OrderContext> {
-    private final @NotNull HookList<FollowTargetHook> hooks;
+public class FollowBehavior implements OrderBehavior<OrderContext> {
     private final int followRange;
 
     /**
      * Creates a {@link FollowBehavior} instance.
      *
-     * @param hooks       the hooks of {@link OrderSystem#FOLLOW_TARGET} of the game
      * @param followRange the distance in world units within which the unit stops after its target, at least {@code 0}
      */
-    public FollowBehavior(@NotNull HookList<FollowTargetHook> hooks, int followRange) {
-        this.hooks       = hooks;
+    public FollowBehavior(int followRange) {
         this.followRange = followRange;
     }
 
@@ -49,12 +44,6 @@ public final class FollowBehavior implements OrderBehavior<OrderContext> {
             context.getOrders().finishOrder(unit);
 
             return;
-        }
-
-        for (int index = 0; index < this.hooks.size(); index++) {
-            if (this.hooks.get(index).useTarget(unit, target)) {
-                return;
-            }
         }
 
         long distanceX = target.getPositionX() - unit.getPositionX();

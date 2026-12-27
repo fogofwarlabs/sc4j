@@ -27,7 +27,7 @@ public final class org.fogofwarlabs.sc4j.runtime.link.LauncherLinkException exte
 
 public final class org.fogofwarlabs.sc4j.runtime.link.LauncherLinkServer implements java.io.Closeable {
   public org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress getAddress();
-  public static org.fogofwarlabs.sc4j.runtime.link.LauncherLinkServer open(org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress, java.lang.String) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.runtime.link.LauncherLinkServer open(org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress, java.lang.String, org.fogofwarlabs.sc4j.base.work.WorkScope) throws java.io.IOException;
   public void close();
   public void publish(java.lang.String, byte[]);
   public void register(java.lang.String, org.fogofwarlabs.sc4j.runtime.link.LinkRequestHandler);

@@ -23,13 +23,17 @@ import java.util.*;
  * {@link RoomDirectory} of a {@link LanNetwork}. A search sends a query to the directory's query targets (by default the loopback address and
  * the broadcast address of every IPv4 interface, at the default port {@value LanNetwork#DEFAULT_PORT}, {@link #findBroadcastTargets}) every
  * {@value #QUERY_INTERVAL_MILLIS} ms and is complete {@value #SEARCH_MILLIS} ms after it started; every host there answers with its published
- * room. A found room's host is the answer's sender, where the room's lobby is reached. The directory publishes one room at a time; a join is
- * the host's address, since a local network checks no join itself.
+ * room. A found room's host is the answer's sender, where the room's lobby is reached; a room of this machine that answers at several of its
+ * addresses at one port, such as the loopback address and an interface address, is found once. The directory publishes one room at a time; a
+ * join is the host's address, since a local network checks no join itself.
+ * <p>
+ * A host that withdraws its room sends a farewell to every address that queried it in the last {@value #SEARCH_MILLIS} ms; a running search
+ * that receives it drops the host's room at once ({@link RoomSearch#isWithdrawn}).
  * <p>
  * Wire format, big-endian, inside the port's datagrams: {@link #MAGIC} (two bytes), {@link #PROTOCOL_VERSION} (one byte) and the message type
  * (one byte); a query (type 1) has no body; a room (type 2) has the room's {@link SessionIdentity} in its wire form, the room name, the host's
  * name and the map name (modified UTF-8), the member count and the capacity (one byte each), the flags (one byte: bit 0 started, bit 1
- * private) and the mod data (a one-byte length and the bytes). Other datagrams are ignored.
+ * private) and the mod data (a one-byte length and the bytes); a farewell (type 3) has no body. Other datagrams are ignored.
  * <p>
  * The directory is not thread-safe and never blocks; its owner polls it ({@link #poll()}).
  */
@@ -60,6 +64,7 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
     private static final int HEADER_LENGTH = 4;
     private static final int QUERY_TYPE = 1;
     private static final int ROOM_TYPE = 2;
+    private static final int FAREWELL_TYPE = 3;
     private static final int STARTED_FLAG = 1;
     private static final int PRIVATE_FLAG = 2;
     private static final int KNOWN_FLAGS = STARTED_FLAG | PRIVATE_FLAG;
@@ -129,20 +134,27 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         }
 
         /**
-         * Withdraws the room: the directory answers no query with it any more. Calling it again does nothing.
+         * Withdraws the room: the directory answers no query with it any more and sends a farewell to the addresses that queried it in the last
+         * {@value LanRoomDirectory#SEARCH_MILLIS} ms. Calling it again does nothing.
          */
         @Override
         public void withdraw() {
+            if (this.withdrawn) {
+                return;
+            }
+
             this.withdrawn = true;
+            LanRoomDirectory.this.sendFarewells();
         }
     }
 
     /**
-     * Holds one search: the rooms that answered its queries, by host.
+     * Holds one search: the rooms that answered its queries, one per host.
      */
     private static final class LanRoomSearch implements RoomSearch<InetSocketAddress> {
         private final @NotNull List<@NotNull FoundRoom<InetSocketAddress>> rooms;
         private final @NotNull List<@NotNull FoundRoom<InetSocketAddress>> otherRooms;
+        private final @NotNull Set<@NotNull InetSocketAddress> withdrawnHosts;
 
         private final long endMillis;
         private long queryMillis;
@@ -151,8 +163,9 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         private boolean complete;
 
         private LanRoomSearch(long startMillis) {
-            this.rooms      = new ArrayList<>();
-            this.otherRooms = new ArrayList<>();
+            this.rooms          = new ArrayList<>();
+            this.otherRooms     = new ArrayList<>();
+            this.withdrawnHosts = new HashSet<>();
 
             this.endMillis   = startMillis + SEARCH_MILLIS;
             this.queryMillis = startMillis;
@@ -193,14 +206,36 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
             return List.copyOf(this.otherRooms);
         }
 
+        /**
+         * Tests whether the host of a room sent this search a farewell, from the address the room was found at or from another local address of
+         * the same machine at the same port.
+         *
+         * @param room the room
+         * @return {@code true} if the room's host withdrew it while this search ran, {@code false} otherwise
+         */
+        @Override
+        public boolean isWithdrawn(@NotNull FoundRoom<InetSocketAddress> room) {
+            return room.getNumber() == ROOM_NUMBER && this.withdrawnHosts.stream().anyMatch(host -> isSameHost(host, room.getHost()));
+        }
+
+
         private void add(@NotNull FoundRoom<InetSocketAddress> found) {
-            remove(this.rooms, found.getHost());
-            remove(this.otherRooms, found.getHost());
+            InetSocketAddress host = found.getHost();
+
+            remove(this.rooms, host);
+            remove(this.otherRooms, host);
+            this.withdrawnHosts.removeIf(withdrawn -> isSameHost(withdrawn, host));
             (found.getJoinRefusal() == null ? this.rooms : this.otherRooms).add(found);
         }
 
+        private void withdraw(@NotNull InetSocketAddress host) {
+            remove(this.rooms, host);
+            remove(this.otherRooms, host);
+            this.withdrawnHosts.add(host);
+        }
+
         private static void remove(@NotNull List<@NotNull FoundRoom<InetSocketAddress>> rooms, @NotNull InetSocketAddress host) {
-            rooms.removeIf(room -> room.getHost().equals(host));
+            rooms.removeIf(room -> isSameHost(room.getHost(), host));
         }
     }
 
@@ -240,6 +275,34 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         return List.copyOf(targets);
     }
 
+    /**
+     * Tests whether two answers come from the same host: from the same address, or from one port at two addresses of this machine (loopback
+     * or interface addresses), as a room of this machine answers a query to the loopback address and one to a broadcast address.
+     *
+     * @param first  the first answer's sender
+     * @param second the second answer's sender
+     * @return {@code true} if both answers come from the same host, {@code false} otherwise
+     */
+    static boolean isSameHost(@NotNull InetSocketAddress first, @NotNull InetSocketAddress second) {
+        return first.equals(second) || (first.getPort() == second.getPort() && isLocal(first.getAddress()) && isLocal(second.getAddress()));
+    }
+
+    private static boolean isLocal(@Nullable InetAddress address) {
+        if (address == null) {
+            return false;
+        }
+
+        if (address.isLoopbackAddress() || address.isAnyLocalAddress()) {
+            return true;
+        }
+
+        try {
+            return NetworkInterface.getByInetAddress(address) != null;
+        } catch (SocketException exception) {
+            return false;
+        }
+    }
+
 
     private final @NotNull DatagramLink<InetSocketAddress> link;
     private final @NotNull InetSocketAddress localAddress;
@@ -251,6 +314,7 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
     private final @NotNull ByteBuffer receiveBuffer;
 
     private final @NotNull List<@NotNull LanRoomSearch> searches;
+    private final @NotNull Map<@NotNull InetSocketAddress, @NotNull Long> querySources;
     private @Nullable LanPublishedRoom room;
 
     private boolean closed;
@@ -288,8 +352,9 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
 
         this.receiveBuffer = ByteBuffer.allocate(this.link.getMaximumDatagramLength());
 
-        this.searches = new ArrayList<>();
-        this.room     = null;
+        this.searches     = new ArrayList<>();
+        this.querySources = new LinkedHashMap<>();
+        this.room         = null;
 
         this.closed = false;
     }
@@ -385,8 +450,10 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
             }
 
             buffer.flip();
-            this.handleDatagram(source, buffer);
+            this.handleDatagram(source, buffer, nowMillis);
         }
+
+        this.querySources.values().removeIf(queryMillis -> nowMillis - queryMillis > SEARCH_MILLIS);
 
         for (LanRoomSearch search : this.searches) {
             if (nowMillis >= search.endMillis) {
@@ -424,7 +491,32 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         return sent;
     }
 
-    private void handleDatagram(@NotNull InetSocketAddress source, @NotNull ByteBuffer datagram) throws IOException {
+    /**
+     * Sends a farewell to every address that queried the published room in the last {@value #SEARCH_MILLIS} ms and forgets them; an address
+     * the system refuses is logged and skipped.
+     */
+    private void sendFarewells() {
+        ByteBuffer farewell = ByteBuffer.allocate(HEADER_LENGTH);
+        long nowMillis = this.clock.getMillis();
+
+        farewell.putShort((short) MAGIC).put((byte) PROTOCOL_VERSION).put((byte) FAREWELL_TYPE).flip();
+
+        for (Map.Entry<InetSocketAddress, Long> source : this.querySources.entrySet()) {
+            if (nowMillis - source.getValue() > SEARCH_MILLIS) {
+                continue;
+            }
+
+            try {
+                this.link.send(farewell.rewind(), source.getKey());
+            } catch (IOException exception) {
+                LOGGER.debug("ROOMS: no farewell to {0}: {1}", source.getKey(), exception.getMessage());
+            }
+        }
+
+        this.querySources.clear();
+    }
+
+    private void handleDatagram(@NotNull InetSocketAddress source, @NotNull ByteBuffer datagram, long nowMillis) throws IOException {
         if (datagram.remaining() < HEADER_LENGTH || Short.toUnsignedInt(datagram.getShort()) != MAGIC ||
             Byte.toUnsignedInt(datagram.get()) != PROTOCOL_VERSION) {
             return;
@@ -434,7 +526,12 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         LanPublishedRoom published = this.room;
 
         if (type == QUERY_TYPE && published != null && !published.isWithdrawn()) {
+            this.querySources.put(source, nowMillis);
             this.link.send(ByteBuffer.wrap(published.answer), source);
+        } else if (type == FAREWELL_TYPE) {
+            for (LanRoomSearch search : this.searches) {
+                search.withdraw(source);
+            }
         } else if (type == ROOM_TYPE && !this.searches.isEmpty()) {
             byte[] body = new byte[datagram.remaining()];
 

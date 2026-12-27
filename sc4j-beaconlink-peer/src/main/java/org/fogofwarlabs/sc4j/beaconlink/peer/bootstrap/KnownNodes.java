@@ -17,7 +17,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Holds what a Beacon.Link process knows of the nodes it may contact, the same for the launcher's peer, a headless node and every game (its
+ * Holds what a Beacon.Link process knows of the nodes it may contact, the same for the launcher's node, a headless node and every game (its
  * Beacon.Link session and its embedded peer): the configured nodes and the learned peers of the shared peers file ({@link PeerStore}).
  * <p>
  * The configured nodes of an install follow one rule ({@link #readConfiguredNodes}): the user's node list once the user saved one (even an empty one),

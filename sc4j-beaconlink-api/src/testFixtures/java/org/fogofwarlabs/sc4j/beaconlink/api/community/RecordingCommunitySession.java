@@ -26,7 +26,8 @@ public final class RecordingCommunitySession implements CommunitySession {
     private static final @NotNull Pattern WHITE_SPACE = Pattern.compile("\\s+");
 
     /**
-     * Records a joined channel: its members, its lines and what this session said in it.
+     * Records a joined channel: its members, its lines and what this session said in it. The channel is loaded unless a test says otherwise
+     * ({@link #setLoaded}).
      */
     public final class Channel implements ChatChannel {
         private final @NotNull String name;
@@ -37,6 +38,7 @@ public final class RecordingCommunitySession implements CommunitySession {
         private final @NotNull List<String> said;
 
         private boolean joined;
+        private boolean loaded;
 
         private Channel(@NotNull String name) {
             this.name = name;
@@ -47,6 +49,7 @@ public final class RecordingCommunitySession implements CommunitySession {
             this.said = new ArrayList<>();
 
             this.joined = true;
+            this.loaded = true;
         }
 
         /**
@@ -66,13 +69,28 @@ public final class RecordingCommunitySession implements CommunitySession {
         }
 
         /**
+         * Checks whether the session has the channel's first content: the members and recent lines a home node held when the session joined the
+         * channel. The members and lines that come in before belong to that content; the ones that come in later are new, and so are the ones a
+         * home node gets later because it held none.
+         *
+         * @return {@code true} if a home node of the session handed out the first content, {@code false} otherwise
+         */
+        @Override
+        public boolean isLoaded() {
+            return this.loaded;
+        }
+
+        /**
          * @return the players in the channel whose presence the session holds, this session's player first, then by name
          */
         @Override
         public @NotNull List<@NotNull PlayerPresence> getMembers() {
             List<PlayerPresence> listed = new ArrayList<>();
 
-            listed.add(RecordingCommunitySession.this.getSelf());
+            if (!RecordingCommunitySession.this.appearOffline) {
+                listed.add(RecordingCommunitySession.this.getSelf());
+            }
+
             listed.addAll(this.members);
 
             return listed;
@@ -132,6 +150,15 @@ public final class RecordingCommunitySession implements CommunitySession {
          */
         public @NotNull List<String> getSaid() {
             return this.said;
+        }
+
+        /**
+         * Sets whether the session has the channel's first content; the members and lines a test brings in before belong to it.
+         *
+         * @param loaded whether the session has the first content
+         */
+        public void setLoaded(boolean loaded) {
+            this.loaded = loaded;
         }
 
         /**
@@ -210,7 +237,7 @@ public final class RecordingCommunitySession implements CommunitySession {
 
         Arrays.fill(key, (byte) keyByte);
 
-        return createPresence(LinkPlayer.of(key), name, modId, modVersion, playableTogether, status, "", null, latency);
+        return createPresence(LinkPlayer.of(key), name, modId, modVersion, playableTogether, status, "", List.of(), latency);
     }
 
     /**
@@ -223,7 +250,7 @@ public final class RecordingCommunitySession implements CommunitySession {
      * @param playableTogether whether the player can play with this session's player
      * @param status           the status
      * @param awayText         the text the player shows while away, empty for none
-     * @param channel          the channel the presence names, or {@code null}
+     * @param channels         the channels the presence names, empty for none
      * @param latency          the estimated round trip time to the player
      * @return the created {@link PlayerPresence} instance
      */
@@ -232,9 +259,9 @@ public final class RecordingCommunitySession implements CommunitySession {
                                                           @NotNull String modId, @NotNull String modVersion,
                                                           boolean playableTogether,
                                                           @NotNull PlayerStatus status, @NotNull String awayText,
-                                                          @Nullable String channel,
+                                                          @NotNull List<@NotNull String> channels,
                                                           @NotNull LatencyEstimate latency) {
-        return new PlayerPresence(player, name, modId, modVersion, playableTogether, status, awayText, channel, latency, 1);
+        return new PlayerPresence(player, name, modId, modVersion, playableTogether, status, awayText, channels, latency, 1);
     }
 
     /**
@@ -253,13 +280,14 @@ public final class RecordingCommunitySession implements CommunitySession {
                                                              @NotNull String awayText) {
         PlayerPresence presence = createPresence(keyByte, name, modId, modVersion, true, PlayerStatus.AWAY);
 
-        return createPresence(presence.getPlayer(), name, modId, modVersion, true, PlayerStatus.AWAY, awayText, null, LatencyEstimate.UNKNOWN);
+        return createPresence(presence.getPlayer(), name, modId, modVersion, true, PlayerStatus.AWAY, awayText, List.of(), LatencyEstimate.UNKNOWN);
     }
 
 
     private final @NotNull PlayerPresence self;
     private @NotNull PlayerStatus status;
     private @NotNull String awayText;
+    private boolean appearOffline;
 
     private final @NotNull List<Channel> channels;
     private final @NotNull List<ChannelSummary> summaries;
@@ -278,9 +306,10 @@ public final class RecordingCommunitySession implements CommunitySession {
      * @param self the session's own player
      */
     public RecordingCommunitySession(@NotNull PlayerPresence self) {
-        this.self     = self;
-        this.status   = self.getStatus();
-        this.awayText = self.getAwayText();
+        this.self          = self;
+        this.status        = self.getStatus();
+        this.awayText      = self.getAwayText();
+        this.appearOffline = false;
 
         this.channels     = new ArrayList<>();
         this.summaries    = new ArrayList<>();
@@ -299,8 +328,10 @@ public final class RecordingCommunitySession implements CommunitySession {
      */
     @Override
     public @NotNull PlayerPresence getSelf() {
+        List<String> names = this.channels.stream().map(Channel::getName).toList();
+
         return createPresence(this.self.getPlayer(), this.self.getName(), this.self.getModId(), this.self.getModVersion(), true, this.status,
-                              this.awayText, this.channels.isEmpty() ? null : this.channels.getFirst().getName(), LatencyEstimate.UNKNOWN);
+                              this.awayText, names, LatencyEstimate.UNKNOWN);
     }
 
     /**
@@ -428,12 +459,13 @@ public final class RecordingCommunitySession implements CommunitySession {
      * Turns the session's presence off or on: an offline-appearing session publishes no presence (whispers to it then fail), while its
      * channels, rooms and games still work.
      * <p>
-     * The recording session publishes no presence, so the call changes nothing.
+     * The channels of an offline-appearing recording session leave its player out of their members, without telling the listeners.
      *
      * @param offline whether the session appears offline
      */
     @Override
     public void setAppearOffline(boolean offline) {
+        this.appearOffline = offline;
     }
 
     /**

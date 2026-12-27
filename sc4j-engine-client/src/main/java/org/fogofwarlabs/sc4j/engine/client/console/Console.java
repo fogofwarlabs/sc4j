@@ -1,28 +1,24 @@
 package org.fogofwarlabs.sc4j.engine.client.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Shows the engine default console of a client: a line the player types into and the latest message lines. A submitted command line
- * ({@link ConsoleCommandRegistry#isCommand}) runs in the registry and its paged reply joins the message lines; any other line goes to the chat
- * handler.
+ * Shows the engine default console of a client: the Standard bundle of a {@link MessageLog} of the latest message lines and a {@link CommandLine}
+ * the player types into. A submitted command line ({@link ConsoleCommandRegistry#isCommand}) runs in the registry and its paged reply joins the
+ * message lines; any other line goes to the chat handler.
  * <p>
  * With line times ({@link #setLineTimes}) a message line shows fully for its shown time, then fades out over its fade time and is not drawn
  * after that; it stays in {@link #getLines}. {@link #update} passes the time. While the console is open every kept line shows fully. Each drawn
  * line stands on a translucent dark backing as wide as its text.
  */
-public final class Console {
+public class Console {
     /**
      * The text drawn before the typed line.
      */
@@ -32,10 +28,6 @@ public final class Console {
     private static final int BACKING_COLOR = 0x00000000;
     private static final int BACKING_ALPHA = 0x90;
     private static final float BACKING_PADDING = 3;
-    /**
-     * The largest age of a message line in milliseconds, kept below overflow.
-     */
-    private static final long MAXIMUM_LINE_AGE = Long.MAX_VALUE / 2;
 
     private static void drawBacking(@NotNull Canvas canvas, @NotNull Font font, @NotNull String line, float left, float top, int alpha) {
         canvas.fillRectangle(left - BACKING_PADDING, top, font.measure(line) + 2 * BACKING_PADDING, font.getLineHeight(), BACKING_COLOR | alpha);
@@ -45,14 +37,8 @@ public final class Console {
     private final @NotNull ConsoleCommandRegistry registry;
     private final @NotNull Consumer<@NotNull String> chat;
 
-    private final int maximumLines;
-
-    private final @NotNull Deque<@NotNull String> lines;
-    private final long @NotNull [] ages;
-
-    private final @NotNull StringBuilder input;
-    private @NotNull String composition;
-    private boolean open;
+    private final @NotNull MessageLog messages;
+    private final @NotNull CommandLine commandLine;
 
     private long shownMilliseconds;
     private long fadeMilliseconds;
@@ -66,21 +52,24 @@ public final class Console {
      * @throws IllegalArgumentException if the console keeps no line
      */
     public Console(@NotNull ConsoleCommandRegistry registry, @NotNull Consumer<String> chat, int maximumLines) {
-        if (maximumLines < 1) {
-            throw Exceptions.newIllegalArgumentException("Invalid console line count: {0}", maximumLines);
-        }
+        this(registry, chat, new MessageLog(maximumLines));
+    }
 
+    /**
+     * Creates a closed {@link Console} instance over a message log.
+     *
+     * @param registry the commands
+     * @param chat     the receiver of a submitted line that is no command
+     * @param messages the message lines the console shows and adds to
+     */
+    // The command line calls back into the console only on input, after construction.
+    @SuppressWarnings("this-escape")
+    public Console(@NotNull ConsoleCommandRegistry registry, @NotNull Consumer<String> chat, @NotNull MessageLog messages) {
         this.registry = registry;
         this.chat     = chat;
 
-        this.maximumLines = maximumLines;
-
-        this.lines = new ArrayDeque<>(maximumLines);
-        this.ages  = new long[maximumLines];
-
-        this.input       = new StringBuilder();
-        this.composition = "";
-        this.open        = false;
+        this.messages    = messages;
+        this.commandLine = new CommandLine(this::submit);
 
         this.shownMilliseconds = 0;
         this.fadeMilliseconds  = 0;
@@ -94,31 +83,45 @@ public final class Console {
     }
 
     /**
+     * @return the message lines
+     */
+    public @NotNull MessageLog getMessages() {
+        return this.messages;
+    }
+
+    /**
+     * @return the line the player types into
+     */
+    public @NotNull CommandLine getCommandLine() {
+        return this.commandLine;
+    }
+
+    /**
      * @return the message lines, oldest first
      */
     public @NotNull List<String> getLines() {
-        return new ArrayList<>(this.lines);
+        return this.messages.getLines();
     }
 
     /**
      * @return the typed line
      */
     public @NotNull String getInput() {
-        return this.input.toString();
+        return this.commandLine.getText();
     }
 
     /**
      * @return the composition of the input method shown after the typed line, not part of it; empty without one
      */
     public @NotNull String getComposition() {
-        return this.composition;
+        return this.commandLine.getComposition();
     }
 
     /**
      * @return {@code true} if the console takes typed input, {@code false} otherwise
      */
     public boolean isOpen() {
-        return this.open;
+        return this.commandLine.isOpen();
     }
 
     /**
@@ -143,20 +146,14 @@ public final class Console {
      * Opens the console with an empty line.
      */
     public void open() {
-        this.input.setLength(0);
-
-        this.composition = "";
-        this.open        = true;
+        this.commandLine.open();
     }
 
     /**
      * Closes the console and drops the typed line.
      */
     public void close() {
-        this.input.setLength(0);
-
-        this.composition = "";
-        this.open        = false;
+        this.commandLine.close();
     }
 
     /**
@@ -165,13 +162,7 @@ public final class Console {
      * @param line the line
      */
     public void addLine(@NotNull String line) {
-        if (this.lines.size() >= this.maximumLines) {
-            this.lines.removeFirst();
-            System.arraycopy(this.ages, 1, this.ages, 0, this.ages.length - 1);
-        }
-
-        this.ages[this.lines.size()] = 0;
-        this.lines.addLast(line);
+        this.messages.addLine(line);
     }
 
     /**
@@ -180,9 +171,7 @@ public final class Console {
      * @param milliseconds the time since the last update in milliseconds
      */
     public void update(long milliseconds) {
-        for (int index = 0; index < this.lines.size(); index++) {
-            this.ages[index] = Math.min(this.ages[index] + Math.max(milliseconds, 0), MAXIMUM_LINE_AGE);
-        }
+        this.messages.update(milliseconds);
     }
 
     /**
@@ -199,76 +188,20 @@ public final class Console {
         }
 
         for (String reply : this.registry.runPaged(line)) {
-            this.addLine(reply);
+            this.messages.addLine(reply);
         }
     }
 
     /**
      * Handles an input event while the console is open: typed characters and committed composed text join the line, a changed composition
-     * shows after it, Backspace removes the last character, Enter submits a non-blank line and closes, Escape closes.
+     * shows after it, Backspace removes the last character, Enter submits a non-blank line and closes, Escape closes
+     * ({@link CommandLine#handleInput}).
      *
      * @param event the event
      * @return {@code true} if the console is open and used the event, {@code false} otherwise
      */
     public boolean handleInput(@NotNull InputEvent event) {
-        if (!this.open) {
-            return false;
-        }
-
-        switch (event.getType()) {
-            case CHARACTER_TYPED -> {
-                this.input.appendCodePoint(event.getCodePoint());
-
-                return true;
-            }
-            case COMPOSITION_CHANGED -> {
-                TextComposition changed = event.getComposition();
-
-                this.composition = changed != null ? changed.getText() : "";
-
-                return true;
-            }
-            case COMPOSITION_COMMITTED -> {
-                this.composition = "";
-                this.input.append(event.getText());
-
-                return true;
-            }
-            case COMPOSITION_CANCELED -> {
-                this.composition = "";
-
-                return true;
-            }
-            default -> {
-            }
-        }
-
-        if (!event.isKeyDown()) {
-            return false;
-        }
-
-        switch (event.getKey()) {
-            case BACKSPACE -> {
-                if (!this.input.isEmpty()) {
-                    this.input.setLength(this.input.offsetByCodePoints(this.input.length(), -1));
-                }
-            }
-            case ENTER, KEYPAD_ENTER -> {
-                String line = this.input.toString();
-
-                this.close();
-
-                if (!line.isBlank()) {
-                    this.submit(line);
-                }
-            }
-            case ESCAPE -> this.close();
-            default -> {
-                return false;
-            }
-        }
-
-        return true;
+        return this.commandLine.handleInput(event);
     }
 
     /**
@@ -282,11 +215,12 @@ public final class Console {
      * @param color  the packed {@code 0xRRGGBBAA} text colour
      */
     public void draw(@NotNull Canvas canvas, @NotNull Font font, float left, float top, int color) {
+        MessageLog shown = this.messages;
         float y = top;
-        int index = 0;
 
-        for (String line : this.lines) {
-            int alpha = this.findAlpha(this.ages[index++], color & ALPHA_MASK);
+        for (int index = 0; index < shown.getLineCount(); index++) {
+            String line = shown.getLine(index);
+            int alpha = this.findAlpha(shown.getAge(index), color & ALPHA_MASK);
 
             if (alpha > 0) {
                 drawBacking(canvas, font, line, left, y, alpha * BACKING_ALPHA / ALPHA_MASK);
@@ -295,8 +229,8 @@ public final class Console {
             }
         }
 
-        if (this.open) {
-            String typed = PROMPT + this.input + this.composition;
+        if (this.commandLine.isOpen()) {
+            String typed = PROMPT + this.commandLine.getText() + this.commandLine.getComposition();
 
             drawBacking(canvas, font, typed, left, y, BACKING_ALPHA);
             font.draw(canvas, typed, left, y, color);
@@ -312,7 +246,7 @@ public final class Console {
      * @return the alpha of the line
      */
     private int findAlpha(long age, int fullAlpha) {
-        if (this.open || this.shownMilliseconds == 0 || age < this.shownMilliseconds) {
+        if (this.commandLine.isOpen() || this.shownMilliseconds == 0 || age < this.shownMilliseconds) {
             return fullAlpha;
         }
 

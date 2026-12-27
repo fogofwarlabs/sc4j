@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
@@ -23,14 +24,15 @@ import java.io.IOException;
  * {@link CommandRegistry} under the id of its command stream.
  * {@snippet :
  * ConstructBuildingCommandType construct = new ConstructBuildingCommandType(2);
- * sink.submit(player, construct, construct.create(game, worker, type, siteX, siteY));
+ * sink.submit(player, construct, construct.create(game, worker, type, siteX, siteY, false));
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the worker (eight bytes, {@link EntityRef#encode()}), the building type
- * index (two bytes) and the site's center (four bytes each). Executing a command does nothing for a worker whose pool slot is freed or reused
- * or for a type index outside the content. Otherwise it orders the construction through {@link PlayerActions#build}, which refuses a unit the
- * issuing player does not own and what {@link ConstructionSystem#checkConstruction(Unit, UnitType)} does not allow. The cost is paid when the
- * building is placed.
+ * index (two bytes), the site's center (four bytes each) and the flags (one byte, {@value #QUEUED_FLAG} for a queued order). Executing a command
+ * does nothing for a worker whose pool slot is freed or reused or for a type index outside the content. Otherwise it orders the construction
+ * through {@link PlayerActions#build(ActionRequest, Unit, UnitType, int, int, OrderType, boolean)}, which refuses a unit the issuing player does
+ * not own and what {@link ConstructionSystem#checkConstruction(Unit, UnitType, int, int)} does not allow. The cost is paid when the building is
+ * placed.
  * <p>
  * Determinism contract: executing a command changes only the worker's orders and construction state, through the game's player actions.
  */
@@ -38,7 +40,11 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
     /**
      * The length of the encoded payload in bytes.
      */
-    public static final int PAYLOAD_LENGTH = 18;
+    public static final int PAYLOAD_LENGTH = 19;
+    /**
+     * The flag of a queued order.
+     */
+    public static final int QUEUED_FLAG = 1;
 
     private final int id;
 
@@ -73,12 +79,14 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
      * @param type   the building type
      * @param siteX  the x coordinate of the site's center in world units
      * @param siteY  the y coordinate of the site's center in world units
+     * @param queued whether the order is appended after the worker's orders instead of replacing them
      * @return the created {@link ConstructBuildingCommand} instance
      */
-    public @NotNull ConstructBuildingCommand create(@NotNull Game game, @NotNull Unit worker, @NotNull UnitType type, int siteX, int siteY) {
+    public @NotNull ConstructBuildingCommand create(@NotNull Game game, @NotNull Unit worker, @NotNull UnitType type, int siteX, int siteY,
+                                                    boolean queued) {
         return new ConstructBuildingCommand(game.getPool(Unit.KIND).createRef(worker),
                                             game.getContent().getTable(UnitType.KIND).indexOf(type),
-                                            siteX, siteY);
+                                            siteX, siteY, queued);
     }
 
     /**
@@ -94,12 +102,17 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
         int buildingTypeIndex = input.readUnsignedShort();
         int siteX = input.readInt();
         int siteY = input.readInt();
+        int flags = input.readUnsignedByte();
 
         if (worker == null) {
             throw Exceptions.newIOException("The command names no worker.");
         }
 
-        return new ConstructBuildingCommand(worker, buildingTypeIndex, siteX, siteY);
+        if ((flags & ~QUEUED_FLAG) != 0) {
+            throw Exceptions.newIOException("Invalid flags of a construction command: {0}", flags);
+        }
+
+        return new ConstructBuildingCommand(worker, buildingTypeIndex, siteX, siteY, (flags & QUEUED_FLAG) != 0);
     }
 
     /**
@@ -113,7 +126,8 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
         output.writeLong(command.getWorker().encode())
               .writeShort(command.getBuildingTypeIndex())
               .writeInt(command.getSiteX())
-              .writeInt(command.getSiteY());
+              .writeInt(command.getSiteY())
+              .writeByte(command.isQueued() ? QUEUED_FLAG : 0);
     }
 
     /**
@@ -135,6 +149,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
 
         UnitType type = unitTypes.get(command.getBuildingTypeIndex());
 
-        game.getPlayerActions().build(ActionRequest.ofCommand(player, this), worker, type, command.getSiteX(), command.getSiteY());
+        game.getPlayerActions().build(ActionRequest.ofCommand(player, this), worker, type, command.getSiteX(), command.getSiteY(), null,
+                                      command.isQueued());
     }
 }

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
@@ -10,20 +9,26 @@ import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwClientHost;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.openal.OpenAlAudioDevice;
-import org.fogofwarlabs.sc4j.engine.client.lwjgl.stb.VorbisSoundDecoder;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.stb.StbOutlineFont;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.stb.VorbisCodec;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsHostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsSystemPointerSpeed;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
 import org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
+import org.fogofwarlabs.sc4j.engine.resource.audio.WaveCodec;
+import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * Runs a client on the desktop through LWJGL: GLFW windows with OpenGL core profile contexts of the platform's version, OpenAL audio on the
- * default output, and RIFF WAVE and Ogg Vorbis sounds. The extras are the Windows pointer speed and tick count and the GLFW gamma ramp, where
- * the platform allows them; the video decoder is given.
+ * default output, RIFF WAVE and Ogg Vorbis sounds and TrueType fonts read with {@code stb_truetype}. The extras are the Windows pointer speed
+ * and tick count and the GLFW gamma ramp, where the platform allows them; the video decoder is given.
  */
 public final class LwjglPlatform implements ClientPlatform {
     /**
@@ -36,6 +41,7 @@ public final class LwjglPlatform implements ClientPlatform {
     public static final int DEFAULT_CONTEXT_MINOR_VERSION = 3;
 
     private static final @NotNull String NAME = "LWJGL";
+    private static final @NotNull OutlineFontReader OUTLINE_FONT_READER = StbOutlineFont::read;
 
     /**
      * Offers the Windows pointer speed and tick count and the GLFW gamma control.
@@ -86,7 +92,7 @@ public final class LwjglPlatform implements ClientPlatform {
     private final int contextMajorVersion;
     private final int contextMinorVersion;
 
-    private final @NotNull SoundDecoder soundDecoder;
+    private final @NotNull SoundCodecs soundCodecs;
     private final @NotNull PlatformExtras extras;
 
     /**
@@ -122,8 +128,8 @@ public final class LwjglPlatform implements ClientPlatform {
         this.contextMajorVersion = contextMajorVersion;
         this.contextMinorVersion = contextMinorVersion;
 
-        this.soundDecoder = new VorbisSoundDecoder();
-        this.extras       = new LwjglExtras();
+        this.soundCodecs = new SoundCodecs(List.of(new WaveCodec(), new VorbisCodec()));
+        this.extras      = new LwjglExtras();
     }
 
     /**
@@ -135,11 +141,11 @@ public final class LwjglPlatform implements ClientPlatform {
     }
 
     /**
-     * @return the RIFF WAVE and Ogg Vorbis decoder
+     * @return the RIFF WAVE and Ogg Vorbis codecs
      */
     @Override
-    public @NotNull SoundDecoder getSoundDecoder() {
-        return this.soundDecoder;
+    public @NotNull SoundCodecs getSoundCodecs() {
+        return this.soundCodecs;
     }
 
     /**
@@ -148,6 +154,14 @@ public final class LwjglPlatform implements ClientPlatform {
     @Override
     public @NotNull VideoDecoder getVideoDecoder() {
         return this.videoDecoder;
+    }
+
+    /**
+     * @return the reader of TrueType fonts with {@code stb_truetype}
+     */
+    @Override
+    public @NotNull OutlineFontReader getOutlineFontReader() {
+        return OUTLINE_FONT_READER;
     }
 
     /**

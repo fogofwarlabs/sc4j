@@ -13,6 +13,7 @@ import java.util.*;
  * wrong type as a problem instead of throwing.
  * <p>
  * Each field is named by its path below the manifest root, such as {@code images.icon} or {@code settings[1].label}.
+ * {@link #checkNoOtherFields} reports the fields nobody reads.
  */
 public final class JsonFieldReader {
     private static final @NotNull String ROOT_NAME = "manifest";
@@ -40,6 +41,7 @@ public final class JsonFieldReader {
             case MISSING -> ProblemCode.FIELD_MISSING;
             case TYPE -> ProblemCode.FIELD_TYPE;
             case VALUE -> ProblemCode.FIELD_VALUE;
+            case UNKNOWN -> ProblemCode.FIELD_UNKNOWN;
         };
     }
 
@@ -220,7 +222,7 @@ public final class JsonFieldReader {
      * @return the text, or {@code null} when the field is absent or after a problem
      */
     public @Nullable LocalizedText readOptionalLocalizedText(@NotNull String name) {
-        Object value = this.object.get(name);
+        Object value = this.get(name);
 
         return value == null ? null : this.readLocalizedText(value, this.getPath(name));
     }
@@ -345,6 +347,17 @@ public final class JsonFieldReader {
             return null;
         }
     }
+
+    /**
+     * Reports a {@link ProblemCode#FIELD_UNKNOWN} problem for every field of the object that no read of this reader named, in the order the
+     * JSON text lists them. Call it after every field of the object was read.
+     */
+    public void checkNoOtherFields() {
+        for (String name : this.object.getUnreadNames()) {
+            this.problems.add(ProblemCode.FIELD_UNKNOWN, this.getPath(name), "Unknown field {0}.", name);
+        }
+    }
+
 
     private void reportMissing(@NotNull String name) {
         this.problems.add(ProblemCode.FIELD_MISSING, this.getPath(name), "The field is required.");

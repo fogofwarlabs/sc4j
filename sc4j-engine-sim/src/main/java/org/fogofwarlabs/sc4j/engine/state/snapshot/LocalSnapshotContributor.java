@@ -10,8 +10,10 @@ import java.io.IOException;
  * <p>
  * A state snapshot holds them in its local section after the shared state. A restore of the shared part only
  * ({@link StateSnapshotBuffer#restoreShared}, {@link StateSnapshot#restoreShared}) leaves them unchanged, and
- * {@link StateSnapshot#withoutLocalSection()} drops them. The systems of a game write and read their local sections in registration order
- * ({@link org.fogofwarlabs.sc4j.engine.game.Game#writeLocalSnapshot}).
+ * {@link StateSnapshot#withoutLocalSection()} drops them. A game writes and reads the local sections of the parts registered while its systems
+ * attach in registration order ({@link org.fogofwarlabs.sc4j.engine.game.Game#addStateContributor},
+ * {@link org.fogofwarlabs.sc4j.engine.game.Game#writeLocalSnapshot}), then those added while it runs
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getLocalParts()}).
  * <p>
  * Determinism contract: as {@link SnapshotContributor}. Nothing of the local section reaches the state hash.
  */

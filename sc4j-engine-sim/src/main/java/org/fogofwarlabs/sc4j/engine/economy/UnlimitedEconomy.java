@@ -12,8 +12,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Lets every player pay everything: the {@link EconomySystem} of a game without economy. Every player holds {@link Integer#MAX_VALUE} of every
- * resource kind, is provided {@link Integer#MAX_VALUE} of every capacity kind and uses none. Changes of amounts and capacities are ignored.
- * It keeps no state.
+ * resource kind, is provided {@link Integer#MAX_VALUE} of every capacity kind and uses none. Changes of amounts, capacities and capacity limits
+ * are ignored, so it publishes no {@link ResourceAmountChangedEvent}. It keeps no state.
  */
 public final class UnlimitedEconomy implements EconomySystem {
     /**
@@ -120,6 +120,34 @@ public final class UnlimitedEconomy implements EconomySystem {
     @Override
     public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
         return 0;
+    }
+
+    /**
+     * Returns the most capacity of a kind the units of a player provide.
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction; ignored for any other kind
+     * @return {@link #NO_CAPACITY_LIMIT}
+     */
+    @Override
+    public int getCapacityLimit(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
+        return NO_CAPACITY_LIMIT;
+    }
+
+    /**
+     * Sets the most capacity of a kind the units of a player provide; the provided capacity counts up to it ({@link #getCapacityProvided},
+     * {@link #hasCapacityFor}).
+     * <p>
+     * Does nothing.
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
+     * @param limit   the limit, at least {@code 0}, or {@link #NO_CAPACITY_LIMIT} for none
+     */
+    @Override
+    public void setCapacityLimit(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int limit) {
     }
 
     /**

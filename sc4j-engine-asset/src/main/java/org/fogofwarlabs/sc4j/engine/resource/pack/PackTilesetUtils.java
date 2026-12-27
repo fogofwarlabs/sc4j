@@ -3,15 +3,13 @@ package org.fogofwarlabs.sc4j.engine.resource.pack;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend;
 import org.jetbrains.annotations.NotNull;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -64,11 +62,7 @@ final class PackTilesetUtils {
         }
 
         String path = PackSource.resolveSibling(definitionPath, definition.getText(IMAGE_FIELD));
-        BufferedImage image = ImageIO.read(new ByteArrayInputStream(source.read(path)));
-
-        if (image == null) {
-            throw Exceptions.newIOException("{0}: the picture {1} is not a readable PNG.", definitionPath, path);
-        }
+        BufferedImage image = PackSpriteSheetUtils.readImage(source, definitionPath, path);
 
         if (image.getWidth() % tileWidth != 0 || image.getHeight() % tileHeight != 0) {
             throw Exceptions.newIOException("{0}: the picture {1} is {2}x{3}, no whole number of {4}x{5} tiles.",
@@ -91,7 +85,7 @@ final class PackTilesetUtils {
             }
         }
 
-        return new TileGraphics(tileWidth, tileHeight, shape, PixelLayer.ofRgba(colors));
+        return new TileGraphics(tileWidth, tileHeight, shape, PixelStorage.ofRgba(tileWidth, tileCount * tileHeight, colors));
     }
 
     /**

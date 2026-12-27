@@ -29,7 +29,7 @@ import org.jetbrains.annotations.NotNull;
  * Determinism contract: the behavior draws no random value and allocates nothing. Its state is in unit columns, part of the unit pool's state
  * hash.
  */
-public final class PatrolBehavior implements OrderBehavior<OrderContext> {
+public class PatrolBehavior implements OrderBehavior<OrderContext> {
     /**
      * The unit column holding the x coordinate of the patrol end a unit started from.
      */

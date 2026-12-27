@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.ByteBuffer;
@@ -16,7 +16,7 @@ import static org.lwjgl.opengl.GL33C.*;
 final class GlTextureBuffer implements TextureBuffer {
     private final @NotNull GlGraphicsDevice device;
 
-    private final @NotNull TextureFormat format;
+    private final @NotNull TexelFormat format;
 
     private final int buffer;
     private final int texture;
@@ -31,7 +31,7 @@ final class GlTextureBuffer implements TextureBuffer {
      * @param device the device that creates it, whose staging memory its writes use
      * @param format the uncompressed texel format
      */
-    GlTextureBuffer(@NotNull GlGraphicsDevice device, @NotNull TextureFormat format) {
+    GlTextureBuffer(@NotNull GlGraphicsDevice device, @NotNull TexelFormat format) {
         this.device = device;
 
         this.format = format;
@@ -59,10 +59,10 @@ final class GlTextureBuffer implements TextureBuffer {
     }
 
     /**
-     * @return the texel layout
+     * @return the format of the texels
      */
     @Override
-    public @NotNull TextureFormat getFormat() {
+    public @NotNull TexelFormat getFormat() {
         return this.format;
     }
 
@@ -98,12 +98,13 @@ final class GlTextureBuffer implements TextureBuffer {
         glBufferData(GL_TEXTURE_BUFFER, this.device.stageBytes(texels, length), GL_STREAM_DRAW);
         glBindBuffer(GL_TEXTURE_BUFFER, 0);
 
+        this.device.resizeBuffer((long) this.texelCount * this.format.getUnitBytes(), length);
         this.texelCount = length / this.format.getUnitBytes();
     }
 
 
     /**
-     * Disposes resources: deletes the texture and its buffer. Closing again does nothing.
+     * Disposes resources: deletes the texture and its buffer and stops counting the texels in the device's memory. Closing again does nothing.
      */
     @Override
     public void close() {
@@ -115,5 +116,6 @@ final class GlTextureBuffer implements TextureBuffer {
 
         glDeleteTextures(this.texture);
         glDeleteBuffers(this.buffer);
+        this.device.resizeBuffer((long) this.texelCount * this.format.getUnitBytes(), 0);
     }
 }

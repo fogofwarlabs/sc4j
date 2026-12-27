@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Reads the construction facet of a unit as the engine default {@link ConstructionView}, through the game's {@link ConstructionSystem}.
  */
-final class StandardConstructionView implements ConstructionView {
+public class StandardConstructionView implements ConstructionView {
     /**
      * Creates a {@link StandardConstructionView} instance for a unit.
      *
@@ -17,7 +17,7 @@ final class StandardConstructionView implements ConstructionView {
      * @param unit the unit
      * @return the created {@link StandardConstructionView} instance
      */
-    static @NotNull ConstructionView create(@NotNull Game game, @NotNull Unit unit) {
+    public static @NotNull ConstructionView create(@NotNull Game game, @NotNull Unit unit) {
         return new StandardConstructionView(unit, game.getSystem(ConstructionSystem.KEY));
     }
 
@@ -25,7 +25,13 @@ final class StandardConstructionView implements ConstructionView {
     private final @NotNull Unit unit;
     private final @NotNull ConstructionSystem construction;
 
-    private StandardConstructionView(@NotNull Unit unit, @NotNull ConstructionSystem construction) {
+    /**
+     * Creates a {@link StandardConstructionView} instance for a unit.
+     *
+     * @param unit         the unit
+     * @param construction the construction system of the game
+     */
+    protected StandardConstructionView(@NotNull Unit unit, @NotNull ConstructionSystem construction) {
         this.unit         = unit;
         this.construction = construction;
     }

@@ -6,7 +6,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds the decoded payload of one command of a {@link ConstructBuildingCommandType}: a reference to the worker, the index of the building type
- * in the game content and the site's center. {@link ConstructBuildingCommandType#execute} resolves the reference and the index against the game.
+ * in the game content, the site's center and whether the order is queued. {@link ConstructBuildingCommandType#execute} resolves the reference
+ * and the index against the game.
  */
 public final class ConstructBuildingCommand {
     private final @NotNull EntityRef<Unit> worker;
@@ -15,6 +16,8 @@ public final class ConstructBuildingCommand {
     private final int siteX;
     private final int siteY;
 
+    private final boolean queued;
+
     /**
      * Creates a {@link ConstructBuildingCommand} instance.
      *
@@ -22,13 +25,16 @@ public final class ConstructBuildingCommand {
      * @param buildingTypeIndex the index of the building type in the game content
      * @param siteX             the x coordinate of the site's center in world units
      * @param siteY             the y coordinate of the site's center in world units
+     * @param queued            whether the order is appended after the worker's orders instead of replacing them
      */
-    public ConstructBuildingCommand(@NotNull EntityRef<Unit> worker, int buildingTypeIndex, int siteX, int siteY) {
+    public ConstructBuildingCommand(@NotNull EntityRef<Unit> worker, int buildingTypeIndex, int siteX, int siteY, boolean queued) {
         this.worker            = worker;
         this.buildingTypeIndex = buildingTypeIndex;
 
         this.siteX = siteX;
         this.siteY = siteY;
+
+        this.queued = queued;
     }
 
     /**
@@ -57,5 +63,12 @@ public final class ConstructBuildingCommand {
      */
     public int getSiteY() {
         return this.siteY;
+    }
+
+    /**
+     * @return {@code true} if the order is appended after the worker's orders, {@code false} if it replaces them
+     */
+    public boolean isQueued() {
+        return this.queued;
     }
 }

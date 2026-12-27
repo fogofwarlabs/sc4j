@@ -35,10 +35,6 @@ final class LauncherReleaseReaderTest {
     private static final @NotNull SemanticVersion FALLBACK_LATEST = SemanticVersion.parse("1.1.0");
     private static final @NotNull Duration SHORT_TIMEOUT = Duration.ofMillis(200);
 
-    private static @NotNull LauncherLinkServer openServer(@NotNull Path directory) throws Exception {
-        return LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION);
-    }
-
     private @NotNull WorkService service;
 
     @BeforeEach
@@ -60,7 +56,7 @@ final class LauncherReleaseReaderTest {
             return FALLBACK_LATEST;
         };
 
-        try (LauncherLinkServer server = openServer(directory);
+        try (LauncherLinkServer server = this.openServer(directory);
              LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot())) {
             LauncherReleaseReader reader = new LauncherReleaseReader(client, fallback);
 
@@ -80,7 +76,7 @@ final class LauncherReleaseReaderTest {
         ReleaseReader fallback = () -> Assertions.fail("the launcher answers");
         AtomicInteger requests = new AtomicInteger();
 
-        try (LauncherLinkServer server = openServer(directory);
+        try (LauncherLinkServer server = this.openServer(directory);
              LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot())) {
             LauncherReleaseReader reader = new LauncherReleaseReader(client, fallback, SHORT_TIMEOUT);
 
@@ -99,5 +95,9 @@ final class LauncherReleaseReaderTest {
             Assertions.assertEquals(ReleaseProblem.UNAVAILABLE, late.getProblem(), "the launcher does not answer in time");
             Assertions.assertEquals(2, requests.get());
         }
+    }
+
+    private @NotNull LauncherLinkServer openServer(@NotNull Path directory) throws Exception {
+        return LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION, this.service.getRoot());
     }
 }

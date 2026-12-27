@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,7 +15,7 @@ public final class PlayerView {
     private final @NotNull Player player;
 
     private final @Nullable Faction faction;
-    private final int team;
+    private final @NotNull Team team;
     private final @NotNull ControllerKind controllerKind;
 
     private final int colorIndex;
@@ -25,12 +26,12 @@ public final class PlayerView {
      *
      * @param player         the player
      * @param faction        the faction the player plays, or {@code null} for none
-     * @param team           the team
+     * @param team           the team, {@link Team#NONE} for none
      * @param controllerKind who controls the player
      * @param colorIndex     the index of the player colour
      * @param color          the team colour, packed {@code 0xRRGGBB}
      */
-    public PlayerView(@NotNull Player player, @Nullable Faction faction, int team, @NotNull ControllerKind controllerKind,
+    public PlayerView(@NotNull Player player, @Nullable Faction faction, @NotNull Team team, @NotNull ControllerKind controllerKind,
                       int colorIndex, int color) {
         this.player = player;
 
@@ -57,9 +58,9 @@ public final class PlayerView {
     }
 
     /**
-     * @return the team of the player slot
+     * @return the team of the player slot, {@link Team#NONE} for none
      */
-    public int getTeam() {
+    public @NotNull Team getTeam() {
         return this.team;
     }
 

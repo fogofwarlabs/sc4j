@@ -9,7 +9,8 @@
  * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.JoinCheck}), failures as values ({@link org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailure}),
  * chat and kick. The room's map is streamed over the transfer port to a member that misses it
  * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange}, {@link org.fogofwarlabs.sc4j.engine.net.lobby.MapReceiver}; by default
- * {@link org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps}). {@link org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck} checks that every
+ * {@link org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps}), and so are files of other kinds a game adds
+ * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind}). {@link org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck} checks that every
  * member reaches every other, and the start ({@link org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart}) gives every machine the same
  * setup, session rules, participant addresses and room key.
  * <p>

@@ -9,32 +9,39 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.value.OrderTargetKind;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
  * Names the content order types {@link StandardRuleset} gives its engine behaviors to: idle, guard, move, stop, attack, attack-move, patrol, hold
- * position, gather, return resources and build. The order types are content of the mod's namespace with the default names ({@code idle},
- * {@code guard}, {@code move}, {@code stop}, {@code attack}, {@code attack-move}, {@code patrol}, {@code hold-position}, {@code gather},
- * {@code return-resources}, {@code build}).
+ * position, gather, return resources, build, load and unload. The order types are content of the mod's namespace with the default names
+ * ({@code idle}, {@code guard}, {@code move}, {@code stop}, {@code attack}, {@code attack-move}, {@code patrol}, {@code hold-position},
+ * {@code gather}, {@code return-resources}, {@code build}, {@code load}, {@code unload}).
  * <p>
  * {@link #find} takes them from a content that declares them; {@link #create} makes new ones, which {@link #register} registers with the
- * default definitions: target kind none for idle, guard, stop, hold position and return resources, point for attack-move, patrol and build, unit
- * for attack and gather, point or unit for move; every order interruptible and queueable.
+ * default definitions: target kind none for idle, guard, stop, hold position and return resources, point for attack-move, patrol, build and
+ * unload, unit for attack, gather and load, point or unit for move; every order interruptible and queueable.
  */
 public final class StandardOrders {
     /**
      * The default names in the order of {@link #getTypes()}.
      */
     private static final @NotNull List<@NotNull String> NAMES = List.of("idle", "guard", "move", "stop", "attack", "attack-move", "patrol",
-                                                                        "hold-position", "gather", "return-resources", "build");
+                                                                        "hold-position", "gather", "return-resources", "build", "load",
+                                                                        "unload");
     /**
      * The target kinds of the default definitions in the order of {@link #NAMES}.
      */
     private static final @NotNull List<@NotNull OrderTargetKind> TARGET_KINDS = List.of(
             OrderTargetKind.NONE, OrderTargetKind.NONE, OrderTargetKind.POINT_OR_UNIT, OrderTargetKind.NONE, OrderTargetKind.UNIT,
-            OrderTargetKind.POINT, OrderTargetKind.POINT, OrderTargetKind.NONE, OrderTargetKind.UNIT, OrderTargetKind.NONE, OrderTargetKind.POINT
+            OrderTargetKind.POINT, OrderTargetKind.POINT, OrderTargetKind.NONE, OrderTargetKind.UNIT, OrderTargetKind.NONE, OrderTargetKind.POINT,
+            OrderTargetKind.UNIT, OrderTargetKind.POINT
     );
+    /**
+     * The default name of the move order type, whose namespace {@link #find(ContentSchema)} searches.
+     */
+    private static final @NotNull String MOVE_NAME = "move";
 
     /**
      * Creates a {@link StandardOrders} instance with new order types of the default names in a namespace.
@@ -51,6 +58,29 @@ public final class StandardOrders {
         }
 
         return new StandardOrders(types);
+    }
+
+    /**
+     * Creates a {@link StandardOrders} instance of the order types of the default names that a content declares in the namespace of its first
+     * order type named {@code move}.
+     *
+     * @param schema the content with the order types registered
+     * @return the created {@link StandardOrders} instance, or {@code null} if the content has no {@code move} order type or its namespace lacks a default name
+     */
+    public static @Nullable StandardOrders find(@NotNull ContentSchema schema) {
+        for (OrderType type : schema.getTypes(OrderType.KIND).getTypes()) {
+            if (!type.getId().getName().equals(MOVE_NAME)) {
+                continue;
+            }
+
+            try {
+                return find(schema, type.getId().getNamespace());
+            } catch (IllegalArgumentException exception) {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -85,7 +115,7 @@ public final class StandardOrders {
     }
 
     /**
-     * @return the order types in the order of the default names: idle, guard, move, stop, attack, attack-move, patrol, hold position, gather, return resources, build
+     * @return the order types in the order of the default names: idle, guard, move, stop, attack, attack-move, patrol, hold position, gather, return resources, build, load, unload
      */
     public @NotNull List<@NotNull OrderType> getTypes() {
         return List.of(this.types);
@@ -166,6 +196,20 @@ public final class StandardOrders {
      */
     public @NotNull OrderType getBuild() {
         return this.types[10];
+    }
+
+    /**
+     * @return the load order type, which brings a unit and its target unit together and loads one into the other
+     */
+    public @NotNull OrderType getLoad() {
+        return this.types[11];
+    }
+
+    /**
+     * @return the unload order type, which sets a container's passengers down at a point
+     */
+    public @NotNull OrderType getUnload() {
+        return this.types[12];
     }
 
 

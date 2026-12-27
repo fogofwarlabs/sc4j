@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
@@ -224,6 +225,34 @@ final class ModHostTest {
         Assertions.assertTrue(lines.stream().anyMatch(line -> line.startsWith(LogLevel.WARNING + " ") && line.contains("its tool missing")),
                               lines::toString);
         Assertions.assertTrue(lines.stream().noneMatch(line -> line.contains("its tool count")), lines::toString);
+    }
+
+    @Test
+    void open_should_give_only_the_options_that_fail_their_checks_their_defaults(@TempDir @NotNull Path directory) throws ManifestException,
+                                                                                                                          ModException,
+                                                                                                                          IOException,
+                                                                                                                          SettingValuesException {
+        IntegerSetting speed = new IntegerSetting("speed", LABEL, null, false, 3, null, 1, 6);
+        Mod mod = new Mod() {
+            @Override
+            public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+                registration.registerOptions(SettingsSchema.of(List.of(speed, HIDDEN)));
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        SettingValuesFile optionsFile = new SettingValuesFile(InstallLayout.of(directory).getModFiles("recording").getOptionsFile());
+
+        optionsFile.write(Map.of("speed", 9L, "hidden", true));
+
+        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), mod, directory)) {
+            SettingValues options = host.getRun().getOptions();
+
+            Assertions.assertEquals(3, options.get(speed.getKey()), "the value above the maximum gives the default");
+            Assertions.assertTrue(options.get(HIDDEN.getKey()), "the valid value is kept");
+        }
     }
 
     @Test

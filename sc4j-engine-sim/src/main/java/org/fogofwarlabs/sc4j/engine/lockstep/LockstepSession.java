@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
@@ -27,7 +28,8 @@ import java.util.List;
  * after the first the session records the shared state hash of the tick ({@link Simulation#computeSharedTickHash()}); each outgoing turn
  * carries the latest one, and every received hash is compared with this machine's state hash of its tick.
  * <p>
- * The session takes the transport's departures at every turn step and reports them with the tick about to run.
+ * The session takes the transport's departures at every turn step and reports them with the tick about to run; the departure of a player goes
+ * into the player's input of that tick ({@link DepartureCommandType}).
  * <p>
  * Determinism contract: what the inputs hand over at a tick depends only on the received turns; every machine runs the same commands
  * at the same tick, in the roster's execution order of the participants and each participant's submission order.
@@ -46,7 +48,7 @@ public final class LockstepSession implements NetworkSession {
     private final class TurnInputs implements TickInputs {
         /**
          * Hands over the commands of a tick at its command point, in their order: at a turn step, every received participant's commands in
-         * execution order; otherwise none.
+         * execution order, each followed by the departure of the participant's player if it takes effect at the tick; otherwise none.
          *
          * @param game the game in its state before the tick's commands
          * @param tick the tick
@@ -64,6 +66,12 @@ public final class LockstepSession implements NetworkSession {
             for (int index = 0; index < session.receivedTurns.length; index++) {
                 if (session.dueTurns[index]) {
                     session.receivedTurns[index].submitTo(sink);
+                }
+
+                Player player = session.roster.getParticipant(index).getPlayer();
+
+                if (player != null && session.departures.isDepartureTick(index, tick)) {
+                    sink.submit(player, DepartureCommandType.INSTANCE, DepartureCommand.INSTANCE);
                 }
             }
 

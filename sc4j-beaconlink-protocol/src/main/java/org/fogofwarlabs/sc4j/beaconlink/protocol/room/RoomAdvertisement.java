@@ -38,10 +38,10 @@ public final class RoomAdvertisement extends TopicRecord {
      */
     public static final long MAXIMUM_SEQUENCE = 0xffffffffL;
     /**
-     * The largest length of an advertisement's wire form: 447 bytes of room fields and signature, the room flags with a join key, the mod
+     * The largest length of an advertisement's wire form: 496 bytes of room fields and signature, the room flags with a join key, the mod
      * data with its length byte, the home nodes and the coordinate.
      */
-    public static final int MAXIMUM_ENCODED_LENGTH = 447 + 1 + AdvertisedRoomBody.JOIN_KEY_LENGTH + 1 + AdvertisedRoomBody.MAXIMUM_MOD_DATA_LENGTH +
+    public static final int MAXIMUM_ENCODED_LENGTH = 496 + 1 + AdvertisedRoomBody.JOIN_KEY_LENGTH + 1 + AdvertisedRoomBody.MAXIMUM_MOD_DATA_LENGTH +
                                                      HomeNodeListUtils.MAXIMUM_ENCODED_LENGTH + NetworkCoordinate.MAXIMUM_OPTIONAL_LENGTH;
 
     private static final int WITHDRAWN_FLAG = 1;

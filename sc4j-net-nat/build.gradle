@@ -6,8 +6,8 @@ plugins {
 }
 
 // Port mapping and the firewall check: the clients of PCP, NAT-PMP and UPnP IGD behind one port mapper, and the read-only check of the
-// inbound firewall rules of a program (Windows Firewall). The Beacon.Link client and the launcher's node use them; they depend on the
-// generic base only: no engine, no Beacon.Link.
+// inbound firewall rules of a program (Windows Firewall). The Beacon.Link client and the launcher's node use them, and the Beacon.Link API
+// names the firewall state of a session; they depend on the generic base only: no engine, no Beacon.Link.
 dependencies {
     api project(':sc4j-base')
 }

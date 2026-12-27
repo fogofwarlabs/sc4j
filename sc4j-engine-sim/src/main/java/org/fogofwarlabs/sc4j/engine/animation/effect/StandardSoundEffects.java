@@ -18,7 +18,7 @@ import java.util.Arrays;
  * <p>
  * Recording allocates nothing once the arrays hold the largest number of sounds of a tick so far; the value taker allocates what it takes.
  */
-public final class StandardSoundEffects implements SoundEffects {
+public class StandardSoundEffects implements SoundEffects {
     private static final int INITIAL_CAPACITY = 16;
     private static final int NO_TICK = -1;
 

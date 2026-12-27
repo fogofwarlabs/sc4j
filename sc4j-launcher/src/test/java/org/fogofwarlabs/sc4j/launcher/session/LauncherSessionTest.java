@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
@@ -13,6 +14,8 @@ import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
@@ -21,14 +24,19 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
 
 /**
  * Tests {@link LauncherSession} with the launchers of two accounts against a node on 127.0.0.1: friends, status and whispers, a game of the
- * same account, signing out other devices, log out, a session without nodes, and the launcher chat.
+ * same account, signing out other devices, log out, a session without nodes, the next connection try after a failed start or connection,
+ * and the launcher chat.
  */
 final class LauncherSessionTest {
     private static final long TEST_SECONDS = 180L;
@@ -39,6 +47,30 @@ final class LauncherSessionTest {
     private static final @NotNull String AWAY_TEXT = "Back at 9";
     private static final @NotNull String ALICE_INSTALL = "alice";
     private static final @NotNull String LADDER = "Ladder";
+    private static final @NotNull String SESSION_SCOPE_NAME = "launcher-session";
+
+    /**
+     * Runs a session's publications on the session's task, then the actions the test queued, on the same task.
+     */
+    private static final class TaskPublisher implements Executor {
+        private final @NotNull Queue<@NotNull Runnable> actions;
+
+        private TaskPublisher() {
+            this.actions = new ConcurrentLinkedQueue<>();
+        }
+
+        @Override
+        public void execute(@NotNull Runnable publication) {
+            publication.run();
+
+            Runnable action = this.actions.poll();
+
+            while (action != null) {
+                action.run();
+                action = this.actions.poll();
+            }
+        }
+    }
 
     /**
      * Runs a node and the launcher sessions of Alice and Bob, each account in its own install, logged in at the node.
@@ -92,6 +124,14 @@ final class LauncherSessionTest {
             this.aliceSession.close();
             this.scenario.close();
         }
+    }
+
+    /**
+     * Waits until the session's task has carried out a new away text, so that it has run a whole pass of its loop since the call.
+     */
+    private static void awaitPass(@NotNull LauncherSessionView session, @NotNull String awayText) throws IOException, InterruptedException {
+        session.setStatus(SelfStatus.AWAY, awayText);
+        LauncherSessionScenario.await(() -> awayText.equals(session.getSelf().getAwayText()), "the session runs a pass");
     }
 
     private static boolean isConnected(@NotNull LauncherSessionView session) {
@@ -323,8 +363,9 @@ final class LauncherSessionTest {
         Account account = LauncherSessionScenario.createAccount(directory, "Alone");
         // The account's install lists no node and has learned none.
         ClientSetup setup = ClientSetup.of(account, List.of(), null);
-        ClientBeaconLink link = ClientBeaconLink.createWithoutPeer(setup, LauncherSession.createIdentity("1.0.0"), this.service.getRoot());
-        LauncherSession session = LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, Runnable::run);
+        WorkScope work = this.service.getRoot().openChild(SESSION_SCOPE_NAME);
+        ClientBeaconLink link = ClientBeaconLink.createWithoutPeer(setup, LauncherSession.createIdentity("1.0.0"), work);
+        LauncherSession session = LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, Runnable::run, ProtocolClock.SYSTEM, work);
 
         try {
             LauncherSessionScenario.await(() -> session.getSelf().getFailure() == SessionFailure.NO_NODES, "the session finds no node");
@@ -338,6 +379,77 @@ final class LauncherSessionTest {
             Assertions.assertEquals(AWAY_TEXT, session.getSelf().getAwayText());
         } finally {
             session.close();
+        }
+    }
+
+    @Test
+    @Timeout(TEST_SECONDS)
+    void a_session_that_could_not_start_tries_again_after_the_reconnect_time_of_its_clock(@TempDir @NotNull Path directory) throws IOException,
+                                                                                                                                   InterruptedException {
+        Account account = LauncherSessionScenario.createAccount(directory, "Retry");
+        Path keyFile = account.getDirectory().resolve(Account.KEY_FILE);
+        Path movedKeyFile = directory.resolve(Account.KEY_FILE);
+        ClientSetup setup = ClientSetup.of(account, List.of(), null);
+        WorkScope work = this.service.getRoot().openChild(SESSION_SCOPE_NAME);
+        ClientBeaconLink link = ClientBeaconLink.createWithoutPeer(setup, LauncherSession.createIdentity("1.0.0"), work);
+        ManualProtocolClock clock = new ManualProtocolClock();
+        LauncherSession session;
+
+        // Without its key file the account's connection cannot open.
+        Files.move(keyFile, movedKeyFile);
+        session = LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, Runnable::run, clock, work);
+
+        try {
+            LauncherSessionScenario.await(() -> session.getSelf().getFailure() == SessionFailure.NOT_STARTED, "the first try fails");
+
+            Files.move(movedKeyFile, keyFile);
+            clock.advance(LauncherSession.RECONNECT_MILLIS - 1);
+            awaitPass(session, "first");
+
+            Assertions.assertEquals(SessionFailure.NOT_STARTED, session.getSelf().getFailure(), "the session waits for the reconnect time");
+
+            clock.advance(1);
+            LauncherSessionScenario.await(() -> session.getSelf().getFailure() == SessionFailure.NO_NODES, "the second try opens the connection");
+        } finally {
+            session.close();
+        }
+    }
+
+    @Test
+    @Timeout(TEST_SECONDS)
+    void a_session_whose_connection_fails_connects_again_after_the_reconnect_time_and_rejoins_its_channel(@TempDir @NotNull Path directory) throws IOException,
+                                                                                                                                                   InterruptedException {
+        try (LauncherSessionScenario scenario = new LauncherSessionScenario(directory.resolve("node"))) {
+            Account account = LauncherSessionScenario.createAccount(directory.resolve(ALICE_INSTALL), "Alice");
+            WorkScope work = this.service.getRoot().openChild(SESSION_SCOPE_NAME);
+            ClientBeaconLink link = scenario.createSessionLink(account, work);
+            TaskPublisher publisher = new TaskPublisher();
+            ManualProtocolClock clock = new ManualProtocolClock();
+            LauncherSession session = LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, publisher, clock, work);
+
+            try {
+                FriendCode code = session.getFriendCode();
+
+                session.openChat(Locale.ENGLISH);
+                LauncherSessionScenario.await(() -> isConnected(session) && hasMembers(session, ChannelChat.SHARED_CHANNEL, code),
+                                              "the session connects and joins the shared channel");
+
+                // The link closes the running connection on the session's task, so that the connection's next poll fails.
+                publisher.actions.add(link::close);
+                awaitPass(session, "closed");
+                LauncherSessionScenario.await(() -> !isConnected(session), "the session loses its connection");
+
+                clock.advance(LauncherSession.RECONNECT_MILLIS - 1);
+                awaitPass(session, "waiting");
+
+                Assertions.assertFalse(isConnected(session), "the session waits for the reconnect time");
+
+                clock.advance(1);
+                LauncherSessionScenario.await(() -> isConnected(session) && hasMembers(session, ChannelChat.SHARED_CHANNEL, code),
+                                              "the session connects again and joins its channel again");
+            } finally {
+                session.close();
+            }
         }
     }
 

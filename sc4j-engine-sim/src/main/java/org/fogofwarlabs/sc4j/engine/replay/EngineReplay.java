@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -13,8 +14,9 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds one recorded game of the engine replay format ({@link EngineReplayFormat}): the recording mod's identity, the setup, the optional
- * start snapshot, the end tick, every command with its tick and player, and the state hash checkpoints. A {@link ReplayRecorder} creates it
+ * Holds one recorded game of the engine replay format ({@link EngineReplayFormat}): the recording mod's identity, the setup, the members of
+ * the game's session, the recording time, the optional start snapshot, the end tick, every command with its tick and player, and the state
+ * hash checkpoints. A {@link ReplayRecorder} creates it
  * from a running game, {@link EngineReplayFormat#read} from a file.
  * <p>
  * A replay is immutable. It names players by their slot index ({@link Game#getPlayer}).
@@ -22,6 +24,9 @@ import java.util.List;
 public final class EngineReplay implements GamePlayback {
     private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetup setup;
+
+    private final @NotNull List<GameFileSummary.@NotNull Member> members;
+    private final long recordingMillis;
 
     private final @Nullable StateSnapshot startSnapshot;
     private final int endTick;
@@ -32,17 +37,24 @@ public final class EngineReplay implements GamePlayback {
     /**
      * Creates an {@link EngineReplay} instance.
      *
-     * @param identity      the identity of the mod that recorded the game
-     * @param setup         the setup of the game
-     * @param startSnapshot the state the recording started from, or {@code null} for a recording from the first tick
-     * @param endTick       the tick the recording ended at, the first tick it did not record
-     * @param commands      the commands in the order they ran; copied
-     * @param checkpoints   the state hash checkpoints in tick order; copied
+     * @param identity        the identity of the mod that recorded the game
+     * @param setup           the setup of the game
+     * @param members         the members of the game's session in session order, empty for a game without session; copied
+     * @param recordingMillis the time the game was recorded in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME}
+     * @param startSnapshot   the state the recording started from, or {@code null} for a recording from the first tick
+     * @param endTick         the tick the recording ended at, the first tick it did not record
+     * @param commands        the commands in the order they ran; copied
+     * @param checkpoints     the state hash checkpoints in tick order; copied
      */
-    EngineReplay(@NotNull SessionIdentity identity, @NotNull GameSetup setup, @Nullable StateSnapshot startSnapshot, int endTick,
+    EngineReplay(@NotNull SessionIdentity identity, @NotNull GameSetup setup,
+                 @NotNull List<GameFileSummary.@NotNull Member> members, long recordingMillis,
+                 @Nullable StateSnapshot startSnapshot, int endTick,
                  @NotNull List<@NotNull RecordedCommand> commands, @NotNull List<@NotNull StateCheckpoint> checkpoints) {
         this.identity = identity;
         this.setup    = setup;
+
+        this.members         = List.copyOf(members);
+        this.recordingMillis = recordingMillis;
 
         this.startSnapshot = startSnapshot;
         this.endTick       = endTick;
@@ -64,6 +76,21 @@ public final class EngineReplay implements GamePlayback {
     @Override
     public @NotNull GameSetup getSetup() {
         return this.setup;
+    }
+
+    /**
+     * @return the members of the game's session in session order, empty for a game without session
+     */
+    public @NotNull List<GameFileSummary.@NotNull Member> getMembers() {
+        return this.members;
+    }
+
+    /**
+     * @return the time the game was recorded in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME} if the replay holds
+     *         none
+     */
+    public long getRecordingMillis() {
+        return this.recordingMillis;
     }
 
     /**

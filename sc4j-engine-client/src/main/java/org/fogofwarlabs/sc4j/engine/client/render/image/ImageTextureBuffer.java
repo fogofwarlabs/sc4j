@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.render.image;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.ByteBuffer;
@@ -11,26 +11,29 @@ import java.nio.ByteBuffer;
  * Holds the texel count of a {@link TextureBuffer} of an {@link ImageGraphicsDevice}; its texels are not kept.
  */
 final class ImageTextureBuffer implements TextureBuffer {
-    private final @NotNull TextureFormat format;
+    private final @NotNull ImageGraphicsDevice device;
+    private final @NotNull TexelFormat format;
 
     private int texelCount;
 
     /**
      * Creates an empty {@link ImageTextureBuffer} instance.
      *
+     * @param device the device that created it
      * @param format the uncompressed texel format
      */
-    ImageTextureBuffer(@NotNull TextureFormat format) {
+    ImageTextureBuffer(@NotNull ImageGraphicsDevice device, @NotNull TexelFormat format) {
+        this.device = device;
         this.format = format;
 
         this.texelCount = 0;
     }
 
     /**
-     * @return the texel layout
+     * @return the format of the texels
      */
     @Override
-    public @NotNull TextureFormat getFormat() {
+    public @NotNull TexelFormat getFormat() {
         return this.format;
     }
 
@@ -55,14 +58,19 @@ final class ImageTextureBuffer implements TextureBuffer {
             throw Exceptions.newIllegalArgumentException("{0} bytes are not whole {1} texels.", texels.remaining(), this.format);
         }
 
-        this.texelCount = texels.remaining() / this.format.getUnitBytes();
+        int texelCount = texels.remaining() / this.format.getUnitBytes();
+
+        this.device.resizeBuffer((long) this.texelCount * this.format.getUnitBytes(), (long) texelCount * this.format.getUnitBytes());
+        this.texelCount = texelCount;
     }
 
 
     /**
-     * Disposes resources: a software buffer holds no texels. Closing again does nothing.
+     * Disposes resources: stops counting the texels in the device's memory; a software buffer holds no texels. Closing again does nothing.
      */
     @Override
     public void close() {
+        this.device.resizeBuffer((long) this.texelCount * this.format.getUnitBytes(), 0);
+        this.texelCount = 0;
     }
 }

@@ -27,8 +27,8 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 /**
- * Tests the exchange of a room's map over the transfer port: streaming, resuming, size limits and digest checks, with generated contents and
- * with map folders.
+ * Tests the exchange of a room's map over the transfer port: streaming, resuming, size limits, digest checks, downloading again after a refusal
+ * and files of another kind, with generated contents and with map folders.
  */
 final class MapExchangeTest {
     private static final long VAST_MAP_LENGTH = (1L << 28) + (1L << 20);
@@ -300,6 +300,62 @@ final class MapExchangeTest {
         Assertions.assertEquals(0L, receiver.writtenBytes, "no byte is written");
         Assertions.assertFalse(receiver.kept);
         Assertions.assertTrue(receiver.closed);
+        Assertions.assertEquals(LobbyMapState.MISSING, guest.request(this.networks.getFirst().getLocalAddress(), small),
+                                "a map too large for the receiver is not downloaded again");
+        Assertions.assertEquals(1, guestMaps.receivers.size());
+    }
+
+    @Test
+    void request_should_download_a_missing_map_again_after_the_host_refused_it() throws IOException {
+        GeneratedContents contents = new GeneratedContents(PATTERN_SEED, SMALL_MAP_LENGTH);
+        MapReference small = createReference("small plains", contents);
+        GeneratedMaps guestMaps = new GeneratedMaps(null, contents, Long.MAX_VALUE, 0L);
+        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(small, contents, Long.MAX_VALUE, 0L));
+        MapExchange<InetSocketAddress> guest = this.open(guestMaps);
+        InetSocketAddress hostAddress = this.networks.getFirst().getLocalAddress();
+
+        guest.request(hostAddress, small);
+
+        TransferDownload<InetSocketAddress> refused = Objects.requireNonNull(guest.getDownload());
+
+        this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
+
+        Assertions.assertEquals(LobbyMapState.MISSING, guest.getState(), "the host offers no map yet");
+        Assertions.assertEquals(TransferFailure.REFUSED, refused.getFailure());
+
+        host.offer(small);
+
+        Assertions.assertEquals(LobbyMapState.TRANSFERRING, guest.request(hostAddress, small));
+
+        this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
+
+        Assertions.assertEquals(LobbyMapState.PRESENT, guest.getState());
+        Assertions.assertTrue(guestMaps.receivers.getLast().kept);
+    }
+
+    @Test
+    void request_should_exchange_a_file_of_another_kind_from_its_own_store() throws IOException {
+        LobbyFileKind savedGame = LobbyFileKind.of("test:saved-game");
+        GeneratedContents contents = new GeneratedContents(PATTERN_SEED, SMALL_MAP_LENGTH);
+        MapReference save = createReference("first save", contents);
+        GeneratedMaps guestSaves = new GeneratedMaps(null, contents, Long.MAX_VALUE, 0L);
+        GeneratedMaps guestMaps = new GeneratedMaps(null, contents, Long.MAX_VALUE, 0L);
+        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(null, contents, Long.MAX_VALUE, 0L));
+        MapExchange<InetSocketAddress> guest = this.open(guestMaps);
+
+        host.setStore(savedGame, new GeneratedMaps(save, contents, Long.MAX_VALUE, 0L));
+        guest.setStore(savedGame, guestSaves);
+        host.offer(savedGame, save);
+        guest.request(this.networks.getFirst().getLocalAddress(), savedGame, save);
+        this.pollUntil(() -> guest.getState(savedGame) != LobbyMapState.TRANSFERRING);
+
+        Assertions.assertEquals(LobbyMapState.PRESENT, guest.getState(savedGame));
+        Assertions.assertEquals(save, guest.getRequestedMap(savedGame));
+        Assertions.assertTrue(guestSaves.receivers.getFirst().kept);
+        Assertions.assertEquals(LobbyMapState.UNKNOWN, guest.getState(), "the map stays unasked");
+        Assertions.assertEquals(List.of(), guestMaps.receivers);
+        Assertions.assertThrows(IllegalArgumentException.class, () -> guest.getState(LobbyFileKind.of("test:saved-game")),
+                                "kinds are compared by identity");
     }
 
     @Test

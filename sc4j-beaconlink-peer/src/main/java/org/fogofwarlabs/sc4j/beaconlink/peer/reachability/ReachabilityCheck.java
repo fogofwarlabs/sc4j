@@ -200,18 +200,18 @@ public final class ReachabilityCheck {
      * Runs the requester's part of a round: gives up the dial-backs past their time (an accepted one without its probe makes the peer not
      * reachable) and, when a test is due and none waits, asks up to two random known peers for a dial-back.
      *
-     * @param liveNodes the peers known at a proved address
+     * @param livePeers the peers known at a proved address
      * @param nowMillis the current time
      */
-    public void runRound(@NotNull List<@NotNull NodeEndpoint> liveNodes, long nowMillis) {
+    public void runRound(@NotNull List<@NotNull NodeEndpoint> livePeers, long nowMillis) {
         this.removeExpired(nowMillis);
 
         if (this.configuration.isLeafOnly() || this.reachability == Reachability.REACHABLE || !this.pending.isEmpty() ||
-            nowMillis < this.nextTestMillis || liveNodes.isEmpty()) {
+            nowMillis < this.nextTestMillis || livePeers.isEmpty()) {
             return;
         }
 
-        List<NodeEndpoint> helpers = new ArrayList<>(liveNodes);
+        List<NodeEndpoint> helpers = new ArrayList<>(livePeers);
 
         for (int count = 0; count < HELPERS_PER_TEST && !helpers.isEmpty(); count++) {
             NodeEndpoint helper = helpers.remove(this.random.nextInt(helpers.size()));
@@ -278,7 +278,7 @@ public final class ReachabilityCheck {
                 return DropReason.INVALID_PROOF;
             }
 
-            this.forward(envelope, message.getNonce(), source, routing.getLiveNodes());
+            this.forward(envelope, message.getNonce(), source, routing.getLivePeers());
 
             return null;
         }
@@ -294,12 +294,12 @@ public final class ReachabilityCheck {
         return null;
     }
 
-    private void forward(@NotNull Envelope request, long nonce, @NotNull InetSocketAddress source, @NotNull List<@NotNull NodeEndpoint> liveNodes) {
-        List<NodeEndpoint> thirds = new ArrayList<>(liveNodes.size());
+    private void forward(@NotNull Envelope request, long nonce, @NotNull InetSocketAddress source, @NotNull List<@NotNull NodeEndpoint> livePeers) {
+        List<NodeEndpoint> thirds = new ArrayList<>(livePeers.size());
 
-        for (NodeEndpoint node : liveNodes) {
-            if (!node.getKey().equals(request.getSender()) && !node.getAddress().equals(source)) {
-                thirds.add(node);
+        for (NodeEndpoint peer : livePeers) {
+            if (!peer.getKey().equals(request.getSender()) && !peer.getAddress().equals(source)) {
+                thirds.add(peer);
             }
         }
 

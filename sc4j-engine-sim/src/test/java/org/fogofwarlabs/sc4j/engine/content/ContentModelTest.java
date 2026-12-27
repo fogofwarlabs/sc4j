@@ -210,8 +210,8 @@ final class ContentModelTest {
         });
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(HUMAN, ControllerKind.HUMAN, 0, 0, this.humans))
-                .addPlayer(new PlayerSlot(ORC, ControllerKind.COMPUTER, 1, 1, this.orcs))
+                .addPlayer(new PlayerSlot(HUMAN, ControllerKind.HUMAN, Team.of(0), 0, this.humans))
+                .addPlayer(new PlayerSlot(ORC, ControllerKind.COMPUTER, Team.of(1), 1, this.orcs))
                 .setPlayerCount(PLAYER_COUNT)
                 .build();
         Game game = Game.create(builder.build(), setup);

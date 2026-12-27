@@ -7,7 +7,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds one channel chat log entry: its kind, the sender's prefix (empty for an entry without a sender), the text, the channel it belongs to,
- * the player it names with that player's tagged name, and for a whisper whether this player sent it.
+ * the player it names with that player's tagged name, for a whisper whether this player sent it, and whether it is backlog: a line said
+ * before the chat entered the channel.
  */
 public final class ChatEntry {
     /**
@@ -23,7 +24,7 @@ public final class ChatEntry {
     public static @NotNull ChatEntry createWhisper(@NotNull String prefix, @NotNull String text,
                                                    @NotNull LinkPlayer other, @NotNull String otherName,
                                                    boolean sent) {
-        return new ChatEntry(ChatEntryKind.WHISPER, prefix, text, null, other, otherName, sent);
+        return new ChatEntry(ChatEntryKind.WHISPER, prefix, text, null, other, otherName, sent, false);
     }
 
 
@@ -37,6 +38,7 @@ public final class ChatEntry {
     private final @Nullable String playerName;
 
     private final boolean sent;
+    private final boolean backlog;
 
     /**
      * Creates a {@link ChatEntry} instance that belongs to no channel and names no player.
@@ -61,12 +63,12 @@ public final class ChatEntry {
      */
     public ChatEntry(@NotNull ChatEntryKind kind, @NotNull String prefix, @NotNull String text,
                      @Nullable ChatChannel channel, @Nullable LinkPlayer player, @Nullable String playerName) {
-        this(kind, prefix, text, channel, player, playerName, false);
+        this(kind, prefix, text, channel, player, playerName, false, false);
     }
 
     private ChatEntry(@NotNull ChatEntryKind kind, @NotNull String prefix, @NotNull String text,
                       @Nullable ChatChannel channel, @Nullable LinkPlayer player, @Nullable String playerName,
-                      boolean sent) {
+                      boolean sent, boolean backlog) {
         this.kind   = kind;
         this.prefix = prefix;
         this.text   = text;
@@ -76,7 +78,8 @@ public final class ChatEntry {
         this.player     = player;
         this.playerName = playerName;
 
-        this.sent = sent;
+        this.sent    = sent;
+        this.backlog = backlog;
     }
 
     /**
@@ -126,6 +129,20 @@ public final class ChatEntry {
      */
     public boolean isSent() {
         return this.sent;
+    }
+
+    /**
+     * @return {@code true} if the entry was said before the chat entered its channel, {@code false} otherwise
+     */
+    public boolean isBacklog() {
+        return this.backlog;
+    }
+
+    /**
+     * @return a copy of the entry that is backlog
+     */
+    @NotNull ChatEntry toBacklog() {
+        return new ChatEntry(this.kind, this.prefix, this.text, this.channel, this.player, this.playerName, this.sent, true);
     }
 
     /**

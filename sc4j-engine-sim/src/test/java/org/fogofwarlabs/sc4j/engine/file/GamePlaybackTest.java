@@ -43,6 +43,7 @@ final class GamePlaybackTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -109,8 +110,9 @@ final class GamePlaybackTest {
 
         @Override
         public @NotNull GameSetup getSetup() {
-            return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                    .build();
+            return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                    .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                    .build();
         }
 
         @Override

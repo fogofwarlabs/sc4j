@@ -7,12 +7,12 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds a room a Beacon.Link session publishes. The session keeps it at every registered node and refreshes it before it expires, until
- * {@link #withdraw()} or the session's close. A description longer than the room advertisement allows (a room or map name of more than
- * {@value #MAXIMUM_NAME_LENGTH} UTF-8 bytes) is refused; the advertisement carries no host name.
+ * {@link #withdraw()} or the session's close. A description longer than the room advertisement allows (a room, host or map name of more than
+ * {@value #MAXIMUM_NAME_LENGTH} UTF-8 bytes) is refused.
  */
 public interface HostedRoom extends PublishedRoom {
     /**
-     * The largest UTF-8 length of the room name and of the map name of a room advertisement.
+     * The largest UTF-8 length of the room name, the host name and the map name of a room advertisement.
      */
     int MAXIMUM_NAME_LENGTH = 48;
 
@@ -25,6 +25,16 @@ public interface HostedRoom extends PublishedRoom {
      * @return why the room is not published, or {@code null} unless the state is {@link HostedRoomState#FAILED}
      */
     @Nullable LinkFailure getFailure();
+
+    /**
+     * Tells that the session checks the password of a private room: a guest proves it with the room's join key before its channel opens.
+     *
+     * @return {@code true}
+     */
+    @Override
+    default boolean isCheckingPassword() {
+        return true;
+    }
 
 
     /**

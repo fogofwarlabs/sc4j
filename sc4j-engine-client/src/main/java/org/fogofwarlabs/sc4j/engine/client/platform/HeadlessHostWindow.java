@@ -9,6 +9,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -368,16 +370,18 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
-     * @return the pointer clip last set, or {@code null} for the whole content area
+     * @return the pointer clip last set, applied or not, or {@code null} for none
      */
+    @Override
     public @Nullable PointerClip getPointerClip() {
         return this.pointerClip;
     }
 
     /**
-     * Records the rectangle a captured pointer stays in.
+     * Records the rectangle the pointer stays in; a headless window is always focused, so a set clip holds the posted pointer events
+     * ({@link #post}) in every pointer mode.
      *
-     * @param clip the rectangle in framebuffer pixels, or {@code null} for the whole content area
+     * @param clip the rectangle in framebuffer pixels, or {@code null} for none
      */
     @Override
     public void setPointerClip(@Nullable PointerClip clip) {
@@ -422,18 +426,45 @@ public final class HeadlessHostWindow implements HostWindow {
 
 
     /**
-     * Delivers an input event to the receivers of the window's inputs ({@link #createInput}); a pointer event moves the pointer first.
+     * Delivers an input event to the receivers of the window's inputs ({@link #createInput}); a pointer event moves the pointer first. A pointer
+     * event outside the pointer clip ({@link #setPointerClip}) is delivered at the nearest point inside it.
      *
      * @param event the event
      */
     public void post(@NotNull InputEvent event) {
+        InputEvent delivered = event;
+
         if (event.isPointerEvent()) {
-            this.setPointerPosition(event.getX(), event.getY());
+            delivered = this.confinePointer(event);
+            this.setPointerPosition(delivered.getX(), delivered.getY());
         }
 
         for (InputListener listener : List.copyOf(this.listeners)) {
-            listener.onInput(event);
+            listener.onInput(delivered);
         }
+    }
+
+    /**
+     * Moves a pointer event into the pointer clip, as a window keeps the pointer inside its applied clip.
+     *
+     * @param event the pointer event
+     * @return the event, or a copy at the nearest point inside the clip if it lies outside
+     */
+    private @NotNull InputEvent confinePointer(@NotNull InputEvent event) {
+        PointerClip clip = this.pointerClip;
+        // A headless window is always focused and never minimized, so a set clip holds.
+        int[] bounds = clip != null
+                       ? clip.toWindowBounds(this.getWidth(), this.getHeight(), this.getFramebufferWidth(), this.getFramebufferHeight())
+                       : null;
+
+        if (bounds == null) {
+            return event;
+        }
+
+        float x = Math.clamp(event.getX(), bounds[PointerClip.LEFT_INDEX], bounds[PointerClip.RIGHT_INDEX] - 1);
+        float y = Math.clamp(event.getY(), bounds[PointerClip.TOP_INDEX], bounds[PointerClip.BOTTOM_INDEX] - 1);
+
+        return x == event.getX() && y == event.getY() ? event : event.createAt(x, y);
     }
 
     /**

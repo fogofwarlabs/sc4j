@@ -7,13 +7,14 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.reachability.Reachability;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodeEntryProblem;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodeListEditor;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodePingResult;
-import org.fogofwarlabs.sc4j.manifest.settings.*;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodeEntryProblem;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodeListEditor;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodePingResult;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
-import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
+import org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping;
+import org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,24 +23,24 @@ import java.util.List;
 import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
-import java.util.regex.Pattern;
 
 /**
  * Provides the launcher's texts in one {@link UiLanguage}: the resource bundle {@code messages} of this package (English in the base bundle,
- * other languages in their own bundles), the texts of a mod manifest in the same language, and the localized messages of validation problems,
- * node list problems, node entry problems, node ping results, the launcher node's status, account problems and release problems.
+ * other languages in their own bundles), the texts of a mod manifest in the same language, the messages of validation problems the manifest
+ * library gives in that language ({@link ValidationProblem#getDisplayText}, {@link SettingDefinition#describeProblem}), and the localized
+ * messages of node list problems, node entry problems, node ping results, the launcher node's status, account problems and release problems.
  * <p>
  * Messages use {@code {index}} placeholders ({@link Exceptions#format(String, Object...)}).
  */
 public final class LauncherTexts {
     private static final @NotNull String BUNDLE_NAME = "org.fogofwarlabs.sc4j.launcher.i18n.messages";
 
-    private static final @NotNull String PROBLEM_KEY_PREFIX = "problem.";
     private static final @NotNull String NODE_LIST_PROBLEM_KEY_PREFIX = "nodes.problem.";
     private static final @NotNull String NODE_ENTRY_PROBLEM_KEY_PREFIX = "nodes.entry.";
     private static final @NotNull String NODE_PING_KEY_PREFIX = "nodes.ping.";
     private static final @NotNull String REACHABILITY_KEY_PREFIX = "beaconlink.reachability.";
     private static final @NotNull String BOOTSTRAP_KEY_PREFIX = "beaconlink.bootstrap.";
+    private static final @NotNull String PORT_MAPPING_KEY_PREFIX = "beaconlink.mapping.";
     private static final @NotNull String ACCOUNT_PROBLEM_KEY_PREFIX = "accounts.problem.";
     private static final @NotNull String RELEASE_PROBLEM_KEY_PREFIX = "release.problem.";
 
@@ -48,7 +49,6 @@ public final class LauncherTexts {
     private static final char IPV6_CLOSE = ']';
 
     private static final @NotNull String LIST_SEPARATOR = ", ";
-    private static final @NotNull String RANGE_SEPARATOR = " .. ";
     private static final @NotNull String SINGULAR_SUFFIX = ".one";
     private static final @NotNull String PLURAL_SUFFIX = ".other";
 
@@ -84,22 +84,6 @@ public final class LauncherTexts {
         String host = address.getAddress().getHostAddress();
 
         return (host.indexOf(PORT_SEPARATOR) >= 0 ? IPV6_OPEN + host + IPV6_CLOSE : host) + PORT_SEPARATOR + address.getPort();
-    }
-
-    private static @NotNull String describeRange(@Nullable Object minimum, @Nullable Object maximum) {
-        return (minimum == null ? "" : minimum.toString()) + RANGE_SEPARATOR + (maximum == null ? "" : maximum.toString());
-    }
-
-    private static @Nullable String formatBound(@NotNull PairSetting pair, @Nullable IntegerPair bound) {
-        return bound == null ? null : pair.format(bound);
-    }
-
-    private static @Nullable String formatBound(@NotNull DecimalPairSetting pair, @Nullable DecimalPair bound) {
-        return bound == null ? null : pair.format(bound);
-    }
-
-    private static @NotNull String describePattern(@Nullable Pattern pattern) {
-        return pattern == null ? "" : pattern.pattern();
     }
 
 
@@ -165,55 +149,25 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes a validation problem of a mod jar, a manifest or a settings value file: the problem's own message if it has one, the generic
-     * message of its {@link ValidationProblem#getCode() code} with the problem's subject otherwise.
+     * Describes a validation problem of a mod jar, a manifest or a settings value file in this language ({@link ValidationProblem#getDisplayText}).
      *
      * @param problem the problem
      * @return the localized message
      */
     public @NotNull String describeProblem(@NotNull ValidationProblem problem) {
-        LocalizedText message = problem.getMessage();
-
-        if (message != null) {
-            return this.localize(message);
-        }
-
-        return this.format(PROBLEM_KEY_PREFIX + problem.getCode().getCode(), problem.getSubject(), "");
+        return problem.getDisplayText(this.language.getCode());
     }
 
     /**
-     * Describes a problem of a setting value: the setting's own localized {@code message} if the manifest has one, the generic message of the
-     * problem's code otherwise, naming what the setting's declarative checks expect.
+     * Describes a problem of a setting value in this language, with the setting's label and what its checks expect
+     * ({@link SettingDefinition#describeProblem}).
      *
      * @param problem    the problem
      * @param definition the setting the value belongs to
      * @return the localized message
      */
     public @NotNull String describeSettingProblem(@NotNull ValidationProblem problem, @NotNull SettingDefinition<?> definition) {
-        LocalizedText message = problem.getMessage();
-
-        if (message != null) {
-            return this.localize(message);
-        }
-
-        String expectation = switch (definition) {
-            case DirectorySetting directory -> String.join(LIST_SEPARATOR, problem.getCode() == ProblemCode.VALUE_CONTAINS_ANY
-                                                                           ? directory.getAnyContainedPaths()
-                                                                           : directory.getContainedPaths());
-            case FileSetting file -> String.join(LIST_SEPARATOR, file.getExtensions());
-            case ChoiceSetting choice -> String.join(LIST_SEPARATOR, choice.getOptions());
-            case IntegerSetting integer -> describeRange(integer.getMinimum(), integer.getMaximum());
-            case StringSetting string -> describePattern(string.getPattern());
-            case EnumSetting<?> enumeration -> String.join(LIST_SEPARATOR, enumeration.getOptionNames());
-            case KeyBindingSetting keyBindings -> String.join(LIST_SEPARATOR, keyBindings.getActions());
-            case BooleanSetting ignored -> "";
-            case DecimalSetting decimal -> describeRange(decimal.getMinimum(), decimal.getMaximum());
-            case PairSetting pair -> describeRange(formatBound(pair, pair.getMinimum()), formatBound(pair, pair.getMaximum()));
-            case DecimalPairSetting pair -> describeRange(formatBound(pair, pair.getMinimum()), formatBound(pair, pair.getMaximum()));
-            case ListSetting<?> ignored -> "";
-        };
-
-        return this.format(PROBLEM_KEY_PREFIX + problem.getCode().getCode(), this.localize(definition.getLabel()), expectation);
+        return definition.describeProblem(problem, this.language.getCode());
     }
 
     /**
@@ -242,7 +196,7 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes the result of pinging a node: the localized message of its status with the round trip time, the node software version and
+     * Describes the result of pinging a node: the localized message of its status with the round trip time, the node's software version and
      * the address the node observed.
      *
      * @param result the ping result
@@ -274,6 +228,18 @@ public final class LauncherTexts {
      */
     public @NotNull String describeBootstrapState(@NotNull BootstrapState state) {
         return this.get(BOOTSTRAP_KEY_PREFIX + state.name().toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Describes the state of the mapping of the launcher node's port on the routers.
+     *
+     * @param state   the state
+     * @param mapping the kept mapping, whose external address a {@link PortMappingState#MAPPED} state shows, or {@code null}
+     * @return the localized message
+     */
+    public @NotNull String describePortMapping(@NotNull PortMappingState state, @Nullable PortMapping mapping) {
+        return this.format(PORT_MAPPING_KEY_PREFIX + state.name().toLowerCase(Locale.ROOT),
+                           mapping == null ? "" : describeAddress(mapping.getExternalAddress()));
     }
 
     /**

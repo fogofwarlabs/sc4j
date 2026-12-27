@@ -41,6 +41,9 @@ def wasmtimeTest = tasks.register('wasmtimeTest', Test) {
     shouldRunAfter 'test'
 }
 
+// The upstream sources in src/main/c/quickjs-ng are the files of the quickjs-ng release 0.18.0 that the build uses, unchanged, from
+// https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.18.0.tar.gz (tag v0.18.0, commit d7215b0ad3fc2c562e8317fd9bca058fd4863804,
+// SHA-256 28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1dd), with its LICENSE.
 // The own QuickJS build: the upstream quickjs-ng sources of src/main/c/quickjs-ng with the own changes of src/main/c/quickjs-ng.patch and the
 // entry points of src/main/c/sc4j-host.c, compiled by the clang of wasi-sdk 34 into the platform-neutral module quickjs.wasm, which is checked
 // in as a resource. The debug build quickjs-debug.wasm is the same sources compiled with SC4J_DEBUGGER, which adds the debugger of
@@ -136,6 +139,48 @@ def applyQuickJsPatch = { File patchFile, File folder ->
     }
 }
 
+// Returns the bytes of a WebAssembly module without its custom section producers, which names the build of the compiler: wasi-sdk writes another
+// name into it on Windows than on Linux, and the rest of the module is the same bytes.
+def dropProducersSection = { byte[] module ->
+    def result = new ByteArrayOutputStream()
+    // Reads an unsigned LEB128 number; returns the number and the offset after it.
+    def readNumber = { int offset ->
+        def value = 0
+        def shift = 0
+
+        while (true) {
+            def part = module[offset++]
+            value |= (part & 0x7F) << shift
+            shift += 7
+
+            if (part >= 0) {
+                return [value, offset]
+            }
+        }
+    }
+    def offset = 8
+    result.write(module, 0, offset)
+
+    while (offset < module.length) {
+        def (size, content) = readNumber(offset + 1)
+        def end = content + size
+        def name = ''
+
+        if (module[offset] == 0) {
+            def (nameLength, nameStart) = readNumber(content)
+            name = new String(module, nameStart, nameLength, 'UTF-8')
+        }
+
+        if (name != 'producers') {
+            result.write(module, offset, end - offset)
+        }
+
+        offset = end
+    }
+
+    return result.toByteArray()
+}
+
 // Builds quickjs.wasm, or quickjs-debug.wasm for the debug build, from fresh copies of the sources in the given folder and returns the module.
 def buildQuickJsModule = { File folder, boolean debug ->
     if (!wasiSdkFolder.isPresent()) {
@@ -166,6 +211,7 @@ def buildQuickJsModule = { File folder, boolean debug ->
         spec.args(quickJsCompilerOptions + (debug ? quickJsDebugOptions : []) + ['--sysroot=' + new File(sdk, 'share/wasi-sysroot').absolutePath] +
                   quickJsLinkerOptions + ['-o', module.absolutePath] + quickJsCompiledFiles)
     }
+    module.bytes = dropProducersSection(module.bytes)
 
     return module
 }
@@ -210,6 +256,19 @@ def updateQuickJsWasm = tasks.register('updateQuickJsWasm') {
 
 tasks.named('processResources') {
     mustRunAfter updateQuickJsWasm
+}
+
+// The licence texts of the code that the QuickJS build holds: QuickJS-ng, wasi-libc, musl libc and cloudlibc. The module's jar, with
+// quickjs.wasm and quickjs-debug.wasm, carries them in META-INF/licenses/, next to LICENSE and NOTICE.
+def quickJsLicenseTexts = ['QuickJS-MIT.txt', 'wasi-libc-MIT.txt', 'musl-MIT.txt', 'cloudlibc-BSD-2-Clause.txt']
+
+tasks.named('jar', Jar) {
+    metaInf {
+        from(licenseTexts) {
+            include quickJsLicenseTexts
+            into 'licenses'
+        }
+    }
 }
 
 tasks.register('checkQuickJsWasm') {
@@ -325,9 +384,11 @@ artifacts {
 
 // The staged files as published variants of the module, one natives jar per platform with the platform's classifier: the variant has the
 // usage sc4j-script-natives and the operating system family and architecture of the platform, and the mod plugin stages it for run and test
-// of a mod. The Gradle property sc4j.scriptNatives.dir names a folder that holds the staged files of every platform in a subfolder named by
-// its classifier, as the release and snapshot workflows gather them from their runners; without it the build has the variant of this
-// platform only, when it has the wasmtime folder.
+// of a mod. Each jar carries the licence texts of the QuickJS build and those of wasmtime and the crates it links in META-INF/licenses/,
+// next to LICENSE and NOTICE. The Gradle property sc4j.scriptNatives.dir names a folder that holds the staged files of every platform in a
+// subfolder named by its classifier, as the release and snapshot workflows gather them from their runners; without it the build has the
+// variant of this platform only, when it has the wasmtime folder.
+def wasmtimeLicenseTexts = ['wasmtime-Apache-2.0-WITH-LLVM-exception.txt', 'wasmtime-crates-*.txt']
 def scriptNativesPlatforms = ['windows-x86_64': ['windows', 'x86-64', 'wasmtime.dll'],
                               'linux-x86_64'  : ['linux', 'x86-64', 'libwasmtime.so'],
                               'linux-arm64'   : ['linux', 'aarch64', 'libwasmtime.so'],
@@ -345,6 +406,13 @@ scriptNativesClassifiers.each { classifier ->
         archiveClassifier = classifier
         preserveFileTimestamps = false
         reproducibleFileOrder = true
+
+        metaInf {
+            from(licenseTexts) {
+                include quickJsLicenseTexts + wasmtimeLicenseTexts
+                into 'licenses'
+            }
+        }
 
         if (gatheredScriptNatives.isPresent()) {
             def folder = new File(gatheredScriptNatives.get(), classifier)

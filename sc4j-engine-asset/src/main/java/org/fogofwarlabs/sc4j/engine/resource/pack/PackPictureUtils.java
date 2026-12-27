@@ -3,8 +3,9 @@ package org.fogofwarlabs.sc4j.engine.resource.pack;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.Channel;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.jetbrains.annotations.NotNull;
 
 import java.awt.image.BufferedImage;
@@ -16,10 +17,12 @@ import java.util.Locale;
  * top-left corner and without borders, or a JSON picture definition that names its PNG pictures relative to its own folder, with an optional
  * team mask, anchor and borders.
  * <p>
- * The colour picture becomes an RGBA layer; the team mask is the first channel of its picture (grey for a greyscale PNG, red otherwise), as
- * in a sprite sheet.
+ * The colour picture becomes an RGBA layer; the team mask is the red channel of its picture (grey for a greyscale PNG), as a scalar layer of
+ * a sprite sheet reads by default.
+ * <p>
+ * A loader of a mod's own resource type ({@link PackAssets#addType}) reads the pictures its definitions name with it.
  */
-final class PackPictureUtils {
+public final class PackPictureUtils {
     /**
      * The file name ending of a PNG picture.
      */
@@ -59,13 +62,13 @@ final class PackPictureUtils {
      * @return the picture
      * @throws IOException if a file cannot be read or the picture is invalid
      */
-    static @NotNull Picture read(@NotNull ResourceFiles source, @NotNull String path) throws IOException {
+    public static @NotNull Picture read(@NotNull ResourceFiles source, @NotNull String path) throws IOException {
         String name = path.toLowerCase(Locale.ROOT);
 
         if (name.endsWith(PNG_ENDING)) {
             BufferedImage image = PackSpriteSheetUtils.readImage(source, path, path);
 
-            return new Picture(image.getWidth(), image.getHeight(), PixelLayer.ofRgba(PackSpriteSheetUtils.readArgbPixels(image)));
+            return new Picture(PixelStorage.ofRgba(image.getWidth(), image.getHeight(), PackSpriteSheetUtils.readArgbPixels(image)));
         }
 
         if (!name.endsWith(DEFINITION_ENDING)) {
@@ -76,7 +79,7 @@ final class PackPictureUtils {
         BufferedImage image = PackSpriteSheetUtils.readImage(source, path,
                                                              PackSource.resolveSibling(path, definition.getText(PackSpriteSheetUtils.IMAGE_FIELD)));
         String teamMaskName = definition.findText(PackSpriteSheetUtils.TEAM_MASK_FIELD);
-        PixelLayer teamMask = teamMaskName != null ? readTeamMask(source, path, PackSource.resolveSibling(path, teamMaskName), image) : null;
+        PixelStorage teamMask = teamMaskName != null ? readTeamMask(source, path, PackSource.resolveSibling(path, teamMaskName), image) : null;
 
         int anchorX = 0;
         int anchorY = 0;
@@ -101,9 +104,10 @@ final class PackPictureUtils {
             borderBottom = borders.getInt(BORDER_BOTTOM_FIELD, 0);
         }
 
+        PixelStorage color = PixelStorage.ofRgba(image.getWidth(), image.getHeight(), PackSpriteSheetUtils.readArgbPixels(image));
+
         try {
-            return new Picture(image.getWidth(), image.getHeight(),
-                               PixelLayer.ofRgba(PackSpriteSheetUtils.readArgbPixels(image)), teamMask,
+            return new Picture(color, teamMask,
                                anchorX, anchorY,
                                borderLeft, borderTop, borderRight, borderBottom);
         } catch (IllegalArgumentException exception) {
@@ -111,8 +115,8 @@ final class PackPictureUtils {
         }
     }
 
-    private static @NotNull PixelLayer readTeamMask(@NotNull ResourceFiles source, @NotNull String definitionPath,
-                                                    @NotNull String path, @NotNull BufferedImage color) throws IOException {
+    private static @NotNull PixelStorage readTeamMask(@NotNull ResourceFiles source, @NotNull String definitionPath,
+                                                      @NotNull String path, @NotNull BufferedImage color) throws IOException {
         BufferedImage mask = PackSpriteSheetUtils.readImage(source, definitionPath, path);
 
         if (mask.getWidth() != color.getWidth() || mask.getHeight() != color.getHeight()) {
@@ -120,14 +124,7 @@ final class PackPictureUtils {
                                             definitionPath, path, mask.getWidth(), mask.getHeight(), color.getWidth(), color.getHeight());
         }
 
-        byte[] values = new byte[mask.getWidth() * mask.getHeight()];
-        int[] row = new int[mask.getWidth()];
-
-        for (int y = 0; y < mask.getHeight(); y++) {
-            PackSpriteSheetUtils.readMaskRow(mask, 0, y, row, values, y * mask.getWidth());
-        }
-
-        return PixelLayer.ofAlpha(values);
+        return PixelStorage.ofAlpha(mask.getWidth(), mask.getHeight(), PackSpriteSheetUtils.readChannel(mask, Channel.RED));
     }
 
 

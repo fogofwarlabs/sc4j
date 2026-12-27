@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.content.registry;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -75,6 +78,44 @@ public interface ContentSchema extends TypeResolver {
      */
     default @Nullable TypeProperty<?> findPlayerProperty(@NotNull ContentKind<?> kind, @NotNull String name) {
         return findByName(this.getPlayerProperties(kind), name);
+    }
+
+    /**
+     * Returns the index of the kind of an optional identity among the registered kinds ({@link #getKinds()}); with the index of the identity in
+     * the registry of its kind ({@link #requireIndex}) it names the identity in a stored form ({@link #findType(int, int)}).
+     *
+     * @param type the identity, or {@code null} for none
+     * @return the kind index, or {@link TypeRegistry#NO_INDEX} if the identity is {@code null}
+     * @throws IllegalArgumentException if the kind of the identity is not registered
+     */
+    default int requireKindIndex(@Nullable ContentType type) {
+        if (type == null) {
+            return TypeRegistry.NO_INDEX;
+        }
+
+        int kindIndex = this.getKinds().indexOf(type.getKind());
+
+        if (kindIndex < 0) {
+            throw Exceptions.newIllegalArgumentException("The kind of the type {0} is not registered.", type);
+        }
+
+        return kindIndex;
+    }
+
+    /**
+     * Finds the identity a kind index ({@link #requireKindIndex}) and an index in the registry of that kind ({@link #requireIndex}) name.
+     *
+     * @param kindIndex the kind index, or {@link TypeRegistry#NO_INDEX} for none
+     * @param index     the index of the identity in the registry of its kind
+     * @return the identity, or {@code null} if the kind index is {@link TypeRegistry#NO_INDEX}
+     * @throws IndexOutOfBoundsException if no kind or no identity of the kind has the index
+     */
+    default @Nullable ContentType findType(int kindIndex, int index) {
+        if (kindIndex == TypeRegistry.NO_INDEX) {
+            return null;
+        }
+
+        return this.getTypes(this.getKinds().get(kindIndex)).get(index);
     }
 
     /**

@@ -18,7 +18,7 @@ final class JsonObjectReaderTest {
     private static final @NotNull String LOCATION = "units.json";
     private static final @NotNull String CONTENTS = """
                                                     {"name": "marine", "hitPoints": 40, "big": 9999999999, "flying": false, "tags": ["ground", "bio"],
-                                                     "sounds": {"ready": "ready.wav"}, "weapon": {"range": 4}, "nothing": null}
+                                                     "sounds": {"ready": "ready.wav"}, "weapon": {"range": 4}, "scale": 1.5, "huge": 1e60, "nothing": null}
                                                     """;
 
     private static @NotNull JsonObjectReader parse() throws IOException {
@@ -44,11 +44,14 @@ final class JsonObjectReaderTest {
         Assertions.assertEquals("marine", unit.getText("name"));
         Assertions.assertEquals(40, unit.getInt("hitPoints"));
         Assertions.assertEquals(9999999999L, unit.getLong("big"));
+        Assertions.assertEquals(1.5f, unit.getFloat("scale"));
+        Assertions.assertEquals(40, unit.getFloat("hitPoints"));
         Assertions.assertFalse(unit.getBoolean("flying"));
         Assertions.assertEquals(List.of("ground", "bio"), unit.getTextList("tags"));
         Assertions.assertEquals(Map.of("ready", "ready.wav"), unit.getTextMap("sounds"));
         Assertions.assertEquals(4, unit.getObject("weapon").getInt("range"));
         Assertions.assertEquals(7, unit.getInt("armor", 7));
+        Assertions.assertEquals(0.5f, unit.getFloat("armor", 0.5f));
         Assertions.assertTrue(unit.getBoolean("nothing", true));
         Assertions.assertNull(unit.findText("nothing"));
         Assertions.assertNull(unit.findLong("armor"));
@@ -66,10 +69,30 @@ final class JsonObjectReaderTest {
         assertFailure(JsonFieldProblem.MISSING, "units.json.nothing", () -> unit.getText("nothing"));
         assertFailure(JsonFieldProblem.TYPE, "units.json.name", () -> unit.getInt("name"));
         assertFailure(JsonFieldProblem.VALUE, "units.json.big", () -> unit.getInt("big"));
+        assertFailure(JsonFieldProblem.MISSING, "units.json.armor", () -> unit.getFloat("armor"));
+        assertFailure(JsonFieldProblem.TYPE, "units.json.name", () -> unit.getFloat("name", 1));
+        assertFailure(JsonFieldProblem.VALUE, "units.json.huge", () -> unit.getFloat("huge"));
         assertFailure(JsonFieldProblem.TYPE, "units.json.tags[1]",
                       () -> JsonObjectReader.of(Map.of("tags", List.of("a", 1L)), LOCATION).getTextList("tags"));
         assertFailure(JsonFieldProblem.TYPE, "units.json.weapon.range", () -> unit.getObject("weapon").getText("range"));
         assertFailure(JsonFieldProblem.TYPE, "units.json.flying", () -> unit.findArray("flying"));
+    }
+
+    @Test
+    void a_field_no_read_asked_for_should_be_refused_by_its_path() throws IOException {
+        JsonObjectReader weapon = JsonObjectReader.parse("{\"range\": 4, \"dmage\": 6, \"cooldown\": null}".getBytes(StandardCharsets.UTF_8), LOCATION);
+
+        weapon.getInt("range");
+        weapon.getInt("damage", 0);
+
+        Assertions.assertEquals(List.of("dmage", "cooldown"), weapon.getUnreadNames());
+        assertFailure(JsonFieldProblem.UNKNOWN, "units.json.dmage", weapon::checkNoOtherFields);
+
+        weapon.has("dmage");
+        weapon.findText("cooldown");
+
+        Assertions.assertEquals(List.of(), weapon.getUnreadNames());
+        Assertions.assertDoesNotThrow(weapon::checkNoOtherFields);
     }
 
     @Test

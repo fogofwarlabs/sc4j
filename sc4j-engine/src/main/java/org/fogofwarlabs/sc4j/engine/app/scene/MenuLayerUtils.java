@@ -1,15 +1,16 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
-import org.fogofwarlabs.sc4j.engine.client.ui.*;
+import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
 /**
- * Builds the code-built dialogs of the engine's default scenes: a centered layer with a title, a column of labelled lists ({@link ComboBox},
- * ids from {@value #FIRST_LIST_ID}) and a column of buttons (ids from {@value #FIRST_BUTTON_ID}); the owner fills the lists and binds the
- * buttons in the layer's controller.
+ * Creates the code-built dialogs of the engine's default scenes that hold a title, labelled lists ({@link ComboBox}, ids from
+ * {@value #FIRST_LIST_ID}) and buttons (ids from {@value #FIRST_BUTTON_ID}) through a {@link MenuLayerBuilder}, and fills and reads their lists
+ * by index; the owner binds the buttons in the layer's controller.
  */
 public final class MenuLayerUtils {
     /**
@@ -21,16 +22,8 @@ public final class MenuLayerUtils {
      */
     public static final int FIRST_BUTTON_ID = 10;
 
-    private static final int TITLE_ID = 1;
-
-    private static final int WIDTH = 420;
-    private static final int MARGIN = 16;
-    private static final int ROW_HEIGHT = 32;
-    private static final int LABEL_WIDTH = 160;
-    private static final int ROW_GAP = 8;
-
     /**
-     * Creates a {@link UiLayer} instance of a dialog.
+     * Creates a {@link UiLayer} instance of a dialog of lists and buttons.
      *
      * @param name    the layer's name
      * @param theme   the theme of the widgets
@@ -42,40 +35,17 @@ public final class MenuLayerUtils {
      */
     public static @NotNull UiLayer create(@NotNull String name, @NotNull Theme theme, boolean modal, @NotNull String title,
                                           @NotNull List<@NotNull String> lists, @NotNull List<@NotNull String> buttons) {
-        int innerWidth = WIDTH - 2 * MARGIN;
-        int height = MARGIN + ROW_HEIGHT * (1 + lists.size() + buttons.size()) + MARGIN;
-        UiLayer layer = new UiLayer(name, theme, modal);
-        Panel panel = new Panel();
-        Label shownTitle = new Label(title);
-        int top = MARGIN;
+        MenuLayerBuilder builder = new MenuLayerBuilder(name, theme, modal, title);
 
-        shownTitle.setTextAlignment(TextAlignment.CENTER);
-        panel.setBounds(0, 0, WIDTH, height);
-        panel.add(place(shownTitle, TITLE_ID, MARGIN, top, innerWidth));
-
-        for (int index = 0; index < lists.size(); index++) {
-            top += ROW_HEIGHT;
-
-            panel.add(place(new Label(lists.get(index)), 0, MARGIN, top, LABEL_WIDTH));
-            panel.add(place(new ComboBox(), FIRST_LIST_ID + index, MARGIN + LABEL_WIDTH, top, innerWidth - LABEL_WIDTH));
+        for (String list : lists) {
+            builder.addList(list);
         }
 
-        for (int index = 0; index < buttons.size(); index++) {
-            Button button = new Button(buttons.get(index));
-
-            top += ROW_HEIGHT;
-
-            button.setTextAlignment(TextAlignment.CENTER);
-            button.setDefault(index == 0);
-            button.setCancel(index == buttons.size() - 1 && buttons.size() > 1);
-            panel.add(place(button, FIRST_BUTTON_ID + index, MARGIN, top, innerWidth));
+        for (String button : buttons) {
+            builder.addButton(button);
         }
 
-        layer.setBounds(0, 0, WIDTH, height);
-        layer.setPlacement(UiLayer.Placement.CENTERED);
-        layer.add(panel);
-
-        return layer;
+        return builder.build();
     }
 
     /**
@@ -102,13 +72,6 @@ public final class MenuLayerUtils {
      */
     public static int readSelection(@NotNull UiLayer layer, int index) {
         return Math.max(layer.getController().get(FIRST_LIST_ID + index, ComboBox.class).getSelection(), 0);
-    }
-
-    private static @NotNull Widget place(@NotNull Widget widget, int id, int x, int y, int width) {
-        widget.setId(id);
-        widget.setBounds(x, y, width, ROW_HEIGHT - ROW_GAP);
-
-        return widget;
     }
 
     private MenuLayerUtils() {

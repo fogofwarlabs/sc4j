@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.file;
 
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.jetbrains.annotations.NotNull;
@@ -9,9 +10,9 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Describes the format of one kind of a mod's game files: replays or saved games. The engine formats
- * ({@link EngineReplayFormat}, {@link EngineSaveFormat}) serve a mod
- * without its own. A replay format records games ({@link #createRecording}) and plays files back ({@link #readPlayback}).
+ * Describes the format of one kind of a mod's game files: replays or saved games. The engine formats ({@link EngineReplayFormat},
+ * {@link EngineSaveFormat}) serve a mod without its own. A replay format records games ({@link #createRecording}) and plays files back
+ * ({@link #readPlayback}); a save format saves games ({@link #writeSave}) and loads them ({@link #readSave}).
  *
  * @param <S> the summary class the format reads
  */
@@ -53,11 +54,12 @@ public interface GameFileFormat<S extends GameFileSummary> {
     boolean matches(byte @NotNull [] contents);
 
     /**
-     * Reads the summary of a file: its map, its tick and its players.
+     * Reads the summary of a file: its map, its tick and its players. A file that another session identity wrote is summarized too when the
+     * format can read its header, with the first part in which the identities differ ({@link GameFileSummary#findMismatch()}).
      *
      * @param contents the file contents
      * @return the created summary
-     * @throws IOException if the contents are no readable file of this format for the running mod
+     * @throws IOException if the contents are no file of this format whose header the format reads
      */
     @NotNull S readSummary(byte @NotNull [] contents) throws IOException;
 
@@ -82,6 +84,29 @@ public interface GameFileFormat<S extends GameFileSummary> {
      * @throws IOException if the contents are no readable replay of this format for the running mod
      */
     default @Nullable GamePlayback readPlayback(byte @NotNull [] contents) throws IOException {
+        return null;
+    }
+
+    /**
+     * Saves a game between two ticks: writes the file of its setup and its current state.
+     *
+     * @param game the game
+     * @return the file contents, or {@code null} if the format saves no games
+     * @throws IllegalStateException    if the game cannot be saved, for example because it cannot be snapshotted
+     * @throws IllegalArgumentException if the format cannot write the game's setup
+     */
+    default byte @Nullable [] writeSave(@NotNull Game game) {
+        return null;
+    }
+
+    /**
+     * Reads a saved game for loading.
+     *
+     * @param contents the file contents
+     * @return the created saved game, or {@code null} if the format loads no games
+     * @throws IOException if the contents are no readable saved game of this format for the running mod
+     */
+    default @Nullable SavedGame readSave(byte @NotNull [] contents) throws IOException {
         return null;
     }
 }

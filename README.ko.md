@@ -27,11 +27,11 @@ SC4J(Simulation Core for Java)는 실시간 전략 게임 엔진입니다. 게�
 - 세션마다 모드 하나를 자체 클래스 로더에서 실행하는 모드 런타임.
 - 모듈별로 목록을 두고 빌드가 검사하는 엔진 API([API 정책](docs/api-policy.ko.md)).
 
-이 저장소에는 엔진, 런타임, 런처, Beacon.Link, 데모 모드 [`mods/demo/`](mods/demo/)(id `demo`, "SC4J Demo: Dawnhold and Cindermaw")가 있습니다. 스타크래프트: 리마스터 모드와 SC:R Crossover는 각자의 저장소에 있습니다: [sc4j-scr](https://github.com/fogofwarlabs/sc4j-scr), [sc4j-scr-crossover](https://github.com/fogofwarlabs/sc4j-scr-crossover).
+이 저장소에는 엔진, 런타임, 런처, Beacon.Link, 예제 모드 두 개가 있습니다. [`mods/example/`](mods/example/)(id `example`)은 엔진 기본 클라이언트로 만든 작은 게임이고, [`mods/example-client/`](mods/example-client/)(id `example-client`)는 자체 클라이언트를 가진 모드입니다. 예제는 모드 제작자용이며 사용자 패키지에는 들어 있지 않습니다. 스타크래프트: 리마스터 모드와 SC:R Crossover는 각자의 저장소에 있습니다: [sc4j-scr](https://github.com/fogofwarlabs/sc4j-scr), [sc4j-scr-crossover](https://github.com/fogofwarlabs/sc4j-scr-crossover).
 
 ## 설치
 
-GitHub 릴리즈마다 플랫폼별 사용자 패키지 `SC4J-<version>-<platform>.zip`이 있습니다. `<platform>`은 `windows-x64`, `linux-x64`, `linux-arm64`, `macos-arm64`(Apple Silicon) 중 하나입니다. 패키지에는 런처, 런타임, 데모, 그 플랫폼의 Java 런타임이 들어 있습니다. 게임 창에는 OpenGL 3.3이 필요합니다.
+GitHub 릴리즈마다 플랫폼별 사용자 패키지 `SC4J-<version>-<platform>.zip`이 있습니다. `<platform>`은 `windows-x64`, `linux-x64`, `linux-arm64`, `macos-arm64`(Apple Silicon) 중 하나입니다. 패키지에는 런처, 런타임, 그 플랫폼의 Java 런타임이 들어 있고 모드는 없습니다. 게임 창에는 OpenGL 3.3이 필요합니다.
 
 - **Windows**: zip을 풀고 `SC4J.exe`(또는 `SC4J.bat`)를 실행합니다.
 - **Linux**: 프로그램 권한을 유지하는 `unzip`으로 풀고 `./SC4J`를 실행합니다. 런처에는 GTK 3이 필요합니다.
@@ -39,7 +39,7 @@ GitHub 릴리즈마다 플랫폼별 사용자 패키지 `SC4J-<version>-<platfor
 
 SC4J는 사용자 파일을 설치 폴더의 `userdata/`에 둡니다. 이 폴더는 처음 시작할 때 만들어집니다.
 
-런처는 자기 플랫폼의 SC4J 릴리즈로 스스로 업데이트합니다. 업데이트는 패키지에 포함된 모드 jar(`launcher/package-mods.txt`에 기록)도 바꿉니다. `userdata/`와 `mods/`의 다른 jar는 그대로 남고, 플레이어가 지운 포함 jar는 다시 추가하지 않습니다.
+런처는 자기 플랫폼의 SC4J 릴리즈로 스스로 업데이트합니다. 업데이트는 패키지에 포함된 모드 jar(`launcher/package-mods.txt`에 기록)도 바꾸고, 이전 패키지에는 있었지만 새 패키지에는 없는 jar는 지웁니다. `userdata/`와 `mods/`의 다른 jar는 그대로 남고, 플레이어가 지운 포함 jar는 다시 추가하지 않습니다.
 
 런처는 GitHub 저장소(`owner/name`)의 최신 릴리즈에서 모드를 설치합니다. 저장소는 직접 입력하거나 모드 카탈로그 [`fogofwarlabs/sc4j-mods`](https://github.com/fogofwarlabs/sc4j-mods)에서 고릅니다.
 
@@ -52,13 +52,13 @@ SC4J는 사용자 파일을 설치 폴더의 `userdata/`에 둡니다. 이 폴�
 | 명령 | 결과 |
 |---|---|
 | `.\gradlew.bat build` | 컴파일, 단위 테스트, 검사 |
-| `.\gradlew.bat devInstall` | 개발용 설치본 `build/dev-install/`(런처, 런타임, `mods/demo.jar`) |
+| `.\gradlew.bat devInstall` | 개발용 설치본 `build/dev-install/`(런처, 런타임, `mods/example.jar`, `mods/example-client.jar`) |
 | `.\gradlew.bat runDevLauncher` | 개발용 설치본의 런처 열기 |
-| `.\gradlew.bat runDevInstall -Psc4j.mod=<id>` | 개발용 설치본의 `mods/<id>.jar` 실행(기본값 `demo`) |
+| `.\gradlew.bat runDevInstall -Psc4j.mod=<id>` | 개발용 설치본의 `mods/<id>.jar` 실행(기본값 `example`) |
 | `.\gradlew.bat distribution` | 이 플랫폼의 사용자 패키지 `build/distributions/SC4J-<version>-<platform>.zip` |
 | `.\gradlew.bat :sc4j-beaconlink-node:installDist` | 헤드리스 Beacon.Link 노드 `sc4j-beaconlink-node/build/install/sc4j-beaconlink-node/` |
 
-개발용 설치본의 런처는 `build/dev-install/mods/`의 모든 jar를 보여 줍니다. 다른 저장소의 모드는 `installMod -Psc4j.install=<이 저장소>\build\dev-install`로 이곳에 설치하며, `devInstall`은 그 jar를 지우지 않습니다.
+개발용 설치본의 런처는 `build/dev-install/mods/`의 모든 jar를 보여 줍니다. 다른 저장소의 모드는 `installMod -Psc4j.install=<이 저장소>\build\dev-install`로 이곳에 설치하며, `devInstall`은 그 jar를 지우지 않고, 예전 패키지가 함께 넣던 모드 jar는 지웁니다.
 
 ## 문서
 
@@ -78,5 +78,4 @@ SC4J는 사용자 파일을 설치 폴더의 `userdata/`에 둡니다. 이 폴�
 
 | 자료 | 라이선스 | 자세히 |
 |---|---|---|
-| 데모 그림: KayKit 모델과 Poly Haven 텍스처의 렌더 | CC0 1.0 | [`mods/demo/THIRD-PARTY.md`](mods/demo/THIRD-PARTY.md) |
 | 배포본의 라이브러리(LWJGL, JavaCPP, FFmpeg, OpenJFX 등) | 각 라이브러리의 라이선스 | [NOTICE](NOTICE), [`licenses/`](licenses/) |

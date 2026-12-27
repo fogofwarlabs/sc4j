@@ -3,11 +3,13 @@ package org.fogofwarlabs.sc4j.base.work;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Owns every thread of a process: the shared pools and the dedicated threads of its scopes. The program's main creates one
@@ -21,6 +23,7 @@ public abstract class WorkService implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(WorkService.class);
     private static final @NotNull String ROOT_SCOPE_NAME = "process";
     private static final @NotNull String NUMBER_SEPARATOR = "-";
+    private static final @NotNull String SHUTDOWN_THREAD_NAME = "sc4j-shutdown";
 
     /**
      * Creates a {@link WorkService} instance with pools of the given sizes. No thread starts before work needs it.
@@ -83,6 +86,8 @@ public abstract class WorkService implements AutoCloseable {
 
     private final @NotNull WorkScope root;
 
+    private final @NotNull AtomicReference<@Nullable Thread> shutdownHook;
+
     /**
      * Creates a {@link WorkService} instance with its root scope.
      *
@@ -93,6 +98,8 @@ public abstract class WorkService implements AutoCloseable {
         this.threadNumbers = new ConcurrentHashMap<>();
 
         this.root = new WorkScope(this, null, ROOT_SCOPE_NAME);
+
+        this.shutdownHook = new AtomicReference<>();
     }
 
     /**
@@ -107,6 +114,20 @@ public abstract class WorkService implements AutoCloseable {
      */
     public @NotNull WorkScope getRoot() {
         return this.root;
+    }
+
+
+    /**
+     * Closes the service when the JVM shuts down: registers a shutdown hook, named {@value #SHUTDOWN_THREAD_NAME}, that closes it
+     * ({@link #close()}). The close of the shutdown waits for the work of the scopes up to the stop timeout, like any close. A service closed
+     * before removes its hook. Calling it again does nothing.
+     */
+    public void closeOnShutdown() {
+        Thread hook = Thread.ofPlatform().name(SHUTDOWN_THREAD_NAME).unstarted(this::close);
+
+        if (this.shutdownHook.compareAndSet(null, hook)) {
+            Runtime.getRuntime().addShutdownHook(hook);
+        }
     }
 
 
@@ -190,11 +211,21 @@ public abstract class WorkService implements AutoCloseable {
 
     /**
      * Closes the root scope, which closes every scope of the service and waits for their work up to the stop timeout, then shuts the pools
-     * down. Closing again does nothing.
+     * down, and removes the shutdown hook of {@link #closeOnShutdown()} unless the JVM shuts down. Closing again does nothing.
      */
     @Override
     public void close() {
+        Thread hook = this.shutdownHook.get();
+
         this.root.close();
         this.closePools();
+
+        if (hook != null && hook != Thread.currentThread()) {
+            try {
+                Runtime.getRuntime().removeShutdownHook(hook);
+            } catch (IllegalStateException exception) {
+                // The JVM shuts down; the hook runs or has run.
+            }
+        }
     }
 }

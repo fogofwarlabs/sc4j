@@ -2,12 +2,18 @@ package org.fogofwarlabs.sc4j.engine.client.platform;
 
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
+import org.fogofwarlabs.sc4j.engine.resource.test.TestFontUtils;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
+import org.fogofwarlabs.sc4j.engine.resource.text.AwtOutlineFont;
+import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -18,8 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that the headless platform runs frames without a screen, takes posted input, draws through its software device and has silent audio,
- * the WAVE decoder, no video and no extras.
+ * Tests that the headless platform runs frames without a screen, takes posted input inside the pointer clip, draws through its software device
+ * and has silent audio, the WAVE decoder, no video and no extras.
  */
 final class HeadlessPlatformTest {
     private static final @NotNull String TITLE = "headless test";
@@ -121,6 +127,33 @@ final class HeadlessPlatformTest {
     }
 
     @Test
+    void window_keeps_posted_pointer_events_inside_its_pointer_clip_in_every_pointer_mode() {
+        try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
+            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+            List<InputEvent> events = new ArrayList<>();
+
+            window.createInput(events::add);
+            window.setPointerClip(PointerClip.of(1, 1, POINTER_X + 1, POINTER_Y + 1));
+
+            for (PointerMode mode : PointerMode.values()) {
+                window.setPointerMode(mode);
+                window.post(InputEvent.createPointerMoved(WIDTH - 1, 0));
+
+                InputEvent event = events.getLast();
+
+                Assertions.assertEquals(POINTER_X, event.getX(), "a pointer right of the clip moves to its last column");
+                Assertions.assertEquals(1, event.getY(), "and above it to its first row");
+                Assertions.assertEquals(POINTER_X, window.getPointerX());
+            }
+
+            window.setPointerClip(null);
+            window.post(InputEvent.createButtonPressed(PointerButton.LEFT, 0, WIDTH - 1, 0, false));
+
+            Assertions.assertEquals(WIDTH - 1, events.getLast().getX(), "without a clip the pointer moves freely");
+        }
+    }
+
+    @Test
     void window_device_draws_into_the_window_picture_and_targets() {
         try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
             HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
@@ -128,7 +161,7 @@ final class HeadlessPlatformTest {
             ByteBuffer pixels = ByteBuffer.allocate(WIDTH * HEIGHT * RGBA_BYTES);
 
             try (DeviceCanvas canvas = device.createCanvas();
-                 Texture texture = device.createTexture(WIDTH, HEIGHT, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                 Texture texture = device.createTexture(WIDTH, HEIGHT, TexelFormat.RGBA8, TextureSampling.NEAREST);
                  RenderTarget target = device.createRenderTarget()) {
                 target.setColorTarget(0, texture);
                 canvas.begin(target, WIDTH, HEIGHT);
@@ -148,7 +181,7 @@ final class HeadlessPlatformTest {
                 Assertions.assertEquals(WIDTH, target.getWidth());
                 Assertions.assertTrue(device.getWindowTarget().isWindow());
                 Assertions.assertNull(device.createSharedContext());
-                Assertions.assertFalse(device.getCapabilities().isSupported(TextureFormat.BC1));
+                Assertions.assertFalse(device.getCapabilities().isNative(TexelFormat.BC1));
             }
         }
     }
@@ -162,10 +195,18 @@ final class HeadlessPlatformTest {
             Assertions.assertEquals(AUDIO_TIME, audio.getTime());
         }
 
-        Assertions.assertSame(SoundDecoder.WAVE, platform.getSoundDecoder());
+        Assertions.assertSame(SoundCodecs.WAVE, platform.getSoundCodecs());
         Assertions.assertSame(VideoDecoder.NONE, platform.getVideoDecoder());
         Assertions.assertSame(PlatformExtras.NONE, platform.getExtras());
         Assertions.assertNull(platform.getExtras().findPointerSpeed());
         Assertions.assertNull(platform.getExtras().findTickClock());
+    }
+
+    @Test
+    void platform_reads_outline_fonts_with_the_jdk() throws IOException {
+        try (OutlineFont font = new HeadlessPlatform().getOutlineFontReader().read(TestFontUtils.createFont())) {
+            Assertions.assertInstanceOf(AwtOutlineFont.class, font);
+            Assertions.assertEquals(TestFontUtils.A_ADVANCE, font.getAdvance(TestFontUtils.LETTER_A));
+        }
     }
 }

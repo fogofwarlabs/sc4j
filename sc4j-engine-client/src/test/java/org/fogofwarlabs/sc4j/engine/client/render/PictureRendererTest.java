@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -67,11 +67,12 @@ final class PictureRendererTest {
     void get_texture_should_compose_a_masked_picture_once_per_team_colour(@TempDir @NotNull Path folder) throws IOException {
         int[] colors = {BLACK, WHITE, RED};
         byte[] mask = {(byte) FULL_MASK, (byte) HALF_MASK, 0};
-        Picture portrait = new Picture(colors.length, 1, PixelLayer.ofRgba(colors), PixelLayer.ofAlpha(mask), 0, 0, 0, 0, 0, 0);
+        Picture portrait = new Picture(PixelStorage.ofRgba(colors.length, 1, colors), PixelStorage.ofAlpha(colors.length, 1, mask), 0, 0, 0, 0, 0, 0);
         ImageCanvas canvas = new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE);
 
         try (PackAssets pack = openPack(folder);
-             PictureRenderer renderer = new PictureRenderer(canvas, pack)) {
+             CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool(), TextureSampling.PICTURE)) {
             canvas.begin(CANVAS_SIZE, CANVAS_SIZE);
             renderer.draw(canvas, portrait, 0, 0, colors.length, 1, PictureScaling.STRETCH, TEAM_COLOR, PictureRenderer.OPAQUE_WHITE);
             canvas.end();
@@ -85,7 +86,8 @@ final class PictureRendererTest {
         ImageCanvas canvas = new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE);
 
         try (PackAssets pack = openPack(folder);
-             PictureRenderer renderer = new PictureRenderer(canvas, pack)) {
+             CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool(), TextureSampling.PICTURE)) {
             ResourceKey key = ResourceKey.of("icons/red");
             ResourceKey missing = ResourceKey.of("icons/missing");
 
@@ -111,7 +113,8 @@ final class PictureRendererTest {
                                                        """, StandardCharsets.UTF_8);
 
         try (PackAssets pack = PackAssets.open(folder);
-             PictureRenderer renderer = new PictureRenderer(canvas, pack)) {
+             CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool(), TextureSampling.PICTURE)) {
             Picture icon = renderer.getPicture(ResourceKey.of("icon"));
 
             canvas.begin(CANVAS_SIZE, CANVAS_SIZE);

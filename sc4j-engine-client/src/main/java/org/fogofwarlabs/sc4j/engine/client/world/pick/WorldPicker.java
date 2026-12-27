@@ -12,8 +12,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Engine default {@link TargetPicker} of the world view, which shows the camera's screen area from the surface's top-left corner, in logical units. A
- * position converts to the world through the {@link Camera}; the target is the unit the {@link UnitPickOrder} picks there if the local player sees
- * it, else the world position. Without a local player every unit is seen.
+ * position converts to the world through the {@link Camera}; the target is the unit the {@link UnitPickOrder} picks there if the viewed player sees
+ * it, else the world position. Without a viewed player every unit is seen.
  */
 public final class WorldPicker implements TargetPicker {
     private static final int POINT_VALUES = 2;
@@ -114,7 +114,7 @@ public final class WorldPicker implements TargetPicker {
     }
 
     /**
-     * Finds the unit the local player sees at a position in logical units.
+     * Finds the unit the viewed player sees at a position in logical units.
      *
      * @param x the logical column
      * @param y the logical row
@@ -126,13 +126,13 @@ public final class WorldPicker implements TargetPicker {
         }
 
         Unit unit = this.pickOrder.findUnitAt(this.toWorldX(x, y), this.toWorldY(x, y));
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
 
         return unit != null && (player == null || this.view.isUnitVisible(player, unit)) ? unit : null;
     }
 
     /**
-     * Picks the target at a position in logical units: the unit the local player sees there, else the world position.
+     * Picks the target at a position in logical units: the unit the viewed player sees there, else the world position.
      *
      * @param x the logical column
      * @param y the logical row

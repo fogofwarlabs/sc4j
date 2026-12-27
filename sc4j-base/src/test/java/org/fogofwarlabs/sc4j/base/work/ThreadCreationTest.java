@@ -26,14 +26,10 @@ final class ThreadCreationTest {
             "tools/*/src/main/java", "tools/*/src/harness/java"
     );
     /**
-     * The sources outside the work service's rule: the work service itself, the launcher and the Beacon.Link node, and the launcher's side of
-     * the runtime link.
+     * The sources outside the work service's rule: the work service itself.
      */
     private static final @NotNull List<@NotNull String> ALLOWED = List.of(
-            "sc4j-base/src/main/java/org/fogofwarlabs/sc4j/base/work/",
-            "sc4j-launcher/",
-            "sc4j-beaconlink-node/",
-            "sc4j-runtime-link/src/main/java/org/fogofwarlabs/sc4j/runtime/link/LauncherLinkServer.java"
+            "sc4j-base/src/main/java/org/fogofwarlabs/sc4j/base/work/"
     );
 
     @Test

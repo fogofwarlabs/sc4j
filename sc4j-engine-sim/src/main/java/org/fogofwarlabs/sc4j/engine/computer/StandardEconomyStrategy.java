@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -13,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
  * ({@link ComputerSettings#getResourceSearchRange()}). The base trains a worker while the player has fewer than the worker target, the base's
  * queue is empty and it may train without waiting for capacity. Without a base it does nothing.
  */
-public final class StandardEconomyStrategy implements EconomyStrategy {
+public class StandardEconomyStrategy implements EconomyStrategy {
     /**
      * The queue length below which the base trains another worker.
      */
@@ -52,11 +53,11 @@ public final class StandardEconomyStrategy implements EconomyStrategy {
         int searchRange = context.getSettings().getResourceSearchRange();
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() != player || unit.getType() != worker || !context.isIdle(unit)) {
+            if (unit.getOwner() != player || unit.getType() != worker || !unit.isInWorld() || !context.isIdle(unit)) {
                 continue;
             }
 
-            Unit container = context.getHarvest().findResourceContainer(null, base.getPositionX(), base.getPositionY(), searchRange);
+            Unit container = context.getHarvest().findResourceContainer(null, base.getPositionX(), base.getPositionY(), searchRange, UnitFilter.ANY);
 
             if (container == null) {
                 return;

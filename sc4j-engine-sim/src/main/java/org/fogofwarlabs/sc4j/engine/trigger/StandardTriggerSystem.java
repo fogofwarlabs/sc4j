@@ -1,13 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
+import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -33,7 +32,7 @@ import java.util.List;
  *}
  * <p>
  * The attach creates one {@link RunningTrigger} per trigger and player it runs for: in ascending player slot order, the triggers of a slot in
- * definition order. A trigger for all players runs for every setup slot that is not {@link ControllerKind#NEUTRAL}.
+ * definition order. A trigger for all players runs for every setup slot a person or a computer plays ({@link ControllerKind#isPlaying()}).
  * <p>
  * The phase runs at the interval ({@link #getSchedule()}). It counts the {@link TriggerTimers} down by the interval and every distinct wait
  * once by {@link TriggerContext#getWaitCountdown()}, then runs each running trigger that is not done and whose player is
@@ -41,23 +40,18 @@ import java.util.List;
  * its actions once all hold. The actions run in list order from the resume index up to the first that does not finish. A trigger whose
  * actions all finished starts over if it repeats and is done otherwise. Records and execution state are read on every run.
  * <p>
- * The context provides the timers, the regions and the messages, which go to the {@link #MESSAGE} hooks in registration order.
+ * The context provides the timers, the regions and the messages, each announced as a {@link TriggerMessageSentEvent}.
  * <p>
  * Determinism contract: the phase walks the running triggers in the order above, draws no random value itself and allocates nothing. The
  * timers, the regions and the running triggers in run order are mixed into the state hash when they are a {@link StateHashContributor} and
  * snapshotted when they are a {@link SnapshotContributor}; otherwise the game's simulation state covers them. One that cannot snapshot or
  * that hashes state without a snapshot makes the system unable to snapshot.
  */
-public final class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor, TickPhase {
+public class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     /**
      * The number of timers unless the builder sets another.
      */
     public static final int DEFAULT_TIMER_COUNT = 8;
-    /**
-     * The point the messages of triggers go to ({@link HookComposition#EVERY_IN_ORDER}).
-     */
-    public static final @NotNull HookPoint<TriggerMessageHook> MESSAGE = HookPoint.of("trigger.message", TriggerMessageHook.class,
-                                                                                      HookComposition.EVERY_IN_ORDER);
 
     /**
      * Builds {@link StandardTriggerSystem} instances.
@@ -226,7 +220,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Carries the game, the current player, the wait countdown, the timers, the regions and the message hooks to the conditions and actions,
+     * Carries the game, the current player, the wait countdown, the timers, the regions and the message channel to the conditions and actions,
      * and is the messages service.
      */
     private static final class Context implements TriggerContext, TriggerMessages {
@@ -236,21 +230,25 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
 
         private final @NotNull TriggerTimers timers;
         private final @NotNull TriggerRegions regions;
-        private final @NotNull HookList<TriggerMessageHook> messageHooks;
+        private final @NotNull EventChannel<TriggerMessageSentEvent> messages;
 
         private @Nullable Player currentPlayer;
 
+        private final @NotNull MutableOrderTarget scratchTarget;
+
         private Context(@NotNull Game game, int interval, @NotNull TriggerWaitUnit waitUnit, @NotNull TriggerTimers timers,
-                        @NotNull TriggerRegions regions, @NotNull HookList<TriggerMessageHook> messageHooks) {
+                        @NotNull TriggerRegions regions, @NotNull EventChannel<TriggerMessageSentEvent> messages) {
             this.game     = game;
             this.interval = interval;
             this.waitUnit = waitUnit;
 
-            this.timers       = timers;
-            this.regions      = regions;
-            this.messageHooks = messageHooks;
+            this.timers   = timers;
+            this.regions  = regions;
+            this.messages = messages;
 
             this.currentPlayer = null;
+
+            this.scratchTarget = new MutableOrderTarget();
         }
 
         /**
@@ -286,6 +284,18 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
             return this.waitUnit.convertTicks(this.game, this.interval);
         }
 
+        /**
+         * Returns a target the actions fill for an order.
+         * <p>
+         * Returns the target of this context.
+         *
+         * @return a reusable target; the order system copies it
+         */
+        @Override
+        public @NotNull MutableOrderTarget getScratchTarget() {
+            return this.scratchTarget;
+        }
+
 
         /**
          * Finds the timers of the trigger system.
@@ -314,7 +324,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         /**
          * Finds the messages service of the trigger system.
          * <p>
-         * Returns this context, which passes the messages to the {@link #MESSAGE} hooks.
+         * Returns this context, which announces the messages ({@link TriggerMessageSentEvent}).
          *
          * @return this context
          */
@@ -326,15 +336,20 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         /**
          * Displays a message of a trigger to a player.
          * <p>
-         * The {@link #MESSAGE} hooks receive it in registration order.
+         * Announces it as a {@link TriggerMessageSentEvent}.
          *
          * @param player the player the message is for
          * @param text   the text
          */
         @Override
         public void displayMessage(@NotNull Player player, @NotNull String text) {
-            for (int index = 0; index < this.messageHooks.size(); index++) {
-                this.messageHooks.get(index).onMessage(player, text);
+            EventChannel<TriggerMessageSentEvent> channel = this.messages;
+
+            if (channel.isListened()) {
+                TriggerMessageSentEvent event = channel.prepare();
+
+                event.set(player, text);
+                channel.publish(event);
             }
         }
     }
@@ -360,7 +375,12 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     private @NotNull RunningTrigger @NotNull [] running;
     private @NotNull TriggerWait @NotNull [] waits;
 
-    private StandardTriggerSystem(@NotNull Builder builder) {
+    /**
+     * Creates a {@link StandardTriggerSystem} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     */
+    protected StandardTriggerSystem(@NotNull Builder builder) {
         TriggerTimers builderTimers = builder.timers;
         TriggerRegions builderRegions = builder.regions;
 
@@ -412,6 +432,8 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
      * <p>
      * Creates the context and the running triggers in run order, and collects each distinct wait once, in the order of its first running
      * trigger.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
@@ -420,12 +442,13 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         List<RunningTrigger> created = new ArrayList<>();
         List<TriggerWait> createdWaits = new ArrayList<>();
 
-        this.context = new Context(game, this.interval, this.waitUnit, this.timers, this.regions, game.getHooks(MESSAGE));
+        this.context = new Context(game, this.interval, this.waitUnit, this.timers, this.regions,
+                                   game.getEvents().getChannel(TriggerMessageSentEvent.TYPE));
 
         for (Player player : game.getPlayers()) {
             PlayerSlot slot = game.findSlot(player);
 
-            if (slot == null || slot.getControllerKind() == ControllerKind.NEUTRAL) {
+            if (slot == null || !slot.getControllerKind().isPlaying()) {
                 continue;
             }
 
@@ -453,6 +476,8 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
 
         this.running = created.toArray(new RunningTrigger[0]);
         this.waits   = createdWaits.toArray(new TriggerWait[0]);
+
+        game.addStateContributor(TriggerSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

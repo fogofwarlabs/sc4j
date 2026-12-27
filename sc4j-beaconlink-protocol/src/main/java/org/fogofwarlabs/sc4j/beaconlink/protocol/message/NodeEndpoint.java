@@ -11,8 +11,8 @@ import java.net.InetSocketAddress;
 import java.util.Objects;
 
 /**
- * Names a node by its key and the address it was seen at: a client's home node, a listed node with a pinned key or a node learned from
- * another node. An entry learned from another node is a claim until a hello round trip at that address answers with that key.
+ * Names a node by its key and the address it was seen at: a client's home node, a listed node with a pinned key, a learned peer or a
+ * proved routing contact. A learned entry is a claim until a hello round trip at that address answers with that key.
  * <p>
  * On the wire: the key and the address.
  */

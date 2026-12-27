@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
@@ -7,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
@@ -29,16 +31,17 @@ import org.jetbrains.annotations.Nullable;
  * A building's footprint is its type's footprint cells ({@link UnitProperties#FOOTPRINT}) on the tile grid of the game's terrain
  * ({@link Game#findTerrain()}), centered on the site; without a map, or for a type without footprint, it is the type's collision bounds
  * ({@link UnitProperties#COLLISION}). A site takes the building when the footprint lies on the map, every tile overlapping it
- * ({@link GridTopology#overlaps}) is buildable and no placement blocker overlaps it in the spatial index; without a map only the blockers count.
+ * ({@link GridTopology#overlaps}) is buildable, no placement blocker overlaps it in the spatial index and no listener of
+ * {@link SiteCheckingEvent} refuses it; without a map the terrain does not count.
  * <p>
- * A placement blocker is an obstacle ({@link UnitLayerRules#isObstacle}) or an immovable unit ({@link MotionState#isImmovable}). A check with a
- * viewer counts only the blockers the game's {@link VisibilitySystem} shows the viewer; the builder blocks only when it is an obstacle. The site
- * grid is the terrain's tile grid; a cell check reads the cell's buildability and the blockers over the cell's bounds within the footprint. No
- * site has an attached footprint.
+ * A placement blocker is an obstacle ({@link UnitLayerRules#isObstacle}) or an immovable unit ({@link MotionState#isImmovable}) on the map. A
+ * check with a viewer counts only the blockers the game's {@link VisibilitySystem} shows the viewer; the builder blocks only when it is an
+ * obstacle. The site grid is the terrain's tile grid; a cell check reads the cell's buildability and the blockers over the cell's bounds within
+ * the footprint.
  * <p>
  * Determinism contract: the checks read the simulation state, draw no random value and allocate nothing.
  */
-public final class StandardPlacementRules implements PlacementRules {
+public class StandardPlacementRules implements PlacementRules {
     /**
      * The divisor that gives the half of a footprint.
      */
@@ -52,6 +55,8 @@ public final class StandardPlacementRules implements PlacementRules {
     private final @NotNull MotionState motion;
     private final @NotNull SpatialIndex spatialIndex;
     private final @NotNull VisibilitySystem visibility;
+
+    private final @NotNull EventChannel<SiteCheckingEvent> siteChecking;
 
     private final @NotNull UnitFilter blockerFilter;
     private final @NotNull UnitList blockers;
@@ -75,6 +80,8 @@ public final class StandardPlacementRules implements PlacementRules {
         this.motion       = game.getSystem(MovementSystem.KEY).requireMotionState();
         this.spatialIndex = game.getSystem(SpatialIndex.KEY);
         this.visibility   = game.getSystem(VisibilitySystem.KEY);
+
+        this.siteChecking = game.getEvents().getChannel(SiteCheckingEvent.TYPE);
 
         this.blockerFilter = this::isViewedBlocker;
         this.blockers      = new UnitList(1);
@@ -137,7 +144,7 @@ public final class StandardPlacementRules implements PlacementRules {
     /**
      * Checks whether a unit keeps a building from being placed over it.
      * <p>
-     * An obstacle or an immovable unit blocks; a unit without type does not.
+     * An obstacle or an immovable unit on the map blocks; a unit without type or off the map does not.
      *
      * @param unit the unit
      * @return {@code true} if the unit blocks a building's placement, {@code false} otherwise
@@ -146,7 +153,7 @@ public final class StandardPlacementRules implements PlacementRules {
     public boolean isPlacementBlocker(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null && (this.layerRules.isObstacle(type) || this.motion.isImmovable(unit));
+        return type != null && unit.isInWorld() && (this.layerRules.isObstacle(type) || this.motion.isImmovable(unit));
     }
 
     /**
@@ -168,18 +175,18 @@ public final class StandardPlacementRules implements PlacementRules {
      * that the viewer sees, the builder only when it stays where it stands.
      * <p>
      * The terrain is checked first: a footprint that leaves the map or overlaps a tile that is not buildable gives
-     * {@link PlacementVerdict#NOT_BUILDABLE}, a footprint a placement blocker overlaps gives {@link PlacementVerdict#BLOCKED}. The builder counts
-     * only when it is an obstacle.
+     * {@link ActionVerdict#NOT_BUILDABLE}, a footprint a placement blocker overlaps gives {@link ActionVerdict#BLOCKED}. The builder counts
+     * only when it is an obstacle. A site that passes asks the listeners of {@link SiteCheckingEvent}, whose refusal is the verdict.
      *
      * @param builder the unit that places the building, or {@code null} for a site without builder
      * @param type    the building type
      * @param x       the x coordinate of the site's center
      * @param y       the y coordinate of the site's center
      * @param viewer  the player whose view counts, or {@code null} for every unit
-     * @return the verdict of the site
+     * @return {@link ActionVerdict#ALLOWED} if the site takes the building, else why not
      */
     @Override
-    public @NotNull PlacementVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+    public @NotNull ActionVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
         int left = x - this.getFootprintWidth(type) / HALF;
         int top = y - this.getFootprintHeight(type) / HALF;
         int right = left + this.getFootprintWidth(type) - 1;
@@ -188,10 +195,12 @@ public final class StandardPlacementRules implements PlacementRules {
         GameTerrain attachedTerrain = this.terrain;
 
         if (attachedTerrain != null && !this.isBuildable(attachedTerrain, left, top, right, bottom)) {
-            return PlacementVerdict.NOT_BUILDABLE;
+            return ActionVerdict.NOT_BUILDABLE;
         }
 
-        return this.findBlockers(builder, left, top, right, bottom, viewer);
+        ActionVerdict verdict = this.findBlockers(builder, left, top, right, bottom, viewer);
+
+        return verdict.isAllowed() ? SiteCheckingEvent.askListeners(this.siteChecking, builder, type, x, y, viewer) : verdict;
     }
 
     /**
@@ -199,8 +208,8 @@ public final class StandardPlacementRules implements PlacementRules {
      * units the viewer sees on the part of the footprint the cell covers, the builder only when it stays where it stands. The site takes the
      * building when it takes the footprint and every covered cell is placeable.
      * <p>
-     * A cell off the map or not buildable is {@link PlacementVerdict#NOT_BUILDABLE}; a cell whose bounds within the footprint a placement
-     * blocker overlaps is {@link PlacementVerdict#BLOCKED}, the builder only when it is an obstacle. Without a map the verdict is the site's.
+     * A cell off the map or not buildable is {@link ActionVerdict#NOT_BUILDABLE}; a cell whose bounds within the footprint a placement
+     * blocker overlaps is {@link ActionVerdict#BLOCKED}, the builder only when it is an obstacle. Without a map the verdict is the site's.
      *
      * @param builder the unit that places the building, or {@code null} for a site without builder
      * @param type    the building type
@@ -209,11 +218,11 @@ public final class StandardPlacementRules implements PlacementRules {
      * @param column  the column of the cell on the site grid ({@link #findSiteGrid})
      * @param row     the row of the cell on the site grid
      * @param viewer  the player whose view counts, or {@code null} for every unit
-     * @return the verdict of the cell
+     * @return {@link ActionVerdict#ALLOWED} if the cell is placeable, else why not
      */
     @Override
-    public @NotNull PlacementVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
-                                               @Nullable Player viewer) {
+    public @NotNull ActionVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
+                                            @Nullable Player viewer) {
         GameTerrain attachedTerrain = this.terrain;
 
         if (attachedTerrain == null) {
@@ -223,7 +232,7 @@ public final class StandardPlacementRules implements PlacementRules {
         GridTopology grid = attachedTerrain.getTileGrid();
 
         if (!grid.contains(column, row) || !attachedTerrain.isBuildable(column, row)) {
-            return PlacementVerdict.NOT_BUILDABLE;
+            return ActionVerdict.NOT_BUILDABLE;
         }
 
         int footprintLeft = x - this.getFootprintWidth(type) / HALF;
@@ -250,13 +259,13 @@ public final class StandardPlacementRules implements PlacementRules {
         int bottom = Math.min(cellBottom, footprintTop + this.getFootprintHeight(type) - 1);
 
         if (left > right || top > bottom) {
-            return PlacementVerdict.PLACEABLE;
+            return ActionVerdict.ALLOWED;
         }
 
         return this.findBlockers(builder, left, top, right, bottom, viewer);
     }
 
-    private @NotNull PlacementVerdict findBlockers(@Nullable Unit checkedBuilder, int left, int top, int right, int bottom, @Nullable Player viewer) {
+    private @NotNull ActionVerdict findBlockers(@Nullable Unit checkedBuilder, int left, int top, int right, int bottom, @Nullable Player viewer) {
         this.viewer  = viewer;
         this.builder = checkedBuilder;
 
@@ -265,7 +274,7 @@ public final class StandardPlacementRules implements PlacementRules {
         this.viewer  = null;
         this.builder = null;
 
-        return this.blockers.isEmpty() ? PlacementVerdict.PLACEABLE : PlacementVerdict.BLOCKED;
+        return this.blockers.isEmpty() ? ActionVerdict.ALLOWED : ActionVerdict.BLOCKED;
     }
 
     /**

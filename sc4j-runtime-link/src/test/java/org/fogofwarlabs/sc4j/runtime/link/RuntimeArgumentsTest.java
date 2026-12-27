@@ -17,7 +17,7 @@ final class RuntimeArgumentsTest {
         RuntimeArguments arguments = RuntimeArguments.parse(new String[]{
                 "--mod", "mods/my-mod.jar", "--install", "install", "--settings", "my-mod.json", "--storage", "storage", "--log", "logs",
                 "--account", "accounts/0123456789abcdef", "--seeds", "seeds.json", "--seed", "127.0.0.1:7455", "--seed", "[::1]:7456",
-                "--peers", "peers.json", "--no-port-mapping", "--launcher-link", "userdata/run/launcher-1234.sock",
+                "--peers", "peers.json", "--no-port-mapping", "--launcher-link", "userdata/run/1234.sock",
                 "--translation-preset", "index-translate-2b", "--translation-device", "cpu", "--language", "ko",
                 "--task", "simulate", "--replay", "game.sc4r", "--join", "192.0.2.2:6121", "--", "--skirmish", "--mod", "x"
         });
@@ -33,7 +33,7 @@ final class RuntimeArgumentsTest {
         Assertions.assertEquals(Path.of("peers.json").toAbsolutePath(), arguments.getPeersFile());
         Assertions.assertTrue(arguments.hasSeedSource());
         Assertions.assertFalse(arguments.isPortMapping());
-        Assertions.assertEquals(Path.of("userdata/run/launcher-1234.sock").toAbsolutePath(), arguments.getLauncherLink());
+        Assertions.assertEquals(Path.of("userdata/run/1234.sock").toAbsolutePath(), arguments.getLauncherLink());
         Assertions.assertEquals("index-translate-2b", arguments.getTranslationPreset());
         Assertions.assertEquals("cpu", arguments.getTranslationDevice());
         Assertions.assertEquals(Locale.KOREAN, arguments.getLanguage());

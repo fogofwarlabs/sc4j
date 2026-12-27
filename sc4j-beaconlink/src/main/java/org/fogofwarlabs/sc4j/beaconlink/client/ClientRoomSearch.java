@@ -120,7 +120,7 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
                 byte[] joinKey = description.getJoinKey();
 
                 rooms.add(new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(key.getHost().getBytes()), key.getConnection()), key.getNumber(),
-                                          new RoomDescription(description.getRoomName(), "", description.getMapName(),
+                                          new RoomDescription(description.getRoomName(), description.getHostName(), description.getMapName(),
                                                               description.getPlayers(), description.getCapacity(),
                                                               description.isStarted(), joinKey != null, description.getModData()),
                                           identity, joinKey, refusal, this.client.estimateLatency(advertisement.getCoordinate())));

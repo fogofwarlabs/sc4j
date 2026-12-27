@@ -15,7 +15,7 @@ import java.io.IOException;
  * Holds the execution state of one trigger for one player in its own fields: the engine default {@link RunningTrigger}. Its wait belongs to it
  * alone ({@link #getWait()}).
  */
-public final class StandardRunningTrigger implements RunningTrigger, StateHashContributor, SnapshotContributor {
+public class StandardRunningTrigger implements RunningTrigger, StateHashContributor, SnapshotContributor {
     /**
      * Holds the wait of the running trigger in the running trigger's fields.
      */

@@ -24,7 +24,8 @@
  * file order:
  * {@snippet lang = "json":
  * {
- *   "image": "footman.png", "frameWidth": 72, "frameHeight": 72, "columns": 14, "rows": 8, "anchor": {"x": 32, "y": 52},
+ *   "layers": [{"role": "color", "image": "footman.png"}],
+ *   "frameWidth": 72, "frameHeight": 72, "columns": 14, "rows": 8, "anchor": {"x": 32, "y": 52},
  *   "animations": {
  *     "idle": [{"frame": 0}, {"waitRandom": [30, 70]}, {"frame": 1}, {"wait": 10}, {"jump": "idle"}],
  *     "death": [{"frame": 10}, {"sound": "sword_hit"}, {"wait": 4}, {"end": true}]

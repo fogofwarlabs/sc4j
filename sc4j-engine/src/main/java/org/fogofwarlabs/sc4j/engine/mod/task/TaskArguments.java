@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Holds the arguments of a headless task: options with a value ({@code --map Ashen Ford} as two arguments) and flags ({@code --rollback}),
+ * Holds the arguments of a headless task: options with a value ({@code --map Crossing} as two arguments) and flags ({@code --rollback}),
  * each given at most once. An argument the task does not know is refused.
  */
 public final class TaskArguments {

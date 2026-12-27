@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
+import org.fogofwarlabs.sc4j.engine.client.view.CombatView;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -47,6 +49,30 @@ public final class StatusBar {
                                                                    DEFAULT_DAMAGE_LAYER_COLOR, DEFAULT_EMPTY_COLOR);
 
     private static final int PERCENT = 100;
+
+    private static final float UNIT_BAR_HEIGHT = 3;
+    private static final float UNIT_BAR_GAP = 2;
+
+    /**
+     * Checks whether a unit is at its full hit points and at the full points of every damage layer.
+     *
+     * @param combat the unit's combat state
+     * @return {@code true} if the unit misses no hit point and no damage layer point, {@code false} otherwise
+     */
+    public static boolean isFull(@NotNull CombatView combat) {
+        if (combat.getHitPoints() < combat.getMaximumHitPoints()) {
+            return false;
+        }
+
+        for (int layer = 0; layer < combat.getDamageLayerCount(); layer++) {
+            if (combat.getDamageLayerPoints(layer) < combat.getMaximumDamageLayerPoints(layer)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
 
     private final int hitPointColor;
     private final int woundedColor;
@@ -156,6 +182,29 @@ public final class StatusBar {
 
         if (filled > 0) {
             canvas.fillRectangle(x, y, filled, height, color);
+        }
+    }
+
+    /**
+     * Draws the bars of a unit in the world view below its outline on screen: the hit points in their colour ({@link #findHitPointColor}), then
+     * one bar for each damage layer, as wide as the outline.
+     *
+     * @param canvas  the canvas
+     * @param corners the unit's outline on screen, {@value QuadrilateralUtils#CORNER_VALUES} values
+     * @param combat  the unit's combat state
+     */
+    public void drawUnitBars(@NotNull Canvas canvas, float @NotNull [] corners, @NotNull CombatView combat) {
+        float x = QuadrilateralUtils.getLeft(corners);
+        float y = QuadrilateralUtils.getBottom(corners) + UNIT_BAR_GAP;
+        float width = QuadrilateralUtils.getWidth(corners);
+        int hitPoints = combat.getHitPoints();
+        int maximumHitPoints = combat.getMaximumHitPoints();
+
+        this.draw(canvas, x, y, width, UNIT_BAR_HEIGHT, hitPoints, maximumHitPoints, this.findHitPointColor(hitPoints, maximumHitPoints));
+
+        for (int layer = 0; layer < combat.getDamageLayerCount(); layer++) {
+            this.draw(canvas, x, y + UNIT_BAR_HEIGHT * (layer + 1), width, UNIT_BAR_HEIGHT,
+                      combat.getDamageLayerPoints(layer), combat.getMaximumDamageLayerPoints(layer), this.damageLayerColor);
         }
     }
 

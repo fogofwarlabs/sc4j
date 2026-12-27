@@ -22,7 +22,8 @@
   "weapons": {
     "fork": {"damage": 6, "cooldown": 20, "maximumRange": 16, "targets": {"layers": ["ground"], "excludedTags": ["mounted"]}},
     "sling": {"damage": 4, "damageFactor": 2, "cooldown": 30, "minimumRange": 8, "maximumRange": 96, "targets": {"layers": ["ground"]}, "projectile": "stone",
-              "homing": false, "splash": [{"radius": 4, "percent": 100}, {"radius": 8, "percent": 50}, {"radius": 12, "percent": 25}]}
+              "homing": false, "splash": [{"radius": 4, "percent": 100}, {"radius": 8, "percent": 50}, {"radius": 12, "percent": 25}],
+              "splashTargets": "all"}
   },
   "upgrades": {
     "sharpening": {"faction": "valley", "cost": {"gold": {"first": 100, "increment": 50}}, "time": {"first": 600, "increment": 120}, "maximumLevel": 3}

@@ -47,6 +47,35 @@ final class TickEffectsTest {
         public void cancel() {
             this.log.add("cancel " + this.name);
         }
+
+    }
+
+    /**
+     * Logs when it plays, when it is cancelled and when the journal releases it.
+     */
+    private static final class ReleasedEffect implements TickEffect {
+        private final @NotNull List<@NotNull String> log;
+        private final @NotNull String name;
+
+        private ReleasedEffect(@NotNull List<@NotNull String> log, @NotNull String name) {
+            this.log  = log;
+            this.name = name;
+        }
+
+        @Override
+        public void play() {
+            this.log.add("play " + this.name);
+        }
+
+        @Override
+        public void cancel() {
+            this.log.add("cancel " + this.name);
+        }
+
+        @Override
+        public void release() {
+            this.log.add("release " + this.name);
+        }
     }
 
     private int frontierTick;
@@ -379,5 +408,55 @@ final class TickEffectsTest {
         Assertions.assertEquals(1, effects.getTakenOverCount());
         Assertions.assertEquals(0, effects.getWaitingCount());
         Assertions.assertEquals(1, effects.getPendingCount(), "the moved effect is kept as an effect of its new tick");
+    }
+
+    @Test
+    void release_should_follow_the_last_use_of_an_effect() {
+        TickEffects effects = new TickEffects();
+        List<String> log = new ArrayList<>();
+
+        effects.submit(FIRST_TICK, SOURCE, READY, new ReleasedEffect(log, "ready"));
+        this.endTick(effects, FIRST_TICK);
+        effects.play();
+        effects.rollback(FIRST_TICK);
+        effects.submit(FIRST_TICK, SOURCE, READY, new ReleasedEffect(log, "again"));
+        this.endTick(effects, FIRST_TICK);
+
+        Assertions.assertEquals(List.of("play ready", "release again"), log, "a skipped duplicate is released at its submit");
+
+        effects.confirm(SECOND_TICK);
+
+        Assertions.assertEquals(List.of("play ready", "release again", "release ready"), log, "a played effect is released at its confirm");
+    }
+
+    @Test
+    void queued_effect_plays_at_the_next_play_step_while_not_presenting() {
+        TickEffects effects = new TickEffects();
+        List<String> log = new ArrayList<>();
+
+        effects.setPresenting(false);
+        effects.queue(new ReleasedEffect(log, "resync"));
+        effects.dropQueued();
+        effects.setPresenting(true);
+
+        Assertions.assertEquals(1, effects.play());
+        Assertions.assertEquals(List.of("play resync", "release resync"), log);
+    }
+
+    @Test
+    void end_tick_should_queue_the_cancels_of_a_run_again_before_its_new_effects() {
+        TickEffects effects = new TickEffects();
+        List<String> log = new ArrayList<>();
+
+        effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "ready"));
+        this.endTick(effects, FIRST_TICK);
+        effects.play();
+        effects.rollback(FIRST_TICK);
+        effects.submit(FIRST_TICK, SOURCE, ATTACKED, new LoggedEffect(log, "attacked"));
+        effects.submit(FIRST_TICK, SOURCE, HIT, new LoggedEffect(log, "hit"));
+        this.endTick(effects, FIRST_TICK);
+        effects.play();
+
+        Assertions.assertEquals(List.of("play ready", "cancel ready", "play attacked", "play hit"), log);
     }
 }

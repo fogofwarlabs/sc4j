@@ -9,10 +9,7 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
-import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
@@ -32,10 +29,11 @@ import java.util.*;
  * Reads a {@link Game} through its systems as the engine default {@link GameView}. The unit views give the engine facets ({@link UnitFacets})
  * and the facets the {@link Builder} adds.
  * <p>
- * A player's view comes from its player slot; a player without a player slot has no faction, its own index as team and colour index, and is
- * neutral. Unit and projectile views are kept per pool slot and created on first use; the unit and projectile lists are refilled at each call.
+ * A player's view comes from its player slot; a player without a player slot has no faction, no team ({@link Team#NONE}), its own index as
+ * colour index, and is neutral. Unit and projectile views are kept per pool slot and created on first use; the unit and projectile lists are
+ * refilled at each call.
  */
-public final class StandardGameView implements GameView {
+public class StandardGameView implements GameView {
     /**
      * The default team colours by colour index, packed {@code 0xRRGGBB}.
      */
@@ -76,7 +74,7 @@ public final class StandardGameView implements GameView {
         }
 
         /**
-         * Sets the player this client plays.
+         * Sets the player this client plays, which the view also starts with as its viewed player ({@link GameView#findViewedPlayer()}).
          *
          * @param localPlayer the player, or {@code null} for an observer or a replay viewer
          * @return this instance for chaining
@@ -164,7 +162,7 @@ public final class StandardGameView implements GameView {
         for (int index = 0; index < views.length; index++) {
             int color = teamColors[Math.floorMod(index, teamColors.length)];
 
-            views[index] = new PlayerView(game.getPlayer(index), null, index, ControllerKind.NEUTRAL, index, color);
+            views[index] = new PlayerView(game.getPlayer(index), null, Team.NONE, ControllerKind.NEUTRAL, index, color);
         }
 
         for (Player player : game.getPlayers()) {
@@ -198,6 +196,8 @@ public final class StandardGameView implements GameView {
     private final @Nullable Player localPlayer;
     private final @NotNull List<@NotNull ResourceKind> resourceKinds;
 
+    private @Nullable Player viewedPlayer;
+
     private final @NotNull List<@NotNull Player> players;
     private final @NotNull PlayerView @NotNull [] playerViews;
 
@@ -223,7 +223,13 @@ public final class StandardGameView implements GameView {
     private final @NotNull List<@NotNull ProjectileView> projectiles;
     private final @NotNull List<@NotNull ProjectileView> projectileList;
 
-    private StandardGameView(@NotNull Builder builder) {
+    /**
+     * Creates a {@link StandardGameView} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     * @throws IllegalStateException if the game has no map
+     */
+    protected StandardGameView(@NotNull Builder builder) {
         Game game = builder.game;
         int unitCapacity = game.getPool(Unit.KIND).getCapacity();
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
@@ -233,6 +239,8 @@ public final class StandardGameView implements GameView {
 
         this.localPlayer   = builder.localPlayer;
         this.resourceKinds = builder.resourceKinds;
+
+        this.viewedPlayer = builder.localPlayer;
 
         this.players     = createPlayers(game);
         this.playerViews = createPlayerViews(game, builder.teamColors);
@@ -282,6 +290,27 @@ public final class StandardGameView implements GameView {
     @Override
     public @Nullable Player getLocalPlayer() {
         return this.localPlayer;
+    }
+
+    /**
+     * Finds the player whose sight the client shows: the fog, the minimap, the drawn and picked units and the HUD's resources follow it. It
+     * starts as the local player.
+     *
+     * @return the viewed player, or {@code null} to show everything without fog
+     */
+    @Override
+    public @Nullable Player findViewedPlayer() {
+        return this.viewedPlayer;
+    }
+
+    /**
+     * Sets the player whose sight the client shows, for example the player a replay's viewer follows. The local player stays the same.
+     *
+     * @param player the player, or {@code null} to show everything without fog
+     */
+    @Override
+    public void setViewedPlayer(@Nullable Player player) {
+        this.viewedPlayer = player;
     }
 
     /**

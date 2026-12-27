@@ -20,10 +20,10 @@ import java.util.List;
  * <p>
  * Wire format ({@link DataOutput}, big-endian): the map name (modified UTF-8), the map size (eight bytes), the map digest (its length in four
  * bytes, then its bytes), the number of slots (one byte) and per player its slot index (four bytes), controller kind ({@link ControllerKind}
- * position, one byte), team and colour index (four bytes each) and its faction ({@link #writeFaction}); the player count (four bytes); the seed
- * (eight bytes); the option count (two bytes) and per option its position (two bytes), its value kind (one byte: {@code 1} integer,
- * {@code 2} long, {@code 3} boolean, {@code 4} string) and its value; then the number of pool capacities the setup sets (two bytes) and per
- * pool capacity its position in the codec's pool capacity keys (two bytes) and its value (four bytes).
+ * position, one byte), team number ({@link Team#getNumber()}) and colour index (four bytes each) and its faction ({@link #writeFaction}); the
+ * player count (four bytes); the seed (eight bytes); the option count (two bytes) and per option its position (two bytes), its value kind (one
+ * byte: {@code 1} integer, {@code 2} long, {@code 3} boolean, {@code 4} string) and its value; then the number of pool capacities the setup
+ * sets (two bytes) and per pool capacity its position in the codec's pool capacity keys (two bytes) and its value (four bytes).
  */
 public final class GameSetupCodec {
     private static final int MAXIMUM_DIGEST_LENGTH = 1 << 24;
@@ -201,7 +201,7 @@ public final class GameSetupCodec {
         for (PlayerSlot player : players) {
             output.writeInt(player.getSlotIndex());
             output.writeByte(player.getControllerKind().ordinal());
-            output.writeInt(player.getTeam());
+            output.writeInt(player.getTeam().getNumber());
             output.writeInt(player.getColorIndex());
             this.writeFaction(player.getFaction(), output);
         }
@@ -235,7 +235,7 @@ public final class GameSetupCodec {
             for (int index = 0; index < slotCount; index++) {
                 int slotIndex = input.readInt();
                 int kind = input.readUnsignedByte();
-                int team = input.readInt();
+                Team team = Team.of(input.readInt());
                 int colorIndex = input.readInt();
                 Faction faction = this.readFaction(input);
 

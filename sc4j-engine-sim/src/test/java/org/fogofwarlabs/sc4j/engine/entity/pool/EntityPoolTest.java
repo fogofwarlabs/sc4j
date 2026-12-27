@@ -461,6 +461,46 @@ final class EntityPoolTest {
     }
 
     @Test
+    void grow_should_take_a_requested_capacity_only_when_the_growth_accepts_requests() {
+        PoolGrowth unchanged = capacity -> capacity;
+        EntityPool<Unit> fixed = createPool(PoolGrowth.FIXED);
+        EntityPool<Unit> onRequest = createPool(PoolGrowth.ON_REQUEST);
+        EntityPool<Unit> custom = createPool(unchanged);
+
+        Assertions.assertFalse(PoolGrowth.FIXED.acceptsRequests());
+        Assertions.assertTrue(PoolGrowth.ON_REQUEST.acceptsRequests());
+        Assertions.assertTrue(unchanged.acceptsRequests());
+        Assertions.assertThrows(IllegalStateException.class, () -> fixed.grow(4));
+        Assertions.assertEquals(2, fixed.getCapacity());
+
+        onRequest.grow(4);
+        custom.grow(4);
+
+        Assertions.assertEquals(4, onRequest.getCapacity());
+        Assertions.assertEquals(4, custom.getCapacity());
+        Assertions.assertFalse(onRequest.grow(), "a pool that grows on request does not grow by itself");
+    }
+
+    @Test
+    void grow_should_keep_the_capacity_when_the_growth_accepts_no_requests() {
+        PoolGrowth closed = new PoolGrowth() {
+            @Override
+            public int getGrownCapacity(int capacity) {
+                return capacity + 2;
+            }
+
+            @Override
+            public boolean acceptsRequests() {
+                return false;
+            }
+        };
+        EntityPool<Unit> pool = createPool(closed);
+
+        Assertions.assertFalse(pool.grow());
+        Assertions.assertEquals(2, pool.getCapacity());
+    }
+
+    @Test
     void a_zero_based_pool_names_its_first_entity_zero() {
         EntityPool<Unit> pool = new EntityPool<>(2, 0, false,
                                                  Unit::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.FIXED,
@@ -765,6 +805,10 @@ final class EntityPoolTest {
 
     private static @NotNull EntityPool<Unit> createPool(int capacity, @NotNull SlotPolicy policy) {
         return new EntityPool<>(capacity, Unit::new, policy, List.of(RESET_COLUMN, KEPT_COLUMN));
+    }
+
+    private static @NotNull EntityPool<Unit> createPool(@NotNull PoolGrowth growth) {
+        return new EntityPool<>(2, 1, false, Unit::new, StandardSlotPolicy.REUSE_RECENT, growth, List.of(RESET_COLUMN, KEPT_COLUMN));
     }
 
     private static @NotNull EntityPool<ColumnMarker> createScratchPool(int capacity, @NotNull SlotPolicy policy) {

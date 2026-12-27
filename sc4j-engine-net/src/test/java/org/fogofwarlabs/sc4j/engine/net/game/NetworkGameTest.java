@@ -310,12 +310,14 @@ final class NetworkGameTest {
         private @Nullable Simulation simulation;
         private @Nullable CountingInputs inputs;
         private @Nullable NetworkSession session;
+        private @Nullable DesyncListener desyncListener;
 
         private ReplacingFactory() {
-            this.transport  = null;
-            this.simulation = null;
-            this.inputs     = null;
-            this.session    = null;
+            this.transport      = null;
+            this.simulation     = null;
+            this.inputs         = null;
+            this.session        = null;
+            this.desyncListener = null;
         }
 
         @Override
@@ -350,11 +352,12 @@ final class NetworkGameTest {
 
         @Override
         public @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<InetSocketAddress> start,
-                                                     @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands) {
-            NetworkSession created = start.createSession(simulation, this.getInputsWrapper(), transport, commands, this.getDesyncListener(),
-                                                         this.getDepartureListener());
+                                                     @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                     @NotNull DesyncListener desyncListener, @NotNull PeerDepartureListener departureListener) {
+            NetworkSession created = start.createSession(simulation, this.getInputsWrapper(), transport, commands, desyncListener, departureListener);
 
-            this.session = created;
+            this.session        = created;
+            this.desyncListener = desyncListener;
 
             return created;
         }
@@ -468,7 +471,7 @@ final class NetworkGameTest {
         }
 
         LockstepPeer host = peers.getFirst();
-        RoomState room = new RoomState(setup.getMap(), List.of(new RoomSlot(SCOUT_SLOT, SlotState.HUMAN, host, 0, SCOUT_SLOT, null)),
+        RoomState room = new RoomState(setup.getMap(), List.of(new RoomSlot(SCOUT_SLOT, SlotState.HUMAN, host, Team.of(0), SCOUT_SLOT, null)),
                                        members, addresses.size(), GameOptions.DEFAULTS, rules);
 
         return new NetworkGameStart<>(SESSION_ID, roomKey, rules, setup, room, routes, peers.get(localNumber));
@@ -556,7 +559,7 @@ final class NetworkGameTest {
 
         hostMaps.addMap(map, mapContents);
 
-        RoomState room = RoomState.create(map, List.of(RoomSlot.open(SCOUT_SLOT, 0, SCOUT_SLOT)), 2, GameOptions.DEFAULTS,
+        RoomState room = RoomState.create(map, List.of(RoomSlot.open(SCOUT_SLOT, Team.of(0), SCOUT_SLOT)), 2, GameOptions.DEFAULTS,
                                           SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS)));
         LobbyHost<InetSocketAddress> hostLobby = new LobbyHost<>(hostNetwork, clock, identity, codec, hostMaps, new ScenarioRules(),
                                                                  room, "host", "");
@@ -777,6 +780,37 @@ final class NetworkGameTest {
     }
 
     @Test
+    void a_desync_the_session_reports_reaches_the_added_listeners_in_order_and_not_a_removed_one() throws IOException {
+        InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
+        ManualNetworkClock clock = new ManualNetworkClock();
+        LanNetwork hostNetwork = new LanNetwork(memory.open());
+        LanNetwork guestNetwork = new LanNetwork(memory.open());
+        GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
+        SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
+        byte[] roomKey = AuthenticatedDatagramLink.createKey();
+        List<InetSocketAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
+        FixedStartSource hostSource = new FixedStartSource(hostNetwork, createStart(setup, rules, roomKey, addresses, 0));
+        ReplacingFactory hostFactory = new ReplacingFactory();
+        List<String> heard = new ArrayList<>();
+        DesyncListener removed = (mismatch, tick, count) -> heard.add("removed");
+
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames(),
+                                                                     hostFactory)) {
+            host.addDesyncListener((mismatch, tick, count) -> heard.add("first " + mismatch.getTick() + " " + tick + " " + count));
+            host.addDesyncListener(removed);
+            host.addDesyncListener((mismatch, tick, count) -> heard.add("second " + mismatch.getTick() + " " + tick + " " + count));
+            host.removeDesyncListener(removed);
+            host.poll();
+
+            DesyncListener sessionListener = Objects.requireNonNull(hostFactory.desyncListener, "the factory created the session");
+
+            sessionListener.onDesync(SyncMismatch.ofNoLocalValue(new LockstepPeer(GUEST_NUMBER), 4, 1L), 6, 1);
+
+            Assertions.assertEquals(List.of("first 4 6 1", "second 4 6 1"), heard);
+        }
+    }
+
+    @Test
     void a_game_created_after_its_ready_stage_plays_on_its_factorys_simulation_and_leaves_with_its_reason() throws IOException {
         InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
         ManualNetworkClock clock = new ManualNetworkClock();
@@ -949,7 +983,8 @@ final class NetworkGameTest {
     /**
      * Plays {@value #MACHINE_COUNT} machines; each of the first {@code leaverCount} leaves right after its {@value #TICK_COUNT}th tick, is
      * polled until it is finished and is then closed, while the others play on. Asserts that every leaver finishes by a complete departure
-     * within one departure time of its leave and that every machine that plays on takes every departure.
+     * within one departure time of its leave and that every machine that plays on takes every departure, which each of its departure listeners
+     * hears.
      */
     private void assertLeavesFinishTogether(int leaverCount, @NotNull SessionRules rules) throws IOException {
         InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
@@ -958,6 +993,8 @@ final class NetworkGameTest {
         byte[] roomKey = AuthenticatedDatagramLink.createKey();
         List<LanNetwork> networks = new ArrayList<>(MACHINE_COUNT);
         List<NetworkGame<InetSocketAddress>> games = new ArrayList<>(MACHINE_COUNT);
+        List<List<PeerDeparture>> firstHeard = new ArrayList<>(MACHINE_COUNT);
+        List<List<PeerDeparture>> secondHeard = new ArrayList<>(MACHINE_COUNT);
 
         for (int number = 0; number < MACHINE_COUNT; number++) {
             networks.add(new LanNetwork(memory.open()));
@@ -969,8 +1006,15 @@ final class NetworkGameTest {
             for (int number = 0; number < MACHINE_COUNT; number++) {
                 FixedStartSource source = new FixedStartSource(networks.get(number), createStart(setup, rules, roomKey, addresses, number));
 
+                List<PeerDeparture> first = new ArrayList<>();
+                List<PeerDeparture> second = new ArrayList<>();
+
                 games.add(new NetworkGame<>(new DirectWorkService().getRoot(), source, clock, new ScenarioGames()));
+                games.getLast().addDepartureListener((departure, tick) -> first.add(departure));
+                games.getLast().addDepartureListener((departure, tick) -> second.add(departure));
                 games.getLast().poll();
+                firstHeard.add(first);
+                secondHeard.add(second);
             }
 
             List<NetworkGame<InetSocketAddress>> players = games.subList(leaverCount, MACHINE_COUNT);
@@ -1015,11 +1059,14 @@ final class NetworkGameTest {
                                       rules.getKind() + ": leaver " + index + " finishes within one departure time: " + departureMillis + " ms");
             }
 
-            for (NetworkGame<InetSocketAddress> player : players) {
+            for (int number = leaverCount; number < MACHINE_COUNT; number++) {
+                NetworkGame<InetSocketAddress> player = games.get(number);
                 PeerMessages<InetSocketAddress> messages = Objects.requireNonNull(player.getMessages());
                 List<PeerDeparture> departures = Objects.requireNonNull(player.getNetworkSession()).getDepartures();
 
                 Assertions.assertEquals(leaverCount, departures.size(), "a machine that plays on takes every departure");
+                Assertions.assertEquals(departures, firstHeard.get(number), "the first departure listener hears every departure");
+                Assertions.assertEquals(departures, secondHeard.get(number), "the second departure listener hears every departure");
 
                 for (PeerDeparture departure : departures) {
                     Assertions.assertEquals(DepartureKind.LEFT, departure.getKind(), "a leave is taken as a departure, not a drop");

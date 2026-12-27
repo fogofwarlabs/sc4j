@@ -1,16 +1,19 @@
 package org.fogofwarlabs.sc4j.engine.client.world.sprite;
 
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.render.material.StandardMaterials;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -32,23 +35,37 @@ final class VisualSpriteTest {
      */
     private static final @NotNull DirectionResolution COARSE_DIRECTIONS = new DirectionResolution(8);
 
-    private static @NotNull DetailSet<SpriteSheet> createSheets(int frameCount) {
-        List<SpriteFrame> frames = new ArrayList<>();
+    private CanvasPoolScenario residency;
+
+    private @NotNull DetailSet<ResidentSheet> createSheets(int frameCount) {
+        SpriteLayout.Builder layout = SpriteLayout.builder(1, 1, frameCount, 1);
 
         for (int frame = 0; frame < frameCount; frame++) {
-            frames.add(new SpriteFrame(0, 0, 1, 1, frame));
+            layout.addFrame(new SpriteFrame(0, 0, 1, 1, frame, 0));
         }
 
-        return DetailSet.of(new SpriteSheet(1, 1, 0, 0, frames, PixelLayer.ofRgba(new int[frameCount]), null, null));
+        SheetLayer color = SheetLayer.of(LayerRoles.COLOR, PixelStorage.ofRgba(frameCount, 1, new int[frameCount]));
+
+        return VisualSprites.trackSheets(this.residency.getPool(), DetailSet.of(new SpriteSheet(layout.build(), List.of(color))));
+    }
+
+    @BeforeEach
+    void open() {
+        this.residency = new CanvasPoolScenario(new ImageGraphicsDevice(1, 1));
+    }
+
+    @AfterEach
+    void close() {
+        this.residency.close();
     }
 
     @Test
     void getters_should_return_the_grid_of_the_sheet() {
-        DetailSet<SpriteSheet> sheets = createSheets(FRAME_COUNT);
-        VisualSprite sprite = new VisualSprite(sheets, FACINGS, STANDING_FRAME);
+        DetailSet<ResidentSheet> sheets = this.createSheets(FRAME_COUNT);
+        VisualSprite sprite = new VisualSprite(sheets, StandardMaterials.COLOR, FACINGS, STANDING_FRAME);
 
         Assertions.assertSame(sheets, sprite.getSheets());
-        Assertions.assertSame(sheets.getResource(), sprite.getSheet());
+        Assertions.assertSame(sheets.getResource().findSheet(), sprite.getSheet());
         Assertions.assertEquals(FACINGS, sprite.getRowCount());
         Assertions.assertEquals(COLUMNS, sprite.getColumnCount());
         Assertions.assertEquals(STANDING_FRAME, sprite.selectStandingFrame());
@@ -56,8 +73,8 @@ final class VisualSpriteTest {
 
     @Test
     void select_frame_should_take_the_row_of_the_screen_direction_and_the_column_of_the_frame() {
-        VisualSprite sprite = new VisualSprite(createSheets(FRAME_COUNT), FACINGS, 0);
-        VisualSprite single = new VisualSprite(createSheets(FRAME_COUNT), 1, 0);
+        VisualSprite sprite = new VisualSprite(this.createSheets(FRAME_COUNT), StandardMaterials.COLOR, FACINGS, 0);
+        VisualSprite single = new VisualSprite(this.createSheets(FRAME_COUNT), StandardMaterials.COLOR, 1, 0);
 
         Assertions.assertEquals(1, sprite.selectFrame(1, UP));
         Assertions.assertEquals(COLUMNS + 1, sprite.selectFrame(1, DOWN));
@@ -73,11 +90,11 @@ final class VisualSpriteTest {
 
     @Test
     void constructor_should_reject_a_grid_the_sheet_does_not_have() {
-        DetailSet<SpriteSheet> sheets = createSheets(FRAME_COUNT);
+        DetailSet<ResidentSheet> sheets = this.createSheets(FRAME_COUNT);
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new VisualSprite(sheets, 0, 0));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new VisualSprite(sheets, 3, 0));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new VisualSprite(sheets, FACINGS, COLUMNS));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new VisualSprite(sheets, FACINGS, -1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new VisualSprite(sheets, StandardMaterials.COLOR, 0, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new VisualSprite(sheets, StandardMaterials.COLOR, 3, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new VisualSprite(sheets, StandardMaterials.COLOR, FACINGS, COLUMNS));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new VisualSprite(sheets, StandardMaterials.COLOR, FACINGS, -1));
     }
 }

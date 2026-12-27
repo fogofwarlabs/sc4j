@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.jetbrains.annotations.NotNull;
@@ -13,7 +14,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Tests that the {@link SimulationWatchdog} runs the stall listener once per stalled tick on its own thread.
+ * Tests that the {@link SimulationWatchdog} runs the stall listener once per stalled tick on its own thread, and that a closed watchdog
+ * starts no loop.
  */
 final class SimulationWatchdogTest {
     private static final long STALL_MILLISECONDS = 50;
@@ -27,6 +29,10 @@ final class SimulationWatchdogTest {
      */
     private static final long AFTER_REPORT_MILLISECONDS = 200;
     private static final long STALLED_TICK = 42;
+    /**
+     * The time a tick runs before the stepped loops check it, longer than the stall time.
+     */
+    private static final long STALLED_MILLISECONDS = 2 * STALL_MILLISECONDS;
     /**
      * A stall time no test tick reaches.
      */
@@ -93,12 +99,28 @@ final class SimulationWatchdogTest {
     }
 
     @Test
-    void a_closed_watchdog_starts_no_thread() {
-        SimulationWatchdog watchdog = new SimulationWatchdog(this.service.getRoot());
+    void a_closed_watchdog_starts_no_loop() throws InterruptedException {
+        try (DirectWorkService direct = new DirectWorkService()) {
+            AtomicInteger openCalls = new AtomicInteger();
+            AtomicInteger closedCalls = new AtomicInteger();
+            SimulationWatchdog open = new SimulationWatchdog(direct.getRoot(), STALL_MILLISECONDS, CHECK_MILLISECONDS);
+            SimulationWatchdog closed = new SimulationWatchdog(direct.getRoot(), STALL_MILLISECONDS, CHECK_MILLISECONDS);
 
-        watchdog.close();
-        watchdog.begin(0);
-        watchdog.end();
-        watchdog.close();
+            open.setStallListener(openCalls::incrementAndGet);
+            closed.setStallListener(closedCalls::incrementAndGet);
+            closed.close();
+
+            open.begin(STALLED_TICK);
+            closed.begin(STALLED_TICK);
+            Thread.sleep(STALLED_MILLISECONDS);
+            direct.stepLoops();
+            open.end();
+            closed.end();
+            closed.close();
+            open.close();
+
+            Assertions.assertEquals(1, openCalls.get(), "the loop of an open watchdog reports the stalled tick");
+            Assertions.assertEquals(0, closedCalls.get(), "a closed watchdog has no loop that checks the tick");
+        }
     }
 }

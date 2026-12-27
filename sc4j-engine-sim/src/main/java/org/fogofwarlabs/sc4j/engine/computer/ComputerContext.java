@@ -18,6 +18,8 @@ import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.Transformation;
+import org.fogofwarlabs.sc4j.engine.production.TransformationSystem;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -267,7 +269,7 @@ public final class ComputerContext {
 
     /**
      * Returns how many units of a type the player has in the current decision, counting buildings under construction, buildings a worker is
-     * ordered to build and the units the strategies ordered in this decision.
+     * ordered to build, units that transform into the type and the units the strategies ordered in this decision.
      *
      * @param type the unit type
      * @return the count
@@ -285,11 +287,12 @@ public final class ComputerContext {
 
 
     /**
-     * Counts the player's units by type and finds the base for a new decision. Buildings under construction and buildings a worker is ordered
-     * to build count as well.
+     * Counts the player's units on the map by type and finds the base for a new decision. Buildings under construction, buildings a worker is
+     * ordered to build and the target types of the transformations the units run ({@link TransformationSystem}) count as well.
      */
     public void refresh() {
         EntityPool<Unit> units = this.game.getPool(Unit.KIND);
+        TransformationSystem transformations = this.game.findSystem(TransformationSystem.KEY);
         Unit found = null;
 
         Arrays.fill(this.counts, 0);
@@ -297,16 +300,22 @@ public final class ComputerContext {
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             UnitType type = unit.getType();
 
-            if (unit.getOwner() != this.player || type == null) {
+            if (unit.getOwner() != this.player || type == null || !unit.isInWorld()) {
                 continue;
             }
 
             this.counts[this.unitTypes.indexOf(type)]++;
 
-            UnitType planned = this.construction.getConstructionType(unit);
+            UnitType planned = this.construction.findConstructionType(unit);
 
             if (planned != null && this.construction.getConstructedBuilding(unit) == null) {
                 this.counts[this.unitTypes.indexOf(planned)]++;
+            }
+
+            Transformation transformation = transformations != null ? transformations.findRunningTransformation(unit) : null;
+
+            if (transformation != null && transformation.getTarget() != type) {
+                this.counts[this.unitTypes.indexOf(transformation.getTarget())]++;
             }
 
             if (found == null && type == this.townHall && unit.isComplete()) {

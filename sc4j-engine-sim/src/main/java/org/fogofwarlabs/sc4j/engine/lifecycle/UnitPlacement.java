@@ -6,8 +6,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Finds where a new unit is put down near a requested position ({@link UnitLifecycle#spawn(org.fogofwarlabs.sc4j.engine.player.Player,
- * org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, UnitPlacement)}), for example the
- * {@link org.fogofwarlabs.sc4j.engine.collision.CollisionSystem}.
+ * org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, UnitPlacement)}) or where a unit off the map comes back onto it
+ * ({@link UnitLifecycle#exitContainer(Unit, int, int, UnitPlacement)}), for example the
+ * {@link org.fogofwarlabs.sc4j.engine.collision.CollisionSystem} or, as a lambda, its search around the unit the unit comes out of
+ * ({@link org.fogofwarlabs.sc4j.engine.collision.CollisionSystem#findFreePosition(Unit, int, int, Unit, MutablePoint)}).
  */
 @FunctionalInterface
 public interface UnitPlacement {

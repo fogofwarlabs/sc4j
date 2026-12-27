@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -177,7 +177,7 @@ final class ImageRenderTarget implements RenderTarget {
 
 
     /**
-     * Reads a rectangle of a colour target as {@link TextureFormat#RGBA8} pixels.
+     * Reads a rectangle of a colour target as {@link TexelFormat#RGBA8} pixels.
      *
      * @param index  the colour target, {@code 0} for the window
      * @param x      the left pixel

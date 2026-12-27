@@ -5,11 +5,13 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that {@link LoadingService} runs tasks in order and reports their progress, titles and cancellation.
+ * Tests that {@link LoadingService} runs tasks in order and reports their progress, the progress of the queue, titles and cancellation.
  */
 final class LoadingServiceTest {
     private static final long BUDGET = 1_000_000_000L;
     private static final float HALF = 0.5f;
+    private static final float QUARTER = 0.25f;
+    private static final float THREE_QUARTERS = 0.75f;
 
     /**
      * Finishes after a fixed number of steps, one step per {@link #advance(long)} call.
@@ -74,6 +76,7 @@ final class LoadingServiceTest {
         Assertions.assertFalse(service.isLoading());
         Assertions.assertNull(service.getTitle());
         Assertions.assertEquals(1, service.getProgress());
+        Assertions.assertEquals(1, service.getQueueProgress());
     }
 
     @Test
@@ -100,6 +103,33 @@ final class LoadingServiceTest {
         Assertions.assertTrue(first.isFinished());
         Assertions.assertTrue(second.isFinished());
         Assertions.assertFalse(service.isLoading());
+    }
+
+    @Test
+    void queue_progress_should_count_the_finished_running_and_queued_tasks_since_the_service_was_idle() {
+        LoadingService service = new LoadingService();
+
+        service.enqueue(new CountingTask("first", 2));
+        service.enqueue(new CountingTask("second", 2));
+
+        Assertions.assertEquals(0, service.getQueueProgress());
+
+        service.advance(BUDGET);
+
+        Assertions.assertEquals(QUARTER, service.getQueueProgress(), "half of the first of two tasks");
+
+        service.advance(BUDGET);
+
+        Assertions.assertEquals(THREE_QUARTERS, service.getQueueProgress(), "the first task and half of the second");
+
+        service.advance(BUDGET);
+
+        Assertions.assertFalse(service.isLoading());
+        Assertions.assertEquals(1, service.getQueueProgress());
+
+        service.enqueue(new CountingTask("third", 2));
+
+        Assertions.assertEquals(0, service.getQueueProgress(), "a task queued on an idle service starts a new queue");
     }
 
     @Test

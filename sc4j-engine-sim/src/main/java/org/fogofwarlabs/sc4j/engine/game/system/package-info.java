@@ -11,6 +11,6 @@
  * The replaceable engine systems have their interfaces and keys in their own packages. Every system is reached by its key
  * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getSystem}, {@link org.fogofwarlabs.sc4j.engine.game.Game#findSystem}). The game definition
  * registers a default for every engine system a mod leaves out ({@link org.fogofwarlabs.sc4j.engine.game.system.SystemRegistry#useDefault}).
- * Smaller differences inside a system are hooks ({@code engine.hook}).
+ * Smaller differences inside a system are event listeners ({@link org.fogofwarlabs.sc4j.engine.event.EventBus}).
  */
 package org.fogofwarlabs.sc4j.engine.game.system;

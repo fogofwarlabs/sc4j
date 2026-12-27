@@ -2,11 +2,18 @@ package org.fogofwarlabs.sc4j.engine.mod.task;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.mod.room.ModRoomRules;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
-import org.fogofwarlabs.sc4j.engine.net.lobby.*;
+import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyGuest;
+import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
+import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
+import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
+import org.fogofwarlabs.sc4j.engine.net.room.RoomSessionFactory;
 import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.fogofwarlabs.sc4j.engine.profile.SessionProfile;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
@@ -22,20 +29,19 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
  * Plays a network game of two machines in one process headless ({@value #NAME}) and checks that both run the same game: a host machine opens a
  * room of the mod's map on its network ({@link LobbyHost}), a guest machine joins it over its own network ({@link LobbyGuest}), both start the
- * mod's game of computer players ({@link ModGames#createSetup}) as the engine's {@link NetworkGame} and run the same ticks, and the shared
- * state hashes of every tick must be equal on both. The game runs over the engine's lobby, network game and lockstep transport. Each machine
- * measures its session in a profile of its own ({@link SessionProfile}), which logs a report of each report interval
- * ({@link Profile#DEFAULT_REPORT_INTERVAL}) and one of the whole session after the leave. By default the machines are two {@link LanNetwork}s
- * on the loopback address; {@link #play} runs the same test on any {@link GameNetwork}. Its arguments:
+ * mod's game of computer players in every playing slot (the mod's room rules, {@link ModGames#createRoomRules}) as the engine's
+ * {@link NetworkGame} of a {@link RoomSession}, report they are ready and run the same ticks, and the shared state hashes of every tick must be
+ * equal on both. The game runs over the engine's lobby, network game and lockstep transport. Each machine measures its session in a profile of
+ * its own ({@link SessionProfile}), which logs a report of each report interval ({@link Profile#DEFAULT_REPORT_INTERVAL}) and one of the whole
+ * session after the leave. By default the machines are two {@link LanNetwork}s on the loopback address; {@link #play} runs the same test on any
+ * {@link GameNetwork}. Its arguments:
  * {@snippet lang = "text":
  * --map <name>           the map (default: the mod's first map), with at least two playing slots
  * --seed <number>        the seed of the game's random generator (default 1)
@@ -99,57 +105,30 @@ public final class NetworkTestTask implements HeadlessTask {
     private static final @NotNull String HOST_NAME = "host";
     private static final @NotNull String GUEST_NAME = "guest";
     private static final @NotNull String NO_PASSWORD = "";
-    private static final int MACHINE_COUNT = 2;
     private static final int ANY_PORT = 0;
 
-    private static final long WAIT_NANOS = TimeUnit.MICROSECONDS.toNanos(200L);
-
     /**
-     * Holds the room rules of the test at the host: the engine's default checks, and the mod's game of computer players on the room's map as
-     * the setup ({@link ModGames#createSetup}).
-     */
-    private static final class TaskRoomRules extends StandardRoomRules {
-        private final @NotNull ModGames games;
-
-        private TaskRoomRules(@NotNull ModGames games) {
-            this.games = games;
-        }
-
-        /**
-         * Creates the game setup of the room at the start: the mod's game of computer players on the room's map.
-         *
-         * @param room the room
-         * @param seed the seed of the game's random generator
-         * @return the created {@link GameSetup} instance
-         */
-        @Override
-        public @NotNull GameSetup createSetup(@NotNull RoomState room, long seed) {
-            return this.games.createSetup(room.getMap(), seed);
-        }
-    }
-
-    /**
-     * Runs one machine of the game: its started network game, with the shared state hash after each tick's latest run, measured in a profile of
-     * its own ({@link SessionProfile}) whose frame is one run or poll of the machine.
+     * Runs one machine of the game: its started room, reported ready on creation, with the shared state hash after each tick's latest run,
+     * measured in a profile of its own ({@link SessionProfile}) whose frame is one run or poll of the machine.
      *
      * @param <A> the type of the network's addresses
      */
     private static final class Machine<A> {
-        private final @NotNull NetworkGame<A> game;
+        private final @NotNull RoomSession<A> room;
         private final @NotNull NetworkSession session;
 
         private final @NotNull TickHashLog tickHashes;
         private final @NotNull SessionProfile profile;
 
-        private Machine(@NotNull NetworkGame<A> game, @NotNull String name) {
-            NetworkSession started = game.getNetworkSession();
-            GameSession playing = game.getSession();
+        private Machine(@NotNull RoomSession<A> room, @NotNull String name) {
+            NetworkSession started = room.getNetworkGame().getNetworkSession();
+            GameSession playing = room.getNetworkGame().getSession();
 
             if (started == null || playing == null) {
                 throw Exceptions.newIllegalStateException("The network game has not started.");
             }
 
-            this.game    = game;
+            this.room    = room;
             this.session = started;
 
             this.tickHashes = new TickHashLog();
@@ -157,6 +136,7 @@ public final class NetworkTestTask implements HeadlessTask {
 
             this.session.getSimulation().addTickListener(this.tickHashes);
             this.profile.start(playing, null);
+            this.room.reportReady();
         }
 
         private int getTick() {
@@ -177,10 +157,10 @@ public final class NetworkTestTask implements HeadlessTask {
 
             try {
                 if (this.getTick() < ticks) {
-                    return this.profile.getPacerProfile().runTick(this.game::runTick);
+                    return this.profile.getPacerProfile().runTick(this.room::runTick);
                 }
 
-                this.game.poll();
+                this.room.poll();
 
                 return false;
             } finally {
@@ -190,7 +170,7 @@ public final class NetworkTestTask implements HeadlessTask {
     }
 
     /**
-     * Plays the test on two networks of any kind: the host's lobby opens on its network, the guest joins it at the host's address.
+     * Plays the test on two networks of any kind: the host's room opens on its network, the guest joins it at the host's address.
      *
      * @param <A>          the type of the networks' addresses
      * @param run          the mod's run, with its games
@@ -210,29 +190,22 @@ public final class NetworkTestTask implements HeadlessTask {
                                                         @NotNull A hostAddress, @NotNull MapReference map, long seed, int ticks,
                                                         @NotNull SessionRules rules, @NotNull NetworkClock clock) throws ModException {
         ModGames games = run.requireGames();
-        List<RoomSlot> slots = createRoomSlots(games.createSetup(map, seed));
+        NetworkGameSettings settings = new NetworkGameSettings(run.getGameDefinition().getTickRate());
+        ModRoomRules roomRules = games.createRoomRules(settings);
+        RoomSessionFactory factory = new RoomSessionFactory(run.getContext().getWork(), clock, run.getIdentity(), games, settings, null);
 
-        NetworkGame<A> host = null;
-        NetworkGame<A> guest = null;
+        RoomSession<A> host = null;
+        RoomSession<A> guest = null;
 
         try {
-            if (slots.size() < MACHINE_COUNT) {
-                throw ModException.create("The task {0} needs a map of two playing slots or more; {1} has {2}.", NAME, map.getName(), slots.size());
-            }
+            RoomState room = NetworkTaskUtils.createRoom(NAME, roomRules, map, rules);
 
-            RoomState room = RoomState.create(map, slots, MACHINE_COUNT, GameOptions.DEFAULTS, rules);
-            LobbyHost<A> hostLobby = new LobbyHost<>(hostNetwork, clock, run.getIdentity(), games.getSetupCodec(), games.getLobbyMaps(),
-                                                     new TaskRoomRules(games), room, HOST_NAME, NO_PASSWORD);
+            roomRules.setMemberKind(ControllerKind.COMPUTER);
 
-            host = new NetworkGame<>(run.getContext().getWork(), hostLobby, clock, games);
+            host  = factory.host(hostNetwork, roomRules, room, HOST_NAME, NO_PASSWORD, null, HOST_NAME);
+            guest = factory.join(guestNetwork, RoomJoin.direct(hostAddress, NO_PASSWORD), GUEST_NAME);
 
-            LobbyGuest<A> guestLobby = new LobbyGuest<>(guestNetwork, RoomJoin.direct(hostAddress, NO_PASSWORD), clock, run.getIdentity(),
-                                                        games.getSetupCodec(), games.getLobbyMaps(), GUEST_NAME);
-
-            guest = new NetworkGame<>(run.getContext().getWork(), guestLobby, clock, games);
-
-            startGame(host, hostLobby, guest, guestLobby, seed);
-            waitForStart(host, hostLobby, guest, guestLobby);
+            startGame(host, guest, seed);
 
             Machine<A> hostMachine = new Machine<>(host, HOST_NAME);
             Machine<A> guestMachine = new Machine<>(guest, GUEST_NAME);
@@ -249,112 +222,74 @@ public final class NetworkTestTask implements HeadlessTask {
         } catch (IOException exception) {
             throw ModException.create(exception, "The network of the task {0} failed: {1}", NAME, exception.getMessage());
         } finally {
-            NetworkGame<A> joined = guest;
-            NetworkGame<A> hosted = host;
+            RoomSession<A> joined = guest;
+            RoomSession<A> hosted = host;
 
             IgnoreException.execute(
-                    () -> closeGame(joined),
-                    () -> closeGame(hosted),
+                    () -> closeRoom(joined),
+                    () -> closeRoom(hosted),
                     guestNetwork::close,
                     hostNetwork::close
             );
         }
     }
 
-    /**
-     * Creates an open room slot of every playing slot of the setup, each its own team and colour; the setup at the start is the mod's.
-     *
-     * @param setup the mod's setup of the game
-     * @return the open room slots
-     */
-    private static @NotNull List<@NotNull RoomSlot> createRoomSlots(@NotNull GameSetup setup) {
-        List<RoomSlot> slots = new ArrayList<>();
-
-        for (PlayerSlot player : setup.getPlayers()) {
-            if (player.getControllerKind() != ControllerKind.NEUTRAL) {
-                slots.add(RoomSlot.open(player.getSlotIndex(), player.getSlotIndex(), player.getSlotIndex()));
-            }
-        }
-
-        return slots;
-    }
-
-    private static <A> void closeGame(@Nullable NetworkGame<A> game) {
-        if (game != null) {
-            game.close();
+    private static <A> void closeRoom(@Nullable RoomSession<A> room) {
+        if (room != null) {
+            room.close();
         }
     }
 
     /**
-     * Polls both machines until both members have the map and are ready, then starts the game at the host.
+     * Polls both machines until both members have the map and are ready, starts the game at the host, then polls both until the start reached
+     * the guest.
      *
-     * @param host       the host's network game
-     * @param hostLobby  the host's lobby
-     * @param guest      the guest's network game
-     * @param guestLobby the guest's lobby
-     * @param seed       the seed of the game's random generator
-     * @throws ModException if the room ends before the start or the wait times out
+     * @param host  the host's room
+     * @param guest the guest's room
+     * @param seed  the seed of the game's random generator
+     * @throws ModException if the room ends before the start or a wait times out
      * @throws IOException  if the network fails
      */
-    private static <A> void startGame(@NotNull NetworkGame<A> host, @NotNull LobbyHost<A> hostLobby, @NotNull NetworkGame<A> guest,
-                                      @NotNull GameLobby<A> guestLobby, long seed) throws ModException, IOException {
-        long deadline = createDeadline();
+    private static <A> void startGame(@NotNull RoomSession<A> host, @NotNull RoomSession<A> guest, long seed) throws ModException, IOException {
+        TaskDeadline deadline = new TaskDeadline(NAME, TIMEOUT_MILLIS);
 
-        while (true) {
-            pollLobbies(host, hostLobby, guest, guestLobby);
-            sendReady(hostLobby);
-            sendReady(guestLobby);
+        while (!host.getNetworkGame().isStarted()) {
+            pollRooms(host, guest);
+            NetworkTaskUtils.requestReady(host.getLobby());
+            NetworkTaskUtils.requestReady(guest.getLobby());
 
-            if (hostLobby.getRoom().getMembers().size() == MACHINE_COUNT && hostLobby.isReadyToStart()) {
+            if (isRoomFull(host) && host.isReadyToStart()) {
                 host.start(seed);
-
-                return;
+            } else {
+                deadline.waitBriefly("the room to be ready");
             }
+        }
 
-            waitBriefly(deadline, "the room to be ready");
+        deadline.restart();
+
+        while (!guest.getNetworkGame().isStarted()) {
+            pollRooms(host, guest);
+            deadline.waitBriefly("the start to reach the guest");
         }
     }
 
-    private static <A> void waitForStart(@NotNull NetworkGame<A> host, @NotNull GameLobby<A> hostLobby, @NotNull NetworkGame<A> guest,
-                                         @NotNull GameLobby<A> guestLobby) throws ModException, IOException {
-        long deadline = createDeadline();
+    private static <A> boolean isRoomFull(@NotNull RoomSession<A> room) {
+        RoomState state = room.getLobby().getRoom();
 
-        while (true) {
-            pollLobbies(host, hostLobby, guest, guestLobby);
-
-            if (guest.isStarted()) {
-                return;
-            }
-
-            waitBriefly(deadline, "the start to reach the guest");
-        }
+        return state != null && state.getMembers().size() == NetworkTaskUtils.MEMBER_COUNT;
     }
 
-    private static <A> void pollLobbies(@NotNull NetworkGame<A> host, @NotNull GameLobby<A> hostLobby, @NotNull NetworkGame<A> guest,
-                                        @NotNull GameLobby<A> guestLobby) throws ModException, IOException {
+    private static <A> void pollRooms(@NotNull RoomSession<A> host, @NotNull RoomSession<A> guest) throws ModException, IOException {
         host.poll();
         guest.poll();
 
-        for (GameLobby<A> lobby : List.of(hostLobby, guestLobby)) {
-            if (lobby.getLobbyState() == LobbyState.REFUSED || lobby.getLobbyState() == LobbyState.CLOSED) {
-                throw ModException.create("The room of the task {0} ended before the start: {1} {2}", NAME,
-                                          lobby.getLobbyState(), lobby.getFailure());
-            }
-        }
-    }
-
-    private static <A> void sendReady(@NotNull GameLobby<A> lobby) throws IOException {
-        RoomMember local = lobby.getLocalMember();
-        RoomState room = lobby.getRoom();
-
-        if (local != null && room != null && !local.isReady() && local.getMapState() == LobbyMapState.PRESENT &&
-            room.getMembers().size() == MACHINE_COUNT) {
-            lobby.request(RoomChange.ready(true));
-        }
+        NetworkTaskUtils.checkLobby(NAME, host.getLobby());
+        NetworkTaskUtils.checkLobby(NAME, guest.getLobby());
     }
 
     /**
-     * Runs the ticks on both machines, each as soon as the other's inputs for it arrived, then brings both up to date until every tick is final.
+     * Runs the ticks on both machines, each as soon as every machine is ready and the other's inputs for it arrived, then brings both up to date
+     * until every tick is final.
      *
      * @param host  the host machine
      * @param guest the guest machine
@@ -363,7 +298,7 @@ public final class NetworkTestTask implements HeadlessTask {
      * @throws IOException  if the network fails
      */
     private static <A> void runTicks(@NotNull Machine<A> host, @NotNull Machine<A> guest, int ticks) throws ModException, IOException {
-        long deadline = createDeadline();
+        TaskDeadline deadline = new TaskDeadline(NAME, TIMEOUT_MILLIS);
 
         while (host.getTick() < ticks || guest.getTick() < ticks) {
             boolean ran = false;
@@ -373,16 +308,16 @@ public final class NetworkTestTask implements HeadlessTask {
             }
 
             if (ran) {
-                deadline = createDeadline();
+                deadline.restart();
             } else {
-                waitBriefly(deadline, "the inputs of tick " + Math.min(host.getTick(), guest.getTick()));
+                deadline.waitBriefly("the inputs of tick " + Math.min(host.getTick(), guest.getTick()));
             }
         }
 
-        deadline = createDeadline();
+        deadline.restart();
 
-        while (!host.game.update() | !guest.game.update()) {
-            waitBriefly(deadline, "every tick to be final");
+        while (!host.room.getNetworkGame().update() | !guest.room.getNetworkGame().update()) {
+            deadline.waitBriefly("every tick to be final");
         }
     }
 
@@ -395,14 +330,17 @@ public final class NetworkTestTask implements HeadlessTask {
      * @throws IOException if the network fails
      */
     private static <A> void leave(@NotNull Machine<A> host, @NotNull Machine<A> guest) throws IOException {
-        host.game.leave();
-        guest.game.leave();
+        NetworkGame<A> hostGame = host.room.getNetworkGame();
+        NetworkGame<A> guestGame = guest.room.getNetworkGame();
 
-        while (!host.game.isFinished() || !guest.game.isFinished()) {
-            host.game.poll();
-            guest.game.poll();
+        hostGame.leave();
+        guestGame.leave();
 
-            LockSupport.parkNanos(WAIT_NANOS);
+        while (!hostGame.isFinished() || !guestGame.isFinished()) {
+            hostGame.poll();
+            guestGame.poll();
+
+            LockSupport.parkNanos(TaskDeadline.WAIT_NANOS);
         }
     }
 
@@ -421,18 +359,6 @@ public final class NetworkTestTask implements HeadlessTask {
         if (hostHashes.size() != guestHashes.size()) {
             throw ModException.create("The machines of the task {0} ran {1} and {2} ticks.", NAME, hostHashes.size(), guestHashes.size());
         }
-    }
-
-    private static long createDeadline() {
-        return System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MILLIS);
-    }
-
-    private static void waitBriefly(long deadline, @NotNull String awaited) throws ModException {
-        if (System.nanoTime() > deadline) {
-            throw ModException.create("The task {0} waited more than {1} ms for {2}.", NAME, TIMEOUT_MILLIS, awaited);
-        }
-
-        LockSupport.parkNanos(WAIT_NANOS);
     }
 
 

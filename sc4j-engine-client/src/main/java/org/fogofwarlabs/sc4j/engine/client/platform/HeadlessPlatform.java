@@ -2,8 +2,10 @@ package org.fogofwarlabs.sc4j.engine.client.platform;
 
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
+import org.fogofwarlabs.sc4j.engine.resource.text.AwtOutlineFont;
+import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.LongSupplier;
@@ -11,10 +13,11 @@ import java.util.function.LongSupplier;
 /**
  * Runs a client without a screen, a sound output or native libraries. Its windows draw into pictures in memory
  * ({@link org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice}) and its audio is a {@link SilentAudioDevice} on a supplied
- * clock; it decodes RIFF WAVE sounds, no video, and has no extras.
+ * clock; it decodes RIFF WAVE sounds and no video, reads outline fonts with the JDK and has no extras.
  */
 public final class HeadlessPlatform implements ClientPlatform {
     private static final @NotNull String NAME = "headless";
+    private static final @NotNull OutlineFontReader OUTLINE_FONT_READER = AwtOutlineFont::read;
 
     private final @NotNull LongSupplier audioClock;
 
@@ -43,11 +46,11 @@ public final class HeadlessPlatform implements ClientPlatform {
     }
 
     /**
-     * @return {@link SoundDecoder#WAVE}
+     * @return {@link SoundCodecs#WAVE}
      */
     @Override
-    public @NotNull SoundDecoder getSoundDecoder() {
-        return SoundDecoder.WAVE;
+    public @NotNull SoundCodecs getSoundCodecs() {
+        return SoundCodecs.WAVE;
     }
 
     /**
@@ -56,6 +59,14 @@ public final class HeadlessPlatform implements ClientPlatform {
     @Override
     public @NotNull VideoDecoder getVideoDecoder() {
         return VideoDecoder.NONE;
+    }
+
+    /**
+     * @return the reader of the JDK ({@link AwtOutlineFont#read})
+     */
+    @Override
+    public @NotNull OutlineFontReader getOutlineFontReader() {
+        return OUTLINE_FONT_READER;
     }
 
     /**

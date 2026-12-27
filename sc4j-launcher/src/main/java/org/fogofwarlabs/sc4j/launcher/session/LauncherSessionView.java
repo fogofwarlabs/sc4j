@@ -111,6 +111,14 @@ public interface LauncherSessionView {
     void openChat(@NotNull Locale locale);
 
     /**
+     * Changes the locale of the chat's notices and command answers: the entries the chat adds from then on use it. Before {@link #openChat}
+     * it does nothing.
+     *
+     * @param locale the locale
+     */
+    void setChatLocale(@NotNull Locale locale);
+
+    /**
      * Joins a channel; the chat keeps the channels it is in. A refused name or the channel limit shows as an error entry.
      *
      * @param name the channel name

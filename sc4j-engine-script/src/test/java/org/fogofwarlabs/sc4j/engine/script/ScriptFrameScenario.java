@@ -37,7 +37,7 @@ final class ScriptFrameScenario {
      * The SHA-256 digest of a full run from a new frame machine: the output, the state hash, the steps and the fuel of every frame
      * ({@link #computeDigest}). It is the same on every platform, compiled or precompiled.
      */
-    static final @NotNull String FRAMES_DIGEST = "0568bbbc580d527ab4489ea79e2998f33c8db46eb3c745af9a1c85cf04422127";
+    static final @NotNull String FRAMES_DIGEST = "2555b6c51ef030eccd4e1aa9429eb19ce3b8cdffc1d74af8a9769ba46b884aca";
 
     private static final @NotNull String FRAME_FUNCTION = "frame";
     private static final @NotNull String SETUP_FILE_NAME = "<setup>";

@@ -1,23 +1,21 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
-import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * Binds an entity kind to {@link StandardAnimationSystem}: which visual an entity of the kind shows and which animation it plays, how the
- * visual columns reset ({@link #getColumnReset()}) and whether a visual type change keeps the animation
+ * Binds an entity kind to {@link StandardAnimationSystem}: which visual an entity of the kind shows and which animation it plays
+ * ({@link #bind}), how the visual columns reset ({@link #getColumnReset()}) and whether a visual type change keeps the animation
  * ({@link #isAnimationKeptOnVisualChange()}). The system reads the last two once, when it is built.
  * <p>
  * The system asks the binding once per tick for each allocated entity of the kind in pool order, then for each retired entity
- * ({@link EntityPool#getFirstRetired()}) in retire order. The binding only reads simulation state and
- * draws no random value.
+ * ({@link EntityPool#getFirstRetired()}) in retire order. The binding only reads simulation state and draws no random value; state it keeps
+ * per entity is in columns it declares ({@link #declareColumns}).
  *
  * @param <E> the entity type of the kind
  */
@@ -26,6 +24,16 @@ public interface VisualBinding<E extends Entity> {
      * @return the entity kind the binding animates
      */
     @NotNull EntityKind<E> getKind();
+
+    /**
+     * Declares the columns the binding keeps per entity of its kind, after the visual columns. Called once per game, before the pools exist,
+     * for a kind the game has a pool of.
+     *
+     * @param registrar receives the columns
+     * @implSpec Declares nothing.
+     */
+    default void declareColumns(@NotNull ColumnRegistrar registrar) {
+    }
 
     /**
      * Resolves what the binding uses from the game. Called once when the animation system is attached.
@@ -57,19 +65,11 @@ public interface VisualBinding<E extends Entity> {
     }
 
     /**
-     * Finds the visual type an entity shows, usually the one its type names.
+     * Selects what an entity shows: its visual type, usually the one its type names, and the animation it plays. The selection comes reset (no
+     * visual type, no animation kind, no restart); an entity left without visual type shows nothing and plays no animation.
      *
-     * @param entity the allocated or retired entity
-     * @return the visual type, or {@code null} for an entity without visual
+     * @param entity    the allocated or retired entity
+     * @param selection receives the visual type, the animation kind and the restart
      */
-    @Nullable VisualType findVisualType(@NotNull E entity);
-
-    /**
-     * Selects the animation an entity plays. The system starts it when it differs from the running one, and plays {@link AnimationKind#IDLE}
-     * when the entity's set lacks it.
-     *
-     * @param entity the allocated or retired entity with a visual
-     * @return the kind, or {@code null} to leave the animation to the game ({@link AnimationSystem#play})
-     */
-    @Nullable AnimationKind selectAnimation(@NotNull E entity);
+    void bind(@NotNull E entity, @NotNull VisualSelection selection);
 }

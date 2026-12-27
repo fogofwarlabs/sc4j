@@ -6,10 +6,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Gives a system or hook factory of a new game its setup, its map and the systems the game created before, which the factory may pass to what
- * it creates.
+ * Gives a system or event listener factory of a new game its setup, its map and the systems the game created before, which the factory may pass
+ * to what it creates.
  * <p>
- * Determinism contract: a factory calls nothing on the systems; they are not attached yet.
+ * Determinism contract: a system factory calls nothing on the systems; they are not attached yet. An event listener factory
+ * ({@link org.fogofwarlabs.sc4j.engine.event.EventListenerFactory}) gets them attached.
  */
 public interface SystemContext {
     /**
@@ -23,11 +24,11 @@ public interface SystemContext {
     @Nullable MapModel findMap();
 
     /**
-     * Returns a system the game created before: for a system factory one registered before its own key, for a hook factory any system.
+     * Returns a system the game created before: for a system factory one registered before its own key, for an event listener factory any system.
      *
      * @param <S> the system type
      * @param key the key
-     * @return the created system, not attached yet
+     * @return the created system, attached only for an event listener factory
      * @throws IllegalStateException if the system of the key is not created yet or not registered
      */
     <S extends GameSystem> @NotNull S require(@NotNull SystemKey<S> key);

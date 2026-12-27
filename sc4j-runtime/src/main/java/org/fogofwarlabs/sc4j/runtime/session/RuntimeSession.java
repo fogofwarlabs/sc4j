@@ -67,7 +67,8 @@ import java.util.function.Supplier;
  * with a local service of the preset the command line names ({@code --translation-preset}), else answers every request as unavailable. The
  * Beacon.Link is offered when the command line names a seed source; it opens nothing until the mod opens a Beacon.Link session, and without
  * an account ({@code --account}) it plays as a guest account. The release status reads the latest SC4J release through the launcher link when the
- * run has one ({@link LauncherReleaseReader}), else from the SC4J releases.
+ * run has one ({@link LauncherReleaseReader}), else from the SC4J releases. The mod starts new runs of the runtime with itself through
+ * {@link ModRuntimeStarter}.
  * <p>
  * A failure ends the run with its {@link RuntimeExitCode}: command line and settings errors with {@link RuntimeExitCode#CONFIGURATION_ERROR},
  * a mod that cannot be loaded or validated, or that refuses the run, with {@link RuntimeExitCode#MOD_FAILURE}, and a failure while the mod
@@ -345,6 +346,8 @@ public final class RuntimeSession {
                                                .setLocale(language != null ? language : Locale.getDefault())
                                                .setArguments(toolId == null ? this.commandLine.getModArguments() : List.of())
                                                .setTranslator(this.openTranslator(install, work))
+                                               .setRuntimeStarter(new ModRuntimeStarter(ModRuntimeStarter.findCurrentProgram(install), install, modJar,
+                                                                                        files, language))
                                                .setWork(work)
                                                .setParentClassLoader(this.modParent)
                                                .setBeaconLinkFactory(beaconLinkSetup == null

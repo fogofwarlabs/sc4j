@@ -11,8 +11,9 @@ import org.jetbrains.annotations.Nullable;
  * Finds units by scanning the unit pool: the engine default {@link SpatialIndex}, which the game definition registers when the mod registers
  * none; the standard ruleset uses {@link StandardSpatialIndex} instead. Bounds come from
  * the game's unit bounds ({@link Game#getUnitBounds()}); a nearest-unit search measures the Euclidean distance from the point to the nearest
- * point of a unit's bounds. The index order is the pool slot order of the units. The index keeps no state; insert, remove and relocate do
- * nothing.
+ * point of a unit's bounds. The index order is the pool slot order of the units; a unit in the game off the map ({@link Unit#isInWorld()}) is not
+ * found.
+ * The index keeps no state; insert, remove and relocate do nothing.
  * <p>
  * Determinism contract: the queries visit the units in pool slot order, change nothing, draw no random value and allocate nothing.
  */
@@ -106,7 +107,7 @@ public final class ScanningSpatialIndex implements SpatialIndex {
         result.clear();
 
         for (Unit unit = pool.getFirstUsed(); unit != null && !result.isFull(); unit = pool.getNextUsed(unit)) {
-            if (attachedBounds.getLeft(unit) <= right && attachedBounds.getRight(unit) >= left &&
+            if ((unit.isInWorld() || !unit.isInGame()) && attachedBounds.getLeft(unit) <= right && attachedBounds.getRight(unit) >= left &&
                 attachedBounds.getTop(unit) <= bottom && attachedBounds.getBottom(unit) >= top && filter.accepts(unit)) {
                 result.add(unit);
             }
@@ -137,7 +138,8 @@ public final class ScanningSpatialIndex implements SpatialIndex {
             long distanceY = Math.max(0L, Math.max((long) attachedBounds.getTop(unit) - y, (long) y - attachedBounds.getBottom(unit)));
             long distance = distanceX * distanceX + distanceY * distanceY;
 
-            if (distance <= nearestDistance && (nearest == null || distance < nearestDistance) && filter.accepts(unit)) {
+            if (distance <= nearestDistance && (nearest == null || distance < nearestDistance) && (unit.isInWorld() || !unit.isInGame()) &&
+                filter.accepts(unit)) {
                 nearest         = unit;
                 nearestDistance = distance;
             }

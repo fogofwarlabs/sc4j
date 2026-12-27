@@ -21,7 +21,7 @@ import java.io.IOException;
  */
 final class ReachabilityCheckTest {
     private static final long ROUND_MILLIS = 1_000L;
-    private static final long DEAD_NODE_MILLIS = 600_000L;
+    private static final long DEAD_PEER_MILLIS = 600_000L;
     private static final long PROBE_TIMEOUT_MILLIS = 3_000L;
     private static final long DIAL_BACK_RETRY_MILLIS = 2_000L;
     private static final long DIAL_BACK_INTERVAL_MILLIS = 600_000L;
@@ -33,7 +33,7 @@ final class ReachabilityCheckTest {
 
     ReachabilityCheckTest() {
         this.configuration = new PeerConfiguration.Builder().setGossipIntervalMillis(ROUND_MILLIS)
-                                                            .setDeadNodeMillis(DEAD_NODE_MILLIS)
+                                                            .setDeadPeerMillis(DEAD_PEER_MILLIS)
                                                             .setProbeTimeoutMillis(PROBE_TIMEOUT_MILLIS)
                                                             .setDialBackRetryMillis(DIAL_BACK_RETRY_MILLIS)
                                                             .setDialBackIntervalMillis(DIAL_BACK_INTERVAL_MILLIS)
@@ -48,7 +48,7 @@ final class ReachabilityCheckTest {
         PeerSocket third = network.openOutsidePeer(this.configuration);
 
         third.getPeer().addSeed(helper.getLocalAddress());
-        network.awaitRounds(() -> helper.getPeer().getLiveNodes().size() == 1 && third.getPeer().getLiveNodes().size() == 1, ROUND_MILLIS,
+        network.awaitRounds(() -> helper.getPeer().getLivePeers().size() == 1 && third.getPeer().getLivePeers().size() == 1, ROUND_MILLIS,
                             MAXIMUM_ROUNDS, "the helper and the third peer federate");
 
         return helper;

@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Reads the bounds of a unit from the collision shape of its type ({@link UnitProperties#COLLISION}): the engine default {@link UnitBounds}. The
  * rectangle extends from the position by the shape's left, up, right and down extents, edges inclusive; a unit without type is the point of
- * its position. A unit is placed while it has a type.
+ * its position. A unit is placed while it has a type and is not in the game off the map ({@link Unit#isInWorld()}).
  * <p>
  * Determinism contract: the bounds read the unit and the table only, change nothing and allocate nothing.
  */
@@ -125,13 +125,16 @@ public final class TableUnitBounds implements UnitBounds {
 
     /**
      * Checks whether a unit is placed in the world. A search around a placed unit starts at its own edges, around a hidden one at its center point.
+     * A unit in the game off the map ({@link Unit#isInWorld()}) is hidden.
+     * <p>
+     * A unit without type is hidden too.
      *
      * @param unit the unit
      * @return {@code true} if the unit is placed in the world, {@code false} if it is hidden
      */
     @Override
     public boolean isPlaced(@NotNull Unit unit) {
-        return unit.getType() != null;
+        return unit.getType() != null && (unit.isInWorld() || !unit.isInGame());
     }
 
     private int getExtent(int typeIndex, int offset) {

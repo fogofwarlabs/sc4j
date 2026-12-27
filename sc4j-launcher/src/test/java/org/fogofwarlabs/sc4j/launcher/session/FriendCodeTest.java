@@ -64,7 +64,7 @@ final class FriendCodeTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "ABC", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB",
-                            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "Raynor#60bf07"})
+                            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "Rachel#60bf07"})
     void parse_should_refuse_a_text_that_is_no_key(@NotNull String text) {
         Assertions.assertThrows(IllegalArgumentException.class, () -> FriendCode.parse(text));
     }

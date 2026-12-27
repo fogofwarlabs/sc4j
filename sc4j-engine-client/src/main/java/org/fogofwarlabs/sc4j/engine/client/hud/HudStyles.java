@@ -14,11 +14,11 @@ public final class HudStyles {
     private static final int PENDING_BUTTON_COLOR = 0x607030FF;
     private static final int OUTLINE_COLOR = 0x8090A0FF;
     private static final int MINIMAP_BORDER_COLOR = 0x808080FF;
-    private static final int TOOLTIP_COLOR = 0x000000D0;
+    private static final int DIALOG_COLOR = 0x000000D0;
     private static final float OUTLINE_THICKNESS = 1;
 
     private static final @NotNull BoxStyle BUTTON_BOX = new ColorBoxStyle(BUTTON_COLOR, OUTLINE_COLOR, OUTLINE_THICKNESS);
-    private static final @NotNull BoxStyle OUTLINED_BOX = new ColorBoxStyle(TOOLTIP_COLOR, OUTLINE_COLOR, OUTLINE_THICKNESS);
+    private static final @NotNull BoxStyle OUTLINED_BOX = new ColorBoxStyle(DIALOG_COLOR, OUTLINE_COLOR, OUTLINE_THICKNESS);
 
     /**
      * The box of the resource bar.
@@ -69,14 +69,6 @@ public final class HudStyles {
             new ButtonStyle(BUTTON_BOX, BUTTON_BOX, new ColorBoxStyle(PENDING_BUTTON_COLOR, OUTLINE_COLOR, OUTLINE_THICKNESS), BUTTON_BOX)
     );
     /**
-     * The box of a tooltip.
-     */
-    public static final @NotNull StyleKey<BoxStyle> TOOLTIP = StyleKey.of("hud-tooltip", OUTLINED_BOX);
-    /**
-     * The padding between a tooltip's box and its text in logical units, at least the box's border.
-     */
-    public static final @NotNull StyleKey<Float> TOOLTIP_PADDING = StyleKey.of("hud-tooltip-padding", 4f);
-    /**
      * The box of a HUD dialog, for example the network waiting dialog.
      */
     public static final @NotNull StyleKey<BoxStyle> DIALOG = StyleKey.of("hud-dialog", OUTLINED_BOX);
@@ -109,7 +101,8 @@ public final class HudStyles {
      */
     public static final @NotNull StyleKey<Integer> WARNING_COLOR = StyleKey.of("hud-warning-color", 0xFFC040FF);
     /**
-     * The colour of stats and statuses: a selected unit's armour, damage and progress texts, counts and the replay's speed.
+     * The colour of stats and statuses: a selected unit's armour, damage and progress texts, counts, the replay's speed and the
+     * descriptions of command buttons.
      */
     public static final @NotNull StyleKey<Integer> STAT_COLOR = StyleKey.of("hud-stat-color", 0xC8D2DCFF);
     /**

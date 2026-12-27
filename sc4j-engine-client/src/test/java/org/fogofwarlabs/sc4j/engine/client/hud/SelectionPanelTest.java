@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
+import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -165,7 +166,10 @@ final class SelectionPanelTest {
         Assertions.assertNotNull(enemySpearman);
         Assertions.assertNotNull(weapon);
 
-        game.getSystem(CombatSystem.KEY).dealDamage(enemySpearman, game.getSystem(CombatSystem.KEY).getHitPoints(enemySpearman), spearman);
+        DamageCredit credit = new DamageCredit();
+
+        credit.set(spearman, spearman.getOwner(), null);
+        game.getSystem(CombatSystem.KEY).dealDamage(enemySpearman, game.getSystem(CombatSystem.KEY).getHitPoints(enemySpearman), credit);
         selection.select(spearman);
         draw(panel);
 
@@ -456,8 +460,8 @@ final class SelectionPanelTest {
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
 
         for (int step = 1; step <= SITE_TRIES && building == null; step++) {
-            building = construction.requireSteps().placeBuilding(worker, content.getKeep(), UNIT_X + step * SkirmishScenario.TILE_SIZE,
-                                                                 UNIT_Y + step * SkirmishScenario.TILE_SIZE);
+            building = construction.placeBuilding(worker, content.getKeep(), UNIT_X + step * SkirmishScenario.TILE_SIZE,
+                                                  UNIT_Y + step * SkirmishScenario.TILE_SIZE);
         }
 
         Assertions.assertNotNull(building);

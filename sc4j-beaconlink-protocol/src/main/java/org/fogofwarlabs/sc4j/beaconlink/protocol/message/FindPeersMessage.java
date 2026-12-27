@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Asks a peer for the full peers of its routing table closest to a target ID (answered by {@link PeersMessage}): one step of an iterative
- * lookup, or a client asking its node for other nodes. The request is padded to {@link PeersMessage#MAXIMUM_DATAGRAM_LENGTH}: the answer to
+ * lookup, or a client asking its node for full peers. The request is padded to {@link PeersMessage#MAXIMUM_DATAGRAM_LENGTH}: the answer to
  * an address that has not proved itself is never longer than the request.
  * <p>
  * A peer sends its {@link PeerCard}, which the receiver may verify and take into its table; a client sends none.

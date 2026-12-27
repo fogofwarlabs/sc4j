@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.*;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommand;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -13,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine turn format: writing, decoding, refusal of invalid turns, reuse and command comparison.
+ * Tests the engine turn format: writing, decoding, refusal of invalid turns and of departures, reuse and command comparison.
  */
 final class CommandTurnTest {
     private static final int NOTE_ID = 1;
@@ -152,6 +154,23 @@ final class CommandTurnTest {
     }
 
     @Test
+    void read_should_refuse_a_departure_a_participant_sent() {
+        CommandTurnWriter writer = new CommandTurnWriter(this.player);
+
+        writer.submit(this.player, this.notes, 1);
+
+        byte[] turn = writer.takeTurn();
+
+        // The type id of the first command follows the flags byte and the command count.
+        turn[1 + Short.BYTES]     = (byte) DepartureCommandType.ID;
+        turn[1 + Short.BYTES + 1] = (byte) (DepartureCommandType.ID >>> Byte.SIZE);
+
+        Assertions.assertThrows(IOException.class, () -> CommandTurn.read(new PeerTurn(this.peer, turn), this.player, this.registry));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new CommandRegistry<>(CommandRegistry.MAXIMUM_ID_COUNT + 1),
+                                "no registry holds the id of the departure");
+    }
+
+    @Test
     void read_should_refuse_a_command_its_type_fails_to_read_and_keep_none_of_the_turn() throws IOException {
         CommandRegistry<CommandType<?>> checked = new CommandRegistry<>(CHECKED_NOTE_ID + 1);
         CheckedNoteType type = new CheckedNoteType();
@@ -218,5 +237,14 @@ final class CommandTurnTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> writer.submit(new Player(3), this.notes, 1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> observer.submit(this.player, this.notes, 1));
+    }
+
+    @Test
+    void submit_should_refuse_a_departure() {
+        CommandTurnWriter writer = new CommandTurnWriter(this.player);
+
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> writer.submit(this.player, DepartureCommandType.INSTANCE, DepartureCommand.INSTANCE));
+        Assertions.assertEquals(0, writer.getQueuedCount());
     }
 }

@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.action;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.SurrenderCommandType;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
@@ -13,10 +12,7 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
-import org.fogofwarlabs.sc4j.engine.order.NoOrders;
-import org.fogofwarlabs.sc4j.engine.order.OrderResolver;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
-import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
 import org.jetbrains.annotations.NotNull;
@@ -89,6 +85,11 @@ final class PlayerActionsTest {
         @Override
         public int getQueuedOrderCount(@NotNull Unit unit) {
             return 0;
+        }
+
+        @Override
+        public @NotNull List<@NotNull QueuedOrder> getQueuedOrders(@NotNull Unit unit) {
+            return List.of();
         }
 
         @Override
@@ -187,6 +188,41 @@ final class PlayerActionsTest {
     }
 
     /**
+     * Names an entry of a producer's queue that no production system read.
+     */
+    private static final class LooseEntry implements QueueEntry {
+        private final @NotNull Unit producer;
+        private final int slot;
+        private final @NotNull UnitType type;
+
+        private LooseEntry(@NotNull Unit producer, int slot, @NotNull UnitType type) {
+            this.producer = producer;
+            this.slot     = slot;
+            this.type     = type;
+        }
+
+        @Override
+        public @NotNull Unit getProducer() {
+            return this.producer;
+        }
+
+        @Override
+        public int getSlot() {
+            return this.slot;
+        }
+
+        @Override
+        public @NotNull UnitType getType() {
+            return this.type;
+        }
+
+        @Override
+        public @NotNull OrderTarget getTarget() {
+            return OrderTarget.NONE;
+        }
+    }
+
+    /**
      * Trains and cancels only with the request of an action, which it hands to the requests of the test; every queue stays empty, and the forms
      * without request refuse.
      */
@@ -208,8 +244,8 @@ final class PlayerActionsTest {
         }
 
         @Override
-        public @NotNull UnitType getQueuedType(@NotNull Unit producer, int slot) {
-            throw Exceptions.newIndexOutOfBoundsException("No queue entry {0}; the queue is empty.", slot);
+        public @NotNull List<@NotNull QueueEntry> getQueueEntries(@NotNull Unit producer) {
+            return List.of();
         }
 
         @Override
@@ -220,6 +256,10 @@ final class PlayerActionsTest {
         @Override
         public int getQueueRemainingTime(@NotNull Unit producer) {
             return 0;
+        }
+
+        @Override
+        public void setQueueRemainingTime(@NotNull Unit producer, int time) {
         }
 
         @Override
@@ -247,6 +287,11 @@ final class PlayerActionsTest {
         }
 
         @Override
+        public boolean isOffered(@NotNull Unit producer, @NotNull UnitType type) {
+            return false;
+        }
+
+        @Override
         public @NotNull ActionVerdict checkTraining(@NotNull Unit producer, @NotNull UnitType type) {
             return ActionVerdict.UNSUPPORTED;
         }
@@ -257,22 +302,13 @@ final class PlayerActionsTest {
         }
 
         @Override
-        public @NotNull ActionVerdict enqueueUnit(@NotNull Unit producer, @NotNull UnitType type) {
-            return ActionVerdict.UNSUPPORTED;
-        }
-
-        @Override
-        public @NotNull ActionVerdict enqueueUnit(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
+        public @NotNull ActionVerdict enqueue(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type,
+                                              @NotNull OrderTarget target) {
             return this.requests.take(request);
         }
 
         @Override
-        public boolean cancel(@NotNull Unit producer, int slot) {
-            return false;
-        }
-
-        @Override
-        public @NotNull ActionVerdict cancel(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
+        public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull QueueEntry entry) {
             return this.requests.take(request);
         }
 
@@ -310,6 +346,10 @@ final class PlayerActionsTest {
         @Override
         public int getResearchRemainingTime(@NotNull Unit producer) {
             return 0;
+        }
+
+        @Override
+        public void setResearchRemainingTime(@NotNull Unit producer, int time) {
         }
 
         @Override
@@ -397,8 +437,12 @@ final class PlayerActionsTest {
         }
 
         @Override
-        public @Nullable UnitType getConstructionType(@NotNull Unit worker) {
+        public @Nullable UnitType findConstructionType(@NotNull Unit worker) {
             return null;
+        }
+
+        @Override
+        public void setConstructionType(@NotNull Unit worker, @NotNull UnitType type) {
         }
 
         @Override
@@ -409,6 +453,10 @@ final class PlayerActionsTest {
         @Override
         public int getConstructionRemainingTime(@NotNull Unit building) {
             return 0;
+        }
+
+        @Override
+        public void setConstructionRemainingTime(@NotNull Unit building, int time) {
         }
 
         @Override
@@ -442,8 +490,21 @@ final class PlayerActionsTest {
 
         @Override
         public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y,
-                                                        @Nullable OrderType orderType) {
+                                                        @Nullable OrderType orderType, boolean queued) {
             return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public @Nullable Unit placeBuilding(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
+            return null;
+        }
+
+        @Override
+        public void attachBuilder(@NotNull Unit worker, @NotNull Unit building) {
+        }
+
+        @Override
+        public void detachBuilder(@NotNull Unit worker) {
         }
 
         @Override
@@ -484,7 +545,7 @@ final class PlayerActionsTest {
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.build(request, keeper, this.scenario.getLodge(), 0, 0));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.issueOrder(request, keeper, this.scenario.getMove(), target, false));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.assignOrder(request, keeper, this.scenario.getMove(), target));
-        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancel(request, keep, 0));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancelTraining(request, new LooseEntry(keep, 0, this.scenario.getKeeper())));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.setRallyPoint(request, keep, 0, 0));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.checkTraining(request, keep, this.scenario.getKeeper()));
         Assertions.assertEquals(0, game.getSystem(ProductionSystem.KEY).getQueueLength(keep));
@@ -525,8 +586,10 @@ final class PlayerActionsTest {
 
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.train(request, keep, this.scenario.getKeeper()));
         Assertions.assertEquals(1, game.getSystem(ProductionSystem.KEY).getQueueLength(keep));
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(request, keep, 0));
-        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(request, keep, 0));
+        QueueEntry entry = game.getSystem(ProductionSystem.KEY).getQueueEntries(keep).getFirst();
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelTraining(request, entry));
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelTraining(request, entry), "the entry left the queue");
         Assertions.assertEquals(GOLD, game.getSystem(EconomySystem.KEY).getAmount(wardens, this.scenario.getGold()));
     }
 
@@ -551,7 +614,7 @@ final class PlayerActionsTest {
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.train(train, keep, keeper));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.checkTraining(train, keep, keeper));
         Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.train(withoutCommand, keep, keeper), "the system refuses a request without command");
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(cancel, keep, 0));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelTraining(cancel, new LooseEntry(keep, 0, keeper)));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.research(research, keep, ward));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.checkResearch(research, keep, ward));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.upgrade(upgrade, keep, plating));
@@ -583,9 +646,10 @@ final class PlayerActionsTest {
 
         game.getUnitLifecycle().beginConstruction(granary);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(cancel, granary, 0));
-        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancel(withoutCommand, granary, 0), "the system refuses a request without command");
-        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancel(raidersRequest, granary, 0));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelConstruction(cancel, granary));
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancelConstruction(withoutCommand, granary),
+                              "the system refuses a request without command");
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancelConstruction(raidersRequest, granary));
         Assertions.assertEquals(List.of(cancel, withoutCommand), constructions.getRequests(), "another player's building sends nothing");
         Assertions.assertEquals(List.of(), productions.getRequests(), "the production system gets nothing for a building under construction");
     }
@@ -605,8 +669,7 @@ final class PlayerActionsTest {
 
         Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.build(request, keeper, this.scenario.getKeeper(), 0, 0), "no structure");
         Assertions.assertSame(ActionVerdict.Reason.MISSING_REQUIREMENT, actions.checkConstruction(request, keep, hall).getReason(), "no builder");
-        Assertions.assertSame(PlacementVerdict.BLOCKED,
-                              actions.checkConstruction(request, keeper, hall, keep.getPositionX(), keep.getPositionY()).getPlacement());
+        Assertions.assertSame(ActionVerdict.BLOCKED, actions.checkConstruction(request, keeper, hall, keep.getPositionX(), keep.getPositionY()));
 
         for (int offset : List.of(SITE_DISTANCE, -SITE_DISTANCE)) {
             if (free == null && actions.checkConstruction(request, keeper, hall, keep.getPositionX() + offset, keep.getPositionY()).isAllowed()) {
@@ -616,7 +679,7 @@ final class PlayerActionsTest {
 
         Assertions.assertNotNull(free);
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, keeper, hall, keep.getPositionX() + free, keep.getPositionY()));
-        Assertions.assertSame(hall, game.getSystem(ConstructionSystem.KEY).getConstructionType(keeper));
+        Assertions.assertSame(hall, game.getSystem(ConstructionSystem.KEY).findConstructionType(keeper));
     }
 
     @Test
@@ -667,11 +730,13 @@ final class PlayerActionsTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(wardens, this.scenario.getGold(), GOLD);
 
-        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(preview, keep, 0), "an empty queue");
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelTraining(preview, new LooseEntry(keep, 0, this.scenario.getKeeper())),
+                              "an empty queue");
         Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelResearch(preview, keep), "no research");
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.train(request, keep, this.scenario.getKeeper()));
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(preview, keep, 0));
-        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(preview, keep, 1));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelTraining(preview, production.getQueueEntries(keep).getFirst()));
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelTraining(preview, new LooseEntry(keep, 1, this.scenario.getKeeper())),
+                              "an entry the system did not read");
         Assertions.assertEquals(1, production.getQueueLength(keep), "a preview cancels nothing");
 
         Unit granary = game.getUnitLifecycle().spawn(wardens, this.scenario.getGranary(), keep.getPositionX() + SITE_DISTANCE, keep.getPositionY());
@@ -680,9 +745,9 @@ final class PlayerActionsTest {
 
         game.getUnitLifecycle().beginConstruction(granary);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(preview, granary, 0));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelConstruction(preview, granary));
         Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(granary.getIndex()), "a preview keeps the construction");
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(request, granary, 0));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelConstruction(request, granary));
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(granary.getIndex()));
     }
 
@@ -878,9 +943,9 @@ final class PlayerActionsTest {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         MapModel map = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents.length, contents))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
-                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, Team.NONE, 2, null))
                 .build();
         GameDefinition.Builder definition = this.scenario.createDefinition(map);
 

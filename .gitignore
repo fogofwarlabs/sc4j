@@ -21,6 +21,7 @@
 
 # Ignore Build Directory
 build/
+!**/src/**/build/
 
 # Ignore crash logs
 hs_err_pid*.log

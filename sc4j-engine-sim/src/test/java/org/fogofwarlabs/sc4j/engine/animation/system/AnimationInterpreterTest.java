@@ -186,13 +186,8 @@ final class AnimationInterpreterTest {
         }
 
         @Override
-        public @Nullable VisualType findVisualType(@NotNull Unit entity) {
-            return this.shown;
-        }
-
-        @Override
-        public @Nullable AnimationKind selectAnimation(@NotNull Unit entity) {
-            return null;
+        public void bind(@NotNull Unit entity, @NotNull VisualSelection selection) {
+            selection.setVisualType(this.shown);
         }
     }
 

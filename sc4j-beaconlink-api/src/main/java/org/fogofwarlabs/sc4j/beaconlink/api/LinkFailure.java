@@ -13,7 +13,7 @@ import java.util.MissingResourceException;
  */
 public enum LinkFailure implements TranslatedText {
     /**
-     * The run names no seed and no node was learned earlier.
+     * The run names no seed and knows no learned peer.
      */
     NO_NODES_CONFIGURED,
     /**

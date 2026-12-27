@@ -28,7 +28,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Consumer;
 
 /**
  * Checks that {@link StandardCommandIssuer} turns key and pointer input into actions and that local, network and mod-owned sessions apply the
@@ -227,21 +226,90 @@ final class StandardCommandIssuerTest {
     }
 
     @Test
-    void get_default_action_and_get_refusal_listener_should_return_the_set_values() {
+    void get_default_action_should_return_the_set_action() {
         CommandIssuer issuer = new StandardCommandIssuer(new Player(0), new FailingSink(), new OrderedSelection(CAPACITY), new KeyBindingTable<>(),
                                                          (x, y) -> null);
         RecordingAction move = new RecordingAction("move", true, new ArrayList<>());
-        Consumer<ActionVerdict> listener = refusal -> {
-        };
 
         Assertions.assertNull(issuer.getDefaultAction());
-        Assertions.assertNull(issuer.getRefusalListener());
 
         issuer.setDefaultAction(move);
-        issuer.setRefusalListener(listener);
 
         Assertions.assertSame(move, issuer.getDefaultAction());
-        Assertions.assertSame(listener, issuer.getRefusalListener());
+    }
+
+    @Test
+    void listeners_hear_the_submitted_commands_and_the_refused_actions_in_the_order_they_were_added() {
+        List<String> heard = new ArrayList<>();
+        OrderedSelection selection = new OrderedSelection(CAPACITY);
+        SurrenderCommandType surrender = new SurrenderCommandType(COMMAND_ID);
+        CommandSink sink = new CommandSink() {
+            @Override
+            public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+                heard.add("sink");
+            }
+        };
+        CommandIssuer issuer = new StandardCommandIssuer(new Player(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer observer = new StandardCommandIssuer(null, null, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandAction submit = new CommandAction() {
+            @Override
+            public boolean isTargeted() {
+                return false;
+            }
+
+            @Override
+            public boolean issue(@NotNull CommandIssuer owner, @Nullable CommandTarget target, boolean queued) {
+                owner.submit(surrender, SurrenderCommand.INSTANCE);
+
+                return true;
+            }
+        };
+        CommandAction refused = new CommandAction() {
+            @Override
+            public boolean isTargeted() {
+                return false;
+            }
+
+            @Override
+            public boolean issue(@NotNull CommandIssuer owner, @Nullable CommandTarget target, boolean queued) {
+                return Assertions.fail("a refused action issues nothing");
+            }
+
+            @Override
+            public @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer owner) {
+                return ActionVerdict.BUSY;
+            }
+        };
+        CommandIssuer.Listener first = new CommandIssuer.Listener() {
+            @Override
+            public <C> void onCommandSubmitted(@NotNull CommandType<C> type, @NotNull C command) {
+                heard.add("first submitted " + (type == surrender && command == SurrenderCommand.INSTANCE));
+            }
+
+            @Override
+            public void onCommandRefused(@NotNull ActionVerdict refusal) {
+                heard.add("first refused " + refusal.getReason());
+            }
+        };
+        CommandIssuer.Listener second = new CommandIssuer.Listener() {
+            @Override
+            public void onCommandRefused(@NotNull ActionVerdict refusal) {
+                heard.add("second refused " + refusal.getReason());
+            }
+        };
+
+        issuer.addListener(first);
+        issuer.addListener(second);
+        observer.addListener(first);
+        selection.select(new Unit(1));
+
+        Assertions.assertTrue(issuer.run(submit, false));
+        Assertions.assertTrue(issuer.run(refused, false));
+        Assertions.assertFalse(observer.run(submit, false), "an observer submits nothing");
+        Assertions.assertTrue(issuer.removeListener(first));
+        Assertions.assertFalse(issuer.removeListener(first), "a removed listener is held no more");
+        Assertions.assertTrue(issuer.run(refused, false));
+        Assertions.assertEquals(List.of("sink", "first submitted true", "first refused BUSY", "second refused BUSY", "second refused BUSY"), heard);
     }
 
     @Test

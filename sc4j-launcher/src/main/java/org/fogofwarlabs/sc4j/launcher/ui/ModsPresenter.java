@@ -218,7 +218,7 @@ final class ModsPresenter {
         InstalledMods mods = this.controller.getMods();
 
         return new ModReleaseDialogs(this.window.getShell(), this.window.getTexts(), this.services.getModInstaller(), this.services.getModIndex(),
-                                     mods::getCatalog, mods::onChanged);
+                                     mods::getCatalog, mods::onChanged, this.services.getBackgroundLane());
     }
 
     /**

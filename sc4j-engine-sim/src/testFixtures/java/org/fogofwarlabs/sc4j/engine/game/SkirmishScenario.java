@@ -53,8 +53,10 @@ import java.util.List;
  * and provides supply, a supply building, a production building, a melee and a ranged fighting unit; both gather gold from neutral gold mines.
  * The requirement graph: the production building needs a completed town hall, a building needs a worker as its builder, a worker needs the
  * town hall and a fighting unit the production building of its faction as its producer. A scout has no faction and no weapon; it is the unit a
- * human player orders. The workers, buildings and fighting units show the figure visual, whose animation set has an animation of each engine
- * animation kind that shows its own frame; the scout and the gold mine have no visual.
+ * human player orders, and it carries units in a game with a cargo system: its cargo capacity is {@value #SCOUT_CARGO_CAPACITY}, a worker takes
+ * {@value #WORKER_CARGO_SIZE} and a fighting unit {@value #FIGHTER_CARGO_SIZE}. The workers, buildings and fighting units show the figure
+ * visual, whose animation set has an animation of each engine animation kind that shows its own frame; the scout and the gold mine have no
+ * visual.
  */
 public final class SkirmishScenario {
     /**
@@ -104,6 +106,18 @@ public final class SkirmishScenario {
      * The frame the figure visual shows in its {@link AnimationKind#CONSTRUCT} animation.
      */
     public static final int CONSTRUCT_FRAME = 3;
+    /**
+     * The cargo capacity of the scout.
+     */
+    public static final int SCOUT_CARGO_CAPACITY = 4;
+    /**
+     * The cargo size of a worker.
+     */
+    public static final int WORKER_CARGO_SIZE = 1;
+    /**
+     * The cargo size of a fighting unit.
+     */
+    public static final int FIGHTER_CARGO_SIZE = 2;
 
     private static final int UNIT_LIMIT = 400;
     private static final int ORDER_LIMIT = 800;
@@ -629,6 +643,7 @@ public final class SkirmishScenario {
                                          .set(UnitProperties.HIT_POINTS, 30)
                                          .set(UnitProperties.SIGHT_RANGE, 9 * TILE_SIZE)
                                          .set(UnitProperties.IDLE_ORDER, this.orders.getIdle())
+                                         .set(UnitProperties.CARGO_CAPACITY, SCOUT_CARGO_CAPACITY)
                                          .build());
     }
 
@@ -639,6 +654,7 @@ public final class SkirmishScenario {
         content.register(worker, this.createUnit(faction, motionProfile, 6, 40, 50, 60).add(UnitProperties.TAGS, UnitTag.WORKER)
                                      .set(UnitProperties.IDLE_ORDER, this.orders.getIdle())
                                      .set(UnitProperties.BUILDS, List.of(hall, supply, producer))
+                                     .set(UnitProperties.CARGO_SIZE, WORKER_CARGO_SIZE)
                                      .build());
         content.register(hall, this.createBuilding(faction, 3, 600, 400, 600).add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
                                    .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, 10))
@@ -677,7 +693,8 @@ public final class SkirmishScenario {
         return this.createUnit(faction, motionProfile, 7, hitPoints, cost, buildTime)
                    .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(this.supply, 2))
                    .set(UnitProperties.TARGET_ACQUISITION_RANGE, 160)
-                   .set(UnitProperties.IDLE_ORDER, this.orders.getGuard());
+                   .set(UnitProperties.IDLE_ORDER, this.orders.getGuard())
+                   .set(UnitProperties.CARGO_SIZE, FIGHTER_CARGO_SIZE);
     }
 
     private @NotNull TypeDefinition.Builder<UnitType> createBuilding(@NotNull Faction faction, int tiles, int hitPoints, int cost, int buildTime) {

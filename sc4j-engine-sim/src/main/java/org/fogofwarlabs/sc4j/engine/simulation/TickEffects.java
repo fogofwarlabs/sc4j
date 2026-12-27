@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.simulation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
@@ -12,7 +13,7 @@ import java.util.*;
  *     <li>an effect submitted for the first time plays at the next play step, also before its tick is confirmed;</li>
  *     <li>after a restore ({@link Simulation#restore}), an effect submitted again with the same key is a duplicate and is skipped;</li>
  *     <li>an effect that a run again of its tick does not submit vanishes: a played effect is cancelled at the next play step
- *     ({@link TickEffect#cancel}), an unplayed one never plays;</li>
+ *     ({@link TickEffect#cancel}), before the effects the run newly submitted for the tick, an unplayed one never plays;</li>
  *     <li>the effects of a confirmed tick ({@link Simulation#confirm}) are forgotten; unplayed ones still play at the next play step.</li>
  * </ul>
  * The effects of a setup tick use the tick {@link #SETUP_TICK} and are never kept. The client calls {@link #play} once per frame.
@@ -23,7 +24,11 @@ import java.util.*;
  * it over, and it goes on as it is.
  * <p>
  * While the journal does not present ({@link #setPresenting}), submitted effects are neither queued nor played; the journal keeps only their
- * keys while a restore may reach their tick. {@link #dropQueued} drops the queued effects that did not play.
+ * keys while a restore may reach their tick. {@link #dropQueued} drops the queued effects that did not play. An effect queued with
+ * {@link #queue} belongs to no tick: it plays at the next play step, also while the journal does not present, and {@link #dropQueued} keeps it.
+ * <p>
+ * The journal tells each effect it received once when it no longer holds it ({@link TickEffect#release()}). It reuses its entries and indexes
+ * the kept effects by tick and key, so a journal whose ticks hold no more effects than before allocates nothing.
  * <p>
  * The journal is not thread-safe.
  */
@@ -34,36 +39,75 @@ public final class TickEffects {
     public static final int SETUP_TICK = -1;
 
     /**
-     * The effect held by an entry of a tick that was not presented; it plays nothing.
+     * The odd multiplier that combines the hash codes of a key.
      */
-    private static final @NotNull TickEffect NOT_PRESENTED_EFFECT = () -> {
-    };
+    private static final int HASH_MULTIPLIER = 31;
+    /**
+     * The entries a new bucket holds before it grows.
+     */
+    private static final int INITIAL_BUCKET_CAPACITY = 8;
+    /**
+     * The buckets a journal holds before its bucket array grows.
+     */
+    private static final int INITIAL_BUCKET_COUNT = 16;
 
     /**
-     * Holds one submitted effect with its key.
+     * Holds one submitted effect with its key and where the journal holds it. The journal reuses its entries.
      */
     private static final class Entry {
         private int tick;
-        private final @NotNull Object source;
-        private final @NotNull Object kind;
+        private @Nullable Object source;
+        private @Nullable Object kind;
+        private int hash;
 
-        private final boolean confirmedOnly;
+        private boolean confirmedOnly;
+        private boolean untracked;
 
-        private @NotNull TickEffect effect;
+        private @Nullable TickEffect effect;
         private boolean presented;
         private int matchWindow;
 
         private boolean current;
         private boolean played;
 
-        private Entry(int tick, @NotNull Object source, @NotNull Object kind,
-                      boolean confirmedOnly,
-                      @NotNull TickEffect effect, boolean presented, int matchWindow) {
+        private boolean kept;
+        private boolean waiting;
+        private boolean queued;
+
+        private Entry() {
+            this.tick   = 0;
+            this.source = null;
+            this.kind   = null;
+            this.hash   = 0;
+
+            this.confirmedOnly = false;
+            this.untracked     = false;
+
+            this.effect      = null;
+            this.presented   = false;
+            this.matchWindow = 0;
+
+            this.current = false;
+            this.played  = false;
+
+            this.kept    = false;
+            this.waiting = false;
+            this.queued  = false;
+        }
+
+        /**
+         * Sets the key and the effect of a fresh entry that the journal does not hold yet.
+         */
+        private void set(int tick, @Nullable Object source, @Nullable Object kind, int hash,
+                         boolean confirmedOnly, boolean untracked,
+                         @NotNull TickEffect effect, boolean presented, int matchWindow) {
             this.tick   = tick;
             this.source = source;
             this.kind   = kind;
+            this.hash   = hash;
 
             this.confirmedOnly = confirmedOnly;
+            this.untracked     = untracked;
 
             this.effect      = effect;
             this.presented   = presented;
@@ -73,34 +117,154 @@ public final class TickEffects {
             this.played  = false;
         }
 
-        private boolean hasKey(int tick, @NotNull Object source, @NotNull Object kind) {
-            return this.tick == tick && Objects.equals(this.source, source) && Objects.equals(this.kind, kind);
+        private boolean hasKey(int hash, @NotNull Object source, @NotNull Object kind) {
+            return this.hash == hash && Objects.equals(this.source, source) && Objects.equals(this.kind, kind);
         }
 
         /**
          * Tests whether a submit of a later tick takes this vanished effect over: the same source, kind and presenting state, at a tick within
          * the match window after the effect's own.
          */
-        private boolean isMatchedBy(int tick, @NotNull Object source, @NotNull Object kind, boolean presenting) {
+        private boolean isMatchedBy(int tick, int hash, @NotNull Object source, @NotNull Object kind, boolean presenting) {
             return tick > this.tick &&
                    tick - this.tick <= this.matchWindow &&
                    this.presented == presenting &&
-                   Objects.equals(this.source, source) &&
-                   Objects.equals(this.kind, kind);
+                   this.hasKey(hash, source, kind);
         }
 
         /**
-         * Replaces the effect of the entry with {@link #NOT_PRESENTED_EFFECT}.
+         * @return {@code true} if the journal keeps, waits on or queues the entry, {@code false} otherwise
          */
-        private void dropEffect() {
-            this.effect    = NOT_PRESENTED_EFFECT;
-            this.presented = false;
+        private boolean isHeld() {
+            return this.kept || this.waiting || this.queued;
         }
     }
 
-    private final @NotNull List<@NotNull Entry> entries;
+    /**
+     * Holds the kept entries of one tick in submit order with an open addressing index of their keys. The journal reuses its buckets.
+     */
+    private static final class Bucket {
+        private int tick;
+
+        private @Nullable Entry @NotNull [] entries;
+        private int count;
+        private int @NotNull [] slots;
+
+        private Bucket() {
+            this.tick = 0;
+
+            this.entries = new Entry[INITIAL_BUCKET_CAPACITY];
+            this.count   = 0;
+            this.slots   = new int[INITIAL_BUCKET_CAPACITY * 2];
+        }
+
+        /**
+         * Spreads the high bits of a key hash into the low bits that select a slot.
+         */
+        private static int spread(int hash) {
+            return hash ^ (hash >>> Short.SIZE);
+        }
+
+        private @NotNull Entry getEntry(int position) {
+            return Objects.requireNonNull(this.entries[position]);
+        }
+
+        /**
+         * Finds the entry of a key.
+         */
+        private @Nullable Entry find(int hash, @NotNull Object source, @NotNull Object kind) {
+            int mask = this.slots.length - 1;
+            int slot = spread(hash) & mask;
+
+            while (this.slots[slot] != 0) {
+                Entry entry = this.getEntry(this.slots[slot] - 1);
+
+                if (entry.hasKey(hash, source, kind)) {
+                    return entry;
+                }
+
+                slot = (slot + 1) & mask;
+            }
+
+            return null;
+        }
+
+        /**
+         * Appends an entry after the entries of the tick and indexes its key.
+         */
+        private void add(@NotNull Entry entry) {
+            int position = this.count;
+
+            if (position == this.entries.length) {
+                this.entries = Arrays.copyOf(this.entries, position * 2);
+                this.slots   = new int[this.entries.length * 2];
+
+                this.entries[position] = entry;
+                this.count++;
+                this.reindex();
+
+                return;
+            }
+
+            this.entries[position] = entry;
+            this.count++;
+            this.index(position);
+        }
+
+        /**
+         * Indexes the keys of every entry again, after entries left the bucket.
+         */
+        private void reindex() {
+            Arrays.fill(this.slots, 0);
+
+            for (int position = 0; position < this.count; position++) {
+                this.index(position);
+            }
+        }
+
+        private void index(int position) {
+            int mask = this.slots.length - 1;
+            int slot = spread(this.getEntry(position).hash) & mask;
+
+            while (this.slots[slot] != 0) {
+                slot = (slot + 1) & mask;
+            }
+
+            this.slots[slot] = position + 1;
+        }
+
+        /**
+         * Empties the bucket for reuse.
+         */
+        private void clear() {
+            Arrays.fill(this.entries, 0, this.count, null);
+            Arrays.fill(this.slots, 0);
+
+            this.count = 0;
+        }
+    }
+
+    /**
+     * Combines the hash codes of a key's source and kind.
+     */
+    private static int hash(@NotNull Object source, @NotNull Object kind) {
+        return HASH_MULTIPLIER * source.hashCode() + kind.hashCode();
+    }
+
+
+    private @Nullable Bucket @NotNull [] buckets;
+    private int bucketCount;
+    private int keptCount;
     private final @NotNull List<@NotNull Entry> waiting;
     private final @NotNull ArrayDeque<@NotNull Entry> queue;
+
+    private int freshTick;
+    private int freshCount;
+    private int vanishedCount;
+    private final @NotNull List<@NotNull Entry> reordered;
+
+    private final @NotNull ArrayDeque<@NotNull Entry> freeEntries;
+    private final @NotNull ArrayDeque<@NotNull Bucket> freeBuckets;
 
     private boolean presenting;
 
@@ -116,9 +280,19 @@ public final class TickEffects {
      * Creates a {@link TickEffects} instance without effects that presents the ticks.
      */
     TickEffects() {
-        this.entries = new ArrayList<>();
-        this.waiting = new ArrayList<>();
-        this.queue   = new ArrayDeque<>();
+        this.buckets     = new Bucket[INITIAL_BUCKET_COUNT];
+        this.bucketCount = 0;
+        this.keptCount   = 0;
+        this.waiting     = new ArrayList<>();
+        this.queue       = new ArrayDeque<>();
+
+        this.freshTick     = SETUP_TICK;
+        this.freshCount    = 0;
+        this.vanishedCount = 0;
+        this.reordered     = new ArrayList<>();
+
+        this.freeEntries = new ArrayDeque<>();
+        this.freeBuckets = new ArrayDeque<>();
 
         this.presenting = true;
 
@@ -159,7 +333,7 @@ public final class TickEffects {
      * @return the number of effects kept for a rollback, including those of ticks that were not presented
      */
     public int getPendingCount() {
-        return this.entries.size();
+        return this.keptCount;
     }
 
     /**
@@ -231,6 +405,8 @@ public final class TickEffects {
      * <p>
      * A submit takes over a waiting effect ({@link #getWaitingCount()}) with the same source, kind and presenting state whose match window
      * covers the tick: the waiting effect moves to this tick and window and goes on as it is; the given effect is not used.
+     * <p>
+     * The key's source and kind keep their hash code and equality while the journal holds the effect.
      *
      * @param tick        the tick of the effect, {@link #SETUP_TICK} for an effect of a setup tick
      * @param source      the source of the effect, compared by {@link Object#equals}
@@ -245,27 +421,38 @@ public final class TickEffects {
             throw Exceptions.newIllegalArgumentException("Invalid match window: {0}", matchWindow);
         }
 
+        int hash = hash(source, kind);
         boolean kept = tick >= this.confirmedTicks;
 
-        if (kept && (this.skipDuplicate(tick, source, kind) || this.takeOver(tick, source, kind, matchWindow))) {
+        if (kept && (this.skipDuplicate(tick, hash, source, kind) || this.takeOver(tick, hash, source, kind, matchWindow))) {
+            effect.release();
+
             return false;
         }
 
         if (!this.presenting) {
             if (kept) {
-                this.entries.add(new Entry(tick, source, kind, false, NOT_PRESENTED_EFFECT, false, matchWindow));
+                this.keep(this.obtainEntry(tick, source, kind, hash, false, false, effect, false, matchWindow));
+            } else {
+                effect.release();
             }
 
             return false;
         }
 
-        Entry submitted = new Entry(tick, source, kind, false, effect, true, matchWindow);
+        Entry submitted = this.obtainEntry(tick, source, kind, hash, false, false, effect, true, matchWindow);
 
         if (kept) {
-            this.entries.add(submitted);
+            this.keep(submitted);
         }
 
-        this.queue.addLast(submitted);
+        if (this.freshTick != tick) {
+            this.freshTick  = tick;
+            this.freshCount = 0;
+        }
+
+        this.enqueue(submitted);
+        this.freshCount++;
 
         return true;
     }
@@ -281,65 +468,82 @@ public final class TickEffects {
      * @return {@code true} if the effect was queued or waits for its tick's confirmation, {@code false} otherwise
      */
     public boolean submitConfirmed(int tick, @NotNull Object source, @NotNull Object kind, @NotNull TickEffect effect) {
+        int hash = hash(source, kind);
         boolean kept = tick >= this.confirmedTicks;
 
-        if (kept && this.skipDuplicate(tick, source, kind)) {
+        if (kept && this.skipDuplicate(tick, hash, source, kind)) {
+            effect.release();
+
             return false;
         }
 
         if (!this.presenting) {
             if (kept) {
-                this.entries.add(new Entry(tick, source, kind, true, NOT_PRESENTED_EFFECT, false, 0));
+                this.keep(this.obtainEntry(tick, source, kind, hash, true, false, effect, false, 0));
+            } else {
+                effect.release();
             }
 
             return false;
         }
 
-        Entry submitted = new Entry(tick, source, kind, kept, effect, true, 0);
+        Entry submitted = this.obtainEntry(tick, source, kind, hash, kept, false, effect, true, 0);
 
         if (kept) {
-            this.entries.add(submitted);
+            this.keep(submitted);
         } else {
-            this.queue.addLast(submitted);
+            this.enqueue(submitted);
         }
 
         return true;
     }
 
     /**
+     * Queues an effect that belongs to no tick for the next play step, also while the journal does not present. No restore or confirm reaches
+     * it, and {@link #dropQueued} keeps it.
+     *
+     * @param effect the effect
+     */
+    public void queue(@NotNull TickEffect effect) {
+        this.enqueue(this.obtainEntry(SETUP_TICK, null, null, 0, false, true, effect, true, 0));
+    }
+
+    /**
      * Marks the kept effect of a key current again and counts the skip.
      */
-    private boolean skipDuplicate(int tick, @NotNull Object source, @NotNull Object kind) {
-        for (Entry entry : this.entries) {
-            if (entry.hasKey(tick, source, kind)) {
-                entry.current = true;
-                this.skippedCount++;
+    private boolean skipDuplicate(int tick, int hash, @NotNull Object source, @NotNull Object kind) {
+        Bucket bucket = this.findBucket(tick);
+        Entry entry = bucket != null ? bucket.find(hash, source, kind) : null;
 
-                return true;
-            }
+        if (entry == null) {
+            return false;
         }
 
-        return false;
+        entry.current = true;
+        this.skippedCount++;
+
+        return true;
     }
 
     /**
      * Moves the first waiting effect that the submit matches to the submit's tick.
      */
-    private boolean takeOver(int tick, @NotNull Object source, @NotNull Object kind, int matchWindow) {
+    private boolean takeOver(int tick, int hash, @NotNull Object source, @NotNull Object kind, int matchWindow) {
         for (int index = 0; index < this.waiting.size(); index++) {
             Entry entry = this.waiting.get(index);
 
-            if (!entry.isMatchedBy(tick, source, kind, this.presenting)) {
+            if (!entry.isMatchedBy(tick, hash, source, kind, this.presenting)) {
                 continue;
             }
 
             this.waiting.remove(index);
 
+            entry.waiting     = false;
             entry.tick        = tick;
             entry.matchWindow = matchWindow;
             entry.current     = true;
 
-            this.entries.add(entry);
+            this.keep(entry);
             this.takenOverCount++;
 
             return true;
@@ -359,10 +563,18 @@ public final class TickEffects {
 
         while (!this.queue.isEmpty()) {
             Entry entry = this.queue.removeFirst();
+            TickEffect effect = Objects.requireNonNull(entry.effect);
+
+            entry.queued = false;
 
             if (entry.played) {
                 this.cancelledCount++;
-                entry.effect.cancel();
+
+                try {
+                    effect.cancel();
+                } finally {
+                    this.releaseIfDone(entry);
+                }
 
                 continue;
             }
@@ -370,7 +582,12 @@ public final class TickEffects {
             entry.played = true;
             this.playedCount++;
             played++;
-            entry.effect.play();
+
+            try {
+                effect.play();
+            } finally {
+                this.releaseIfDone(entry);
+            }
         }
 
         return played;
@@ -378,29 +595,40 @@ public final class TickEffects {
 
     /**
      * Drops the queued effects that did not play and the confirmed-only effects that wait for their tick's confirmation. The journal keeps
-     * their keys as effects of ticks that were not presented. Queued cancels stay.
+     * their keys as effects of ticks that were not presented. Queued cancels and the effects of no tick ({@link #queue}) stay.
      *
      * @return the number of effects dropped
      */
     public int dropQueued() {
         int dropped = 0;
+        int queuedCount = this.queue.size();
 
-        for (Iterator<Entry> iterator = this.queue.iterator(); iterator.hasNext(); ) {
-            Entry entry = iterator.next();
+        for (int index = 0; index < queuedCount; index++) {
+            Entry entry = this.queue.removeFirst();
 
-            if (entry.played) {
+            if (entry.played || entry.untracked) {
+                this.queue.addLast(entry);
+
                 continue;
             }
 
-            iterator.remove();
-            entry.dropEffect();
+            entry.queued    = false;
+            entry.presented = false;
             dropped++;
+
+            this.releaseIfDone(entry);
         }
 
-        for (Entry entry : this.entries) {
-            if (entry.confirmedOnly && entry.presented && !entry.played) {
-                entry.dropEffect();
-                dropped++;
+        for (int position = 0; position < this.bucketCount; position++) {
+            Bucket bucket = this.getBucket(position);
+
+            for (int index = 0; index < bucket.count; index++) {
+                Entry entry = bucket.getEntry(index);
+
+                if (entry.confirmedOnly && entry.presented && !entry.played) {
+                    entry.presented = false;
+                    dropped++;
+                }
             }
         }
 
@@ -416,9 +644,13 @@ public final class TickEffects {
      * @param tick the first tick that runs again
      */
     void rollback(int tick) {
-        for (Entry entry : this.entries) {
-            if (entry.tick >= tick) {
-                entry.current = false;
+        int found = this.findBucketPosition(tick);
+
+        for (int position = found >= 0 ? found : -found - 1; position < this.bucketCount; position++) {
+            Bucket bucket = this.getBucket(position);
+
+            for (int index = 0; index < bucket.count; index++) {
+                bucket.getEntry(index).current = false;
             }
         }
     }
@@ -431,24 +663,68 @@ public final class TickEffects {
      * @param frontierTick the frontier after the run ({@link Simulation#getFrontierTick()})
      */
     void endTick(int tick, int frontierTick) {
-        for (Iterator<Entry> iterator = this.entries.iterator(); iterator.hasNext(); ) {
-            Entry entry = iterator.next();
+        int position = this.findBucketPosition(tick);
 
-            if (entry.tick != tick || entry.current) {
+        this.vanishedCount = 0;
+
+        if (position >= 0) {
+            this.endBucket(position);
+        }
+
+        if (this.freshTick == tick) {
+            this.moveVanishedBeforeFresh();
+        }
+
+        this.freshCount = 0;
+
+        if (tick + 1 >= frontierTick) {
+            this.resolveWaiting(tick);
+        }
+    }
+
+    /**
+     * Takes the entries of a bucket that are not current out of it, in submit order: those with a match window wait, the others vanish.
+     */
+    private void endBucket(int position) {
+        Bucket bucket = this.getBucket(position);
+        int count = bucket.count;
+        int current = 0;
+
+        for (int index = 0; index < count; index++) {
+            Entry entry = bucket.getEntry(index);
+
+            if (entry.current) {
+                bucket.entries[current] = entry;
+                current++;
+
                 continue;
             }
 
-            iterator.remove();
+            entry.kept = false;
+            this.keptCount--;
 
             if (entry.matchWindow > 0) {
+                entry.waiting = true;
+
                 this.waiting.add(entry);
             } else {
                 this.vanish(entry);
             }
+
+            this.releaseIfDone(entry);
         }
 
-        if (tick + 1 >= frontierTick) {
-            this.resolveWaiting(tick);
+        if (current == count) {
+            return;
+        }
+
+        Arrays.fill(bucket.entries, current, count, null);
+        bucket.count = current;
+
+        if (current == 0) {
+            this.removeBucket(position);
+        } else {
+            bucket.reindex();
         }
     }
 
@@ -465,38 +741,50 @@ public final class TickEffects {
 
         this.confirmedTicks = ticks;
 
-        List<Entry> released = null;
+        int confirmed = 0;
 
-        for (Iterator<Entry> iterator = this.entries.iterator(); iterator.hasNext(); ) {
-            Entry entry = iterator.next();
+        while (confirmed < this.bucketCount && this.getBucket(confirmed).tick < ticks) {
+            Bucket bucket = this.getBucket(confirmed);
 
-            if (entry.tick >= ticks) {
-                continue;
-            }
+            for (int index = 0; index < bucket.count; index++) {
+                Entry entry = bucket.getEntry(index);
 
-            iterator.remove();
+                entry.kept = false;
+                this.keptCount--;
 
-            if (entry.confirmedOnly && entry.presented && !entry.played) {
-                if (released == null) {
-                    released = new ArrayList<>();
+                if (entry.confirmedOnly && entry.presented && !entry.played) {
+                    this.enqueue(entry);
                 }
 
-                released.add(entry);
+                this.releaseIfDone(entry);
             }
+
+            bucket.clear();
+            this.freeBuckets.addLast(bucket);
+            confirmed++;
         }
 
-        if (released != null) {
-            released.sort(Comparator.comparingInt(entry -> entry.tick));
-            this.queue.addAll(released);
+        if (confirmed == 0) {
+            return;
         }
+
+        System.arraycopy(this.buckets, confirmed, this.buckets, 0, this.bucketCount - confirmed);
+        Arrays.fill(this.buckets, this.bucketCount - confirmed, this.bucketCount, null);
+
+        this.bucketCount -= confirmed;
     }
 
     /**
      * Drops the course after the game's tick: the waiting effects vanish.
      */
     void dropCourse() {
-        for (Entry entry : this.waiting) {
+        for (int index = 0; index < this.waiting.size(); index++) {
+            Entry entry = this.waiting.get(index);
+
+            entry.waiting = false;
+
             this.vanish(entry);
+            this.releaseIfDone(entry);
         }
 
         this.waiting.clear();
@@ -506,15 +794,22 @@ public final class TickEffects {
      * Lets every waiting effect whose match window ends at a tick or before vanish, in waiting order.
      */
     private void resolveWaiting(int tick) {
-        for (Iterator<Entry> iterator = this.waiting.iterator(); iterator.hasNext(); ) {
-            Entry entry = iterator.next();
+        int index = 0;
+
+        while (index < this.waiting.size()) {
+            Entry entry = this.waiting.get(index);
 
             if (entry.tick + entry.matchWindow > tick) {
+                index++;
+
                 continue;
             }
 
-            iterator.remove();
+            this.waiting.remove(index);
+            entry.waiting = false;
+
             this.vanish(entry);
+            this.releaseIfDone(entry);
         }
     }
 
@@ -528,10 +823,185 @@ public final class TickEffects {
         }
 
         if (entry.played) {
-            this.queue.addLast(entry);
-        } else {
-            this.queue.remove(entry);
-            this.droppedCount++;
+            this.enqueue(entry);
+            this.vanishedCount++;
+
+            return;
         }
+
+        if (entry.queued) {
+            this.queue.remove(entry);
+            entry.queued = false;
+        }
+
+        this.droppedCount++;
+    }
+
+    /**
+     * Moves the cancels that the end of a tick queued ahead of the effects that the run newly submitted for the tick, which end the queue.
+     */
+    private void moveVanishedBeforeFresh() {
+        ArrayDeque<Entry> queued = this.queue;
+        List<Entry> moved = this.reordered;
+        int vanished = this.vanishedCount;
+        int fresh = Math.min(this.freshCount, queued.size() - vanished);
+
+        if (vanished == 0 || fresh <= 0) {
+            return;
+        }
+
+        for (int index = 0; index < vanished + fresh; index++) {
+            moved.add(queued.removeLast());
+        }
+
+        for (int index = vanished - 1; index >= 0; index--) {
+            queued.addLast(moved.get(index));
+        }
+
+        for (int index = vanished + fresh - 1; index >= vanished; index--) {
+            queued.addLast(moved.get(index));
+        }
+
+        moved.clear();
+    }
+
+    private void enqueue(@NotNull Entry entry) {
+        this.queue.addLast(entry);
+        entry.queued = true;
+    }
+
+    /**
+     * Takes a reused entry and sets its key and effect.
+     */
+    private @NotNull Entry obtainEntry(int tick, @Nullable Object source, @Nullable Object kind, int hash,
+                                       boolean confirmedOnly, boolean untracked,
+                                       @NotNull TickEffect effect, boolean presented, int matchWindow) {
+        Entry entry = this.freeEntries.pollFirst();
+
+        if (entry == null) {
+            entry = new Entry();
+        }
+
+        entry.set(tick, source, kind, hash, confirmedOnly, untracked, effect, presented, matchWindow);
+
+        return entry;
+    }
+
+    /**
+     * Returns an entry that the journal no longer keeps, waits on or queues to the reused entries and releases its effect.
+     */
+    private void releaseIfDone(@NotNull Entry entry) {
+        if (entry.isHeld()) {
+            return;
+        }
+
+        TickEffect effect = entry.effect;
+
+        entry.source = null;
+        entry.kind   = null;
+        entry.effect = null;
+
+        this.freeEntries.addLast(entry);
+
+        if (effect != null) {
+            effect.release();
+        }
+    }
+
+    /**
+     * Adds an entry to the bucket of its tick.
+     */
+    private void keep(@NotNull Entry entry) {
+        this.requireBucket(entry.tick).add(entry);
+
+        entry.kept = true;
+        this.keptCount++;
+    }
+
+    private @NotNull Bucket getBucket(int position) {
+        return Objects.requireNonNull(this.buckets[position]);
+    }
+
+    private @Nullable Bucket findBucket(int tick) {
+        int position = this.findBucketPosition(tick);
+
+        return position >= 0 ? this.getBucket(position) : null;
+    }
+
+    /**
+     * Searches the buckets, ordered by tick, for the bucket of a tick.
+     *
+     * @return the position of the bucket, or {@code -(insertion position) - 1} if the tick has none
+     */
+    private int findBucketPosition(int tick) {
+        int low = 0;
+        int high = this.bucketCount - 1;
+
+        while (low <= high) {
+            int middle = (low + high) >>> 1;
+            int middleTick = this.getBucket(middle).tick;
+
+            if (middleTick < tick) {
+                low = middle + 1;
+            } else if (middleTick > tick) {
+                high = middle - 1;
+            } else {
+                return middle;
+            }
+        }
+
+        return -low - 1;
+    }
+
+    /**
+     * Returns the bucket of a tick, inserted in tick order from the reused buckets if the tick has none.
+     */
+    private @NotNull Bucket requireBucket(int tick) {
+        int count = this.bucketCount;
+
+        if (count > 0 && this.getBucket(count - 1).tick == tick) {
+            return this.getBucket(count - 1);
+        }
+
+        int position = this.findBucketPosition(tick);
+
+        if (position >= 0) {
+            return this.getBucket(position);
+        }
+
+        int insertion = -position - 1;
+        Bucket bucket = this.freeBuckets.pollFirst();
+
+        if (bucket == null) {
+            bucket = new Bucket();
+        }
+
+        if (count == this.buckets.length) {
+            this.buckets = Arrays.copyOf(this.buckets, count * 2);
+        }
+
+        System.arraycopy(this.buckets, insertion, this.buckets, insertion + 1, count - insertion);
+
+        bucket.tick = tick;
+
+        this.buckets[insertion] = bucket;
+        this.bucketCount++;
+
+        return bucket;
+    }
+
+    /**
+     * Takes an empty bucket out of the bucket order and keeps it for reuse.
+     */
+    private void removeBucket(int position) {
+        Bucket bucket = this.getBucket(position);
+
+        System.arraycopy(this.buckets, position + 1, this.buckets, position, this.bucketCount - position - 1);
+
+        this.bucketCount--;
+        this.buckets[this.bucketCount] = null;
+
+        bucket.clear();
+        this.freeBuckets.addLast(bucket);
     }
 }

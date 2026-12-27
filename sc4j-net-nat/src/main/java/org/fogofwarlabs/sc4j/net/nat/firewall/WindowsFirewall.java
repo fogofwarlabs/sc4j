@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.net.nat.firewall;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -24,8 +25,6 @@ import java.util.concurrent.TimeUnit;
  */
 final class WindowsFirewall implements InboundFirewall {
     private static final @NotNull Logger LOGGER = Logger.of(WindowsFirewall.class);
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String WINDOWS_PREFIX = "windows";
     private static final @NotNull String SYSTEM_ROOT_VARIABLE = "SystemRoot";
     private static final @NotNull String POWERSHELL_PATH = "System32\\WindowsPowerShell\\v1.0\\powershell.exe";
     private static final @NotNull String POWERSHELL_NAME = "powershell.exe";
@@ -102,7 +101,7 @@ final class WindowsFirewall implements InboundFirewall {
      * @return {@code true} if the process runs on Windows, {@code false} otherwise
      */
     static boolean isSupported() {
-        return System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_PREFIX);
+        return OperatingSystemUtils.isCurrentSystemWindows();
     }
 
     /**

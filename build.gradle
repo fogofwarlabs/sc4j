@@ -88,9 +88,10 @@ allprojects {
 
 // Engine simulation determinism check: the simulation packages of the engine core and simulation modules use no source of
 // nondeterminism. Comments, string and character literals are blanked first, so only code is checked. "check" (and so "build") runs it.
-def simulationPackages = ['random', 'math', 'pool', 'game', 'entity', 'column', 'state', 'animation', 'content', 'hook', 'movement', 'path', 'collision',
-                          'spatial', 'visibility', 'combat', 'economy', 'production', 'order', 'player', 'lifecycle', 'command', 'simulation',
-                          'trigger', 'computer', 'terrain', 'map', 'projectile', 'lockstep', 'replay', 'save', 'rules', 'action']
+def simulationPackages = ['random', 'math', 'pool', 'game', 'entity', 'column', 'state', 'animation', 'content', 'event', 'movement', 'path',
+                          'collision', 'spatial', 'visibility', 'combat', 'economy', 'production', 'order', 'player', 'lifecycle', 'command',
+                          'simulation', 'trigger', 'computer', 'terrain', 'map', 'projectile', 'lockstep', 'replay', 'save', 'rules', 'action',
+                          'cargo', 'ability', 'status']
 def commentsAndLiterals = java.util.regex.Pattern.compile($/(?s)""".*?"""|/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/$)
 def forbiddenSimulationApis = [
     'Math.random'                 : ~/\b(Strict)?Math\s*\.\s*random\b/,
@@ -100,6 +101,8 @@ def forbiddenSimulationApis = [
     'an identity hash code'       : ~/\bidentityHashCode\b/,
     'floating point'              : ~/\b(float|double|Float|Double)\b/
 ]
+// Exempt from the 'floating point' rule only: these files store floats bit-exactly through their raw int bits and do no float arithmetic.
+def floatingPointExemptFiles = ['state/StateHash.java', 'state/snapshot/StateSnapshotReader.java', 'state/snapshot/StateSnapshotWriter.java']
 
 configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module ->
     def simulationFiles = files(simulationPackages.collect { name ->
@@ -114,7 +117,10 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
         outputs.file(report)
         doLast {
             def problems = []
+            def engineRoot = module.file('src/main/java/org/fogofwarlabs/sc4j/engine')
             simulationFiles.each { file ->
+                def relativePath = engineRoot.toPath().relativize(file.toPath()).toString().replace('\\', '/')
+                def floatingPointExempt = floatingPointExemptFiles.contains(relativePath)
                 def text = file.getText('UTF-8')
                 def matcher = commentsAndLiterals.matcher(text)
                 def code = new StringBuilder()
@@ -124,7 +130,7 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
                 matcher.appendTail(code)
                 code.toString().split('\n', -1).eachWithIndex { line, index ->
                     forbiddenSimulationApis.each { name, pattern ->
-                        if (line =~ pattern) {
+                        if (line =~ pattern && !(floatingPointExempt && name == 'floating point')) {
                             problems << file.path + ':' + (index + 1) + ': ' + name + ': ' + line.trim()
                         }
                     }
@@ -386,10 +392,15 @@ def installContents = copySpec {
 }
 // The start files and the start scripts of an install, executable on Unix.
 def executableInstallFiles = ['**/bin/*', 'SC4J', 'SC4J.command']
-def installModProjects = [':mods:demo']
-def installModJars = { installModProjects.collect { path -> project(path).tasks.named('jar') } }
-// The list launcher/package-mods.txt of the mod jars above, one file name per line: a launcher update replaces, adds and removes only these.
-def packageModNames = providers.provider { installModProjects.collect { path -> project(path).tasks.named('jar', Jar).get().archiveFileName.get() } }
+// The mods the user package ships: none.
+def packageModProjects = []
+def packageModJars = { packageModProjects.collect { path -> project(path).tasks.named('jar') } }
+// The mods of the development install: the mods above and the example mods of the repository, which the user package does not ship.
+def developmentModProjects = packageModProjects + [':mods:example', ':mods:example-client']
+def developmentModJars = { developmentModProjects.collect { path -> project(path).tasks.named('jar') } }
+// The list launcher/package-mods.txt of the shipped mod jars (packageModProjects), one file name per line, empty when the package ships no
+// mod: a launcher update replaces, adds and removes only these, so it removes the jars an older package shipped.
+def packageModNames = providers.provider { packageModProjects.collect { path -> project(path).tasks.named('jar', Jar).get().archiveFileName.get() } }
 def packageModList = tasks.register('writePackageModList') {
     description = 'Writes the list of the mod jars an install ships, build/package-mods/package-mods.txt.'
     group = 'distribution'
@@ -401,11 +412,13 @@ def packageModList = tasks.register('writePackageModList') {
     }
 }
 
-// The development install build/dev-install of the repository: the programs of an install and the mods above. userdata/, the caches and
-// the other jars of mods/ (those a mod's installMod copies in) are kept between builds.
+// The development install build/dev-install of the repository: the programs of an install and the development mods above. userdata/, the
+// caches and the other jars of mods/ (those a mod's installMod copies in) are kept between builds. The jars the previous
+// launcher/package-mods.txt names and this build does not ship are removed, as a launcher update removes them.
 def developmentInstall = layout.buildDirectory.dir('dev-install')
 def devInstall = tasks.register('devInstall', Sync) {
-    description = 'Assembles the development install build/dev-install with the launcher, the runtime and mods/demo.jar.'
+    description = 'Assembles the development install build/dev-install with the launcher, the runtime, mods/example.jar and ' +
+                  'mods/example-client.jar.'
     group = 'distribution'
     into developmentInstall
     preserve {
@@ -415,12 +428,22 @@ def devInstall = tasks.register('devInstall', Sync) {
         include 'mods/**'
     }
     with installContents
-    from(installModJars) { into 'mods' }
+    from(developmentModJars) { into 'mods' }
     from(packageModList) { into 'launcher' }
     // The start files and the start scripts, as in the user package.
     filesMatching(executableInstallFiles) { details ->
         details.permissions {
             unix('rwxr-xr-x')
+        }
+    }
+    // Removes the mod jars the previous launcher/package-mods.txt names; the sync copies those this build ships again.
+    doFirst {
+        def previousList = developmentInstall.get().file('launcher/package-mods.txt').asFile
+
+        if (previousList.isFile()) {
+            previousList.readLines('UTF-8').collect { name -> name.strip() }.findAll { name -> !name.isEmpty() }.each { name ->
+                java.nio.file.Files.deleteIfExists(developmentInstall.get().file('mods/' + name).asFile.toPath())
+            }
         }
     }
     doLast {
@@ -438,14 +461,101 @@ subprojects { module ->
     }
 }
 
-// Runs the runtime of the development install with the mod jar mods/<id>.jar, the id from the Gradle property sc4j.mod (default demo):
+// The checks of the root build: "check" runs the determinism check below and the name check of every mod, and "build" runs "check". The
+// modules have their own "check" and "build".
+def rootCheck = tasks.register('check') {
+    description = 'Runs the determinism check of the example mod and the name check of every mod.'
+    group = 'verification'
+    dependsOn 'determinismCheck'
+}
+tasks.register('build') {
+    description = 'Runs the checks of the root build.'
+    group = 'build'
+    dependsOn rootCheck
+}
+
+// No file of a mod in mods/ names another game, its factions or its publisher (the pattern below). "check" (and so "build") runs it.
+def otherGameNamePattern = ~/(?i)\b(star\s*craft|sc\s*:\s*r|terran|zerg|protoss|brood\s*war|blizzard|war\s*craft|battle\.net)\b/
+configure(subprojects.findAll { module -> module.projectDir.parentFile == file('mods') }) { module ->
+    def modFiles = module.fileTree(module.projectDir) {
+        include '**/*.java', '**/*.gradle', '**/*.json', '**/*.properties', '**/*.txt', '**/*.md', '**/*.svg'
+        exclude 'build/**'
+    }
+    def report = module.layout.buildDirectory.file('reports/other-game-names.txt')
+    def checkOtherGameNames = module.tasks.register('checkOtherGameNames') {
+        description = 'Checks that no file of the mod names another game.'
+        group = 'verification'
+        inputs.files(modFiles)
+        inputs.property('namePattern', otherGameNamePattern.toString())
+        outputs.file(report)
+        doLast {
+            def problems = []
+            modFiles.each { candidate ->
+                candidate.readLines('UTF-8').eachWithIndex { line, index ->
+                    if (line =~ otherGameNamePattern) {
+                        problems << candidate.path + ':' + (index + 1) + ': ' + line.trim()
+                    }
+                }
+            }
+            if (!problems.isEmpty()) {
+                throw new GradleException(module.path + ' must not name another game:\n  ' + problems.join('\n  '))
+            }
+            report.get().asFile.text = 'No name of another game: ' + modFiles.files.size() + ' files checked.\n'
+        }
+    }
+    module.plugins.withId('java-library') {
+        module.tasks.named('check') {
+            dependsOn checkOtherGameNames
+        }
+    }
+    rootCheck.configure {
+        dependsOn checkOtherGameNames
+    }
+}
+
+// The determinism check of the example mod (tools/determinism-check): runtime JVMs play the same games of the example jar on Crossing with one
+// seed through the engine's headless tasks. Two local runs; a host and a guest on 127.0.0.1, whose local orders must change the game; the
+// host's replay played back; the same network game over Beacon.Link with a node on 127.0.0.1 in the check's JVM; and a tick-stamped game
+// that allows rollback over jittery game and message links with its replay played back. Their per-tick state hashes, outcomes and replays must
+// be equal. The runtime JVMs run the runtime's class path. Report: build/determinism/determinism-report.txt.
+def determinismModProject = ':mods:example'
+def determinismTool = configurations.create('determinismTool') {
+    canBeConsumed = false
+    canBeResolved = true
+}
+def determinismRuntime = configurations.create('determinismRuntime') {
+    canBeConsumed = false
+    canBeResolved = true
+}
+dependencies.add('determinismTool', dependencies.project(path: ':tools:determinism-check'))
+dependencies.add('determinismRuntime', dependencies.project(path: ':sc4j-runtime'))
+tasks.register('determinismCheck', JavaExec) {
+    description = 'Plays the same games of the example mod in runtime JVMs, local, over the network and as replays, and compares their state ' +
+                  'hashes.'
+    group = 'verification'
+    dependsOn determinismModProject + ':jar'
+    classpath = determinismTool
+    mainClass = 'org.fogofwarlabs.sc4j.tools.determinism.DeterminismCheck'
+    def modJar = { project(determinismModProject).tasks.named('jar', Jar).get().archiveFile.get().asFile }
+    def workFolder = layout.buildDirectory.dir('determinism')
+    inputs.files(determinismRuntime)
+    inputs.files({ modJar() })
+    outputs.dir(workFolder)
+    argumentProviders.add(
+        {
+            [determinismRuntime.asPath, modJar().absolutePath, workFolder.get().asFile.absolutePath, '20261108', 'Crossing']
+        } as CommandLineArgumentProvider
+    )
+}
+
+// Runs the runtime of the development install with the mod jar mods/<id>.jar, the id from the Gradle property sc4j.mod (default example):
 // gradlew runDevInstall [-Psc4j.mod=<id>]. It opens the client window unless the arguments end the run first.
 tasks.register('runDevInstall', JavaExec) {
-    description = 'Runs the runtime of the development install with the mod named by the Gradle property sc4j.mod (default demo).'
+    description = 'Runs the runtime of the development install with the mod named by the Gradle property sc4j.mod (default example).'
     group = 'application'
     dependsOn devInstall
     def runtimeDirectory = developmentInstall.map { directory -> directory.dir('runtime').asFile }
-    def modJar = developmentInstall.get().file('mods/' + providers.gradleProperty('sc4j.mod').getOrElse('demo') + '.jar').asFile
+    def modJar = developmentInstall.get().file('mods/' + providers.gradleProperty('sc4j.mod').getOrElse('example') + '.jar').asFile
     classpath = files({ fileTree(new File(runtimeDirectory.get(), 'lib')) { include '*.jar' } })
     mainClass = 'org.fogofwarlabs.sc4j.runtime.RuntimeMain'
     args '--install', developmentInstall.get().asFile.absolutePath, '--mod', modJar.absolutePath
@@ -652,10 +762,10 @@ def createWindowsProgram = tasks.register('createWindowsProgram', Exec) {
 }
 
 // The user package build/distributions/SC4J-<version>-<platform>.zip (PACKAGE_PLATFORM, the platform of this build): one folder
-// SC4J-<version> with the programs of an install and the jars of the mods above in mods/ and the Java runtime that the start scripts and
-// SC4J.exe use (java/); on Windows also SC4J.exe and SC4J-cli.exe with app/. It holds no userdata/ and no cache file: a fresh install makes
-// them at its first start. It holds the empty JVM temporary folder of the launcher (launcher/.cache/tmp), which the JVM of SC4J.exe expects
-// at its start. On macOS a Mach-O file without a valid signature gets an ad-hoc one.
+// SC4J-<version> with the programs of an install, the jars of the mods above in mods/ (an empty folder when it ships none) and the Java
+// runtime that the start scripts and SC4J.exe use (java/); on Windows also SC4J.exe and SC4J-cli.exe with app/. It holds no userdata/ and no
+// cache file: a fresh install makes them at its first start. It holds the empty JVM temporary folder of the launcher (launcher/.cache/tmp),
+// which the JVM of SC4J.exe expects at its start. On macOS a Mach-O file without a valid signature gets an ad-hoc one.
 // The package is staged in build/user-package first, where the licence check runs, and zipped without file times in a fixed order, so that
 // the same sources give the same zip.
 def userPackageName = 'SC4J-' + version
@@ -699,7 +809,7 @@ def stageUserPackage = tasks.register('stageUserPackage', Sync) {
     group = 'distribution'
     into layout.buildDirectory.dir('user-package/' + userPackageName)
     with installContents
-    from(installModJars) { into 'mods' }
+    from(packageModJars) { into 'mods' }
     from(packageModList) { into 'launcher' }
     from(createJavaRuntime) { into 'java' }
     if (platformOperatingSystem == 'windows') {
@@ -708,9 +818,10 @@ def stageUserPackage = tasks.register('stageUserPackage', Sync) {
     inputs.property('launcherTemporaryFolder', launcherTemporaryFolder)
     dependsOn checkJavaRuntimeModules
     doLast {
-        def temporaryFolder = new File(destinationDir, launcherTemporaryFolder.get())
-        if (!temporaryFolder.isDirectory() && !temporaryFolder.mkdirs()) {
-            throw new GradleException('Cannot create the folder ' + temporaryFolder + '.')
+        [new File(destinationDir, launcherTemporaryFolder.get()), new File(destinationDir, 'mods')].each { folder ->
+            if (!folder.isDirectory() && !folder.mkdirs()) {
+                throw new GradleException('Cannot create the folder ' + folder + '.')
+            }
         }
         checkDistributionLicenses(destinationDir)
         if (platformOperatingSystem == 'macos') {
@@ -740,8 +851,8 @@ tasks.register('distribution', Zip) {
 def publishedModules = [
     'sc4j-base'                : 'Generic base of the SC4J engine and its mods: exceptions, logging, binary and JSON helpers, the session identity ' +
                                  'and small utilities.',
-    'sc4j-install'             : 'SC4J install layout: the programs, the mods, the user data, the files of each owner and the installation ' +
-                                 'records of the computer.',
+    'sc4j-install'             : 'SC4J install layout: the programs, the mods, the user data, the files of each owner, the installation ' +
+                                 'records of the computer, the package platforms and the start of runtime processes.',
     'sc4j-mod-manifest'        : 'SC4J mod manifest (sc4j-mod.json), its settings schema and the settings value files.',
     'sc4j-engine-core'         : 'SC4J engine core: fixed-point math, players and player sets.',
     'sc4j-engine-asset'        : 'SC4J engine assets: resource models of pictures, sounds and text, the typed resource provider and the ' +
@@ -764,6 +875,8 @@ def publishedModules = [
     'sc4j-engine'              : 'SC4J engine that mods compile against: the mod API and the client application over the engine modules.',
     'sc4j-beaconlink-protocol' : 'Beacon.Link wire protocol of SC4J: identities, the wire reader and writer, signed rooms and messages.',
     'sc4j-beaconlink-peer'     : 'Beacon.Link peer library of SC4J: the node roles that the launcher, the runtime and the node program run.',
+    'sc4j-beaconlink-node'     : 'Beacon.Link node of SC4J: the headless node core on the peer library with its optional port mapping, and the ' +
+                                 'node program with its state folder and command line.',
     'sc4j-beaconlink-api'      : 'Beacon.Link interfaces of SC4J: sessions, rooms, participant channels, the overlay network and the community.',
     'sc4j-beaconlink-chat'     : 'Beacon.Link channel chat of SC4J: the chat presenter and the community texts by translation key.',
     'sc4j-beaconlink'          : 'Beacon.Link client of SC4J: node sessions, rooms, participant channels and the overlay that a mod plays over.',
@@ -796,18 +909,41 @@ allprojects {
         dependsOn gradle.includedBuild('build-logic').task(':sc4j-mod-plugin:' + taskName)
     }
 }
-// The values of every POM: the project, its licence and the organization as its developer.
-def projectUrl = 'https://github.com/fogofwarlabs/sc4j'
-def projectLicense = [name: 'Apache-2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0.txt']
-def projectDeveloper = [id: 'fogofwarlabs', name: 'Fog of War Labs', url: 'https://fogofwarlabs.org']
-def projectScm = [url: projectUrl, connection: 'scm:git:' + projectUrl + '.git', developerConnection: 'scm:git:ssh://git@github.com/fogofwarlabs/sc4j.git']
-
 def centralAutomaticRelease = true
 def centralDeploymentValidation = DeploymentValidation.VALIDATED
 // A blank key counts as none.
 def signingKey = providers.gradleProperty('signingInMemoryKey').filter { key -> !key.isBlank() }
 // The variants of the test fixtures plugin, left out of the published component of the modules outside publishedTestFixtureModules.
 def testFixtureVariants = ['testFixturesApiElements', 'testFixturesRuntimeElements', 'testFixturesSourcesElements', 'testFixturesJavadocElements']
+// The Javadoc of the published test fixtures: the jar <module>-<version>-test-fixtures-javadoc.jar, published as the variant
+// testFixturesJavadocElements of the test fixtures capability, next to its sources.
+def addTestFixturesJavadocVariant = { Project module ->
+    def javadocJar = module.tasks.register('testFixturesJavadocJar', Jar) {
+        description = 'Assembles a jar archive containing the Javadoc of the test fixtures.'
+        group = 'documentation'
+        archiveClassifier = 'test-fixtures-javadoc'
+        from(module.tasks.named('testFixturesJavadoc'))
+    }
+    def javadocElements = module.configurations.consumable('testFixturesJavadocElements') {
+        description = 'javadoc elements for testFixtures.'
+        attributes { AttributeContainer attributes ->
+            attributes.attribute(Usage.USAGE_ATTRIBUTE, module.objects.named(Usage, Usage.JAVA_RUNTIME))
+            attributes.attribute(Category.CATEGORY_ATTRIBUTE, module.objects.named(Category, Category.DOCUMENTATION))
+            attributes.attribute(Bundling.BUNDLING_ATTRIBUTE, module.objects.named(Bundling, Bundling.EXTERNAL))
+            attributes.attribute(DocsType.DOCS_TYPE_ATTRIBUTE, module.objects.named(DocsType, DocsType.JAVADOC))
+        }
+        outgoing.capability(module.group.toString() + ':' + module.name + '-test-fixtures:' + module.version.toString())
+        outgoing.artifact(javadocJar)
+    }
+    module.components.java.addVariantsFromConfiguration(javadocElements.get()) { variant ->
+        variant.mapToMavenScope('compile')
+        variant.mapToOptional()
+    }
+    // The POM has no test fixtures; only the module metadata names the variant.
+    module.publishing.publications.withType(MavenPublication).configureEach { publication ->
+        publication.suppressPomMetadataWarningsFor('testFixturesJavadocElements')
+    }
+}
 
 publishedModules.each { artifactId, moduleDescription ->
     project(':' + artifactId) { module ->
@@ -821,28 +957,11 @@ publishedModules.each { artifactId, moduleDescription ->
                 if (signingKey.isPresent()) {
                     signAllPublications()
                 }
+                // The plugin takes the URL, the licence, the developer and the source repository of the POM from the POM_* keys of
+                // gradle.properties.
                 pom {
                     name = artifactId
                     description = moduleDescription
-                    url = projectUrl
-                    licenses {
-                        license {
-                            name = projectLicense.name
-                            url = projectLicense.url
-                        }
-                    }
-                    developers {
-                        developer {
-                            id = projectDeveloper.id
-                            name = projectDeveloper.name
-                            url = projectDeveloper.url
-                        }
-                    }
-                    scm {
-                        url = projectScm.url
-                        connection = projectScm.connection
-                        developerConnection = projectScm.developerConnection
-                    }
                 }
             }
             // The POM and the module metadata name the resolved versions, also of the dependencies a platform manages.
@@ -856,6 +975,7 @@ publishedModules.each { artifactId, moduleDescription ->
         }
         module.plugins.withId('java-test-fixtures') {
             if (module.name in publishedTestFixtureModules) {
+                addTestFixturesJavadocVariant(module)
                 return
             }
             module.afterEvaluate {

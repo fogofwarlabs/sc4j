@@ -14,9 +14,11 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapPopulator;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.QueueEntry;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -101,8 +103,14 @@ final class CancelActionTest {
         }
 
         @Override
-        public @NotNull UnitType getQueuedType(@NotNull Unit producer, int slot) {
-            return this.queuedType;
+        public @NotNull List<@NotNull QueueEntry> getQueueEntries(@NotNull Unit producer) {
+            List<QueueEntry> entries = new ArrayList<>();
+
+            for (int slot = 0; slot < QUEUE_LENGTH; slot++) {
+                entries.add(new RuledEntry(producer, slot, this.queuedType));
+            }
+
+            return entries;
         }
 
         @Override
@@ -113,6 +121,10 @@ final class CancelActionTest {
         @Override
         public int getQueueRemainingTime(@NotNull Unit producer) {
             return 0;
+        }
+
+        @Override
+        public void setQueueRemainingTime(@NotNull Unit producer, int time) {
         }
 
         @Override
@@ -140,6 +152,11 @@ final class CancelActionTest {
         }
 
         @Override
+        public boolean isOffered(@NotNull Unit producer, @NotNull UnitType type) {
+            return false;
+        }
+
+        @Override
         public @NotNull ActionVerdict checkTraining(@NotNull Unit producer, @NotNull UnitType type) {
             return ActionVerdict.UNSUPPORTED;
         }
@@ -150,25 +167,56 @@ final class CancelActionTest {
         }
 
         @Override
-        public @NotNull ActionVerdict enqueueUnit(@NotNull Unit producer, @NotNull UnitType type) {
+        public @NotNull ActionVerdict enqueue(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type,
+                                              @NotNull OrderTarget target) {
             return ActionVerdict.UNSUPPORTED;
         }
 
         @Override
-        public boolean cancel(@NotNull Unit producer, int slot) {
-            return false;
-        }
-
-        @Override
-        public @NotNull ActionVerdict cancel(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
+        public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull QueueEntry entry) {
             this.requests.add(request);
-            this.slots.add(slot);
+            this.slots.add(entry.getSlot());
 
             return this.verdict;
         }
 
         @Override
         public void run(@NotNull Game game) {
+        }
+    }
+
+    /**
+     * Names one entry of the queue {@link RuledCancels} reports.
+     */
+    private static final class RuledEntry implements QueueEntry {
+        private final @NotNull Unit producer;
+        private final int slot;
+        private final @NotNull UnitType type;
+
+        private RuledEntry(@NotNull Unit producer, int slot, @NotNull UnitType type) {
+            this.producer = producer;
+            this.slot     = slot;
+            this.type     = type;
+        }
+
+        @Override
+        public @NotNull Unit getProducer() {
+            return this.producer;
+        }
+
+        @Override
+        public int getSlot() {
+            return this.slot;
+        }
+
+        @Override
+        public @NotNull UnitType getType() {
+            return this.type;
+        }
+
+        @Override
+        public @NotNull OrderTarget getTarget() {
+            return OrderTarget.NONE;
         }
     }
 
@@ -243,7 +291,7 @@ final class CancelActionTest {
                                                       .setMapPopulator(MapPopulator.NONE)
                                                       .useSystem(ProductionSystem.KEY, context -> production);
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, this.scenario.getWardens()))
                 .build();
 
         return Game.create(builder.build(), setup);

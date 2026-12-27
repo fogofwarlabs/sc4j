@@ -399,6 +399,104 @@ final class AudioMixerTest {
     }
 
     @Test
+    void child_buses_multiply_the_gains_above_them_and_fade_on_the_mixer_update() {
+        long[] time = {0L};
+        RecordingDevice device = new RecordingDevice(time);
+
+        try (AudioMixer mixer = new AudioMixer(device)) {
+            AudioBus music = mixer.createBus();
+            AudioBus voices = music.createChild();
+            SoundChannels channels = mixer.createChannels(voices, 1, new PriorityChannelPolicy());
+
+            Assertions.assertNotNull(channels.play(SoundCue.of(LOW), mixer.createBuffer(createClip(FRAMES)), true, 1.0f, 0.0f));
+            Assertions.assertSame(music, voices.getParent());
+            Assertions.assertSame(mixer.getMasterBus(), music.getParent());
+            Assertions.assertTrue(mixer.getMasterBus().isMaster());
+
+            RecordingVoice voice = device.voices.getFirst();
+
+            music.setGain(0.5f);
+            voices.setGain(0.5f);
+
+            Assertions.assertEquals(0.25f, voice.gain, DELTA, "a sound plays at the gains of every bus above it");
+
+            music.fadeTo(1.0f, 1000);
+            mixer.update(100);
+
+            Assertions.assertTrue(music.isFading());
+            Assertions.assertEquals(0.5f, music.getGain(), DELTA, "a fade starts at the first update");
+
+            mixer.update(600);
+
+            Assertions.assertEquals(0.75f, music.getGain(), DELTA);
+            Assertions.assertEquals(0.375f, voice.gain, DELTA, "a fade reaches the sounds of the buses under the bus");
+
+            mixer.update(1100);
+
+            Assertions.assertFalse(music.isFading());
+            Assertions.assertEquals(0.5f, voice.gain, DELTA);
+
+            music.fadeTo(0.0f, 1000);
+            music.setGain(0.25f);
+            mixer.update(1200);
+            mixer.update(1800);
+
+            Assertions.assertFalse(music.isFading(), "a set gain ends the fade");
+            Assertions.assertEquals(0.25f, music.getGain(), DELTA);
+        }
+    }
+
+    @Test
+    void playing_sound_changes_its_gain_pan_looping_and_fade_while_it_holds_its_channel() {
+        long[] time = {0L};
+        RecordingDevice device = new RecordingDevice(time);
+
+        try (AudioMixer mixer = new AudioMixer(device)) {
+            SoundChannels channels = mixer.createChannels(mixer.getMasterBus(), 1, new OldestChannelPolicy());
+            AudioBuffer buffer = mixer.createBuffer(createClip(FRAMES));
+            PlayingSound sound = channels.play(SoundCue.of(LOW), buffer, false, 0.5f, 0.0f);
+            RecordingVoice voice = device.voices.getFirst();
+
+            Assertions.assertNotNull(sound);
+            Assertions.assertEquals(0.5f, sound.getGain(), DELTA);
+
+            sound.setGain(0.25f);
+            sound.setPan(0.5f);
+            sound.setLooping(true);
+            time[0] = SECOND * 3;
+
+            Assertions.assertEquals(0.25f, voice.gain, DELTA);
+            Assertions.assertEquals(0.5f, voice.pan, DELTA);
+            Assertions.assertTrue(sound.isPlaying(), "a looping sound plays past its end");
+            Assertions.assertEquals(Long.MAX_VALUE, sound.getRemainingNanos());
+
+            sound.fadeTo(0.75f, 1000);
+            mixer.update(0);
+            mixer.update(500);
+
+            Assertions.assertTrue(sound.isFading());
+            Assertions.assertEquals(0.5f, voice.gain, DELTA);
+
+            PlayingSound next = channels.play(SoundCue.of(LOW), buffer, false, 1.0f, 0.0f);
+
+            Assertions.assertNotNull(next);
+            Assertions.assertFalse(sound.isFading(), "a replaced sound ends its fade");
+            Assertions.assertEquals(SECOND, next.getRemainingNanos(), "the next sound of the channel plays once");
+
+            mixer.update(1000);
+            sound.setGain(0.0f);
+
+            Assertions.assertEquals(1.0f, voice.gain, DELTA, "a replaced sound reaches no voice");
+
+            sound.fadeTo(0.75f, 1000);
+
+            Assertions.assertFalse(sound.isFading(), "a replaced sound takes the target gain without a fade");
+            Assertions.assertEquals(0.75f, sound.getGain(), DELTA);
+            Assertions.assertEquals(1.0f, voice.gain, DELTA);
+        }
+    }
+
+    @Test
     void priority_policy_takes_free_channel_then_replaces_lowest_preemptible_sound() {
         long[] time = {0L};
         RecordingDevice device = new RecordingDevice(time);

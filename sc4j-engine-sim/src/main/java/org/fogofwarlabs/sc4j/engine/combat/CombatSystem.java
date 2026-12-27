@@ -5,19 +5,29 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decides and carries out attacks: the targeting role ({@link Targeting}: whether a unit can attack and reach a target, which target it acquires),
- * the weapon role ({@link WeaponFire}: the mounts, their cooldowns, firing), pursuing an attack target, hit points and dealing damage. Damage
- * types, armor, splash and retaliation are rules of the implementation or its hooks. Enemies are given by the player relations of the game
- * ({@link PlayerRelations}).
+ * Decides and carries out attacks: the targeting role ({@link Targeting}: whether a unit can attack and reach a target, which mount it attacks
+ * with, which target it acquires), the weapon role ({@link WeaponFire}: the mounts, their cooldowns, firing), hit points and dealing damage.
+ * Damage types, armor, splash and retaliation are rules of the implementation or of its event listeners. Enemies are given by the player
+ * relations of the game ({@link PlayerRelations}). A unit in the game off the map ({@link Unit#isInWorld()}) neither attacks nor is a target
+ * ({@link #canAttack}, {@link #findTarget}, {@link #fireWeapon}).
  * <p>
- * Determinism contract: the checks read the simulation state only, draw no random value and allocate nothing. {@link #pursueTarget} and
- * {@link #dealDamage} run at the point of the tick their caller runs, draw random values only from the game's random generator with the sources the
+ * Events: an implementation publishes them at the points where its rules have them, and {@link StandardCombatSystem} publishes all of them. It
+ * asks {@link WeaponRangingEvent} for the maximum range of a weapon against a target, asks {@link WeaponFiringEvent} before a mount fires and
+ * announces {@link WeaponFiredEvent} after it fired, asks {@link WeaponHittingEvent} before a weapon hit on a target unit deals damage, asks
+ * {@link UnitDamagingEvent} before damage reaches the hit points of a unit and announces {@link UnitDamagedEvent} after it did, before a lethal
+ * hit removes the unit with the credit of the damage ({@link UnitLifecycle#remove(Unit, RemovalCause, DamageCredit)}).
+ * <p>
+ * Determinism contract: the checks read the simulation state only, draw no random value and allocate nothing. {@link #dealDamage} runs at the
+ * point of the tick its caller runs, draw random values only from the game's random generator with the sources the
  * implementation documents (animation programs they start included, within the run budget of the animation system) and visit affected units in
  * spatial index order.
  */
@@ -61,23 +71,13 @@ public interface CombatSystem extends GameSystem, Targeting, WeaponFire {
     int getKillCount(@NotNull Unit unit);
 
     /**
-     * Keeps a unit after the target of its attack: it moves towards the target until the target is in range. The pursuit ends when the unit
-     * arrives without reaching the target or another system takes the unit over.
-     *
-     * @param unit       the attacking unit
-     * @param targetUnit the target unit
-     * @return {@code true} if the pursuit goes on, {@code false} if it ended
-     */
-    boolean pursueTarget(@NotNull Unit unit, @NotNull Unit targetUnit);
-
-    /**
      * Deals damage to a unit, ignoring armor and damage layers; a unit whose hit points run out dies.
      *
-     * @param targetUnit   the damaged unit
-     * @param amount       the damage, in the implementation's fixed-point unit
-     * @param attackerUnit the attacking unit, or {@code null} without attacker
+     * @param targetUnit the damaged unit
+     * @param amount     the damage, in the implementation's fixed-point unit
+     * @param credit     who is credited with the damage and a death it causes, or {@code null} for nobody
      */
-    void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable Unit attackerUnit);
+    void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable DamageCredit credit);
 
     /**
      * Deals the damage of one hit of a weapon to a unit: the weapon's damage after the attacker's modifiers, reduced by the unit's damage layers

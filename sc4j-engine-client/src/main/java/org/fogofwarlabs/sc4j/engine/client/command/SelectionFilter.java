@@ -11,10 +11,31 @@ import java.util.List;
  * Chooses the units of a selection from candidate units by its {@link SelectionRules}: for a box, for every unit of a clicked unit's kind and for
  * adding units to a selection. Each filter keeps the candidates' order, takes each unit once and at most {@link #getCapacity} units; once full, a
  * later unit replaces the first taken unit with a lower replacement key. The filters change no unit.
+ * <p>
+ * A game that chooses the units of a box in its own way overrides {@link #filterBox} and hands its filter's {@link Factory} to the selection
+ * box.
  *
  * @param <U> the unit class of the mod
  */
-public final class SelectionFilter<U extends Unit> {
+public class SelectionFilter<U extends Unit> {
+    /**
+     * Creates the filter of a selection's capacity and rules.
+     *
+     * @param <U> the unit class of the mod
+     */
+    @FunctionalInterface
+    public interface Factory<U extends Unit> {
+        /**
+         * Creates a filter.
+         *
+         * @param capacity the most units a selection holds
+         * @param rules    the selection rules
+         * @return the filter
+         * @throws IllegalArgumentException if the capacity is not positive
+         */
+        @NotNull SelectionFilter<U> create(int capacity, @NotNull SelectionRules<U> rules);
+    }
+
     private final int capacity;
     private final @NotNull SelectionRules<U> rules;
 
@@ -39,6 +60,13 @@ public final class SelectionFilter<U extends Unit> {
      */
     public int getCapacity() {
         return this.capacity;
+    }
+
+    /**
+     * @return the selection rules
+     */
+    public @NotNull SelectionRules<U> getRules() {
+        return this.rules;
     }
 
 
@@ -159,7 +187,7 @@ public final class SelectionFilter<U extends Unit> {
      * @param firstSlot the first slot that may be replaced
      * @param candidate the candidate unit
      */
-    private void replaceLower(@NotNull List<U> units, int firstSlot, @NotNull U candidate) {
+    protected void replaceLower(@NotNull List<U> units, int firstSlot, @NotNull U candidate) {
         int key = this.rules.getReplacementKey(candidate);
 
         for (int slot = firstSlot; slot < units.size(); slot++) {

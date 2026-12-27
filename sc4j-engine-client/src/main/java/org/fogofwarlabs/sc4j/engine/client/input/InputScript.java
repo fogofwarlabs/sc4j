@@ -17,7 +17,7 @@ import java.util.Locale;
  * <p>
  * One step per line; blank lines and lines starting with {@code #} are ignored:
  * <ul>
- * <li>{@code wait N}: the next steps run {@code N} client frames later;</li>
+ * <li>{@code wait N}: the next steps run after {@code N} more drawn client frames;</li>
  * <li>{@code pause MS}: the next steps run {@code MS} milliseconds later;</li>
  * <li>{@code key NAME [mods]}: press and release a key, named as its {@link Key} (for example {@code F5}, {@code ENTER}); a digit names its main
  * keyboard key ({@code 0} is {@link Key#DIGIT_0}) and {@code KP_} stands for {@code KEYPAD_}; {@code mods} is a {@code +}-separated list of
@@ -30,7 +30,8 @@ import java.util.Locale;
  * <li>{@code click X,Y [left|right|middle] [mods]}, {@code press X,Y [button] [mods]}, {@code release X,Y [button] [mods]}: a button at a point
  * with the modifiers as for {@code key}; a click is a press and a release on the same frame;</li>
  * <li>{@code scroll N}: the mouse wheel turns by {@code N} steps, positive away from the user, at the pointer;</li>
- * <li>{@code shot FILE}: the next frame is saved as a PNG;</li>
+ * <li>{@code shot FILE}: the next drawn frame is saved as a PNG; the following steps run on a later frame, once the frame is saved
+ * ({@link Sink#isCapturePending});</li>
  * <li>{@code exit}: the client closes as when its window is closed.</li>
  * </ul>
  */
@@ -130,6 +131,16 @@ public final class InputScript {
          * @param file the PNG the next drawn frame is saved to
          */
         void captureNext(@NotNull Path file);
+
+        /**
+         * Returns whether the frame a {@link #captureNext} call asked for is not saved yet. The default is a sink that saves no later than the
+         * next frame.
+         *
+         * @return {@code true} if the asked frame is not saved yet, {@code false} otherwise
+         */
+        default boolean isCapturePending() {
+            return false;
+        }
 
         /**
          * Closes the client as the window's close button does.
@@ -318,13 +329,18 @@ public final class InputScript {
     }
 
     /**
-     * Runs the steps due at a client frame, in order until a {@code wait} or {@code pause} holds the rest.
+     * Runs the steps due at a client frame, in order until a {@code wait} or {@code pause} holds the rest. A {@code shot} holds the rest until a
+     * later frame on which the sink saved the asked frame ({@link Sink#isCapturePending}).
      *
-     * @param frame the client frame counter
+     * @param frame the number of client frames drawn so far
      * @param sink  the receiver of the events
      * @throws IllegalStateException if a step is not one of the known step kinds
      */
     public void advance(long frame, @NotNull Sink sink) {
+        if (sink.isCapturePending()) {
+            return;
+        }
+
         while (this.nextStepIndex < this.steps.size() && frame >= this.resumeFrame && System.nanoTime() - this.resumeNanoseconds >= 0) {
             String step = this.steps.get(this.nextStepIndex++);
             String[] words = step.split(WORD_SEPARATOR_PATTERN, STEP_PART_COUNT);
@@ -384,7 +400,11 @@ public final class InputScript {
                     }
                 }
                 case SCROLL_STEP -> sink.onWheelScrolled(Double.parseDouble(argument));
-                case SHOT_STEP -> sink.captureNext(Path.of(argument));
+                case SHOT_STEP -> {
+                    sink.captureNext(Path.of(argument));
+
+                    return;
+                }
                 case EXIT_STEP -> sink.exit();
                 default -> throw Exceptions.newIllegalStateException("Unchecked input script step: {0}", step);
             }

@@ -23,7 +23,7 @@ import org.jetbrains.annotations.Nullable;
  * other HUD widgets, the building placement, a pending action, and the hovered unit as friend, enemy or neutral. Without pointer position the
  * cursor is normal; without local player a hovered unit shows the normal cursor.
  */
-public final class StandardCursorResolver implements CursorResolver {
+public class StandardCursorResolver implements CursorResolver {
     private final @NotNull GameView view;
 
     private final @NotNull ScreenPointer pointer;

@@ -4,11 +4,12 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that {@link OrderedSelection} and {@link ControlGroups} keep units once, in order and within the selection capacity, and take lists of a
- * game's own unit class.
+ * Checks that {@link OrderedSelection} and {@link ControlGroups} keep units once, in order and within the selection capacity, take lists of a
+ * game's own unit class and tell the selection's listeners of its changes.
  */
 final class OrderedSelectionTest {
     private static final int GROUPS = 10;
@@ -97,5 +98,30 @@ final class OrderedSelectionTest {
         Assertions.assertTrue(selection.isFull());
         Assertions.assertNotEquals(changes, selection.getChangeCount(), "dropping units changes the selection");
         Assertions.assertThrows(IllegalArgumentException.class, () -> selection.setCapacity(0));
+    }
+
+    @Test
+    void listeners_hear_each_changing_call_once_in_the_order_they_were_added() {
+        OrderedSelection selection = new OrderedSelection(2);
+        List<String> heard = new ArrayList<>();
+        Selection.Listener first = changed -> heard.add("first " + changed.getSize());
+        Selection.Listener second = changed -> heard.add("second " + changed.getSize());
+        Unit unit = new Unit(1);
+
+        selection.addListener(first);
+        selection.addListener(second);
+        selection.select(List.of(unit, new Unit(2), new Unit(3)));
+        selection.addAll(List.of(new Unit(4)));
+        selection.remove(new Unit(5));
+        selection.retain(kept -> kept == unit);
+
+        Assertions.assertEquals(List.of("first 2", "second 2", "first 1", "second 1"), heard, "a call that changes nothing tells nothing");
+        Assertions.assertTrue(selection.removeListener(first));
+        Assertions.assertFalse(selection.removeListener(first), "a removed listener is held no more");
+
+        heard.clear();
+        selection.clear();
+
+        Assertions.assertEquals(List.of("second 0"), heard);
     }
 }

@@ -2,7 +2,7 @@
 
 [English](README.md) | **한국어**
 
-Fog of War Labs와 SC4J의 로고, 그리고 데모 모드의 런처 그림(아이콘과 배너)입니다.
+Fog of War Labs와 SC4J의 로고, 그리고 예제 모드의 런처 그림(아이콘과 배너)입니다.
 
 <p align="center">
   <img src="sc4j-logo-512.png" alt="SC4J 로고" width="160">
@@ -20,14 +20,16 @@ Fog of War Labs와 SC4J의 로고, 그리고 데모 모드의 런처 그림(아�
 | `sc4j-logo-512.png`, `sc4j-logo-1024.png` | SC4J 로고, 512와 1024픽셀 정사각형(저장소 소셜 미리보기) |
 | `sc4j-banner.svg` | SC4J 배너, 원본(950 x 150) |
 | `sc4j-banner-950x150.png`, `sc4j-banner-1900x300.png` | SC4J 배너, 950 x 150과 1900 x 300픽셀(저장소와 소셜 배너) |
-| `demo-mod/icon.svg`, `demo-mod/banner.svg` | 데모 모드(Dawnhold and Cindermaw)의 런처 아이콘과 배너 |
+| `example-mod/icon.svg`, `example-mod/banner.svg` | 예제 모드의 런처 아이콘과 배너 |
+| `example-client-mod/icon.svg`, `example-client-mod/banner.svg` | 예제 클라이언트 모드의 런처 아이콘과 배너 |
 
 빌드에 있는 복사본:
 
 | 복사본 | 원본 |
 |---|---|
 | `sc4j-launcher/src/main/resources/.../ui/theme/images/sc4j-logo-512.png`와 `fogofwarlabs-logo-512.png` | 여기 있는 512픽셀 PNG 파일 그대로 |
-| `mods/demo/src/main/resources/meta/icon.png`와 `banner.png` | `demo-mod/icon.svg`와 `demo-mod/banner.svg` |
+| `mods/example/src/main/resources/meta/icon.png`와 `banner.png` | `example-mod/icon.svg`와 `example-mod/banner.svg` |
+| `mods/example-client/src/main/resources/meta/icon.png`와 `banner.png` | `example-client-mod/icon.svg`와 `example-client-mod/banner.svg` |
 
 ## 색
 

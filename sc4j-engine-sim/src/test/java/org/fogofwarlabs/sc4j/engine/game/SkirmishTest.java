@@ -241,10 +241,10 @@ final class SkirmishTest {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         MapModel map = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents.length, contents))
-                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
-                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
-                .addPlayer(new PlayerSlot(SCOUT_SLOT, ControllerKind.HUMAN, 0, 3, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.of(0), 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.of(1), 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, Team.of(2), 2, null))
+                .addPlayer(new PlayerSlot(SCOUT_SLOT, ControllerKind.HUMAN, Team.of(0), 3, null))
                 .setSeed(SEED)
                 .build();
         Game game = Game.create(this.scenario.createDefinition(map).build(), setup);

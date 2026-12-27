@@ -29,6 +29,11 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * The engine default ({@link StandardResearchSystem}) is also a {@link TickPhase} that the mod lists by the system's key. A game that runs this
  * step inside the sequence of another system implements the interface alone and calls its implementation from there.
+ * <p>
+ * Events: an implementation announces each finished research ({@link ResearchCompletedEvent}). An implementation that advances research by ticks
+ * asks before each advance ({@link ResearchAdvancingEvent}).
+ * <p>
+ * Units off the map ({@link Unit#isInWorld()}) do not advance their research.
  */
 public interface ResearchSystem extends GameSystem {
     /**
@@ -67,6 +72,17 @@ public interface ResearchSystem extends GameSystem {
      * @return the remaining ticks, {@code 0} without research
      */
     int getResearchRemainingTime(@NotNull Unit producer);
+
+    /**
+     * Sets the ticks a producer's research still needs. Changes nothing for a producer that researches nothing. An implementation that keeps no
+     * remaining time throws {@link UnsupportedOperationException}.
+     *
+     * @param producer the producing unit
+     * @param time     the remaining ticks, {@code 0} or more
+     * @throws IllegalArgumentException      if the ticks are negative
+     * @throws UnsupportedOperationException if the implementation keeps no remaining time
+     */
+    void setResearchRemainingTime(@NotNull Unit producer, int time);
 
     /**
      * Returns the total ticks of a producer's research.

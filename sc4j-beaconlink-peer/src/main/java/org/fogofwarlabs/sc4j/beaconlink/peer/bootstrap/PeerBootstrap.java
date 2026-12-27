@@ -57,7 +57,7 @@ public final class PeerBootstrap {
         this.knownNodes           = knownNodes;
         this.connectTimeoutMillis = connectTimeoutMillis;
 
-        this.state      = BootstrapState.NO_PEERS_KNOWN;
+        this.state      = BootstrapState.NO_NODES_KNOWN;
         this.knownCount = 0;
 
         this.deadlineMillis   = Long.MIN_VALUE;
@@ -89,7 +89,7 @@ public final class PeerBootstrap {
     /**
      * Starts joining: resolves the contacts ({@link KnownNodes#getContacts}; a host name that cannot be resolved is skipped and logged) and
      * adds them to the peer: a node without a pinned key as a seed address ({@link MeshPeer#addSeed}), the others as known peers
-     * ({@link MeshPeer#addKnownNode}).
+     * ({@link MeshPeer#addKnownPeer}).
      *
      * @param nowMillis the current time
      */
@@ -101,7 +101,7 @@ public final class PeerBootstrap {
             if (address == null) {
                 LOGGER.warning("The seed {0} cannot be resolved.", contact);
             } else if (pinned != null) {
-                this.peer.addKnownNode(new NodeEndpoint(pinned, address));
+                this.peer.addKnownPeer(new NodeEndpoint(pinned, address));
                 this.knownCount++;
             } else {
                 this.peer.addSeed(address);
@@ -109,7 +109,7 @@ public final class PeerBootstrap {
             }
         }
 
-        this.state          = this.knownCount == 0 ? BootstrapState.NO_PEERS_KNOWN : BootstrapState.CONNECTING;
+        this.state          = this.knownCount == 0 ? BootstrapState.NO_NODES_KNOWN : BootstrapState.CONNECTING;
         this.deadlineMillis = nowMillis + this.connectTimeoutMillis;
 
         this.knownNodes.flushWhenDue(nowMillis);
@@ -128,18 +128,18 @@ public final class PeerBootstrap {
             return;
         }
 
-        List<NodeEndpoint> live = this.peer.getLiveNodes();
+        List<NodeEndpoint> live = this.peer.getLivePeers();
         BootstrapState previous = this.state;
 
         this.nextUpdateMillis = nowMillis + UPDATE_INTERVAL_MILLIS;
-        this.knownNodes.recordSuccess(this.peer.getKnownNodes(), nowMillis);
+        this.knownNodes.recordSuccess(this.peer.getFullPeerEndpoints(), nowMillis);
 
         if (!live.isEmpty()) {
             this.state = BootstrapState.CONNECTED;
-        } else if (this.knownCount == 0 && previous == BootstrapState.NO_PEERS_KNOWN) {
-            this.state = BootstrapState.NO_PEERS_KNOWN;
+        } else if (this.knownCount == 0 && previous == BootstrapState.NO_NODES_KNOWN) {
+            this.state = BootstrapState.NO_NODES_KNOWN;
         } else if (previous == BootstrapState.CONNECTED || nowMillis >= this.deadlineMillis) {
-            this.state = BootstrapState.NO_PEER_REACHABLE;
+            this.state = BootstrapState.NO_NODE_REACHABLE;
         }
 
         if (this.state != previous) {
@@ -150,7 +150,7 @@ public final class PeerBootstrap {
     }
 
     /**
-     * Runs the bootstrap's peer on its own socket until the socket is stopped: the headless node program and the launcher's peer. Starts
+     * Runs the bootstrap's peer on its own socket until the socket is stopped: the headless node program and the launcher's node. Starts
      * joining, then polls the socket, updates the bootstrap and calls the listener after every poll, and closes the bootstrap at the end
      * (the learned peers are merged into the peers file), also when the socket fails.
      *
@@ -184,7 +184,7 @@ public final class PeerBootstrap {
      * @param nowMillis the current time
      */
     public void close(long nowMillis) {
-        this.knownNodes.recordSuccess(this.peer.getKnownNodes(), nowMillis);
+        this.knownNodes.recordSuccess(this.peer.getFullPeerEndpoints(), nowMillis);
         this.knownNodes.flush(nowMillis);
     }
 }

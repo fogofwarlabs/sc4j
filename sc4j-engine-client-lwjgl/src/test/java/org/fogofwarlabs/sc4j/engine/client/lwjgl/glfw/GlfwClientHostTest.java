@@ -9,7 +9,9 @@ import org.fogofwarlabs.sc4j.engine.client.lwjgl.HiddenWindowScenario;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -204,7 +206,7 @@ final class GlfwClientHostTest {
 
             try (CursorSurface cursor = window.createCursorSurface()) {
                 cursor.showDefault();
-                cursor.show(DetailSet.of(new Picture(2, 2, PixelLayer.ofRgba(new int[]{0xFF000000, 0, 0, 0xFFFFFFFF}), null, 1, 1, 0, 0, 0, 0)));
+                cursor.show(DetailSet.of(new Picture(PixelStorage.ofRgba(2, 2, new int[]{0xFF000000, 0, 0, 0xFFFFFFFF}), null, 1, 1, 0, 0, 0, 0)));
                 cursor.hide();
                 cursor.showDefault();
 
@@ -231,14 +233,17 @@ final class GlfwClientHostTest {
             window.setPointerMode(PointerMode.HIDDEN);
             window.setPointerMode(PointerMode.NORMAL);
 
-            // A window without the focus holds no pointer clip: a position outside it stays as reported.
+            // A window without the focus holds no pointer clip in any pointer mode: a position outside it stays as reported.
             window.setPointerMode(PointerMode.CAPTURED);
             window.setPointerClip(PointerClip.of(WIDTH / 4f, HEIGHT / 4f, WIDTH / 2f, HEIGHT / 2f));
 
             Assertions.assertFalse(window.confinePointer(0, 0));
 
-            window.setPointerClip(null);
             window.setPointerMode(PointerMode.NORMAL);
+
+            Assertions.assertFalse(window.confinePointer(0, 0));
+
+            window.setPointerClip(null);
 
             window.setFileDropListener(files -> Assertions.fail("nothing is dropped"));
             window.setFileDropListener(null);
@@ -263,6 +268,7 @@ final class GlfwClientHostTest {
             GraphicsDevice device = window.getGraphicsDevice();
             SharedGraphicsContext shared = device.createSharedContext();
             Texture[] uploaded = new Texture[1];
+            long textureBytes = device.getMemory().getTextureBytes();
 
             Assertions.assertNotNull(shared);
 
@@ -270,9 +276,9 @@ final class GlfwClientHostTest {
                 shared.attach();
 
                 try {
-                    Texture texture = shared.getDevice().createTexture(2, 2, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                    Texture texture = shared.getDevice().createTexture(2, 2, TexelFormat.RGBA8, TextureSampling.NEAREST);
 
-                    texture.writePixels(new int[]{-1, 0, 0, -1});
+                    texture.writeArgb(new int[]{-1, 0, 0, -1});
                     uploaded[0] = texture;
                 } finally {
                     shared.detach();
@@ -285,6 +291,7 @@ final class GlfwClientHostTest {
             Texture texture = uploaded[0];
 
             Assertions.assertNotNull(texture);
+            Assertions.assertEquals(textureBytes + texture.getLayout().getStoredSize(), device.getMemory().getTextureBytes());
 
             try (DeviceCanvas canvas = device.createCanvas()) {
                 canvas.begin(WIDTH, HEIGHT);

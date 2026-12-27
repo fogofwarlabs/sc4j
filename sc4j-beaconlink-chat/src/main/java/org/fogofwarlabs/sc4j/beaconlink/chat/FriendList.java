@@ -19,7 +19,7 @@ final class FriendList {
     private static final @NotNull String LIST_ACTION = "list";
 
     private final @NotNull CommunitySession community;
-    private final @NotNull Locale locale;
+    private final @NotNull ChatLanguage language;
 
     private final @NotNull ChatPlayers players;
     private final @NotNull ChatHistory history;
@@ -28,13 +28,13 @@ final class FriendList {
      * Creates a {@link FriendList} instance.
      *
      * @param community the community session, which holds the friends
-     * @param locale    the locale of the texts
+     * @param language  the language of the texts
      * @param players   the players of the chat
      * @param history   the log of the chat
      */
-    FriendList(@NotNull CommunitySession community, @NotNull Locale locale, @NotNull ChatPlayers players, @NotNull ChatHistory history) {
+    FriendList(@NotNull CommunitySession community, @NotNull ChatLanguage language, @NotNull ChatPlayers players, @NotNull ChatHistory history) {
         this.community = community;
-        this.locale    = locale;
+        this.language  = language;
 
         this.players = players;
         this.history = history;
@@ -68,7 +68,7 @@ final class FriendList {
         PlayerPresence player = this.players.findPlayer(stripped);
 
         if (player == null || this.players.isSelf(player)) {
-            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, stripped));
+            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.getLocale(), stripped));
 
             return false;
         }
@@ -80,13 +80,13 @@ final class FriendList {
         try {
             this.community.addFriend(player.getPlayer());
         } catch (IllegalStateException exception) {
-            this.history.addError(CommunityText.LIMIT.get(this.locale));
+            this.history.addError(CommunityText.LIMIT.get(this.getLocale()));
 
             return false;
         }
 
         this.players.rememberName(player.getPlayer(), player.getTaggedName());
-        this.history.addInfo(CommunityText.FRIEND_ADDED.format(this.locale, player.getTaggedName()));
+        this.history.addInfo(CommunityText.FRIEND_ADDED.format(this.getLocale(), player.getTaggedName()));
 
         return true;
     }
@@ -100,7 +100,7 @@ final class FriendList {
         String name = this.players.getTaggedName(player);
 
         this.community.removeFriend(player);
-        this.history.addInfo(CommunityText.FRIEND_REMOVED.format(this.locale, name));
+        this.history.addInfo(CommunityText.FRIEND_REMOVED.format(this.getLocale(), name));
     }
 
     /**
@@ -122,7 +122,7 @@ final class FriendList {
         boolean adding = action.equals(ADD_ACTION);
 
         if (!adding && !action.equals(REMOVE_ACTION) || name.isEmpty()) {
-            this.history.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_FRIENDS.get(this.locale)));
+            this.history.addError(CommunityText.USAGE.format(this.getLocale(), CommunityText.HELP_FRIENDS.get(this.getLocale())));
 
             return;
         }
@@ -136,7 +136,7 @@ final class FriendList {
         PlayerPresence player = this.players.findPlayer(name);
 
         if (player == null || this.players.isSelf(player)) {
-            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, name));
+            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.getLocale(), name));
 
             return;
         }
@@ -151,7 +151,11 @@ final class FriendList {
             names.add(this.players.getTaggedName(friend));
         }
 
-        this.history.addInfo(CommunityText.FRIENDS.format(this.locale, names.isEmpty() ? CommunityText.UNKNOWN.get(this.locale)
-                                                                                       : String.join(ChannelChat.LIST_SEPARATOR, names)));
+        this.history.addInfo(CommunityText.FRIENDS.format(this.getLocale(), names.isEmpty() ? CommunityText.UNKNOWN.get(this.getLocale())
+                                                                                            : String.join(ChannelChat.LIST_SEPARATOR, names)));
+    }
+
+    private @NotNull Locale getLocale() {
+        return this.language.getLocale();
     }
 }

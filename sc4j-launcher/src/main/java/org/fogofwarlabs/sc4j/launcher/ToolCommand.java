@@ -1,14 +1,18 @@
 package org.fogofwarlabs.sc4j.launcher;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
+import org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram;
+import org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand;
+import org.fogofwarlabs.sc4j.install.runtime.RuntimeProcess;
+import org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModIssue;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
-import org.fogofwarlabs.sc4j.launcher.launch.ToolCommandLine;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
@@ -17,7 +21,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -27,7 +30,7 @@ import java.util.Locale;
  * ({@code tools}).
  * <p>
  * Without a mod id it lists the tools of every installed mod with their descriptions; with a mod id only the tools of that mod. With a tool
- * id it runs the tool inside the mod's run in a runtime process of its own ({@link ToolCommandLine}) that shares the standard input, output
+ * id it runs the tool inside the mod's run in a runtime process of its own ({@link #createCommand}) that shares the standard input, output
  * and error of the launcher and works in the caller's current folder, and returns the tool's exit status. A mod that is not installed, a mod
  * with an error and an unknown tool are refused with a short message.
  */
@@ -61,12 +64,12 @@ final class ToolCommand {
         /**
          * Runs a tool.
          *
-         * @param commandLine the tool's command line
+         * @param command the tool's command
          * @return the tool's exit status
          * @throws IOException          if the process cannot be started
          * @throws InterruptedException if the wait is interrupted
          */
-        int run(@NotNull ToolCommandLine commandLine) throws IOException, InterruptedException;
+        int run(@NotNull RuntimeCommand command) throws IOException, InterruptedException;
     }
 
     /**
@@ -134,10 +137,9 @@ final class ToolCommand {
             return FAILURE_STATUS;
         }
 
-        ToolCommandLine commandLine = ToolCommandLine.create(install, modId, entry.getJar(),
-                                                             tool, arguments.subList(FIRST_TOOL_ARGUMENT, arguments.size()),
-                                                             RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows());
-        Path missingProgram = commandLine.getMissingProgram();
+        RuntimeCommand command = createCommand(install, modId, entry.getJar(), tool, arguments.subList(FIRST_TOOL_ARGUMENT, arguments.size()),
+                                               RuntimeProgram.getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows());
+        Path missingProgram = command.getProgram().findMissingFile();
 
         if (missingProgram != null) {
             errors.println(Exceptions.format("SC4J files are incomplete: {0} is missing.", missingProgram));
@@ -146,7 +148,7 @@ final class ToolCommand {
         }
 
         try {
-            return starter.run(commandLine);
+            return starter.run(command);
         } catch (IOException exception) {
             errors.println(Exceptions.format("The tool cannot be started: {0}", exception.getMessage()));
 
@@ -160,27 +162,52 @@ final class ToolCommand {
     }
 
     /**
+     * Creates the command that runs a mod tool: the install's runtime program with the mod's files and the tool's id and arguments. The tool runs
+     * inside the mod's run:
+     * {@snippet lang = "text":
+     * <java home>/bin/java <the lines of <install>/runtime/bin/sc4j-runtime.launch, ${APP_HOME} being <install>/runtime>
+     *     --install <install> --mod <mod jar>
+     *     --settings <install>/userdata/mods/<modId>/settings.json --storage <install>/userdata/mods/<modId> --log <install>/userdata/logs/<modId>
+     *     --tool <tool id> -- <tool arguments>
+     *}
+     *
+     * @param install       the install
+     * @param modId         the id of the mod that declares the tool, which names its settings file, storage and log folders
+     * @param modJar        the jar of the mod
+     * @param tool          the tool
+     * @param toolArguments the arguments passed to the tool
+     * @param javaHome      the Java runtime that runs the runtime
+     * @param windows       whether the runtime runs on Windows (Java program {@code java.exe})
+     * @return the created {@link RuntimeCommand} instance, without a working folder
+     */
+    static @NotNull RuntimeCommand createCommand(@NotNull InstallLayout install, @NotNull String modId, @NotNull Path modJar,
+                                                 @NotNull ModToolEntry tool, @NotNull List<@NotNull String> toolArguments,
+                                                 @NotNull Path javaHome, boolean windows) {
+        List<String> runtimeArguments = RuntimeCommandLine.createModArguments(install, install.getModFiles(modId), modJar)
+                                                          .setTool(tool.getId())
+                                                          .addModArguments(toolArguments)
+                                                          .build()
+                                                          .toArguments();
+
+        return new RuntimeCommand.Builder(InstalledRuntimeProgram.create(install, javaHome, windows)).addArguments(runtimeArguments).build();
+    }
+
+    /**
      * Runs a tool in a Java process that shares the standard input, output and error of this process and works in its current folder, and
      * waits for its end. The JVM's temporary folder is created first.
      *
-     * @param commandLine the tool's command line
+     * @param command the tool's command
      * @return the tool's exit status
      * @throws IOException          if the temporary folder cannot be created or the process cannot be started
      * @throws InterruptedException if the wait is interrupted, in which case the process is stopped
      */
-    static int startProcess(@NotNull ToolCommandLine commandLine) throws IOException, InterruptedException {
-        Path temporaryDirectory = commandLine.getTemporaryDirectory();
-
-        if (temporaryDirectory != null) {
-            Files.createDirectories(temporaryDirectory);
-        }
-
-        Process process = new ProcessBuilder(commandLine.getArguments()).inheritIO().start();
+    static int startProcess(@NotNull RuntimeCommand command) throws IOException, InterruptedException {
+        RuntimeProcess process = RuntimeProcess.startInheritingOutput(command);
 
         try {
             return process.waitFor();
         } catch (InterruptedException exception) {
-            process.destroy();
+            process.stop();
 
             throw exception;
         }

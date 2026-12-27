@@ -64,10 +64,13 @@ import java.util.Map;
  * {@link ScriptDebugger}; its memory, fuel and state hash differ from those of a machine of the release build.
  * <p>
  * State: the machine is a part of a game's state snapshot ({@link SnapshotContributor}) and state hash ({@link StateHashContributor}), which
- * is how a game rolls it back; a machine kept outside a game captures and restores its state in memory with a {@link ScriptSnapshot}. A
- * restore of a state whose memory is not smaller than the current one copies the memory in place, one with a smaller memory goes into the
- * spare store. Snapshots, the recovery point and the hash cover the memory above the stack of the Wasm code (the stack holds nothing between
- * calls), the state of the machine's own random generator and the slots of its handle pools.
+ * is how a game rolls it back. Its owner registers it with the game while the game's systems attach, with the scope of the machine
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#addStateContributor}): both state hashes hold a {@link StateScope#SHARED} machine, the full
+ * state hash only a {@link StateScope#MACHINE} one, and neither hash nor the snapshot a {@link StateScope#LOCAL} one. An owner may instead mix
+ * and write the machine as part of its own state. A machine kept outside a game captures and restores its state in memory with a
+ * {@link ScriptSnapshot}. A restore of a state whose memory is not smaller than the current one copies the memory in place, one with a smaller
+ * memory goes into the spare store. Snapshots, the recovery point and the hash cover the memory above the stack of the Wasm code (the stack
+ * holds nothing between calls), the state of the machine's own random generator and the slots of its handle pools.
  */
 public final class ScriptMachine implements SnapshotContributor, StateHashContributor, AutoCloseable {
     /**
@@ -1721,12 +1724,14 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         }
 
         String errorName = this.readStringProperty(exception, NAME_PROPERTY);
+        String errorMessage = this.readStringProperty(exception, MESSAGE_PROPERTY);
         String stack = ScriptValueUtils.getTag(exception) == ScriptValueUtils.TAG_OBJECT ? this.readStringProperty(exception, STACK_PROPERTY)
                                                                                          : this.findThrownStack(exception);
 
         this.releaseException(exception, kept);
 
-        return uncatchable ? new ScriptMemoryException(errorName, message, stack) : new ScriptException(errorName, message, stack, null);
+        return uncatchable ? new ScriptMemoryException(errorName, errorMessage, message, stack)
+                           : new ScriptException(errorName, errorMessage, message, stack, null);
     }
 
     /**
@@ -1814,13 +1819,15 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
-     * Throws the error of a host function's exception in the running script, of the type of its error name ({@code Error} for none) with its
-     * message, and returns the exception value for the host function to return.
+     * Throws the error of a host function's exception in the running script, of the type of its error name with its error message, or an
+     * {@code Error} with its message for any other name or none, and returns the exception value for the host function to return.
      */
     private long throwScriptError(@NotNull ScriptException exception) {
         MachineInstance target = this.current;
         ScriptErrorType type = ScriptErrorType.findType(exception.getErrorName());
-        byte[] bytes = String.valueOf(exception.getMessage()).getBytes(StandardCharsets.UTF_8);
+        String errorMessage = exception.getErrorMessage();
+        String message = type != null && errorMessage != null ? errorMessage : String.valueOf(exception.getMessage());
+        byte[] bytes = message.getBytes(StandardCharsets.UTF_8);
         long address = this.writeText(bytes);
         long error = target.throwError.call((type != null ? type : ScriptErrorType.ERROR).getCode(), address, bytes.length);
 

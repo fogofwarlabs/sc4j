@@ -28,6 +28,7 @@ import java.util.zip.ZipFile;
  * <p>
  * Reading validates the manifest and reports every problem found together in one {@link ManifestException}:
  * <ul>
+ * <li>no object of the manifest has a field this reader does not know;</li>
  * <li>the required fields {@code format}, {@code id}, {@code name}, {@code version}, {@code engine} and {@code entry}, their syntax, and the
  * types of the optional fields;</li>
  * <li>{@code requires}: each entry has an id of the mod id's syntax, unique within the list and not the mod's own, and a version;</li>
@@ -206,6 +207,8 @@ public final class ModManifestReader {
         List<ModToolEntry> tools = readTools(root);
         List<ModFolder> folders = readFolders(root);
 
+        root.checkNoOtherFields();
+
         if (!problems.isValid() || format == null || id == null || version == null || engine == null || entry == null || name == null) {
             throw new ManifestException(problems.build());
         }
@@ -240,6 +243,8 @@ public final class ModManifestReader {
             String requiredId = requirement.readRequiredString(REQUIREMENT_ID_FIELD);
             String versionText = requirement.readRequiredString(REQUIREMENT_VERSION_FIELD);
             SemanticVersion requiredVersion = null;
+
+            requirement.checkNoOtherFields();
 
             if (requiredId != null && !ID_PATTERN.matcher(requiredId).matches()) {
                 requirement.getProblems().add(ProblemCode.FIELD_VALUE, requirement.getPath(REQUIREMENT_ID_FIELD),
@@ -331,6 +336,8 @@ public final class ModManifestReader {
             String toolId = tool.readRequiredString(TOOL_ID_FIELD);
             LocalizedText description = tool.readOptionalLocalizedText(TOOL_DESCRIPTION_FIELD);
 
+            tool.checkNoOtherFields();
+
             if (toolId != null && !ID_PATTERN.matcher(toolId).matches()) {
                 tool.getProblems().add(ProblemCode.FIELD_VALUE, tool.getPath(TOOL_ID_FIELD),
                                        "Invalid tool id {0}: expected lower case letters and digits, separated by single hyphens.", toolId);
@@ -372,6 +379,8 @@ public final class ModManifestReader {
             String folderId = folder.readRequiredString(FOLDER_ID_FIELD);
             String path = folder.readRequiredString(FOLDER_PATH_FIELD);
             LocalizedText label = folder.readRequiredLocalizedText(FOLDER_LABEL_FIELD);
+
+            folder.checkNoOtherFields();
 
             if (folderId != null && !FOLDER_ID_PATTERN.matcher(folderId).matches()) {
                 folder.getProblems().add(ProblemCode.FIELD_VALUE, folder.getPath(FOLDER_ID_FIELD),
@@ -473,6 +482,8 @@ public final class ModManifestReader {
         String icon = readImageEntry(images, ICON_FIELD, images.readOptionalString(ICON_FIELD));
         String banner = readImageEntry(images, BANNER_FIELD, images.readOptionalString(BANNER_FIELD));
         List<String> screenshots = images.readOptionalStringList(SCREENSHOTS_FIELD);
+
+        images.checkNoOtherFields();
 
         if (screenshots == null) {
             return new ModImages(icon, banner, List.of());

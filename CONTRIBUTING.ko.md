@@ -37,8 +37,9 @@
 | `sc4j-beaconlink-protocol`, `-peer`, `-node`, `sc4j-beaconlink` | Beacon.Link 와이어 프로토콜, 피어 라이브러리, 헤드리스 노드, 클라이언트 |
 | `sc4j-beaconlink-api`, `sc4j-beaconlink-chat` | Beacon.Link와 커뮤니티 인터페이스. 채널 채팅과 커뮤니티 텍스트(시뮬레이션 없음) |
 | [`build-logic/`](build-logic/) | 빌드 규칙과 모드 Gradle 플러그인 |
-| [`mods/demo/`](mods/demo/) | 데모 모드 |
-| [`tools/`](tools/) | `api-check`(API 목록), `windows-manifest`(Windows 프로그램의 UTF-8 코드 페이지) |
+| [`mods/example/`](mods/example/) | 엔진 기본 클라이언트를 쓰는 예제 모드 |
+| [`mods/example-client/`](mods/example-client/) | 자체 클라이언트를 가진 예제 모드 |
+| [`tools/`](tools/) | `api-check`(API 목록), `determinism-check`(런타임 프로세스 사이에서 모드의 게임 비교), `windows-manifest`(Windows 프로그램의 UTF-8 코드 페이지) |
 | [`docs/`](docs/README.ko.md) | 가이드와 참조 문서 |
 | [`licenses/`](licenses/) | 서드파티 라이선스 전문 |
 
@@ -46,11 +47,11 @@
 
 | 명령 | 실행 내용 |
 |---|---|
-| `.\gradlew.bat build` | 컴파일, 단위 테스트(`test`), `check`: API 목록, 결정성 검사, 데모 이름 검사 |
+| `.\gradlew.bat build` | 컴파일, 단위 테스트(`test`), `check`: API 목록, 결정성 검사, 런타임 프로세스 사이의 예제 모드 게임 비교(`determinismCheck`), 모드 이름 검사 |
 | `.\gradlew.bat :sc4j-engine-sim:test` | 모듈 하나의 테스트 |
-| `.\gradlew.bat :mods:demo:test --tests org.fogofwarlabs.sc4j.demo.DemoModTest` | 테스트 클래스 하나 |
+| `.\gradlew.bat :mods:example:test --tests org.fogofwarlabs.sc4j.example.ExampleModTest` | 테스트 클래스 하나 |
 | `.\gradlew.bat :sc4j-runtime:distributionTest` | 사용자 패키지를 만들어 풀고 그 런타임을 헤드리스로 시작 |
-| `.\gradlew.bat :sc4j-beaconlink:simulationTest` | 피어 약 천 개의 Beacon.Link 시뮬레이션(각각 몇 분) |
+| `.\gradlew.bat :sc4j-beaconlink:simulationTest` | 메모리 안 네트워크의 Beacon.Link 시뮬레이션, 피어 최대 약 천 개(각각 몇 초에서 몇 분) |
 | `.\gradlew.bat :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest` | wasmtime 위의 스크립트 호스트 테스트 |
 
 `sc4j-engine-client-lwjgl`의 OpenGL, GLFW 검사는 Gradle 속성 `sc4j.render.smoke`가 `true`(`gradle.properties`의 기본값)인 동안 숨은 창을 엽니다. `-Psc4j.render.smoke=false`로 끄며, macOS에서는 늘 꺼져 있습니다.
@@ -84,7 +85,7 @@ QuickJS 빌드 `quickjs.wasm`과 `quickjs-debug.wasm`은 저장소에 들어 있
 - Javadoc과 주석은 영어로 씁니다. 요약은 3인칭 동사(`Creates`, `Returns`)로 시작합니다. Markdown 대신 `{@code}`와 `{@link}`를 씁니다.
 - Javadoc 태그는 `@param`, `@return`, `@throws` 순서로 한 줄씩 씁니다. 설명은 소문자로 시작해 마침표 없이 끝나며, `@throws`는 `if ...`로 씁니다.
 - 주석은 쉽게 알 수 없는 코드가 하는 일을 적고, 변경의 경과는 적지 않습니다.
-- 엔진 모듈은 어떤 모드도 이름으로 쓰지 않습니다. 데모는 다른 게임의 이름을 쓰지 않습니다.
+- 엔진 모듈은 어떤 모드도 이름으로 쓰지 않습니다. `mods/`의 모드는 다른 게임의 이름을 쓰지 않습니다.
 - 시뮬레이션 코드는 결정적입니다(모드 제작 가이드의 [결정성](docs/mod-guide.ko.md#31-결정성-공유-상태와-로컬-상태)).
 - 엔진 API를 바꾸면 목록을 갱신합니다([API 정책](docs/api-policy.ko.md#6-목록-갱신)).
 - 테스트 클래스는 `<Subject>Test`입니다. 테스트 메서드는 확인하는 내용을 말하는 `snake_case` 이름입니다.
@@ -100,7 +101,7 @@ QuickJS 빌드 `quickjs.wasm`과 `quickjs-debug.wasm`은 저장소에 들어 있
 - 동작 변경에는 테스트를 함께 넣습니다.
 - 빌드 결과물, 로컬 경로, 게임 데이터는 커밋하지 않습니다.
 - 새 에셋은 모드에 담아 재배포할 수 있는 라이선스여야 합니다. 라이선스 파일과 고지문을 옆에 두고 [NOTICE](NOTICE)에 항목을 추가합니다.
-- CI는 `main`이나 `develop`으로 들어오는 모든 풀 리퀘스트에서 Windows, Linux, macOS의 테스트를 실행하고 QuickJS 빌드를 검사합니다. 병합 전에 `test` 검사가 통과해야 합니다.
+- CI는 `main`이나 `develop`으로 들어오는 모든 풀 리퀘스트에서 Windows, Linux, macOS의 테스트, 결정성 검사, 모드 이름 검사를 실행하고, Linux에서는 API 검사, Javadoc, 시뮬레이션 결정성 검사, 모드 플러그인 테스트도 실행하며, Windows와 Linux에서 QuickJS 빌드를 검사합니다. 병합 전에 `test` 검사가 통과해야 합니다.
 
 ## 릴리즈
 

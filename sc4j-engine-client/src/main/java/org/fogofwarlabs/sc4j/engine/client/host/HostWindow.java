@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -147,12 +149,18 @@ public interface HostWindow extends AutoCloseable {
     void setPointerMode(@NotNull PointerMode mode);
 
     /**
-     * Sets the rectangle of the content area a captured pointer stays in.
+     * @return the pointer clip last set, applied or not, or {@code null} for none
+     */
+    @Nullable PointerClip getPointerClip();
+
+    /**
+     * Sets the rectangle of the content area the pointer stays in.
      * <p>
-     * The clip holds while the pointer mode is {@link PointerMode#CAPTURED} and the window is focused and not minimized
-     * ({@link PointerClip#isApplied}); otherwise it is released. It is kept in framebuffer pixels and follows the content area's position and size.
+     * The clip holds in every pointer mode while the window is focused and not minimized ({@link PointerClip#isApplied}); otherwise it is
+     * released. A window that gains the focus while the pointer is outside its content area may apply the clip once the pointer is in the
+     * content area. It is kept in framebuffer pixels and follows the content area's position and size.
      *
-     * @param clip the rectangle in framebuffer pixels, or {@code null} for the whole content area
+     * @param clip the rectangle in framebuffer pixels, or {@code null} for none: a {@link PointerMode#CAPTURED} pointer stays in the whole content area
      */
     void setPointerClip(@Nullable PointerClip clip);
 

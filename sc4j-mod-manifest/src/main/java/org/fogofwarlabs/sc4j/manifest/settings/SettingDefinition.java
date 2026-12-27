@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.manifest.settings;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
+import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,13 +17,32 @@ import java.nio.file.Path;
  * value and the Java value of the type and the type's declarative checks. Types a manifest cannot declare ({@link SettingType#isManifestType})
  * are built in code.
  * <p>
- * Checks are declarative only: they look at the value and, for paths, at the file system; they never run mod code.
+ * Checks are declarative only: they look at the value and, for paths, at the file system; they never run mod code. A problem of a value is
+ * shown in a language with the setting's label and what its checks expect ({@link #describeProblem}), the same in every form.
  *
  * @param <T> the Java type of the setting's value
  */
 public abstract sealed class SettingDefinition<T> permits DirectorySetting, FileSetting, ChoiceSetting, BooleanSetting, IntegerSetting, StringSetting,
                                                           EnumSetting, DecimalSetting, KeyBindingSetting, ListSetting, PairSetting,
                                                           DecimalPairSetting {
+    /**
+     * Separates the items of a list in a described expectation.
+     */
+    static final @NotNull String LIST_SEPARATOR = ", ";
+
+    private static final @NotNull String RANGE_SEPARATOR = " .. ";
+
+    /**
+     * Describes a range of values as its bounds around a separator, such as {@code 0 .. 100}; a missing bound stays empty.
+     *
+     * @param minimum the smallest allowed value, or {@code null} for no lower bound
+     * @param maximum the largest allowed value, or {@code null} for no upper bound
+     * @return the described range
+     */
+    static @NotNull String describeRange(@Nullable Object minimum, @Nullable Object maximum) {
+        return (minimum == null ? "" : minimum.toString()) + RANGE_SEPARATOR + (maximum == null ? "" : maximum.toString());
+    }
+
     /**
      * Converts a JSON value to a path: a string that is not blank and a valid path.
      *
@@ -168,6 +188,37 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
      * @return the created setting
      */
     abstract @NotNull SettingDefinition<T> withDefaultValue(@Nullable T defaultValue);
+
+    /**
+     * Describes a problem of a value of this setting in a language: the setting's own {@code message} when the problem carries it, else the
+     * message of the problem's code ({@link ProblemCode#getMessage()}) with the setting's label and what the setting's checks expect, such as
+     * the options or the range.
+     *
+     * @param problem  the problem, found in a value of this setting
+     * @param language the display language, such as {@code ko}
+     * @return the message to show
+     */
+    public @NotNull String describeProblem(@NotNull ValidationProblem problem, @NotNull String language) {
+        LocalizedText problemMessage = problem.getMessage();
+
+        if (problemMessage != null) {
+            return problemMessage.get(language);
+        }
+
+        return Exceptions.format(problem.getCode().getMessage().get(language), this.label.get(language),
+                                 this.describeExpectation(problem.getCode(), language));
+    }
+
+    /**
+     * Describes what the setting's checks expect, which the message of a problem names.
+     *
+     * @param code     the kind of the problem
+     * @param language the display language, such as {@code ko}
+     * @return the expectation, empty for none
+     */
+    @NotNull String describeExpectation(@NotNull ProblemCode code, @NotNull String language) {
+        return "";
+    }
 
     /**
      * Casts a value of the setting's Java type.

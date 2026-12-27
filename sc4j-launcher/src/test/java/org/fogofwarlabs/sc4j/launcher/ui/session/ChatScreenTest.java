@@ -68,26 +68,26 @@ final class ChatScreenTest {
     private static final @NotNull String KOREA = "Korea";
     private static final @NotNull String GAME_MOD_ID = "test-game";
     private static final @NotNull String TOO_LONG_WHISPER = "x".repeat(300);
-    private static final @NotNull FriendView RAYNOR = createPlayer(1, "Raynor#60bf07", FriendState.IN_LAUNCHER, null, "");
-    private static final @NotNull FriendView KERRIGAN = createPlayer(2, "Kerrigan#a1b2c3", FriendState.IN_GAME, GAME_MOD_ID, "");
-    private static final @NotNull FriendView ZERATUL = createPlayer(3, "Zeratul#d4e5f6", FriendState.AWAY, null, "brb");
-    private static final @NotNull FriendView ARTANIS = createPlayer(4, "Artanis#0a0b0c", FriendState.IN_LAUNCHER, null, "");
-    private static final @NotNull List<@NotNull ChannelView> CHANNELS = List.of(new ChannelView(SHARED, 3, List.of(RAYNOR, KERRIGAN, ZERATUL)),
-                                                                                new ChannelView(LADDER, 2, List.of(RAYNOR, ARTANIS)));
+    private static final @NotNull FriendView RACHEL = createPlayer(1, "Rachel#60bf07", FriendState.IN_LAUNCHER, null, "");
+    private static final @NotNull FriendView KRISTINA = createPlayer(2, "Kristina#a1b2c3", FriendState.IN_GAME, GAME_MOD_ID, "");
+    private static final @NotNull FriendView ZACHARY = createPlayer(3, "Zachary#d4e5f6", FriendState.AWAY, null, "brb");
+    private static final @NotNull FriendView ANNABEL = createPlayer(4, "Annabel#0a0b0c", FriendState.IN_LAUNCHER, null, "");
+    private static final @NotNull List<@NotNull ChannelView> CHANNELS = List.of(new ChannelView(SHARED, 3, List.of(RACHEL, KRISTINA, ZACHARY)),
+                                                                                new ChannelView(LADDER, 2, List.of(RACHEL, ANNABEL)));
     private static final @NotNull List<@NotNull ChannelView> KNOWN_CHANNELS = List.of(new ChannelView(KOREA, 12, List.of()),
                                                                                       new ChannelView(SHARED, 3, List.of()),
                                                                                       new ChannelView(LADDER, 2, List.of()));
     private static final @NotNull List<@NotNull ChatEntryView> ENTRIES = List.of(
             new ChatEntryView(ChatEntryKind.INFO, "", "Channel: SC4J", SHARED, null, null),
-            new ChatEntryView(ChatEntryKind.SAY, "Kerrigan#a1b2c3: ", "gg all", SHARED, KERRIGAN.getCode(), KERRIGAN.getTaggedName()),
-            new ChatEntryView(ChatEntryKind.SAY, "Raynor#60bf07: ", "hi", SHARED, RAYNOR.getCode(), RAYNOR.getTaggedName()),
+            new ChatEntryView(ChatEntryKind.SAY, "Kristina#a1b2c3: ", "gg all", SHARED, KRISTINA.getCode(), KRISTINA.getTaggedName()),
+            new ChatEntryView(ChatEntryKind.SAY, "Rachel#60bf07: ", "hi", SHARED, RACHEL.getCode(), RACHEL.getTaggedName()),
             new ChatEntryView(ChatEntryKind.INFO, "", "Channel: Ladder", LADDER, null, null),
-            new ChatEntryView(ChatEntryKind.SAY, "Artanis#0a0b0c: ", "anyone 1v1?", LADDER, ARTANIS.getCode(), ARTANIS.getTaggedName()),
-            new ChatEntryView(ChatEntryKind.EMOTE, "", "Artanis#0a0b0c waves", LADDER, ARTANIS.getCode(), ARTANIS.getTaggedName()),
-            new ChatEntryView(ChatEntryKind.INFO, "", "Zeratul#d4e5f6 joined", SHARED, ZERATUL.getCode(), ZERATUL.getTaggedName())
+            new ChatEntryView(ChatEntryKind.SAY, "Annabel#0a0b0c: ", "anyone 1v1?", LADDER, ANNABEL.getCode(), ANNABEL.getTaggedName()),
+            new ChatEntryView(ChatEntryKind.EMOTE, "", "Annabel#0a0b0c waves", LADDER, ANNABEL.getCode(), ANNABEL.getTaggedName()),
+            new ChatEntryView(ChatEntryKind.INFO, "", "Zachary#d4e5f6 joined", SHARED, ZACHARY.getCode(), ZACHARY.getTaggedName())
     );
     private static final @NotNull List<@NotNull WhisperView> WHISPERS = List.of(
-            new WhisperView(KERRIGAN.getCode(), KERRIGAN.getTaggedName(), "Ready?", 1_000L, WhisperState.RECEIVED)
+            new WhisperView(KRISTINA.getCode(), KRISTINA.getTaggedName(), "Ready?", 1_000L, WhisperState.RECEIVED)
     );
 
     @BeforeAll
@@ -297,7 +297,7 @@ final class ChatScreenTest {
             }
         };
         ChatScreen screen = new ChatScreen(shell, texts, modId -> modId,
-                                           RAYNOR.getTaggedName(), session, new Conversations(session), translations, actions);
+                                           RACHEL.getTaggedName(), session, new Conversations(session), translations, actions);
 
         created.set(screen);
 
@@ -313,9 +313,9 @@ final class ChatScreenTest {
     @Test
     void chat_screen_shows_channels_whispers_members_and_unread_counts_and_sends_from_the_input(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
-        RecordingLauncherSession session = new RecordingLauncherSession(RAYNOR.getCode(), CONNECTED);
+        RecordingLauncherSession session = new RecordingLauncherSession(RACHEL.getCode(), CONNECTED);
 
-        session.setFriends(List.of(KERRIGAN));
+        session.setFriends(List.of(KRISTINA));
         session.setWhispers(WHISPERS);
         session.setChat(CHANNELS, KNOWN_CHANNELS, ENTRIES);
 
@@ -327,11 +327,11 @@ final class ChatScreenTest {
             // conversation count their unread lines.
             Assertions.assertTrue(session.getCommands().isEmpty(), "showing the chat starts nothing");
             Assertions.assertEquals(List.of(SHARED, LADDER + " 2"), listRows(shell, CHANNEL_LIST));
-            Assertions.assertEquals(List.of(KERRIGAN.getTaggedName() + " 1"), listRows(shell, CONVERSATION_LIST));
-            Assertions.assertEquals(List.of(RAYNOR.getTaggedName(), KERRIGAN.getTaggedName(), ZERATUL.getTaggedName()),
+            Assertions.assertEquals(List.of(KRISTINA.getTaggedName() + " 1"), listRows(shell, CONVERSATION_LIST));
+            Assertions.assertEquals(List.of(RACHEL.getTaggedName(), KRISTINA.getTaggedName(), ZACHARY.getTaggedName()),
                                     listRows(shell, MEMBER_LIST));
             Assertions.assertTrue(showsText(root, "gg all"));
-            Assertions.assertTrue(showsText(root, "Zeratul#d4e5f6 joined"));
+            Assertions.assertTrue(showsText(root, "Zachary#d4e5f6 joined"));
             Assertions.assertFalse(showsText(root, "anyone 1v1?"), "a channel's log shows its own lines only");
             Assertions.assertTrue(showsText(root, "brb"), "a member shows its away text");
 
@@ -341,7 +341,7 @@ final class ChatScreenTest {
             }
 
             Assertions.assertFalse(getList(shell, LOG).getStyleClass().contains(COMPACT_LIST_STYLE_CLASS));
-            Assertions.assertEquals(COMPACT_CELL_PADDING, ((ListCell<?>) findCell(shell, MEMBER_LIST, ZERATUL)).getPadding().getTop(),
+            Assertions.assertEquals(COMPACT_CELL_PADDING, ((ListCell<?>) findCell(shell, MEMBER_LIST, ZACHARY)).getPadding().getTop(),
                                     TOLERANCE);
             Assertions.assertEquals(3, LauncherFxScenario.assertHeaderInsets(root), "Join, Leave and the member count are checked");
             Assertions.assertEquals(1, LauncherFxScenario.assertFooterInsets(root), "the input footer is checked");
@@ -361,9 +361,9 @@ final class ChatScreenTest {
 
             Assertions.assertEquals(List.of(SHARED, LADDER), listRows(shell, CHANNEL_LIST));
             Assertions.assertTrue(showsText(root, "anyone 1v1?"));
-            Assertions.assertTrue(showsText(root, "Artanis#0a0b0c waves"));
+            Assertions.assertTrue(showsText(root, "Annabel#0a0b0c waves"));
             Assertions.assertFalse(showsText(root, "gg all"));
-            Assertions.assertEquals(List.of(RAYNOR.getTaggedName(), ARTANIS.getTaggedName()), listRows(shell, MEMBER_LIST));
+            Assertions.assertEquals(List.of(RACHEL.getTaggedName(), ANNABEL.getTaggedName()), listRows(shell, MEMBER_LIST));
 
             LauncherFxScenario.findButton(root, texts.get("chat.leave")).fire();
 
@@ -372,8 +372,8 @@ final class ChatScreenTest {
             // A line in a channel that is not shown counts as unread there; the account's own line does not.
             List<ChatEntryView> entries = new ArrayList<>(ENTRIES);
 
-            entries.add(new ChatEntryView(ChatEntryKind.SAY, "Zeratul#d4e5f6: ", "en taro", SHARED, ZERATUL.getCode(), ZERATUL.getTaggedName()));
-            entries.add(new ChatEntryView(ChatEntryKind.SAY, "Raynor#60bf07: ", "hello", SHARED, RAYNOR.getCode(), RAYNOR.getTaggedName()));
+            entries.add(new ChatEntryView(ChatEntryKind.SAY, "Zachary#d4e5f6: ", "see you", SHARED, ZACHARY.getCode(), ZACHARY.getTaggedName()));
+            entries.add(new ChatEntryView(ChatEntryKind.SAY, "Rachel#60bf07: ", "hello", SHARED, RACHEL.getCode(), RACHEL.getTaggedName()));
             session.setChat(CHANNELS, KNOWN_CHANNELS, entries);
             lay(shell);
 
@@ -382,9 +382,9 @@ final class ChatScreenTest {
             // The whisper conversation, the one of the account menu: its whispers, read once shown; the input whispers to its player.
             select(shell, CONVERSATION_LIST, 0);
 
-            Assertions.assertEquals(List.of(KERRIGAN.getTaggedName()), listRows(shell, CONVERSATION_LIST));
+            Assertions.assertEquals(List.of(KRISTINA.getTaggedName()), listRows(shell, CONVERSATION_LIST));
             Assertions.assertTrue(showsText(root, "Ready?"));
-            Assertions.assertTrue(showsText(root, texts.format("session.whisper.to", KERRIGAN.getTaggedName())));
+            Assertions.assertTrue(showsText(root, texts.format("session.whisper.to", KRISTINA.getTaggedName())));
             Assertions.assertTrue(getList(shell, CHANNEL_LIST).getSelectionModel().isEmpty(), "one conversation is shown at a time");
 
             type(shell, TOO_LONG_WHISPER);
@@ -396,7 +396,7 @@ final class ChatScreenTest {
             type(shell, "on my way");
             LauncherFxScenario.findButton(root, texts.get("session.whispers.send")).fire();
 
-            Assertions.assertEquals("whisper " + KERRIGAN.getCode().getText() + ":on my way", session.getCommands().getLast());
+            Assertions.assertEquals("whisper " + KRISTINA.getCode().getText() + ":on my way", session.getCommands().getLast());
 
             // Join: the known channels, a click fills in the name, Join joins it; the joined channel is shown once the session has it.
             LauncherFxScenario.findButton(root, texts.get("chat.join")).fire();
@@ -417,7 +417,7 @@ final class ChatScreenTest {
 
             List<ChannelView> joined = new ArrayList<>(CHANNELS);
 
-            joined.add(new ChannelView(KOREA, 1, List.of(RAYNOR)));
+            joined.add(new ChannelView(KOREA, 1, List.of(RACHEL)));
             entries.add(new ChatEntryView(ChatEntryKind.INFO, "", "Channel: Korea", KOREA, null, null));
             session.setChat(joined, KNOWN_CHANNELS, entries);
             lay(shell);
@@ -432,9 +432,9 @@ final class ChatScreenTest {
     @Test
     void whisper_opened_from_elsewhere_stays_shown_with_the_input_focused(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
-        RecordingLauncherSession session = new RecordingLauncherSession(RAYNOR.getCode(), CONNECTED);
+        RecordingLauncherSession session = new RecordingLauncherSession(RACHEL.getCode(), CONNECTED);
 
-        session.setFriends(List.of(KERRIGAN));
+        session.setFriends(List.of(KRISTINA));
 
         LauncherFxScenario.run(() -> {
             AtomicReference<ChatScreen> screen = new AtomicReference<>();
@@ -442,12 +442,12 @@ final class ChatScreenTest {
             Parent root = shell.getRoot();
 
             // The chat is opened but not in a channel yet; the friend's conversation is shown, new and empty, with the input focused.
-            screen.get().showWhispers(KERRIGAN.getCode(), KERRIGAN.getTaggedName());
+            screen.get().showWhispers(KRISTINA.getCode(), KRISTINA.getTaggedName());
             lay(shell);
 
-            Assertions.assertEquals(List.of(KERRIGAN.getTaggedName()), listRows(shell, CONVERSATION_LIST));
+            Assertions.assertEquals(List.of(KRISTINA.getTaggedName()), listRows(shell, CONVERSATION_LIST));
             Assertions.assertTrue(getList(shell, CONVERSATION_LIST).getSelectionModel().isSelected(0));
-            Assertions.assertTrue(showsText(root, texts.format("session.whisper.to", KERRIGAN.getTaggedName())));
+            Assertions.assertTrue(showsText(root, texts.format("session.whisper.to", KRISTINA.getTaggedName())));
             Assertions.assertSame(getInput(root), root.getScene().getFocusOwner(), "the input is focused");
 
             // The chat joins the shared channel: it is listed, and the conversation stays shown.
@@ -457,12 +457,12 @@ final class ChatScreenTest {
             Assertions.assertEquals(List.of(SHARED + " 1", LADDER + " 2"), listRows(shell, CHANNEL_LIST));
             Assertions.assertTrue(getList(shell, CHANNEL_LIST).getSelectionModel().isEmpty());
             Assertions.assertTrue(getList(shell, CONVERSATION_LIST).getSelectionModel().isSelected(0));
-            Assertions.assertTrue(showsText(root, texts.format("session.whisper.to", KERRIGAN.getTaggedName())));
+            Assertions.assertTrue(showsText(root, texts.format("session.whisper.to", KRISTINA.getTaggedName())));
 
             type(shell, "hi");
             LauncherFxScenario.findButton(root, texts.get("session.whispers.send")).fire();
 
-            Assertions.assertEquals("whisper " + KERRIGAN.getCode().getText() + ":hi", session.getCommands().getLast());
+            Assertions.assertEquals("whisper " + KRISTINA.getCode().getText() + ":hi", session.getCommands().getLast());
 
             return null;
         });
@@ -471,10 +471,10 @@ final class ChatScreenTest {
     @Test
     void player_menu_on_a_member_or_a_name_in_the_log_runs_the_account_menu_commands(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
-        RecordingLauncherSession session = new RecordingLauncherSession(RAYNOR.getCode(), CONNECTED);
+        RecordingLauncherSession session = new RecordingLauncherSession(RACHEL.getCode(), CONNECTED);
         List<String> copied = new ArrayList<>();
 
-        session.setFriends(List.of(KERRIGAN));
+        session.setFriends(List.of(KRISTINA));
         session.setChat(CHANNELS, KNOWN_CHANNELS, ENTRIES);
 
         LauncherFxScenario.run(() -> {
@@ -484,43 +484,43 @@ final class ChatScreenTest {
             session.getCommands().clear();
 
             // A member who is no friend: Whisper, Add friend, Ignore, Copy name and Show status.
-            requestMenu(shell, findCell(shell, MEMBER_LIST, ZERATUL));
+            requestMenu(shell, findCell(shell, MEMBER_LIST, ZACHARY));
 
             Assertions.assertEquals(List.of(texts.get("session.friends.whisper"), texts.get("chat.menu.add.friend"),
                                             texts.get("session.friends.ignore"), texts.get("chat.menu.copy.name"), texts.get("chat.menu.status")),
                                     listMenuEntries(shell));
-            Assertions.assertTrue(showsText(getMenu(shell), ZERATUL.getTaggedName()));
+            Assertions.assertTrue(showsText(getMenu(shell), ZACHARY.getTaggedName()));
 
             fireMenuEntry(shell, texts.get("chat.menu.add.friend"));
 
             Assertions.assertNull(root.lookup(MENU_SELECTOR), "an entry closes the menu");
 
-            requestMenu(shell, findCell(shell, MEMBER_LIST, ZERATUL));
+            requestMenu(shell, findCell(shell, MEMBER_LIST, ZACHARY));
             fireMenuEntry(shell, texts.get("session.friends.ignore"));
-            requestMenu(shell, findCell(shell, MEMBER_LIST, ZERATUL));
+            requestMenu(shell, findCell(shell, MEMBER_LIST, ZACHARY));
             fireMenuEntry(shell, texts.get("chat.menu.copy.name"));
 
             // A friend: Remove friend.
-            requestMenu(shell, findCell(shell, MEMBER_LIST, KERRIGAN));
+            requestMenu(shell, findCell(shell, MEMBER_LIST, KRISTINA));
             fireMenuEntry(shell, texts.get("chat.menu.remove.friend"));
 
-            Assertions.assertEquals(List.of("add " + ZERATUL.getCode().getText(), "ignore " + ZERATUL.getCode().getText(),
-                                            "remove " + KERRIGAN.getCode().getText()), session.getCommands());
-            Assertions.assertEquals(List.of(ZERATUL.getTaggedName()), copied);
+            Assertions.assertEquals(List.of("add " + ZACHARY.getCode().getText(), "ignore " + ZACHARY.getCode().getText(),
+                                            "remove " + KRISTINA.getCode().getText()), session.getCommands());
+            Assertions.assertEquals(List.of(ZACHARY.getTaggedName()), copied);
 
             // Show status: the state line and the friend code.
-            requestMenu(shell, findCell(shell, MEMBER_LIST, ZERATUL));
+            requestMenu(shell, findCell(shell, MEMBER_LIST, ZACHARY));
             fireMenuEntry(shell, texts.get("chat.menu.status"));
 
             Parent status = lookup(root, DIALOG, Parent.class);
 
             Assertions.assertTrue(showsText(status, texts.format("session.status.away.line", "brb")));
-            Assertions.assertTrue(showsText(status, ZERATUL.getCode().getGroupedText()));
+            Assertions.assertTrue(showsText(status, ZACHARY.getCode().getGroupedText()));
 
             LauncherFxScenario.findButton(status, texts.get("session.close")).fire();
 
             // The account itself: only Copy name and Show status.
-            requestMenu(shell, findCell(shell, MEMBER_LIST, RAYNOR));
+            requestMenu(shell, findCell(shell, MEMBER_LIST, RACHEL));
 
             Assertions.assertTrue(LauncherFxScenario.findButton(getMenu(shell), texts.get("session.friends.whisper")).isDisabled());
             Assertions.assertTrue(LauncherFxScenario.findButton(getMenu(shell), texts.get("chat.menu.add.friend")).isDisabled());
@@ -530,16 +530,16 @@ final class ChatScreenTest {
             shell.closeMenu();
 
             // A name in the log opens the same menu; Whisper opens the player's conversation, new and empty.
-            requestMenu(shell, findName(shell, KERRIGAN.getTaggedName() + ":"));
+            requestMenu(shell, findName(shell, KRISTINA.getTaggedName() + ":"));
 
-            Assertions.assertTrue(showsText(getMenu(shell), KERRIGAN.getTaggedName()));
+            Assertions.assertTrue(showsText(getMenu(shell), KRISTINA.getTaggedName()));
             Assertions.assertTrue(listMenuEntries(shell).contains(texts.get("chat.menu.remove.friend")));
 
             fireMenuEntry(shell, texts.get("session.friends.whisper"));
 
-            Assertions.assertEquals(List.of(KERRIGAN.getTaggedName()), listRows(shell, CONVERSATION_LIST));
+            Assertions.assertEquals(List.of(KRISTINA.getTaggedName()), listRows(shell, CONVERSATION_LIST));
             Assertions.assertTrue(getList(shell, CONVERSATION_LIST).getSelectionModel().isSelected(0));
-            Assertions.assertTrue(showsText(root, texts.format("session.whisper.to", KERRIGAN.getTaggedName())));
+            Assertions.assertTrue(showsText(root, texts.format("session.whisper.to", KRISTINA.getTaggedName())));
             Assertions.assertTrue(showsText(root, texts.get("chat.log.empty")));
 
             return null;
@@ -549,7 +549,7 @@ final class ChatScreenTest {
     @Test
     void chat_screen_translates_the_texts_of_other_players_and_switches_a_line_back(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.KOREAN);
-        RecordingLauncherSession session = new RecordingLauncherSession(RAYNOR.getCode(), CONNECTED);
+        RecordingLauncherSession session = new RecordingLauncherSession(RACHEL.getCode(), CONNECTED);
         List<String> requested = new ArrayList<>();
         Queue<Runnable> published = new ArrayDeque<>();
         // Marks the text after the protected start and its white space as translated.
@@ -565,7 +565,7 @@ final class ChatScreenTest {
         };
         ChatTranslations translations = new ChatTranslations(translator, () -> "fake", published::add);
 
-        session.setFriends(List.of(KERRIGAN));
+        session.setFriends(List.of(KRISTINA));
         session.setWhispers(WHISPERS);
         session.setChat(CHANNELS, KNOWN_CHANNELS, ENTRIES);
 
@@ -614,7 +614,7 @@ final class ChatScreenTest {
             lay(shell);
 
             Assertions.assertTrue(showsText(root, "T:anyone 1v1?"));
-            Assertions.assertTrue(showsText(root, "Artanis#0a0b0c T:waves"));
+            Assertions.assertTrue(showsText(root, "Annabel#0a0b0c T:waves"));
 
             select(shell, CONVERSATION_LIST, 0);
 
@@ -625,7 +625,7 @@ final class ChatScreenTest {
             lay(shell);
 
             Assertions.assertTrue(showsText(root, "T:Ready?"));
-            Assertions.assertEquals(List.of("gg all", "anyone 1v1?", "Artanis#0a0b0c waves", "Ready?"), requested, "each text is asked once");
+            Assertions.assertEquals(List.of("gg all", "anyone 1v1?", "Annabel#0a0b0c waves", "Ready?"), requested, "each text is asked once");
 
             return null;
         });
@@ -634,7 +634,7 @@ final class ChatScreenTest {
     @Test
     void chat_screen_says_why_the_session_is_offline(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
-        RecordingLauncherSession session = new RecordingLauncherSession(RAYNOR.getCode(), new SelfView(SessionState.OFFLINE, SelfStatus.ONLINE, "", 0,
+        RecordingLauncherSession session = new RecordingLauncherSession(RACHEL.getCode(), new SelfView(SessionState.OFFLINE, SelfStatus.ONLINE, "", 0,
                                                                                                        SessionFailure.SIGNED_OUT,
                                                                                                        LinkConnectivity.UNKNOWN,
                                                                                                        FirewallState.NOT_NEEDED));

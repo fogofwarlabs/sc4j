@@ -1,0 +1,13 @@
+plugins {
+    id 'java'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// The determinism check of the build (DeterminismCheck): it starts runtime JVMs with the engine's headless tasks of a mod jar and compares
+// what they wrote. The root build runs it as determinismCheck; the runtime JVMs run the runtime's class path, never this tool's.
+dependencies {
+    implementation project(':sc4j-base')
+    // The Beacon.Link run of the check opens a node on 127.0.0.1 in the check's JVM.
+    implementation project(':sc4j-beaconlink-peer')
+    implementation project(':sc4j-beaconlink-protocol')
+}

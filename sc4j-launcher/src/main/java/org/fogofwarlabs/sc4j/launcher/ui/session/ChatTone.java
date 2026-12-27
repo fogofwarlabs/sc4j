@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.ui.session;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.jetbrains.annotations.NotNull;
 
 import javax.sound.sampled.AudioFormat;
@@ -10,8 +11,8 @@ import javax.sound.sampled.SourceDataLine;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Plays the chat notification sound: two short rising sine notes under decaying envelopes, synthesized once as 16-bit mono PCM and played on
- * a thread of its own through the default audio output. A sound that still plays is not started again; without an audio output nothing plays.
+ * Plays the chat notification sound: two short rising sine notes under decaying envelopes, synthesized once as 16-bit mono PCM and played in
+ * a task of a work lane through the default audio output. A sound that still plays is not started again; without an audio output nothing plays.
  */
 public final class ChatTone {
     /**
@@ -28,7 +29,7 @@ public final class ChatTone {
     static final double SECOND_NOTE_SECONDS = 0.18;
 
     private static final @NotNull Logger LOGGER = Logger.of(ChatTone.class);
-    private static final @NotNull String THREAD_NAME = "launcher-chat-tone";
+    private static final @NotNull String TASK_LABEL = "launcher-chat-tone";
 
     private static final int SAMPLE_BITS = 16;
     private static final int SAMPLE_BYTES = 2;
@@ -91,34 +92,39 @@ public final class ChatTone {
 
 
     private final byte @NotNull [] samples;
+    private final @NotNull WorkLane lane;
     private final @NotNull AtomicBoolean playing;
 
     /**
      * Creates a {@link ChatTone} instance with the synthesized sound.
+     *
+     * @param lane the lane that plays the sound
      */
-    public ChatTone() {
+    public ChatTone(@NotNull WorkLane lane) {
         this.samples = createSamples();
+        this.lane    = lane;
         this.playing = new AtomicBoolean(false);
     }
 
     /**
-     * Plays the sound on a thread of its own and returns at once; does nothing while the sound still plays.
+     * Plays the sound in a task of the lane and returns at once; does nothing while the sound still plays or once the lane's scope is closed.
      */
     public void play() {
         if (!this.playing.compareAndSet(false, true)) {
             return;
         }
 
-        Thread thread = new Thread(() -> {
-            try {
-                this.writeSamples();
-            } finally {
-                this.playing.set(false);
-            }
-        }, THREAD_NAME);
-
-        thread.setDaemon(true);
-        thread.start();
+        try {
+            this.lane.execute(TASK_LABEL, () -> {
+                try {
+                    this.writeSamples();
+                } finally {
+                    this.playing.set(false);
+                }
+            });
+        } catch (IllegalStateException exception) {
+            this.playing.set(false);
+        }
     }
 
     private void writeSamples() {

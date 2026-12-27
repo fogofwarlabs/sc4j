@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.translation;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.translate.service.PresetInstallation;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationPreset;
 import org.jetbrains.annotations.NotNull;
@@ -10,13 +11,13 @@ import java.io.IOException;
 import java.util.concurrent.CancellationException;
 
 /**
- * Downloads the missing files of one translation preset on a thread of its own ({@link PresetInstallation#install}) and holds its progress
+ * Downloads the missing files of one translation preset in a task of a work lane ({@link PresetInstallation#install}) and holds its progress
  * and outcome, readable from any thread.
  */
 public final class PresetDownload {
     private static final @NotNull Logger LOGGER = Logger.of(PresetDownload.class);
 
-    private static final @NotNull String THREAD_NAME = "launcher-translation-download";
+    private static final @NotNull String TASK_LABEL = "launcher-translation-download";
 
     private final @NotNull PresetInstallation installation;
     private final @NotNull Runnable finished;
@@ -32,7 +33,7 @@ public final class PresetDownload {
      * Creates a {@link PresetDownload} instance that has not started.
      *
      * @param installation the installation of the preset
-     * @param finished     the callback run on the download thread when the download completes, is cancelled or fails
+     * @param finished     the callback run in the download's task when the download completes, is cancelled or fails
      */
     PresetDownload(@NotNull PresetInstallation installation, @NotNull Runnable finished) {
         this.installation = installation;
@@ -89,14 +90,21 @@ public final class PresetDownload {
     }
 
     /**
-     * Starts the download on a daemon thread.
+     * Starts the download in a task of a work lane.
+     *
+     * @param lane the lane that runs the download
+     * @throws IllegalStateException if the lane's scope is closed
      */
-    void start() {
-        Thread thread = new Thread(this::run, THREAD_NAME);
-
+    void start(@NotNull WorkLane lane) {
         this.running = true;
-        thread.setDaemon(true);
-        thread.start();
+
+        try {
+            lane.execute(TASK_LABEL, this::run);
+        } catch (IllegalStateException exception) {
+            this.running = false;
+
+            throw exception;
+        }
     }
 
     /**

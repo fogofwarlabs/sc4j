@@ -29,11 +29,23 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
      * The skin of the resource bar: what it draws for the shown player's resources and capacities.
      */
     public static final @NotNull StyleKey<WidgetSkin<ResourceBar>> SKIN = StyleKey.of("hud-resource-bar-skin", ResourceBar::drawPlain);
+    /**
+     * The distance of the plain skin's texts from the bar's left and right edges.
+     */
+    public static final @NotNull StyleKey<Float> PADDING = StyleKey.of("hud-resource-bar-padding", 6f);
+    /**
+     * The distance between two entries of the plain skin.
+     */
+    public static final @NotNull StyleKey<Float> ENTRY_GAP = StyleKey.of("hud-resource-bar-entry-gap", 16f);
+    /**
+     * The distance of the plain skin's icons from the bar's top and bottom edges.
+     */
+    public static final @NotNull StyleKey<Float> ICON_INSET = StyleKey.of("hud-resource-bar-icon-inset", 2f);
+    /**
+     * The distance between an icon of the plain skin and the text of its entry.
+     */
+    public static final @NotNull StyleKey<Float> ICON_GAP = StyleKey.of("hud-resource-bar-icon-gap", 4f);
 
-    private static final float PADDING = 6;
-    private static final float ENTRY_GAP = 16;
-    private static final float ICON_INSET = 2;
-    private static final float ICON_GAP = 4;
     private static final int OPAQUE_ALPHA = 0xFF;
 
     /**
@@ -155,13 +167,14 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
             return;
         }
 
+        float padding = theme.getSize(PADDING);
         float textY = y + (this.getHeight() - this.font.getLineHeight()) / 2;
 
         if (localPlayer == null) {
-            this.font.draw(canvas, this.viewedName, x + PADDING, textY, this.view.getPlayerView(player).getColor() << Byte.SIZE | OPAQUE_ALPHA);
+            this.font.draw(canvas, this.viewedName, x + padding, textY, this.view.getPlayerView(player).getColor() << Byte.SIZE | OPAQUE_ALPHA);
         }
 
-        float right = x + this.getWidth() - PADDING;
+        float right = x + this.getWidth() - padding;
         List<CapacityKind> capacities = this.view.getCapacityKinds();
 
         for (int index = capacities.size() - 1; index >= 0; index--) {
@@ -175,7 +188,7 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
             }
 
             this.text.append(this.view.getCapacityUsed(player, kind)).append('/').append(this.view.getCapacityProvided(player, kind));
-            right = this.drawEntry(canvas, right, y, textY, icon, color);
+            right = this.drawEntry(canvas, theme, right, y, textY, icon, color);
         }
 
         List<ResourceKind> kinds = this.view.getResourceKinds();
@@ -191,7 +204,7 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
             }
 
             this.text.append(this.view.getResourceAmount(player, kind));
-            right = this.drawEntry(canvas, right, y, textY, icon, color);
+            right = this.drawEntry(canvas, theme, right, y, textY, icon, color);
         }
     }
 
@@ -199,6 +212,7 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
      * Draws {@link #text} ending at a right edge, after its icon if it has one: a square of the bar's height less the inset at both sides.
      *
      * @param canvas the canvas that draws
+     * @param theme  the theme
      * @param right  the right edge of the entry
      * @param top    the top edge of the bar on the canvas
      * @param textY  the top of the text line
@@ -206,18 +220,19 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
      * @param color  the packed text colour
      * @return the right edge of the next entry to the left
      */
-    private float drawEntry(@NotNull Canvas canvas, float right, float top, float textY, @Nullable Icon icon, int color) {
+    private float drawEntry(@NotNull Canvas canvas, @NotNull Theme theme, float right, float top, float textY, @Nullable Icon icon, int color) {
         float left = right - this.font.measure(this.text);
 
         this.font.draw(canvas, this.text, left, textY, color);
 
         if (icon != null) {
-            float iconSize = Math.max(this.getHeight() - 2 * ICON_INSET, 0);
+            float iconInset = theme.getSize(ICON_INSET);
+            float iconSize = Math.max(this.getHeight() - 2 * iconInset, 0);
 
-            left -= ICON_GAP + iconSize;
-            icon.draw(canvas, left, top + ICON_INSET, iconSize, iconSize, PictureRenderer.NO_TEAM_COLOR, PictureRenderer.OPAQUE_WHITE);
+            left -= theme.getSize(ICON_GAP) + iconSize;
+            icon.draw(canvas, left, top + iconInset, iconSize, iconSize, PictureRenderer.NO_TEAM_COLOR, PictureRenderer.OPAQUE_WHITE);
         }
 
-        return left - ENTRY_GAP;
+        return left - theme.getSize(ENTRY_GAP);
     }
 }

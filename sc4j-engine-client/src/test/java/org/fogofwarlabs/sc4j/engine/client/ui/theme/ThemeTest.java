@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.theme;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.Tooltip;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.jetbrains.annotations.NotNull;
@@ -22,10 +22,10 @@ final class ThemeTest {
 
     @Test
     void get_should_return_the_theme_value_else_the_key_default() {
-        Theme theme = Theme.builder().set(Widget.TEXT_COLOR, TEXT_COLOR).set(HudStyles.TOOLTIP_PADDING, PADDING).build();
+        Theme theme = Theme.builder().set(Widget.TEXT_COLOR, TEXT_COLOR).set(Tooltip.PADDING, PADDING).build();
 
         Assertions.assertEquals(TEXT_COLOR, theme.getColor(Widget.TEXT_COLOR));
-        Assertions.assertEquals(PADDING, theme.getSize(HudStyles.TOOLTIP_PADDING));
+        Assertions.assertEquals(PADDING, theme.getSize(Tooltip.PADDING));
         Assertions.assertEquals(Widget.FRAME_COLOR.getDefaultValue(), theme.getColor(Widget.FRAME_COLOR));
         Assertions.assertSame(Theme.EMPTY.get(Button.SKIN), theme.get(Button.SKIN), "an unset skin is the engine's plain skin");
         Assertions.assertNull(theme.find(Widget.FONT));

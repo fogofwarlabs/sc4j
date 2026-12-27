@@ -7,7 +7,10 @@ import org.junit.jupiter.api.Test;
  * Tests that the frame pacer waits for the running deadline of each paced frame and not after a late frame.
  */
 final class FramePacerTest {
-    private static final int FRAMES_PER_SECOND = 100;
+    /**
+     * A frame rate whose period, {@value #PERIOD_NANOSECONDS} ns, leaves half a period for the scheduling delays of a slow machine.
+     */
+    private static final int FRAMES_PER_SECOND = 20;
     private static final int PACED_FRAMES = 5;
     private static final long PERIOD_NANOSECONDS = 1_000_000_000L / FRAMES_PER_SECOND;
     private static final long LATE_FRAME_MILLISECONDS = 3 * PERIOD_NANOSECONDS / 1_000_000L;

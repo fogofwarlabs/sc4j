@@ -149,7 +149,7 @@ public final class GlfwClientHost implements ClientHost {
             return null;
         }
 
-        GlfwSharedContext context = new GlfwSharedContext(handle);
+        GlfwSharedContext context = new GlfwSharedContext(handle, window.getGraphicsDevice());
 
         this.sharedContexts.add(context);
 

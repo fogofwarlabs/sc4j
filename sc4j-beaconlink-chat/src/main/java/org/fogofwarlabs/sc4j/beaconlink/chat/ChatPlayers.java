@@ -15,7 +15,7 @@ import java.util.*;
  */
 final class ChatPlayers {
     private final @NotNull CommunitySession community;
-    private final @NotNull Locale locale;
+    private final @NotNull ChatLanguage language;
 
     /**
      * The last tagged name seen of each player, for the friends whose presence the session does not hold.
@@ -26,11 +26,11 @@ final class ChatPlayers {
      * Creates a {@link ChatPlayers} instance.
      *
      * @param community the community session
-     * @param locale    the locale of the texts
+     * @param language  the language of the texts
      */
-    ChatPlayers(@NotNull CommunitySession community, @NotNull Locale locale) {
+    ChatPlayers(@NotNull CommunitySession community, @NotNull ChatLanguage language) {
         this.community = community;
-        this.locale    = locale;
+        this.language  = language;
 
         this.knownNames = new HashMap<>();
     }
@@ -51,7 +51,7 @@ final class ChatPlayers {
 
         String known = this.knownNames.get(player);
 
-        return known != null ? known : player.formatTaggedName(CommunityText.UNKNOWN.get(this.locale));
+        return known != null ? known : player.formatTaggedName(CommunityText.UNKNOWN.get(this.getLocale()));
     }
 
     /**
@@ -146,20 +146,20 @@ final class ChatPlayers {
     @NotNull String describeMod(@NotNull PlayerPresence player) {
         String mod = player.getModId() + ChannelChat.WORD_SEPARATOR + player.getModVersion();
 
-        return player.canPlayTogether() ? mod : mod + ChannelChat.LIST_SEPARATOR + CommunityText.OTHER_VERSION.get(this.locale);
+        return player.canPlayTogether() ? mod : mod + ChannelChat.LIST_SEPARATOR + CommunityText.OTHER_VERSION.get(this.getLocale());
     }
 
     /**
-     * Returns a player's status text, with the channel of a player in a channel.
+     * Returns a player's status text, with the channels of a player in channels.
      *
      * @param player the player
      * @return the status text
      */
     @NotNull String describeStatus(@NotNull PlayerPresence player) {
         String status = this.getStatusText(player);
-        String channelName = player.getChannel();
+        List<String> channelNames = player.getChannels();
 
-        return channelName == null ? status : status + ChannelChat.LIST_SEPARATOR + channelName;
+        return channelNames.isEmpty() ? status : status + ChannelChat.LIST_SEPARATOR + String.join(ChannelChat.LIST_SEPARATOR, channelNames);
     }
 
     /**
@@ -170,15 +170,19 @@ final class ChatPlayers {
      */
     @NotNull String getStatusText(@Nullable PlayerPresence player) {
         if (player == null) {
-            return CommunityText.STATUS_OFFLINE.get(this.locale);
+            return CommunityText.STATUS_OFFLINE.get(this.getLocale());
         }
 
         return switch (player.getStatus()) {
-            case AVAILABLE -> CommunityText.STATUS_AVAILABLE.get(this.locale);
-            case AWAY -> player.getAwayText().isEmpty() ? CommunityText.STATUS_AWAY.get(this.locale)
-                                                        : CommunityText.STATUS_AWAY_TEXT.format(this.locale, player.getAwayText());
-            case IN_ROOM -> CommunityText.STATUS_IN_ROOM.get(this.locale);
-            case IN_GAME -> CommunityText.STATUS_IN_GAME.get(this.locale);
+            case AVAILABLE -> CommunityText.STATUS_AVAILABLE.get(this.getLocale());
+            case AWAY -> player.getAwayText().isEmpty() ? CommunityText.STATUS_AWAY.get(this.getLocale())
+                                                        : CommunityText.STATUS_AWAY_TEXT.format(this.getLocale(), player.getAwayText());
+            case IN_ROOM -> CommunityText.STATUS_IN_ROOM.get(this.getLocale());
+            case IN_GAME -> CommunityText.STATUS_IN_GAME.get(this.getLocale());
         };
+    }
+
+    private @NotNull Locale getLocale() {
+        return this.language.getLocale();
     }
 }

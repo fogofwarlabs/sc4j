@@ -53,8 +53,8 @@ final class CommunityStoreTest {
     }
 
     private static @NotNull PresenceRecord createPresence(@NotNull IdentityKeyPair player, long connection, long sequence, long expiryMillis) {
-        PresenceContent content = new PresenceContent("Player", "test-mod", "1.0.0", new byte[DIGEST_LENGTH], PresenceStatus.AVAILABLE, "General",
-                                                      new byte[PresenceContent.WHISPER_KEY_LENGTH], List.of(), null);
+        PresenceContent content = new PresenceContent("Player", "test-mod", "1.0.0", new byte[DIGEST_LENGTH], PresenceStatus.AVAILABLE,
+                                                      List.of("General"), new byte[PresenceContent.WHISPER_KEY_LENGTH], List.of(), null);
 
         return PresenceRecord.sign(player, PlayerStamp.solve(player.getPublicKey(), "Player", STAMP_DIFFICULTY), CHANNEL, connection, sequence,
                                    expiryMillis, content);
@@ -156,11 +156,11 @@ final class CommunityStoreTest {
 
         PresenceRecord unstamped = PresenceRecord.sign(player, new PlayerStamp(player.getPublicKey(), "Player", invalidNonce), CHANNEL, CONNECTION,
                                                        1L, NOW_MILLIS + LIFETIME_MILLIS, genuine.getContent());
-        PresenceContent renamedContent = new PresenceContent("Kerrigan", "test-mod", "1.0.0", new byte[DIGEST_LENGTH], PresenceStatus.AVAILABLE,
-                                                             "General", new byte[PresenceContent.WHISPER_KEY_LENGTH], List.of(), null);
-        PresenceRecord renamed = PresenceRecord.sign(player, new PlayerStamp(player.getPublicKey(), "Kerrigan", genuine.getStamp().getNonce()),
+        PresenceContent renamedContent = new PresenceContent("Kristina", "test-mod", "1.0.0", new byte[DIGEST_LENGTH], PresenceStatus.AVAILABLE,
+                                                             List.of("General"), new byte[PresenceContent.WHISPER_KEY_LENGTH], List.of(), null);
+        PresenceRecord renamed = PresenceRecord.sign(player, new PlayerStamp(player.getPublicKey(), "Kristina", genuine.getStamp().getNonce()),
                                                      CHANNEL, CONNECTION, 1L, NOW_MILLIS + LIFETIME_MILLIS, renamedContent);
-        ChatLineRecord renamedLine = ChatLineRecord.sign(player, new PlayerStamp(player.getPublicKey(), "Kerrigan", genuine.getStamp().getNonce()),
+        ChatLineRecord renamedLine = ChatLineRecord.sign(player, new PlayerStamp(player.getPublicKey(), "Kristina", genuine.getStamp().getNonce()),
                                                          CHANNEL, 1L, NOW_MILLIS, false, "line");
 
         Assertions.assertEquals(RecordOffer.EXPIRED, store.offer(createPresence(player, 1L, NOW_MILLIS), NOW_MILLIS));

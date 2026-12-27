@@ -2,8 +2,9 @@ package org.fogofwarlabs.sc4j.launcher;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
-import org.fogofwarlabs.sc4j.launcher.launch.ToolCommandLine;
+import org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram;
+import org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand;
+import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
@@ -22,7 +23,7 @@ import java.util.List;
 
 /**
  * Tests the launcher command {@code tool} of {@link ToolCommand}: the tool lists of the mods, the refusal of an unknown mod or tool and of a
- * mod with an error, and a tool run in a Java process of its own with its arguments and exit status.
+ * mod with an error, the command of a tool, and a tool run in a Java process of its own with its arguments and exit status.
  */
 final class ToolCommandTest {
     private static final @NotNull String MANIFEST = """
@@ -107,11 +108,38 @@ final class ToolCommandTest {
     private static void writeRuntime(@NotNull InstallLayout install) throws IOException {
         Files.createDirectories(install.getRuntimeDirectory().resolve("lib"));
         Files.createDirectories(install.getRuntimeDirectory().resolve("bin"));
-        Files.writeString(install.getRuntimeDirectory().resolve("bin").resolve(RuntimeCommandLine.LAUNCH_FILE), LAUNCH_TEXT);
+        Files.writeString(install.getRuntimeDirectory().resolve("bin").resolve(InstalledRuntimeProgram.LAUNCH_FILE), LAUNCH_TEXT);
     }
 
-    private static int refuseStart(@NotNull ToolCommandLine commandLine) {
+    private static int refuseStart(@NotNull RuntimeCommand command) {
         throw Exceptions.newAssertionError("No tool may start.");
+    }
+
+    @Test
+    void create_command_should_start_the_runtime_with_the_files_of_the_mod_and_the_tool(@TempDir @NotNull Path directory) throws IOException {
+        Path root = directory.resolve("SC4J Install");
+        InstallLayout install = InstallLayout.of(root);
+        Path runtime = root.resolve("runtime");
+        Path userData = root.resolve("userdata");
+        Path jar = root.resolve("mods").resolve("my-mod.jar");
+        Path java = root.resolve("java").resolve("bin").resolve("java.exe");
+
+        writeRuntime(install);
+
+        RuntimeCommand command = ToolCommand.createCommand(install, "my-mod", jar, new ModToolEntry("script", null), List.of("check", "my folder"),
+                                                           root.resolve("java"), true);
+
+        Assertions.assertEquals(List.of(java.toString(),
+                                        "-XX:-UsePerfData", "-Djava.io.tmpdir=" + runtime + "/.cache/tmp", "-cp", runtime + "/lib/*", "main.Main",
+                                        "--install", root.toString(),
+                                        "--mod", jar.toString(),
+                                        "--settings", userData.resolve("mods").resolve("my-mod").resolve("settings.json").toString(),
+                                        "--storage", userData.resolve("mods").resolve("my-mod").toString(),
+                                        "--log", userData.resolve("logs").resolve("my-mod").toString(),
+                                        "--tool", "script", "--", "check", "my folder"),
+                                command.toArguments());
+        Assertions.assertNull(command.getWorkingDirectory());
+        Assertions.assertEquals(Path.of(runtime + "/.cache/tmp"), command.findTemporaryDirectory());
     }
 
     @Test
@@ -157,7 +185,7 @@ final class ToolCommandTest {
         InstallLayout install = InstallLayout.of(directory);
         Output missingRuntime = new Output();
         Output ran = new Output();
-        List<ToolCommandLine> started = new ArrayList<>();
+        List<RuntimeCommand> started = new ArrayList<>();
 
         writeMod(install, "example.jar", "example", EngineVersion.CURRENT.toString(), ECHO_TOOLS);
 
@@ -166,13 +194,13 @@ final class ToolCommandTest {
 
         writeRuntime(install);
 
-        Assertions.assertEquals(TOOL_STATUS, ran.run(install, List.of("example", "echo", "check", "--all"), commandLine -> {
-            started.add(commandLine);
+        Assertions.assertEquals(TOOL_STATUS, ran.run(install, List.of("example", "echo", "check", "--all"), command -> {
+            started.add(command);
 
             return TOOL_STATUS;
         }));
 
-        List<String> arguments = started.getFirst().getArguments();
+        List<String> arguments = started.getFirst().toArguments();
         int toolIndex = arguments.indexOf("--tool");
 
         Assertions.assertEquals(1, started.size());
@@ -187,7 +215,7 @@ final class ToolCommandTest {
         Output ran = new Output();
 
         writeRuntime(install);
-        Files.writeString(install.getRuntimeDirectory().resolve("bin").resolve(RuntimeCommandLine.LAUNCH_FILE),
+        Files.writeString(install.getRuntimeDirectory().resolve("bin").resolve(InstalledRuntimeProgram.LAUNCH_FILE),
                           String.join("\n", "-Djava.io.tmpdir=${APP_HOME}/.cache/tmp", "-cp", System.getProperty("java.class.path"),
                                       EchoTool.class.getName()));
         writeMod(install, "example.jar", "example", EngineVersion.CURRENT.toString(), ECHO_TOOLS);

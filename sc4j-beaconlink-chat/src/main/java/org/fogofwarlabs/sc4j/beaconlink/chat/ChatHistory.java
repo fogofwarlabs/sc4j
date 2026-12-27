@@ -70,15 +70,19 @@ final class ChatHistory {
      *
      * @param chatChannel the channel
      * @param line        the line
+     * @param backlog     whether the line was said before the chat entered the channel ({@link ChatEntry#isBacklog()})
      */
-    void addLine(@NotNull ChatChannel chatChannel, @NotNull ChatLine line) {
+    void addLine(@NotNull ChatChannel chatChannel, @NotNull ChatLine line, boolean backlog) {
         String name = line.getTaggedAuthorName();
+        ChatEntry entry;
 
         if (line.getKind() == ChatLineKind.EMOTE) {
-            this.add(new ChatEntry(ChatEntryKind.EMOTE, "", name + ChannelChat.WORD_SEPARATOR + line.getText(), chatChannel, line.getAuthor(), name));
+            entry = new ChatEntry(ChatEntryKind.EMOTE, "", name + ChannelChat.WORD_SEPARATOR + line.getText(), chatChannel, line.getAuthor(), name);
         } else {
-            this.add(new ChatEntry(ChatEntryKind.SAY, name + ChannelChat.NAME_SEPARATOR, line.getText(), chatChannel, line.getAuthor(), name));
+            entry = new ChatEntry(ChatEntryKind.SAY, name + ChannelChat.NAME_SEPARATOR, line.getText(), chatChannel, line.getAuthor(), name);
         }
+
+        this.add(backlog ? entry.toBacklog() : entry);
     }
 
     /**

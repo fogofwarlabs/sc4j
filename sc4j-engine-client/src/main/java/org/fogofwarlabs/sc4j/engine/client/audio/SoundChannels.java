@@ -4,8 +4,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Plays sounds on a fixed number of channels of one bus. A {@link ChannelPolicy} chooses the channel of each new sound, which plays at its own
- * gain and stereo position.
+ * Plays sounds on a fixed number of channels of one bus. A {@link ChannelPolicy} chooses the channel of each new sound, which plays once at its
+ * own gain and stereo position; the returned {@link PlayingSound} changes them, its looping and fades while it holds its channel.
  * <p>
  * A channel either borrows its buffer, which the caller keeps, or owns it and releases it when the channel is reused or stopped.
  * <p>
@@ -51,9 +51,11 @@ public final class SoundChannels implements AudioBus.Member {
     private final @Nullable AudioBuffer @NotNull [] buffers;
     private final boolean @NotNull [] ownedBuffers;
     private final float @NotNull [] gains;
+    private final boolean @NotNull [] loopings;
     private final long @NotNull [] startSequences;
     private final long @NotNull [] startTimes;
     private final @Nullable PlayingSound @NotNull [] sounds;
+    private final AudioMixer.@NotNull Updated fadeUpdate;
 
     private long nextSequence;
 
@@ -78,9 +80,11 @@ public final class SoundChannels implements AudioBus.Member {
         this.buffers        = new AudioBuffer[count];
         this.ownedBuffers   = new boolean[count];
         this.gains          = new float[count];
+        this.loopings       = new boolean[count];
         this.startSequences = new long[count];
         this.startTimes     = new long[count];
         this.sounds         = new PlayingSound[count];
+        this.fadeUpdate     = this::advanceFades;
 
         this.nextSequence = 1L;
 
@@ -121,7 +125,7 @@ public final class SoundChannels implements AudioBus.Member {
 
     /**
      * @param sound a sound of these channels
-     * @return the time the sound still plays in nanoseconds on the device clock, {@code 0} once it ended, was stopped or was replaced
+     * @return the remaining play time in nanoseconds on the device clock, {@link Long#MAX_VALUE} while it loops, {@code 0} once it no longer plays
      * @throws IllegalStateException if the device fails
      */
     long getRemainingNanos(@NotNull PlayingSound sound) {
@@ -130,6 +134,10 @@ public final class SoundChannels implements AudioBus.Member {
 
         if (buffer == null || !this.isPlaying(sound)) {
             return 0L;
+        }
+
+        if (sound.isLooping()) {
+            return Long.MAX_VALUE;
         }
 
         long length = buffer.getFrameCount() * NANOSECONDS_PER_SECOND / buffer.getSampleRate();
@@ -181,6 +189,12 @@ public final class SoundChannels implements AudioBus.Member {
         this.gains[channel] = gain;
         voice.stop();
         this.releaseOwnedBuffer(channel);
+        this.endFade(channel);
+
+        if (this.loopings[channel]) {
+            voice.setLooping(false);
+            this.loopings[channel] = false;
+        }
 
         this.buffers[channel]      = buffer;
         this.ownedBuffers[channel] = owned;
@@ -190,7 +204,7 @@ public final class SoundChannels implements AudioBus.Member {
         voice.setPan(pan);
         voice.start();
 
-        PlayingSound sound = new PlayingSound(this, channel);
+        PlayingSound sound = new PlayingSound(this, channel, gain, pan);
 
         this.cues[channel]           = cue;
         this.startSequences[channel] = this.nextSequence++;
@@ -213,6 +227,7 @@ public final class SoundChannels implements AudioBus.Member {
         for (int channel = 0; channel < this.voices.length; channel++) {
             this.voices[channel].stop();
             this.releaseOwnedBuffer(channel);
+            this.endFade(channel);
             this.sounds[channel] = null;
         }
     }
@@ -230,6 +245,7 @@ public final class SoundChannels implements AudioBus.Member {
         for (int channel = 0; channel < this.voices.length; channel++) {
             this.voices[channel].stop();
             this.releaseOwnedBuffer(channel);
+            this.endFade(channel);
             this.voices[channel].setBuffer(null);
             this.buffers[channel] = null;
             this.cues[channel]    = null;
@@ -265,7 +281,95 @@ public final class SoundChannels implements AudioBus.Member {
 
         this.voices[channel].stop();
         this.releaseOwnedBuffer(channel);
+        this.endFade(channel);
         this.sounds[channel] = null;
+    }
+
+    /**
+     * Applies the own gain of a sound to its voice if it still holds its channel.
+     *
+     * @param sound a sound of these channels
+     * @throws IllegalStateException if the device fails
+     */
+    void applyGain(@NotNull PlayingSound sound) {
+        int channel = sound.getChannel();
+
+        if (this.holds(sound)) {
+            this.gains[channel] = sound.getGain();
+            this.voices[channel].setGain(this.bus.mix(sound.getGain()));
+        }
+    }
+
+    /**
+     * Applies the stereo position of a sound to its voice if it still holds its channel.
+     *
+     * @param sound a sound of these channels
+     * @throws IllegalStateException if the device fails
+     */
+    void applyPan(@NotNull PlayingSound sound) {
+        if (this.holds(sound)) {
+            this.voices[sound.getChannel()].setPan(sound.getPan());
+        }
+    }
+
+    /**
+     * Applies the looping of a sound to its voice if it still holds its channel.
+     *
+     * @param sound a sound of these channels
+     * @throws IllegalStateException if the device fails
+     */
+    void applyLooping(@NotNull PlayingSound sound) {
+        int channel = sound.getChannel();
+
+        if (this.holds(sound)) {
+            this.voices[channel].setLooping(sound.isLooping());
+            this.loopings[channel] = sound.isLooping();
+        }
+    }
+
+    /**
+     * Advances the fades of the sounds from the mixer's next update on.
+     */
+    void startFades() {
+        if (!this.closed) {
+            this.mixer.startUpdates(this.fadeUpdate);
+        }
+    }
+
+    /**
+     * Advances the fades of the sounds that hold their channels.
+     *
+     * @param nowMilliseconds the frame clock in milliseconds
+     * @return {@code true} if a fade goes on, {@code false} otherwise
+     */
+    private boolean advanceFades(long nowMilliseconds) {
+        boolean fading = false;
+
+        for (int channel = 0; channel < this.sounds.length && !this.closed; channel++) {
+            PlayingSound sound = this.sounds[channel];
+
+            if (sound != null && sound.advanceFade(nowMilliseconds)) {
+                fading = true;
+            }
+        }
+
+        return fading && !this.closed;
+    }
+
+    /**
+     * @param sound a sound of these channels
+     * @return {@code true} if the sound still holds its channel and the channels are open, {@code false} otherwise
+     */
+    boolean holds(@NotNull PlayingSound sound) {
+        return !this.closed && this.sounds[sound.getChannel()] == sound;
+    }
+
+    private void endFade(int channel) {
+        PlayingSound sound = this.sounds[channel];
+
+        if (sound != null) {
+            sound.endFade();
+        }
     }
 
     private void releaseOwnedBuffer(int channel) {

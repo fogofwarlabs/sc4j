@@ -1,9 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
@@ -20,26 +18,20 @@ import java.util.Arrays;
 
 /**
  * Holds where each player of a game stands ({@link PlayerOutcome}) and whether the game is over. Rules decide about players ({@link #decide});
- * a player's outcome changes once, from {@link PlayerOutcome#PLAYING}, and the {@link #PLAYER_DECIDED} hooks hear each decision. The game is
- * over when every participant, a player of a non-neutral setup slot, is decided.
+ * a player's outcome changes once, from {@link PlayerOutcome#PLAYING}, and each decision is announced ({@link PlayerOutcomeDecidedEvent}). The
+ * game is over when every participant, a player of a setup slot a person or a computer plays, is decided.
  * <p>
- * Determinism contract: a decision calls the hooks in registration order; the queries read the state only and allocate nothing. The outcome of
- * every player is mixed into the state hash and written to the snapshot in player order.
+ * Determinism contract: a decision publishes its event after the outcome changed; the queries read the state only and allocate nothing. The
+ * outcome of every player is mixed into the state hash and written to the snapshot in player order.
  */
 public final class GameOutcome implements StateHashContributor, SnapshotContributor {
-    /**
-     * The point a player's outcome change is announced at ({@link HookComposition#EVERY_IN_ORDER}).
-     */
-    public static final @NotNull HookPoint<PlayerOutcomeHook> PLAYER_DECIDED = HookPoint.of("game.player-decided", PlayerOutcomeHook.class,
-                                                                                            HookComposition.EVERY_IN_ORDER);
-
     /**
      * The outcomes by ordinal.
      */
     private static final @NotNull PlayerOutcome @NotNull [] OUTCOMES = PlayerOutcome.values();
 
     private final @NotNull PlayerSet participants;
-    private final @NotNull HookList<PlayerOutcomeHook> hooks;
+    private final @NotNull EventChannel<PlayerOutcomeDecidedEvent> decided;
 
     private final int @NotNull [] outcomes;
 
@@ -47,12 +39,12 @@ public final class GameOutcome implements StateHashContributor, SnapshotContribu
      * Creates a {@link GameOutcome} instance with every player playing.
      *
      * @param participants the players whose outcome decides whether the game is over, sized to the player count of the game
-     * @param hooks        the hooks of {@link #PLAYER_DECIDED}
+     * @param decided      the channel of {@link PlayerOutcomeDecidedEvent} of the game
      */
     @ApiStatus.Internal
-    public GameOutcome(@NotNull PlayerSet participants, @NotNull HookList<PlayerOutcomeHook> hooks) {
+    public GameOutcome(@NotNull PlayerSet participants, @NotNull EventChannel<PlayerOutcomeDecidedEvent> decided) {
         this.participants = participants;
-        this.hooks        = hooks;
+        this.decided      = decided;
 
         this.outcomes = new int[participants.getPlayerCount()];
 
@@ -60,7 +52,7 @@ public final class GameOutcome implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * @return the players whose outcome decides whether the game is over: the players of the setup slots that are not neutral
+     * @return the players whose outcome decides whether the game is over: those of the slots a person or a computer plays
      */
     public @NotNull PlayerSet getParticipants() {
         return this.participants;
@@ -94,7 +86,7 @@ public final class GameOutcome implements StateHashContributor, SnapshotContribu
 
 
     /**
-     * Decides about a player and announces it to the {@link #PLAYER_DECIDED} hooks in registration order; a decided player keeps its outcome.
+     * Decides about a player and announces it ({@link PlayerOutcomeDecidedEvent}); a decided player keeps its outcome.
      *
      * @param player  the player
      * @param outcome the outcome, {@link PlayerOutcome#VICTORY}, {@link PlayerOutcome#DEFEAT} or {@link PlayerOutcome#DRAW}
@@ -115,8 +107,13 @@ public final class GameOutcome implements StateHashContributor, SnapshotContribu
 
         this.outcomes[index] = outcome.ordinal();
 
-        for (int hookIndex = 0; hookIndex < this.hooks.size(); hookIndex++) {
-            this.hooks.get(hookIndex).onOutcome(player, outcome);
+        EventChannel<PlayerOutcomeDecidedEvent> channel = this.decided;
+
+        if (channel.isListened()) {
+            PlayerOutcomeDecidedEvent event = channel.prepare();
+
+            event.set(player, outcome);
+            channel.publish(event);
         }
 
         return true;

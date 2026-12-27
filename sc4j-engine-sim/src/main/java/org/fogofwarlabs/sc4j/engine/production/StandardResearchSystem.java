@@ -18,11 +18,11 @@ import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.jetbrains.annotations.NotNull;
@@ -46,25 +46,29 @@ import org.jetbrains.annotations.Nullable;
  * for the owner; a finished upgrade raises the owner's level to its level unless the owner has that level already or it is above the owner's
  * maximum level. Cancelling refunds the refund share of the cost ({@link #StandardResearchSystem(int)}, the whole cost by default).
  * <p>
- * A producer that leaves the game ({@link UnitLifecycleListener}) loses its research and its spent cost.
+ * Each tick a research asks before it advances ({@link ResearchAdvancingEvent}, one tick without an answer); a held research keeps its remaining
+ * time. A finished research is announced after the producer researches nothing ({@link ResearchCompletedEvent}).
  * <p>
- * Determinism contract: the phase visits the producers that are not under construction in pool order; the system draws no random value and
- * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
+ * A producer that leaves the game ({@link UnitRemovedEvent}) loses its research and its spent cost.
+ * <p>
+ * Determinism contract: the phase visits the producers that are on the map ({@link Unit#isInWorld()}) and not under construction in pool order;
+ * the system draws no random value and allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes
+ * into the state hash.
  */
-public final class StandardResearchSystem implements ResearchSystem, UnitLifecycleListener, TickPhase {
+public class StandardResearchSystem implements ResearchSystem, TickPhase {
     /**
      * The unit column holding the tech index of a producer's research plus one, {@code 0} for none.
      */
-    public static final @NotNull ColumnKey<IntColumn> RESEARCH_TECH = ColumnKey.ofInt("production.research-tech", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> RESEARCH_TECH = ColumnKey.ofInt("production.research-tech", 0, ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the upgrade index of a producer's research plus one, {@code 0} for none.
      */
-    public static final @NotNull ColumnKey<IntColumn> RESEARCH_UPGRADE = ColumnKey.ofInt("production.research-upgrade", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> RESEARCH_UPGRADE = ColumnKey.ofInt("production.research-upgrade", 0, ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the ticks a producer's research still needs.
      */
-    public static final @NotNull ColumnKey<IntColumn> RESEARCH_REMAINING_TIME = ColumnKey.ofInt("production.research-remaining-time", 0,
-                                                                                                ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> RESEARCH_REMAINING_TIME = ColumnKey.ofInt("production.research-remaining-time", 0,
+                                                                                                 ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the upgrade level a producer researches, {@code 0} for none.
      */
@@ -101,6 +105,9 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
 
     private @Nullable EntityPool<Unit> units;
 
+    private @Nullable EventChannel<ResearchAdvancingEvent> advancing;
+    private @Nullable EventChannel<ResearchCompletedEvent> completed;
+
     private @Nullable IntColumn researchTechs;
     private @Nullable IntColumn researchUpgrades;
     private @Nullable IntColumn researchLevels;
@@ -129,6 +136,9 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
         this.upgradeRegistry = null;
 
         this.units = null;
+
+        this.advancing = null;
+        this.completed = null;
 
         this.researchTechs    = null;
         this.researchUpgrades = null;
@@ -188,6 +198,26 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     @Override
     public int getResearchRemainingTime(@NotNull Unit producer) {
         return requireAttached(this.remainingTimes).get(producer.getIndex());
+    }
+
+    /**
+     * Sets the ticks a producer's research still needs; the research completes in the next run of the phase once they reach {@code 0}. Changes
+     * nothing for a producer that researches nothing.
+     *
+     * @param producer the producing unit
+     * @param time     the remaining ticks, {@code 0} or more
+     * @throws IllegalArgumentException if the ticks are negative
+     * @throws IllegalStateException    if the system is not attached
+     */
+    @Override
+    public void setResearchRemainingTime(@NotNull Unit producer, int time) {
+        if (time < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid remaining time of a research: {0}", time);
+        }
+
+        if (this.isResearching(producer)) {
+            requireAttached(this.remainingTimes).set(producer.getIndex(), time);
+        }
     }
 
     /**
@@ -257,7 +287,8 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the production rules of the game ({@link ProductionRules}), the content and the unit pool with this system's columns.
+     * Binds the production rules of the game ({@link ProductionRules}), the content, the channels of the research events and the unit pool with
+     * this system's columns.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system
@@ -274,10 +305,15 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
 
         this.units = pool;
 
+        this.advancing = game.getEvents().getChannel(ResearchAdvancingEvent.TYPE);
+        this.completed = game.getEvents().getChannel(ResearchCompletedEvent.TYPE);
+
         this.researchTechs    = pool.getColumn(RESEARCH_TECH);
         this.researchUpgrades = pool.getColumn(RESEARCH_UPGRADE);
         this.researchLevels   = pool.getColumn(RESEARCH_LEVEL);
         this.remainingTimes   = pool.getColumn(RESEARCH_REMAINING_TIME);
+
+        game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
     }
 
     /**
@@ -437,23 +473,21 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     }
 
     /**
-     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
-     * <p>
      * Ends the research of the unit; its spent cost is lost.
      *
-     * @param unit  the removed unit
-     * @param cause why the unit leaves the game
+     * @param event the event of the removed unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+    protected void onUnitRemoved(@NotNull UnitRemovedEvent event) {
+        Unit unit = event.getUnit();
+
         this.clearResearch(unit.getIndex());
     }
 
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Advances the research of every unit that is not under construction, in pool order.
+     * Advances the research of every unit on the map that is not under construction, in pool order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -463,7 +497,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
         EntityPool<Unit> pool = requireAttached(this.units);
 
         for (Unit producer = pool.getFirstUsed(); producer != null; producer = pool.getNextUsed(producer)) {
-            if (producer.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
+            if (producer.isInWorld() && producer.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
                 this.updateResearch(producer);
             }
         }
@@ -478,7 +512,13 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
             return;
         }
 
-        remaining.set(index, remaining.get(index) - 1);
+        int amount = this.askAdvance(producer);
+
+        if (amount < 0) {
+            return;
+        }
+
+        remaining.set(index, Math.max(0, remaining.get(index) - amount));
 
         if (remaining.get(index) > 0) {
             return;
@@ -487,20 +527,52 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
         GameContent attachedContent = requireAttached(this.content);
         TechType tech = this.getResearchedTech(producer);
         UpgradeType upgrade = this.getResearchedUpgrade(producer);
+        int level = 1;
 
         if (tech != null) {
             attachedContent.getPlayerTable(TechType.KIND).set(PlayerProperties.TECH_RESEARCHED, owner, tech, true);
         } else if (upgrade != null) {
             PlayerTable<UpgradeType> levels = attachedContent.getPlayerTable(UpgradeType.KIND);
-            int level = this.getResearchLevel(producer, owner, upgrade);
-            boolean reached = levels.get(PlayerProperties.UPGRADE_LEVEL, owner, upgrade) >= level;
+            int researched = this.getResearchLevel(producer, owner, upgrade);
+            boolean reached = levels.get(PlayerProperties.UPGRADE_LEVEL, owner, upgrade) >= researched;
 
-            if (!reached && level <= levels.get(PlayerProperties.MAXIMUM_UPGRADE_LEVEL, owner, upgrade)) {
-                levels.set(PlayerProperties.UPGRADE_LEVEL, owner, upgrade, level);
+            if (!reached && researched <= levels.get(PlayerProperties.MAXIMUM_UPGRADE_LEVEL, owner, upgrade)) {
+                levels.set(PlayerProperties.UPGRADE_LEVEL, owner, upgrade, researched);
             }
+
+            level = levels.get(PlayerProperties.UPGRADE_LEVEL, owner, upgrade);
         }
 
         this.clearResearch(index);
+
+        EventChannel<ResearchCompletedEvent> channel = requireAttached(this.completed);
+
+        if (channel.isListened() && (tech != null || upgrade != null)) {
+            ResearchCompletedEvent event = channel.prepare();
+
+            event.set(producer, owner, tech != null ? tech : upgrade, level);
+            channel.publish(event);
+        }
+    }
+
+    /**
+     * Asks the listeners how many ticks the research of a producer advances by; one tick without an enabled listener.
+     *
+     * @return the ticks, or {@code -1} if a listener holds the research
+     */
+    private int askAdvance(@NotNull Unit producer) {
+        EventChannel<ResearchAdvancingEvent> channel = requireAttached(this.advancing);
+
+        if (!channel.isListened()) {
+            return 1;
+        }
+
+        ResearchAdvancingEvent event = channel.prepare();
+
+        event.reset(producer, 1);
+        channel.publish(event);
+
+        return event.isCancelled() ? -1 : event.getAmount();
     }
 
     /**

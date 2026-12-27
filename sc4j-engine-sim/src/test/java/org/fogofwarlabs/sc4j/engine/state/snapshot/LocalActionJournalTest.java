@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -52,6 +53,8 @@ final class LocalActionJournalTest {
         @Override
         public void attach(@NotNull Game game) {
             this.game = game;
+
+            game.addStateContributor(KEY.getName(), this, StateScope.LOCAL);
         }
 
         private void select(int value) {

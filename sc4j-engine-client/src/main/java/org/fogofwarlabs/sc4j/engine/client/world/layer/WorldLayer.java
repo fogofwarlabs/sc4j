@@ -2,7 +2,9 @@ package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.visibility.SightingMemory;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -19,14 +21,22 @@ public interface WorldLayer {
     default void setTheme(@NotNull Theme theme) {
     }
 
+    /**
+     * Sets the memory of what the viewed player last saw, whose sightings the layer draws where it draws units. The game screen sets the memory it
+     * keeps and sets it again when it builds a new one. The default does nothing.
+     *
+     * @param memory the memory, or {@code null} for none
+     */
+    default void setSightingMemory(@Nullable SightingMemory memory) {
+    }
+
 
     /**
      * Updates the layer's timed visuals before the frame draws. The default does nothing.
      *
-     * @param milliseconds   the time since the last frame in milliseconds
-     * @param interfaceTicks the number of interface ticks due since the last frame
+     * @param time the time of the frame, filled again for the next frame
      */
-    default void update(long milliseconds, int interfaceTicks) {
+    default void update(@NotNull FrameTime time) {
     }
 
     /**

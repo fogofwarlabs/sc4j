@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * Holds a client's session with one node: the registration with its address token exchange and its refresh after half the granted lifetime,
- * the observed address, the node's key (pinned, or taken from its first answer), the node list requests, and the retry of a node that did not
+ * the observed address, the node's key (pinned, or taken from its first answer), the FIND_PEERS requests, and the retry of a node that did not
  * answer or refused.
  * <p>
  * A refresh from the registered address needs no token; when the node answers {@code TOKEN_REQUIRED} (its registration is gone, or the
@@ -27,9 +27,9 @@ import java.util.List;
  * that holds the most connections of the account refuses the session, which tries again after the retry time. A node that holds a sign-out
  * of the account that ends this connection refuses it for good: the session is signed out ({@link BeaconLinkClient#signOut}).
  * <p>
- * A configured node of the run hands the client the nodes it reports; a learned node does not. Every node is asked once after its first registration;
- * a configured node is asked again while the client knows few learned peers ({@link NodeSessions#needsMore}), {@value #NODE_LIST_INTERVAL_MILLIS} ms
- * after its last answer, the interval doubling every time, at most {@value #MAXIMUM_NODE_LISTS} times in a session.
+ * A configured node of the run hands the client the peers it reports; a learned peer does not. Every node is asked once after its first registration;
+ * a configured node is asked again while the client knows few learned peers ({@link NodeSessions#needsMore}), {@value #PEERS_REQUEST_INTERVAL_MILLIS}
+ * ms after its last answer, the interval doubling every time, at most {@value #MAXIMUM_PEERS_REQUESTS} times in a session.
  */
 final class NodeSession implements LinkNode, RequestOwner {
     private static final @NotNull Logger LOGGER = Logger.of(NodeSession.class);
@@ -38,13 +38,13 @@ final class NodeSession implements LinkNode, RequestOwner {
     private static final long MILLIS_PER_SECOND = 1000L;
     private static final long REFRESH_DIVISOR = 2L;
     /**
-     * The time from the first node list to the second, in milliseconds; it doubles for every later one.
+     * The time from the first FIND_PEERS request to the second, in milliseconds; it doubles for every later one.
      */
-    private static final long NODE_LIST_INTERVAL_MILLIS = 30_000L;
+    private static final long PEERS_REQUEST_INTERVAL_MILLIS = 30_000L;
     /**
-     * The most node list requests to one node in a session: the last one goes out about an hour after the first.
+     * The most FIND_PEERS requests to one node in a session: the last one goes out about an hour after the first.
      */
-    private static final int MAXIMUM_NODE_LISTS = 8;
+    private static final int MAXIMUM_PEERS_REQUESTS = 8;
 
 
     private final @NotNull BeaconLinkClient client;
@@ -62,9 +62,9 @@ final class NodeSession implements LinkNode, RequestOwner {
     private long nextAttemptMillis;
     private long registerRequest;
 
-    private long nodeListRequest;
-    private int nodeListCount;
-    private long nodeListMillis;
+    private long peersRequest;
+    private int peersRequestCount;
+    private long peersRequestMillis;
 
     /**
      * Creates a {@link NodeSession} instance that registers with the next maintenance.
@@ -92,9 +92,9 @@ final class NodeSession implements LinkNode, RequestOwner {
         this.nextAttemptMillis = nowMillis;
         this.registerRequest   = NO_REQUEST;
 
-        this.nodeListRequest = NO_REQUEST;
-        this.nodeListCount   = 0;
-        this.nodeListMillis  = nowMillis;
+        this.peersRequest       = NO_REQUEST;
+        this.peersRequestCount  = 0;
+        this.peersRequestMillis = nowMillis;
     }
 
     /**
@@ -176,10 +176,10 @@ final class NodeSession implements LinkNode, RequestOwner {
     }
 
     /**
-     * @return the number of node list requests to the node that ended (answered or not) in this session
+     * @return the number of FIND_PEERS requests to the node that ended (answered or not) in this session
      */
-    int getNodeListCount() {
-        return this.nodeListCount;
+    int getPeersRequestCount() {
+        return this.peersRequestCount;
     }
 
     /**
@@ -223,7 +223,7 @@ final class NodeSession implements LinkNode, RequestOwner {
     }
 
     /**
-     * Sends the due request: the first registration, a retry, a refresh, or a due node list request while the node registers the session.
+     * Sends the due request: the first registration, a retry, a refresh, or a due FIND_PEERS request while the node registers the session.
      *
      * @param nowMillis the protocol clock time
      */
@@ -238,10 +238,10 @@ final class NodeSession implements LinkNode, RequestOwner {
             }
         } else if (nowMillis >= this.refreshMillis) {
             this.sendRegister(NO_TOKEN);
-        } else if (this.nodeListRequest == NO_REQUEST &&
-                   (this.nodeListCount == 0 || !this.learned && this.nodeListCount < MAXIMUM_NODE_LISTS && nowMillis >= this.nodeListMillis &&
-                                               this.client.getNodeSessions().needsMore())) {
-            this.nodeListRequest = this.client.getRequests().send(this, new FindPeersMessage(this.client.createRandomTarget(), null), true, this);
+        } else if (this.peersRequest == NO_REQUEST &&
+                   (this.peersRequestCount == 0 || !this.learned && this.peersRequestCount < MAXIMUM_PEERS_REQUESTS &&
+                                                   nowMillis >= this.peersRequestMillis && this.client.getNodeSessions().needsMore())) {
+            this.peersRequest = this.client.getRequests().send(this, new FindPeersMessage(this.client.createRandomTarget(), null), true, this);
         }
     }
 
@@ -313,8 +313,8 @@ final class NodeSession implements LinkNode, RequestOwner {
      */
     @Override
     public void onReply(@NotNull NodeSession node, @NotNull Envelope reply, long nowMillis) {
-        if (reply.getRequestNumber() == this.nodeListRequest) {
-            this.finishNodeList(nowMillis);
+        if (reply.getRequestNumber() == this.peersRequest) {
+            this.finishPeersRequest(nowMillis);
 
             if (reply.getBody() instanceof PeersMessage peers) {
                 List<NodeEndpoint> endpoints = new ArrayList<>(peers.getPeers().size());
@@ -391,17 +391,17 @@ final class NodeSession implements LinkNode, RequestOwner {
      */
     @Override
     public void onNoAnswer(@NotNull NodeSession node, long requestNumber, long nowMillis) {
-        if (requestNumber == this.nodeListRequest) {
-            this.finishNodeList(nowMillis);
+        if (requestNumber == this.peersRequest) {
+            this.finishPeersRequest(nowMillis);
         } else if (requestNumber == this.registerRequest) {
             this.registerRequest = NO_REQUEST;
         }
     }
 
-    private void finishNodeList(long nowMillis) {
-        this.nodeListRequest = NO_REQUEST;
-        this.nodeListMillis  = nowMillis + (NODE_LIST_INTERVAL_MILLIS << this.nodeListCount);
-        this.nodeListCount++;
+    private void finishPeersRequest(long nowMillis) {
+        this.peersRequest       = NO_REQUEST;
+        this.peersRequestMillis = nowMillis + (PEERS_REQUEST_INTERVAL_MILLIS << this.peersRequestCount);
+        this.peersRequestCount++;
     }
 
     private void sendRegister(byte @NotNull [] token) {

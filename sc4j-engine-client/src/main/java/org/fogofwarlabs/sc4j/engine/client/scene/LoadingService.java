@@ -8,13 +8,14 @@ import java.util.Deque;
 
 /**
  * Runs {@link LoadingTask}s one after another on the render thread in time slices. The client's main loop calls {@link #advance(long)} once per frame
- * while {@link #isLoading()} and draws the loading screen from {@link #getTitle()} and {@link #getProgress()}.
+ * while {@link #isLoading()} and draws the loading screen from {@link #getTitle()} and {@link #getProgress()} or {@link #getQueueProgress()}.
  */
 public final class LoadingService {
     private final @NotNull Deque<LoadingTask> queue;
 
     private @Nullable LoadingTask current;
     private float progress;
+    private int finishedCount;
 
     /**
      * Creates a {@link LoadingService} instance.
@@ -22,8 +23,9 @@ public final class LoadingService {
     public LoadingService() {
         this.queue = new ArrayDeque<>();
 
-        this.current  = null;
-        this.progress = 0;
+        this.current       = null;
+        this.progress      = 0;
+        this.finishedCount = 0;
     }
 
     /**
@@ -38,6 +40,17 @@ public final class LoadingService {
      */
     public float getProgress() {
         return this.current == null ? 1 : this.progress;
+    }
+
+    /**
+     * @return the progress of the tasks run since the service was last idle, the running and the queued ones included, from {@code 0} to {@code 1}, or {@code 1} when idle
+     */
+    public float getQueueProgress() {
+        if (this.current == null) {
+            return 1;
+        }
+
+        return (this.finishedCount + this.progress) / (this.finishedCount + 1 + this.queue.size());
     }
 
     /**
@@ -67,8 +80,9 @@ public final class LoadingService {
      */
     public void enqueue(@NotNull LoadingTask task) {
         if (this.current == null) {
-            this.current  = task;
-            this.progress = 0;
+            this.current       = task;
+            this.progress      = 0;
+            this.finishedCount = 0;
         } else {
             this.queue.addLast(task);
         }
@@ -95,6 +109,7 @@ public final class LoadingService {
                 return;
             }
 
+            this.finishedCount++;
             this.current  = this.queue.pollFirst();
             this.progress = 0;
         }
@@ -113,6 +128,7 @@ public final class LoadingService {
         }
 
         this.queue.clear();
-        this.current = null;
+        this.current       = null;
+        this.finishedCount = 0;
     }
 }

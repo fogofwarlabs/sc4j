@@ -1,20 +1,18 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.windows;
 
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
-import java.util.Locale;
 
 /**
  * Confines the system cursor to a screen rectangle through {@code ClipCursor} of {@code user32.dll}.
  */
 @ApiStatus.Internal
 public final class WindowsCursorClip {
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String WINDOWS_PREFIX = "windows";
     private static final @NotNull String LIBRARY_NAME = "user32.dll";
     private static final @NotNull String FUNCTION_NAME = "ClipCursor";
 
@@ -34,7 +32,7 @@ public final class WindowsCursorClip {
      */
     @SuppressWarnings("restricted")
     public static @Nullable WindowsCursorClip create() {
-        if (!System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_PREFIX)) {
+        if (!OperatingSystemUtils.isCurrentSystemWindows()) {
             return null;
         }
 

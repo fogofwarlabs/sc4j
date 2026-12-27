@@ -4,15 +4,18 @@ plugins {
     id 'org.fogofwarlabs.sc4j.java'
 }
 
-// The Beacon.Link node executable: a headless peer of the peer library on a socket of its own, with its state folder
-// and command line; the same peer as the launcher's node. Anyone runs it; it carries no game traffic. It depends on the peer library,
-// the wire protocol and the generic base only: no engine, no mod, no LWJGL.
+// The Beacon.Link node: the headless node core (BeaconLinkNode) on the peer library, on a socket of its own, with an optional port mapping,
+// and the node executable with its state folder and command line. The launcher runs the same core. Anyone runs the executable; it carries no
+// game traffic. It depends on the peer library, the wire protocol, the port mapping and the generic base only: no engine, no mod, no LWJGL.
 dependencies {
-    implementation project(':sc4j-beaconlink-peer')
-    implementation project(':sc4j-beaconlink-protocol')
+    api project(':sc4j-beaconlink-peer')
+    api project(':sc4j-beaconlink-protocol')
+    api project(':sc4j-net-nat')
 
     // The manual protocol clock (org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock).
     testImplementation testFixtures(project(':sc4j-beaconlink-protocol'))
+    // The stand-in router of the port mapping tests (org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario).
+    testImplementation testFixtures(project(':sc4j-net-nat'))
 }
 
 application {
@@ -47,7 +50,7 @@ tasks.named('startScripts') {
     }
 }
 
-// The distribution carries the Beacon.Link documents of the repository's docs/beaconlink/ in docs/, next to bin/ and lib/: the peer
+// The distribution carries the Beacon.Link documents of the repository's docs/beaconlink/ in docs/, next to bin/ and lib/: the node
 // operator guide (operator.md), the protocol reference (protocol.md) and their Korean versions (operator.ko.md, protocol.ko.md). They keep
 // their names, so their links to each other work in the distribution too.
 distributions {

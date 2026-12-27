@@ -7,11 +7,13 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.layout.*;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -29,7 +31,7 @@ public final class ModalDialog {
     private static final double GROWING_CONTENT_HEIGHT = 200;
     private static final double GROWING_CONTENT_MINIMUM_HEIGHT = 120;
 
-    private static final @NotNull String WORK_THREAD_NAME = "launcher-dialog-work";
+    private static final @NotNull String WORK_LABEL = "launcher-dialog-work";
     private static final @NotNull String SCRIM_STYLE_CLASS = "modal-scrim";
     private static final @NotNull String TALL_STYLE_CLASS = "tall";
 
@@ -287,8 +289,9 @@ public final class ModalDialog {
     }
 
     /**
-     * Runs the dialog's work on a thread of its own and shows its progress under a text that does not change.
+     * Runs the dialog's work in a task of a work lane and shows its progress under a text that does not change.
      *
+     * @param lane         the lane that runs the work
      * @param progressText the text over the progress bar
      * @param cancelled    set by the dialog's Cancel
      * @param work         the work
@@ -296,19 +299,21 @@ public final class ModalDialog {
      * @param describe     gives the message of a failure
      * @param failed       called after a failure, such as to enable the dialog's inputs again
      * @param <T>          the type of the work's result
-     * @return the started thread of the work, which Cancel may interrupt to stop the work early
+     * @return the future of the work's task, which Cancel may cancel with an interrupt to stop the work early
+     * @throws IllegalStateException if the lane's scope is closed
      */
-    public <T> @NotNull Thread runWork(@NotNull String progressText, @NotNull AtomicBoolean cancelled, @NotNull Work<T> work,
-                                       @NotNull WorkResult<T> done, @NotNull Function<@NotNull Exception, @NotNull String> describe,
-                                       @NotNull Runnable failed) {
-        return this.runWork(share -> progressText, cancelled, work, done, describe, failed);
+    public <T> @NotNull Future<?> runWork(@NotNull WorkLane lane, @NotNull String progressText, @NotNull AtomicBoolean cancelled,
+                                          @NotNull Work<T> work, @NotNull WorkResult<T> done,
+                                          @NotNull Function<@NotNull Exception, @NotNull String> describe, @NotNull Runnable failed) {
+        return this.runWork(lane, share -> progressText, cancelled, work, done, describe, failed);
     }
 
     /**
-     * Runs the dialog's work on a thread of its own and shows its progress. The result is passed to {@code done} on the user interface
+     * Runs the dialog's work in a task of a work lane and shows its progress. The result is passed to {@code done} on the user interface
      * thread unless the work was cancelled before. A failure of the work or of taking its result hides the progress and shows the reason in
      * the message line, unless the work was cancelled.
      *
+     * @param lane         the lane that runs the work
      * @param progressText gives the text over the progress bar from the share done, {@link ProgressBar#INDETERMINATE_PROGRESS} if unknown
      * @param cancelled    set by the dialog's Cancel
      * @param work         the work
@@ -316,11 +321,12 @@ public final class ModalDialog {
      * @param describe     gives the message of a failure
      * @param failed       called after a failure, such as to enable the dialog's inputs again
      * @param <T>          the type of the work's result
-     * @return the started thread of the work, which Cancel may interrupt to stop the work early
+     * @return the future of the work's task, which Cancel may cancel with an interrupt to stop the work early
+     * @throws IllegalStateException if the lane's scope is closed
      */
-    public <T> @NotNull Thread runWork(@NotNull DoubleFunction<@NotNull String> progressText, @NotNull AtomicBoolean cancelled,
-                                       @NotNull Work<T> work, @NotNull WorkResult<T> done,
-                                       @NotNull Function<@NotNull Exception, @NotNull String> describe, @NotNull Runnable failed) {
+    public <T> @NotNull Future<?> runWork(@NotNull WorkLane lane, @NotNull DoubleFunction<@NotNull String> progressText,
+                                          @NotNull AtomicBoolean cancelled, @NotNull Work<T> work, @NotNull WorkResult<T> done,
+                                          @NotNull Function<@NotNull Exception, @NotNull String> describe, @NotNull Runnable failed) {
         AtomicReference<Double> latest = new AtomicReference<>(null);
         Consumer<Exception> fail = exception -> {
             if (cancelled.get()) {
@@ -346,7 +352,8 @@ public final class ModalDialog {
                 });
             }
         };
-        Thread thread = new Thread(() -> {
+
+        return lane.submit(WORK_LABEL, () -> {
             try {
                 T result = work.run(progress);
 
@@ -365,11 +372,8 @@ public final class ModalDialog {
             } catch (IOException | RuntimeException exception) {
                 Platform.runLater(() -> fail.accept(exception));
             }
-        }, WORK_THREAD_NAME);
 
-        thread.setDaemon(true);
-        thread.start();
-
-        return thread;
+            return null;
+        });
     }
 }

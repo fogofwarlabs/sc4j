@@ -44,7 +44,7 @@ public class Panel extends Container {
         }
 
         canvas.fillRectangle(x, y, width, height, theme.getColor(BACKGROUND_COLOR));
-        canvas.drawRectangle(x, y, width, height, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
+        FieldSkinUtils.drawFrame(canvas, x, y, width, height, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
     }
 
 

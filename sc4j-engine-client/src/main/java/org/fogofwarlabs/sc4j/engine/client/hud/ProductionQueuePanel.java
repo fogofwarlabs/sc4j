@@ -7,12 +7,10 @@ import org.fogofwarlabs.sc4j.engine.client.command.Selection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.ui.Button;
-import org.fogofwarlabs.sc4j.engine.client.ui.Container;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.*;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar;
@@ -22,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.QueueEntry;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -40,10 +39,20 @@ import java.util.List;
  * {@link CancelAction} ({@link #setCancelAction}). The panel draws no box of its own.
  */
 public final class ProductionQueuePanel extends Container implements QueueDisplay {
-    private static final float PADDING = 6;
-    private static final float SLOT_GAP = 4;
+    /**
+     * The least distance of the slots from the panel's edges.
+     */
+    public static final @NotNull StyleKey<Float> PADDING = StyleKey.of("hud-queue-panel-padding", 6f);
+    /**
+     * The distance between two slots.
+     */
+    public static final @NotNull StyleKey<Float> SLOT_GAP = StyleKey.of("hud-queue-panel-slot-gap", 4f);
+    /**
+     * The distance between the slots and the progress bar.
+     */
+    public static final @NotNull StyleKey<Float> BAR_GAP = StyleKey.of("hud-queue-panel-bar-gap", 4f);
+
     private static final float BAR_HEIGHT = 8;
-    private static final float BAR_GAP = 4;
 
     /**
      * What the shown unit makes.
@@ -97,13 +106,20 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
 
     private static @Nullable ContentType findSlotType(@NotNull UnitView unit, @NotNull Making making, int slot) {
         ResearchView research = unit.find(UnitFacets.RESEARCH);
-        ProductionView production = unit.find(UnitFacets.PRODUCTION);
+        QueueEntry entry = findEntry(unit, slot);
 
         return switch (making) {
             case CONSTRUCTION -> unit.getType();
             case RESEARCH -> research != null ? research.getResearchedType() : null;
-            case QUEUE -> production != null && slot < production.getQueueLength() ? production.getQueuedType(slot) : null;
+            case QUEUE -> entry != null ? entry.getType() : null;
         };
+    }
+
+    private static @Nullable QueueEntry findEntry(@NotNull UnitView unit, int slot) {
+        ProductionView production = unit.find(UnitFacets.PRODUCTION);
+        List<QueueEntry> entries = production != null ? production.getQueueEntries() : List.of();
+
+        return slot < entries.size() ? entries.get(slot) : null;
     }
 
     private static int getSlotCount(@NotNull UnitView unit, @NotNull Making making) {
@@ -290,16 +306,16 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
         this.updateSlots(unit, making);
 
         StatusBar bar = theme.get(HudStyles.STATUS_BAR);
-        float barTop = y + this.getGridTop() + this.getGridHeight() + BAR_GAP;
+        float barTop = y + this.getGridTop() + this.getGridHeight() + theme.getSize(BAR_GAP);
         int emptyColor = isWaiting(unit, making) ? theme.getColor(HudStyles.WAITING_BAR_COLOR) : bar.getEmptyColor();
         int progressColor = theme.getColor(HudStyles.PROGRESS_COLOR);
 
-        bar.drawProgress(canvas, x + PADDING, barTop, this.getGridWidth(), BAR_HEIGHT, findProgress(unit, making), progressColor, emptyColor);
+        bar.drawProgress(canvas, x + theme.getSize(PADDING), barTop, this.getGridWidth(), BAR_HEIGHT, findProgress(unit, making), progressColor, emptyColor);
     }
 
     /**
-     * Draws the tooltip of the hovered filled slot over the panel's top edge: the type's name and, for a front entry that waits, the refused
-     * verdict of the wait.
+     * Draws the tooltip of the hovered filled slot next to the panel: the type's name and, for a front entry that waits, the refused verdict of the
+     * wait.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -340,7 +356,7 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
                 shown.addLine(this.texts.describe(waiting, this.names), theme.getColor(HudStyles.REFUSAL_COLOR));
             }
 
-            shown.draw(canvas, theme, x + button.getX(), y);
+            shown.draw(canvas, theme, x + button.getX(), y, y + this.getHeight());
         }
     }
 
@@ -375,7 +391,7 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
             Icon icon = type != null ? findIcon(icons, type) : null;
             Icon portrait = type instanceof UnitType unitType && icon == null ? icons.find(HudIcons.PORTRAIT, unitType) : null;
 
-            button.setBounds(this.getSlotX(slot), this.getGridTop() + (float) (slot / this.columns) * (this.slotSize + SLOT_GAP),
+            button.setBounds(this.getSlotX(slot), this.getGridTop() + (float) (slot / this.columns) * (this.slotSize + this.getSlotGap()),
                              this.slotSize, this.slotSize);
             button.setEnabled(slot < filled);
             button.setAvailable(!(waiting && slot == 0));
@@ -426,10 +442,14 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
             return;
         }
 
-        if (making == Making.RESEARCH) {
+        QueueEntry entry = findEntry(unit, slot);
+
+        if (making == Making.CONSTRUCTION) {
+            action.cancelConstruction(this.issuer, unit.getUnit());
+        } else if (making == Making.RESEARCH) {
             action.cancelResearch(this.issuer, unit.getUnit());
-        } else {
-            action.cancelSlot(this.issuer, unit.getUnit(), slot);
+        } else if (entry != null) {
+            action.cancelEntry(this.issuer, entry);
         }
     }
 
@@ -439,13 +459,17 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
      * @param count the slot count
      */
     private void layOut(int count) {
+        Theme theme = this.getTheme();
+        float padding = theme.getSize(PADDING);
+        float slotGap = theme.getSize(SLOT_GAP);
+        float barGap = theme.getSize(BAR_GAP);
         float bestSize = -1;
         int bestRows = 1;
 
         for (int rowCount = 1; rowCount <= count; rowCount++) {
             int columnCount = (count + rowCount - 1) / rowCount;
-            float byWidth = (this.getWidth() - 2 * PADDING - (columnCount - 1) * SLOT_GAP) / columnCount;
-            float byHeight = (this.getHeight() - 2 * PADDING - BAR_GAP - BAR_HEIGHT - (rowCount - 1) * SLOT_GAP) / rowCount;
+            float byWidth = (this.getWidth() - 2 * padding - (columnCount - 1) * slotGap) / columnCount;
+            float byHeight = (this.getHeight() - 2 * padding - barGap - BAR_HEIGHT - (rowCount - 1) * slotGap) / rowCount;
             float size = Math.min(byWidth, byHeight);
 
             if (size > bestSize) {
@@ -459,19 +483,25 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
         this.slotSize = Math.max(bestSize, 0);
     }
 
+    private float getSlotGap() {
+        return this.getTheme().getSize(SLOT_GAP);
+    }
+
     private float getGridWidth() {
-        return this.columns * this.slotSize + (this.columns - 1) * SLOT_GAP;
+        return this.columns * this.slotSize + (this.columns - 1) * this.getSlotGap();
     }
 
     private float getGridHeight() {
-        return this.rows * this.slotSize + (this.rows - 1) * SLOT_GAP;
+        return this.rows * this.slotSize + (this.rows - 1) * this.getSlotGap();
     }
 
     private float getGridTop() {
-        return Math.max((this.getHeight() - this.getGridHeight() - BAR_GAP - BAR_HEIGHT) / 2, PADDING);
+        Theme theme = this.getTheme();
+
+        return Math.max((this.getHeight() - this.getGridHeight() - theme.getSize(BAR_GAP) - BAR_HEIGHT) / 2, theme.getSize(PADDING));
     }
 
     private float getSlotX(int slot) {
-        return PADDING + slot % this.columns * (this.slotSize + SLOT_GAP);
+        return this.getTheme().getSize(PADDING) + slot % this.columns * (this.slotSize + this.getSlotGap());
     }
 }

@@ -94,7 +94,7 @@ final class GlVertexBuffer implements VertexBuffer {
         this.bind();
         glBufferData(GL_ARRAY_BUFFER, (long) vertexCount * this.layout.getStride() * Float.BYTES, this.usage);
 
-        this.capacity = vertexCount;
+        this.setCapacity(vertexCount);
     }
 
     /**
@@ -132,7 +132,14 @@ final class GlVertexBuffer implements VertexBuffer {
         this.bind();
         glBufferData(GL_ARRAY_BUFFER, this.device.stageFloats(vertices), this.usage);
 
-        this.capacity = count;
+        this.setCapacity(count);
+    }
+
+    private void setCapacity(int capacity) {
+        int vertexBytes = this.layout.getStride() * Float.BYTES;
+
+        this.device.resizeBuffer((long) this.capacity * vertexBytes, (long) capacity * vertexBytes);
+        this.capacity = capacity;
     }
 
     /**
@@ -164,7 +171,8 @@ final class GlVertexBuffer implements VertexBuffer {
 
 
     /**
-     * Disposes resources: deletes the buffer and its vertex array. Closing again does nothing.
+     * Disposes resources: deletes the buffer and its vertex array and stops counting the storage in the device's memory. Closing again does
+     * nothing.
      */
     @Override
     public void close() {
@@ -176,5 +184,6 @@ final class GlVertexBuffer implements VertexBuffer {
 
         glDeleteBuffers(this.buffer);
         glDeleteVertexArrays(this.vertexArray);
+        this.setCapacity(0);
     }
 }

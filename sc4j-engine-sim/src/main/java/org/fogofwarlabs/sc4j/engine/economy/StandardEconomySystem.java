@@ -9,9 +9,10 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -23,10 +24,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 /**
  * Holds the resources and capacities of every player in flat arrays: the default {@link EconomySystem}. The arrays are sized on attach from
- * the player count, the resource kinds, the capacity kinds and the factions, and start at {@code 0}.
+ * the player count, the resource kinds, the capacity kinds and the factions, and start at {@code 0}, the capacity limits at
+ * {@link EconomySystem#NO_CAPACITY_LIMIT}.
  * {@snippet :
  * builder.useSystem(EconomySystem.KEY, context -> new StandardEconomySystem());
  *}
@@ -34,13 +37,17 @@ import java.io.IOException;
  * The capacities of a unit type ({@link UnitProperties#CAPACITY_PROVIDED}, {@link UnitProperties#CAPACITY_USED}) and its faction
  * ({@link UnitProperties#FACTION}) are read from the game's unit type table at every call.
  * <p>
- * A unit uses its type's capacity from its spawn and provides it once complete, until it leaves the game; an owner or type change moves both
- * ({@link UnitLifecycleListener}).
+ * A unit uses its type's capacity from its spawn and provides it once complete, until it leaves the game; an owner or type change moves both.
+ * The system follows the unit lifecycle events ({@link UnitSpawnedEvent}, {@link UnitCompletedEvent}, {@link UnitConstructionRestartedEvent},
+ * {@link UnitOwnerChangedEvent}, {@link UnitTypeChangedEvent}, {@link UnitRemovedEvent}).
  * <p>
- * Determinism contract: the system mixes the amounts, then the provided and the used capacities into the state hash, each in player order, then
- * capacity kind order, then faction order for a kind that counts per faction.
+ * A change of an amount publishes a {@link ResourceAmountChangedEvent} only while the event has a listener.
+ * <p>
+ * Determinism contract: the system mixes the amounts, then the provided capacities, the used capacities and the capacity limits into the state
+ * hash, each in player order, then capacity kind order, then faction order for a kind that counts per faction. The provided capacities are mixed
+ * as counted, without the limit.
  */
-public final class StandardEconomySystem implements EconomySystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor {
+public class StandardEconomySystem implements EconomySystem, StateHashContributor, SnapshotContributor {
     /**
      * The capacity slot of a kind that counts per faction for a unit without faction.
      */
@@ -64,6 +71,8 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     private @Nullable IntColumn capacitiesProvided;
     private @Nullable IntColumn capacitiesUsed;
 
+    private @Nullable EventChannel<ResourceAmountChangedEvent> amountChanged;
+
     private int playerCount;
     private int resourceKindCount;
     private int capacityKindCount;
@@ -74,6 +83,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     private int @NotNull [] amounts;
     private int @NotNull [] provided;
     private int @NotNull [] used;
+    private int @NotNull [] limits;
 
     /**
      * Creates a {@link StandardEconomySystem} instance that holds no value until it is attached.
@@ -88,6 +98,8 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
         this.capacitiesProvided = null;
         this.capacitiesUsed     = null;
 
+        this.amountChanged = null;
+
         this.playerCount       = 0;
         this.resourceKindCount = 0;
         this.capacityKindCount = 0;
@@ -98,10 +110,13 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
         this.amounts  = new int[0];
         this.provided = new int[0];
         this.used     = new int[0];
+        this.limits   = new int[0];
     }
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key, then its listeners of the unit lifecycle events.
      *
      * @param game the game
      */
@@ -133,6 +148,8 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
         this.capacitiesProvided = unitTable.getColumn(UnitProperties.CAPACITY_PROVIDED);
         this.capacitiesUsed     = unitTable.getColumn(UnitProperties.CAPACITY_USED);
 
+        this.amountChanged = game.getEvents().getChannel(ResourceAmountChangedEvent.TYPE);
+
         this.playerCount       = game.getPlayerCount();
         this.resourceKindCount = content.getTypes(ResourceKind.KIND).getCount();
         this.capacityKindCount = capacities.getCount();
@@ -143,6 +160,20 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
         this.amounts  = new int[this.playerCount * this.resourceKindCount];
         this.provided = new int[this.playerCount * slotCount];
         this.used     = new int[this.playerCount * slotCount];
+        this.limits   = new int[this.playerCount * slotCount];
+
+        Arrays.fill(this.limits, NO_CAPACITY_LIMIT);
+
+        game.addStateContributor(EconomySystem.KEY.getName(), this, StateScope.SHARED);
+
+        EventBus events = game.getEvents();
+
+        events.addListener(UnitSpawnedEvent.TYPE, this::onUnitSpawned);
+        events.addListener(UnitCompletedEvent.TYPE, this::onUnitCompleted);
+        events.addListener(UnitConstructionRestartedEvent.TYPE, this::onUnitConstructionRestarted);
+        events.addListener(UnitOwnerChangedEvent.TYPE, this::onUnitOwnerChanged);
+        events.addListener(UnitTypeChangedEvent.TYPE, this::onUnitTypeChanged);
+        events.addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
     }
 
     /**
@@ -166,7 +197,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
      */
     @Override
     public void setAmount(@NotNull Player player, @NotNull ResourceKind resourceKind, int amount) {
-        this.amounts[this.getAmountIndex(player, resourceKind)] = amount;
+        this.changeAmount(player, resourceKind, amount);
     }
 
     /**
@@ -189,6 +220,8 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
 
     /**
      * Takes a cost from a player if the player can pay all of it.
+     * <p>
+     * Takes every amount of the cost first, then publishes the changes in the order of the cost's entries.
      *
      * @param player the player
      * @param cost   the cost
@@ -200,39 +233,37 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
             return false;
         }
 
-        for (int index = 0; index < cost.getCount(); index++) {
-            this.amounts[this.getAmountIndex(player, cost.getKind(index))] -= cost.getAmount(index);
-        }
+        this.addCost(player, cost, -1);
 
         return true;
     }
 
     /**
      * Gives a cost back to a player, for example when production is cancelled.
+     * <p>
+     * Gives every amount of the cost back first, then publishes the changes in the order of the cost's entries.
      *
      * @param player the player
      * @param cost   the cost
      */
     @Override
     public void refund(@NotNull Player player, @NotNull ResourceCost cost) {
-        for (int index = 0; index < cost.getCount(); index++) {
-            this.amounts[this.getAmountIndex(player, cost.getKind(index))] += cost.getAmount(index);
-        }
+        this.addCost(player, cost, 1);
     }
 
     /**
-     * Returns the capacity of a kind the units of a player provide.
+     * Returns the capacity of a kind the units of a player provide, counted up to the limit of the capacity.
      *
      * @param player  the player
      * @param kind    the capacity kind
      * @param faction the faction of a kind that counts per faction; ignored for any other kind
-     * @return the provided capacity, {@code 0} for a kind that counts per faction without a faction
+     * @return the provided capacity, at most the limit, {@code 0} for a kind that counts per faction without a faction
      */
     @Override
     public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
         int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
 
-        return slot != NO_SLOT ? this.provided[slot] : 0;
+        return slot != NO_SLOT ? Math.min(this.provided[slot], this.limits[slot]) : 0;
     }
 
     /**
@@ -248,6 +279,44 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
         int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
 
         return slot != NO_SLOT ? this.used[slot] : 0;
+    }
+
+    /**
+     * Returns the most capacity of a kind the units of a player provide.
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction; ignored for any other kind
+     * @return the limit, {@link #NO_CAPACITY_LIMIT} for a capacity without limit or a kind that counts per faction without a faction
+     */
+    @Override
+    public int getCapacityLimit(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
+        int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
+
+        return slot != NO_SLOT ? this.limits[slot] : NO_CAPACITY_LIMIT;
+    }
+
+    /**
+     * Sets the most capacity of a kind the units of a player provide; the provided capacity counts up to it ({@link #getCapacityProvided},
+     * {@link #hasCapacityFor}).
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
+     * @param limit   the limit, at least {@code 0}, or {@link #NO_CAPACITY_LIMIT} for none
+     * @throws IllegalArgumentException if the limit is negative
+     */
+    @Override
+    public void setCapacityLimit(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int limit) {
+        if (limit < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid capacity limit: {0}", limit);
+        }
+
+        int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
+
+        if (slot != NO_SLOT) {
+            this.limits[slot] = limit;
+        }
     }
 
     /**
@@ -315,7 +384,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
      *
      * @param player the player
      * @param type   the unit type
-     * @return {@code true} if one more unit stays within the provided capacity of every kind, {@code false} otherwise
+     * @return {@code true} if one more unit stays within the provided capacity of every kind, counted up to its limit, {@code false} otherwise
      */
     @Override
     public boolean hasCapacityFor(@NotNull Player player, @NotNull UnitType type) {
@@ -327,7 +396,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
             int amount = amounts.get(typeIndex * this.capacityKindCount + kind);
             int slot = amount > 0 ? this.getCapacitySlot(player, kind, factionIndex) : NO_SLOT;
 
-            if (slot != NO_SLOT && this.used[slot] + amount > this.provided[slot]) {
+            if (slot != NO_SLOT && this.used[slot] + amount > Math.min(this.provided[slot], this.limits[slot])) {
                 return false;
             }
         }
@@ -346,6 +415,49 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
             if (slot != NO_SLOT) {
                 values[slot] += count * amount;
             }
+        }
+    }
+
+    /**
+     * Adds a cost to the amounts of a player, {@code -1} times to take it and {@code 1} times to give it back, then publishes the change of each
+     * entry with an amount other than {@code 0}.
+     */
+    private void addCost(@NotNull Player player, @NotNull ResourceCost cost, int sign) {
+        EventChannel<ResourceAmountChangedEvent> channel = requireAttached(this.amountChanged);
+
+        for (int index = 0; index < cost.getCount(); index++) {
+            this.amounts[this.getAmountIndex(player, cost.getKind(index))] += sign * cost.getAmount(index);
+        }
+
+        for (int index = 0; index < cost.getCount() && channel.isListened(); index++) {
+            ResourceKind kind = cost.getKind(index);
+            int change = sign * cost.getAmount(index);
+
+            if (change != 0) {
+                int amount = this.getAmount(player, kind);
+                ResourceAmountChangedEvent event = channel.prepare();
+
+                event.set(player, kind, amount - change, amount);
+                channel.publish(event);
+            }
+        }
+    }
+
+    /**
+     * Sets the amount of a resource kind a player holds and publishes the change if the amount differs.
+     */
+    private void changeAmount(@NotNull Player player, @NotNull ResourceKind resourceKind, int amount) {
+        int index = this.getAmountIndex(player, resourceKind);
+        int previousAmount = this.amounts[index];
+        EventChannel<ResourceAmountChangedEvent> channel = requireAttached(this.amountChanged);
+
+        this.amounts[index] = amount;
+
+        if (previousAmount != amount && channel.isListened()) {
+            ResourceAmountChangedEvent event = channel.prepare();
+
+            event.set(player, resourceKind, previousAmount, amount);
+            channel.publish(event);
         }
     }
 
@@ -409,29 +521,25 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     }
 
     /**
-     * Called when a unit is spawned: it has its owner, type and position and is
-     * {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
-     * <p>
      * Adds the capacity the unit's type uses to its owner.
      *
-     * @param unit the spawned unit
+     * @param event the event of the spawned unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onSpawned(@NotNull Unit unit) {
+    protected void onUnitSpawned(@NotNull UnitSpawnedEvent event) {
+        Unit unit = event.getUnit();
+
         this.addCapacities(unit.getOwner(), unit.getType(), false, 1);
     }
 
     /**
-     * Called when a unit is complete ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#COMPLETE}).
-     * <p>
      * Adds the capacity the unit's type provides to its owner.
      *
-     * @param unit the completed unit
+     * @param event the event of the completed unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onCompleted(@NotNull Unit unit) {
+    protected void onUnitCompleted(@NotNull UnitCompletedEvent event) {
+        Unit unit = event.getUnit();
         Player owner = unit.getOwner();
         UnitType type = unit.getType();
 
@@ -441,17 +549,13 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     }
 
     /**
-     * Called when a complete unit is under construction again
-     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}), for example one that morphs into a building: it no
-     * longer counts as completed nor provides its capacity.
-     * <p>
      * Takes the capacity the unit's type provides from its owner.
      *
-     * @param unit the unit under construction again
+     * @param event the event of the unit under construction again
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onConstructionRestarted(@NotNull Unit unit) {
+    protected void onUnitConstructionRestarted(@NotNull UnitConstructionRestartedEvent event) {
+        Unit unit = event.getUnit();
         Player owner = unit.getOwner();
         UnitType type = unit.getType();
 
@@ -461,55 +565,49 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     }
 
     /**
-     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
-     * <p>
      * Takes the capacity the unit uses, and the capacity it provides if it is complete, from its owner.
      *
-     * @param unit  the removed unit
-     * @param cause why the unit leaves the game
+     * @param event the event of the removed unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+    protected void onUnitRemoved(@NotNull UnitRemovedEvent event) {
+        Unit unit = event.getUnit();
+
         this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), -1);
     }
 
     /**
-     * Called when a unit has a new owner: a player of the game, or none ({@link Unit#getOwner()} is {@code null}) for an owner the game has no
-     * player for.
-     * <p>
      * Moves the capacity the unit uses, and the capacity it provides if it is complete, from the previous owner to the new one; a unit without
      * owner uses and provides none.
      *
-     * @param unit          the unit with its new owner
-     * @param previousOwner the owner the unit had before, or {@code null} if no player owned it
+     * @param event the event of the unit with its new owner
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
+    protected void onUnitOwnerChanged(@NotNull UnitOwnerChangedEvent event) {
+        Unit unit = event.getUnit();
+        Player previousOwner = event.getPreviousOwner();
+
         this.addCapacities(previousOwner, unit.getType(), unit.isComplete(), -1);
         this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
     }
 
     /**
-     * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
-     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
-     * <p>
      * Moves the capacity the unit uses, and the capacity it provides if it is complete, from the previous type to the new one; no type uses
      * and provides none.
      *
-     * @param unit         the unit with its new type
-     * @param previousType the type the unit had before, or {@code null} if it had none
+     * @param event the event of the unit with its new type
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
+    protected void onUnitTypeChanged(@NotNull UnitTypeChangedEvent event) {
+        Unit unit = event.getUnit();
+        UnitType previousType = event.getPreviousType();
+
         this.addCapacities(unit.getOwner(), previousType, unit.isComplete(), -1);
         this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the amounts, the provided and the used capacities.
+     * Mixes this part of the simulation state into the hash: the amounts, the provided and the used capacities, and the capacity limits.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -519,6 +617,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
         hash.mixArray(this.amounts);
         hash.mixArray(this.provided);
         hash.mixArray(this.used);
+        hash.mixArray(this.limits);
     }
 
     /**
@@ -539,7 +638,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     }
 
     /**
-     * Writes this part of the simulation state: the resource amounts, then the capacities provided and used.
+     * Writes this part of the simulation state: the resource amounts, then the capacities provided and used, then the capacity limits.
      *
      * @param writer the writer of the snapshot
      */
@@ -548,6 +647,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
         writer.writeInts(this.amounts);
         writer.writeInts(this.provided);
         writer.writeInts(this.used);
+        writer.writeInts(this.limits);
     }
 
     /**
@@ -561,6 +661,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
         reader.readInts(this.amounts);
         reader.readInts(this.provided);
         reader.readInts(this.used);
+        reader.readInts(this.limits);
     }
 
     /**

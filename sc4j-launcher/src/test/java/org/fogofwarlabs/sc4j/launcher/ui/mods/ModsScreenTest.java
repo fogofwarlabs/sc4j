@@ -48,7 +48,7 @@ final class ModsScreenTest {
                                                       "entry": "org.example.ExampleMod",
                                                       "settings": [
                                                         {"key": "windowed", "type": "boolean", "label": {"en": "Start in a window"}},
-                                                        {"key": "player", "type": "string", "pattern": "[A-Za-z]+", "default": "Raynor", "label": {"en": "Player name"}}
+                                                        {"key": "player", "type": "string", "pattern": "[A-Za-z]+", "default": "Rachel", "label": {"en": "Player name"}}
                                                       ]
                                                     }
                                                     """.formatted(EngineVersion.CURRENT);
@@ -57,7 +57,7 @@ final class ModsScreenTest {
      */
     private static final @NotNull String SHOWING_MANIFEST = MANIFEST.replace("\"settings\": [",
                                                                              "\"engineSettings\": [\"musicVolume\"], \"settings\": [");
-    private static final @NotNull String INVALID_PLAYER = "Jim Raynor";
+    private static final @NotNull String INVALID_PLAYER = "Jim Rachel";
 
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
@@ -226,7 +226,7 @@ final class ModsScreenTest {
             LauncherFxScenario.findButton(root, texts.get("detail.reset")).fire();
 
             Assertions.assertEquals(Boolean.FALSE, readSavedValue(install, catalog, entry, "windowed"), "a reset to the defaults is saved");
-            Assertions.assertEquals("Raynor", readSavedValue(install, catalog, entry, "player"));
+            Assertions.assertEquals("Rachel", readSavedValue(install, catalog, entry, "player"));
 
             return null;
         });

@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
@@ -9,7 +9,10 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
 
 /**
  * Implements {@link ProductionSystem} for a game without training: every queue is empty and every training is {@link ActionVerdict#UNSUPPORTED}.
@@ -45,16 +48,14 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     }
 
     /**
-     * Returns the unit type of one queue entry.
+     * Returns the entries of a producer's queue, front to back.
      *
      * @param producer the producing unit
-     * @param slot     the queue slot, below the queue length
-     * @return never returns normally
-     * @throws IndexOutOfBoundsException if called, as every queue is empty
+     * @return an empty list: every queue is empty
      */
     @Override
-    public @NotNull UnitType getQueuedType(@NotNull Unit producer, int slot) {
-        throw Exceptions.newIndexOutOfBoundsException("No queue entry {0}; the queue holds {1}.", slot, 0);
+    public @NotNull List<@NotNull QueueEntry> getQueueEntries(@NotNull Unit producer) {
+        return List.of();
     }
 
     /**
@@ -77,6 +78,18 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     @Override
     public int getQueueRemainingTime(@NotNull Unit producer) {
         return 0;
+    }
+
+    /**
+     * Sets the ticks the started front entry of a producer's queue still needs.
+     * <p>
+     * Does nothing: no front entry starts.
+     *
+     * @param producer the producing unit
+     * @param time     the remaining ticks, {@code 0} or more
+     */
+    @Override
+    public void setQueueRemainingTime(@NotNull Unit producer, int time) {
     }
 
     /**
@@ -136,7 +149,19 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     }
 
     /**
-     * Checks whether a producer may queue a unit type for its owner, by the rules {@link #enqueueUnit} applies.
+     * Checks whether a producer offers the training of a unit type.
+     *
+     * @param producer the producing unit
+     * @param type     the unit type to make
+     * @return {@code false}: no unit trains anything
+     */
+    @Override
+    public boolean isOffered(@NotNull Unit producer, @NotNull UnitType type) {
+        return false;
+    }
+
+    /**
+     * Checks whether a producer may queue a unit type for its owner, by the rules {@link #enqueue} applies.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -160,27 +185,31 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     }
 
     /**
-     * Adds a unit type to make at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
+     * Adds an entry that makes a unit type at the end of a producer's queue for the request of an action after checking it
+     * ({@link #checkTraining}).
      *
+     * @param request  the request of the action
      * @param producer the producing unit
      * @param type     the unit type to make
+     * @param target   what the entry is aimed at
      * @return {@link ActionVerdict#UNSUPPORTED}: no unit trains anything
      */
     @Override
-    public @NotNull ActionVerdict enqueueUnit(@NotNull Unit producer, @NotNull UnitType type) {
+    public @NotNull ActionVerdict enqueue(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type,
+                                          @NotNull OrderTarget target) {
         return ActionVerdict.UNSUPPORTED;
     }
 
     /**
-     * Cancels one entry of a producer's queue; the later entries move up.
+     * Cancels an entry of a producer's queue for the request of an action.
      *
-     * @param producer the producing unit
-     * @param slot     the queue slot
-     * @return {@code false}: every queue is empty
+     * @param request the request of the action
+     * @param entry   the entry
+     * @return {@link ActionVerdict#INVALID_TARGET}: every queue is empty
      */
     @Override
-    public boolean cancel(@NotNull Unit producer, int slot) {
-        return false;
+    public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull QueueEntry entry) {
+        return ActionVerdict.INVALID_TARGET;
     }
 
     /**

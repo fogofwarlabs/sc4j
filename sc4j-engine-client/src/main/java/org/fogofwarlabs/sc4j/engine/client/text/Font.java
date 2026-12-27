@@ -20,6 +20,17 @@ public interface Font {
     int getLineHeight();
 
     /**
+     * Returns the height of a line that holds a text, which can depend on the faces the text takes its glyphs from. By default every line has the
+     * font's {@linkplain #getLineHeight() line height}.
+     *
+     * @param text the line, without line breaks
+     * @return the distance from the top of the line to the top of the next one in font units (times the style's scale on the canvas)
+     */
+    default float getLineHeight(@NotNull CharSequence text) {
+        return this.getLineHeight();
+    }
+
+    /**
      * @return the style of the forms without one: the font's own colour codes and kerning at one canvas unit per font unit
      */
     @NotNull TextStyle getDefaultStyle();

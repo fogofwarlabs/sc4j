@@ -67,7 +67,7 @@ jobs:
     name: package (${{ matrix.platform }})
     needs: version
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - platform: windows-x64
@@ -97,7 +97,7 @@ jobs:
       - name: Set up the JDK
         uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version: 25
 
       - name: Set up Gradle
@@ -140,14 +140,21 @@ jobs:
           esac
           echo "SC4J_WASMTIME_DIR=$RUNNER_TEMP/$folder" >> "$GITHUB_ENV"
 
-      # The runners have no GPU, so the OpenGL checks are off; Linux runs the JavaFX tests on a virtual display (Xvfb).
+      # The runners have no GPU, so the OpenGL checks are off; Linux runs the JavaFX tests on a virtual display (Xvfb). The Linux x64 runner
+      # also checks what does not depend on the system: the API listings of the main classes and the published test fixtures, their Javadoc,
+      # the simulation determinism check of the engine sources, the large Beacon.Link simulations on the in-memory network, and the tests
+      # and Javadoc of the mod plugin.
       - name: Test and build the user package
         run: |
+          tasks="test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest"
+          if [ "$RUNNER_OS-$RUNNER_ARCH" = Linux-X64 ]; then
+            tasks="$tasks apiCheck testFixturesApiCheck javadoc testFixturesJavadoc checkSimulationDeterminism"
+            tasks="$tasks :sc4j-beaconlink:simulationTest :build-logic:sc4j-mod-plugin:test :build-logic:sc4j-mod-plugin:javadoc"
+          fi
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run --auto-servernum ./gradlew test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest \
-              -Psc4j.render.smoke=false
+            xvfb-run --auto-servernum ./gradlew $tasks -Psc4j.render.smoke=false
           else
-            ./gradlew test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
+            ./gradlew $tasks -Psc4j.render.smoke=false
           fi
 
       # The checksum file has the sha256sum format: the hash, two spaces and the file name.
@@ -213,7 +220,7 @@ jobs:
       - name: Set up the JDK
         uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version: 25
 
       - name: Set up Gradle

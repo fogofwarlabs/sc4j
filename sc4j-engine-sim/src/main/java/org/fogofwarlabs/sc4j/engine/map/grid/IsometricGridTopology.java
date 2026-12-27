@@ -124,6 +124,7 @@ public final class IsometricGridTopology implements GridTopology {
      * @return the created {@link IsometricGridTopology} instance
      * @throws IllegalArgumentException if the divisions are not positive or the divided cell sides are not even
      */
+    @Override
     public @NotNull IsometricGridTopology subdivide(int divisions) {
         if (divisions <= 0 || this.cellWidth % (HALF_DIVISOR * divisions) != 0 || this.cellHeight % (HALF_DIVISOR * divisions) != 0) {
             throw Exceptions.newIllegalArgumentException("The cell of {0}x{1} cannot be divided into {2} even diamonds per edge.",

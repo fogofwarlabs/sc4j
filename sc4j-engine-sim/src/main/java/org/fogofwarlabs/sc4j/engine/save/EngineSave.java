@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.save;
 
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.engine.file.SavedGame;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
@@ -14,7 +15,7 @@ import java.io.IOException;
  * <p>
  * A saved game is immutable.
  */
-public final class EngineSave {
+public final class EngineSave implements SavedGame {
     private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetup setup;
     private final @NotNull StateSnapshot snapshot;
@@ -42,6 +43,7 @@ public final class EngineSave {
     /**
      * @return the setup the game was created from
      */
+    @Override
     public @NotNull GameSetup getSetup() {
         return this.setup;
     }
@@ -55,11 +57,14 @@ public final class EngineSave {
 
 
     /**
-     * Restores the saved state into a game created from {@link #getSetup()} ({@link StateSnapshot#restore}).
+     * Restores the saved state into a game created from {@link #getSetup()}, replacing its state.
+     * <p>
+     * Restores the state snapshot ({@link StateSnapshot#restore}).
      *
      * @param game the game
      * @throws IOException if the saved state does not fit the game or does not reach the saved state hash
      */
+    @Override
     public void restore(@NotNull Game game) throws IOException {
         this.snapshot.restore(game);
     }

@@ -184,7 +184,7 @@ final class MeshPeerTest {
         RegisterMessage first = client.createRegister(new byte[0], REQUESTED_SECONDS, FINGERPRINT, 0L);
         ObservedAddressMessage challenge = (ObservedAddressMessage) client.request(first, node, true).getBody();
 
-        for (String name : List.of("Kerrigan", "Player", "with#tag", " " + stamp.getName())) {
+        for (String name : List.of("Kristina", "Player", "with#tag", " " + stamp.getName())) {
             RegisterMessage other = new RegisterMessage(challenge.getToken(), REQUESTED_SECONDS, name, stamp.getNonce(), FINGERPRINT, 0L, 0L);
 
             Assertions.assertEquals(ObservedAddressStatus.INVALID_NAME,
@@ -196,7 +196,7 @@ final class MeshPeerTest {
 
         Assertions.assertEquals(ObservedAddressStatus.REGISTERED, ((ObservedAddressMessage) client.request(own, node, true).getBody()).getStatus());
 
-        RegisterMessage renamed = new RegisterMessage(new byte[0], REQUESTED_SECONDS, "Kerrigan", stamp.getNonce(), FINGERPRINT, 0L, 0L);
+        RegisterMessage renamed = new RegisterMessage(new byte[0], REQUESTED_SECONDS, "Kristina", stamp.getNonce(), FINGERPRINT, 0L, 0L);
 
         Assertions.assertEquals(ObservedAddressStatus.INVALID_NAME,
                                 ((ObservedAddressMessage) client.request(renamed, node, true).getBody()).getStatus(),
@@ -630,7 +630,7 @@ final class MeshPeerTest {
             node.receive(attacker.getEncoder().encodeReply(answer, guess & REQUEST_NUMBER_MASK), seed);
         }
 
-        for (NodeEndpoint live : node.getPeer().getLiveNodes()) {
+        for (NodeEndpoint live : node.getPeer().getLivePeers()) {
             Assertions.assertFalse(live.getAddress().equals(seed) && live.getKey().equals(attacker.getKey()),
                                    "the attacker's key is proved at the seed's address");
         }
@@ -754,7 +754,7 @@ final class MeshPeerTest {
 
     private @NotNull RoomAdvertisement createRoom(@NotNull IdentityKeyPair host, long number, long sequence, long lifetimeMillis,
                                                   @NotNull ModFingerprint fingerprint) {
-        AdvertisedRoomBody description = new AdvertisedRoomBody(fingerprint, "Room " + number, "Ashen Ford", 1, CAPACITY);
+        AdvertisedRoomBody description = new AdvertisedRoomBody(fingerprint, "Room " + number, "Crossing", 1, CAPACITY);
         long expiry = this.scenario.getClock().getEpochMillis() + lifetimeMillis;
 
         return RoomAdvertisement.signPublication(host, PeerScenario.DEFAULT_CONNECTION, TOPIC, number, sequence, expiry, description, List.of(), null);

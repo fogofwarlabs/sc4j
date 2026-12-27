@@ -6,15 +6,16 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListProblem;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodeEntryCheck;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodeEntryProblem;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodeListEditor;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodePingResult;
-import org.fogofwarlabs.sc4j.launcher.peer.LauncherNodeRunner;
+import org.fogofwarlabs.sc4j.launcher.node.LauncherNodeRunner;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodeEntryCheck;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodeEntryProblem;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodeListEditor;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodePingResult;
 import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
 import org.fogofwarlabs.sc4j.launcher.ui.*;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
@@ -30,7 +31,7 @@ import java.util.function.Consumer;
  * choice), the chat sound switch, the high-performance GPU switch (where the operating system has the graphics preference) and the update
  * source (the update parts are {@link UpdateView}); under it the chat translation panel ({@link TranslationPanel}: the translation model
  * and the download, licence and deletion of each preset). The right column holds the Beacon.Link panel ({@link BeaconLinkPanel}: the node
- * setting and the launcher node's status; keys are automatic and not shown) and, under it behind its Peers button, the node list editor.
+ * setting and the launcher node's status; keys are automatic and not shown) and, under it behind its Nodes button, the node list editor.
  * The editor lists the nodes in the order the client contacts them and has the host and port fields under the list: Add, Update and Remove
  * change entries, Move up and Move down change the order. Field problems are shown with their reasons; every change is saved at once
  * through {@link Actions#onNodesChanged(List)}. Ping checks every listed node and shows each result in the node's row: the round trip time,
@@ -184,12 +185,14 @@ public final class OptionsScreen {
      * @param nodesLoadProblem        why that list could not be read, or {@code null}
      * @param nodeRunner              the launcher's Beacon.Link node
      * @param translation             the launcher's translation, its presets and their downloads
+     * @param lane                    the lane that runs the work of the screen's dialogs
      * @param actions                 receives the changes
      */
     public OptionsScreen(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @Nullable UiLanguage language, boolean chatSoundMuted,
                          boolean highPerformanceGpu, boolean highPerformanceGpuShown, @NotNull UpdateView updateView,
                          @NotNull List<@NotNull ConfiguredNode> nodes, @Nullable NodeListProblem nodesLoadProblem,
-                         @NotNull LauncherNodeRunner nodeRunner, @NotNull LauncherTranslation translation, @NotNull Actions actions) {
+                         @NotNull LauncherNodeRunner nodeRunner, @NotNull LauncherTranslation translation, @NotNull WorkLane lane,
+                         @NotNull Actions actions) {
         VBox nodesPanel;
         VBox launcherColumn;
         VBox beaconLinkColumn;
@@ -227,7 +230,7 @@ public final class OptionsScreen {
         launcherColumn   = LayoutUtils.createColumn(Spacing.L,
                                                     this.createLauncherPanel(language, chatSoundMuted, highPerformanceGpu,
                                                                              highPerformanceGpuShown, updateView),
-                                                    new TranslationPanel(shell, texts, translation, actions).getRoot());
+                                                    new TranslationPanel(shell, texts, translation, lane, actions).getRoot());
         beaconLinkColumn = LayoutUtils.createColumn(Spacing.L, new BeaconLinkPanel(texts, nodeRunner, nodesPanel).getRoot(), nodesPanel);
         this.root        = LayoutUtils.createEqualColumns(Spacing.L, launcherColumn, beaconLinkColumn);
 

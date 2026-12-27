@@ -14,6 +14,10 @@ import java.io.IOException;
  * and written a chunk at a time. The engine default is {@link FolderLobbyMaps}; a mod with maps of its own, for example a {@link MapCatalog} of
  * built-in maps, adds them around it.
  * <p>
+ * The same interface is the store of any other kind of file the lobby's members exchange, such as saved games ({@link MapExchange#setStore},
+ * {@link LobbyFileKind}): a reference then names a file of that kind by name, size and digest. {@link FolderLobbyMaps} serves any kind of
+ * file kept in folders.
+ * <p>
  * The lobby calls it on the thread that polls the lobby.
  */
 public interface LobbyMaps {

@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.theme;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.FieldSkinUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws a box as a filled rectangle with an optional outline inside it. A fully transparent fill or outline, or an outline without
- * thickness, is not drawn.
+ * Draws a box as a filled rectangle with an optional outline inside it ({@link FieldSkinUtils#drawFrame}). A fully transparent fill or outline, or an
+ * outline without thickness, is not drawn.
  */
 public final class ColorBoxStyle implements BoxStyle {
     /**
@@ -79,7 +80,7 @@ public final class ColorBoxStyle implements BoxStyle {
         }
 
         if (this.frameThickness > 0 && (this.frameColor & ALPHA_MASK) != 0) {
-            canvas.drawRectangle(x, y, width, height, this.frameThickness, this.frameColor);
+            FieldSkinUtils.drawFrame(canvas, x, y, width, height, this.frameThickness, this.frameColor);
         }
     }
 }

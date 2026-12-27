@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayGameScenario;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ final class StateSnapshotTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(MARK_KEY.getName(), this, StateScope.LOCAL);
         }
 
         @Override

@@ -21,8 +21,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that {@link FollowBehavior} moves after its target, stops within the follow range, lets a follow target hook use the target and ends
- * without a target.
+ * Tests that {@link FollowBehavior} moves after its target, stops within the follow range and ends without a target.
  */
 final class FollowBehaviorTest {
     private static final int UNIT_LIMIT = 4;
@@ -45,18 +44,14 @@ final class FollowBehaviorTest {
 
     private final @NotNull OrderType follow;
     private final @NotNull OrderType guard;
-    private final @NotNull OrderType enter;
     private final @NotNull UnitType soldier;
-    private final @NotNull UnitType transport;
     private final @NotNull MotionProfile walker;
 
     FollowBehaviorTest() {
-        this.follow    = new OrderType(ContentId.of("test", "follow"));
-        this.guard     = new OrderType(ContentId.of("test", "guard"));
-        this.enter     = new OrderType(ContentId.of("test", "enter"));
-        this.soldier   = new UnitType(ContentId.of("test", "soldier"));
-        this.transport = new UnitType(ContentId.of("test", "transport"));
-        this.walker    = new MotionProfile(ContentId.of("test", "walker"));
+        this.follow  = new OrderType(ContentId.of("test", "follow"));
+        this.guard   = new OrderType(ContentId.of("test", "guard"));
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
+        this.walker  = new MotionProfile(ContentId.of("test", "walker"));
     }
 
     @Test
@@ -78,24 +73,6 @@ final class FollowBehaviorTest {
         Assertions.assertTrue(follower.getPositionX() > 20);
         Assertions.assertTrue(Math.abs(target.getPositionX() - follower.getPositionX()) <= FOLLOW_RANGE);
         Assertions.assertEquals(follower.getPositionX(), game.getSystem(MovementSystem.KEY).getMotionState().getMovementDestinationX(follower));
-    }
-
-    @Test
-    void a_follow_target_hook_takes_a_target_the_unit_uses() {
-        Game game = this.createGame();
-        OrderSystem orders = game.getSystem(OrderSystem.KEY);
-        ActionRequest request = ActionRequest.of(game.getPlayer(0));
-        Simulation simulation = new Simulation(game);
-        Unit target = this.createUnit(game, this.transport, 200, 40);
-        Unit follower = this.createUnit(game, this.soldier, 20, 40);
-
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, follower, this.follow, OrderTarget.ofUnit(target), false));
-
-        simulation.tick();
-
-        Assertions.assertSame(this.enter, orders.getOrderType(follower));
-        Assertions.assertSame(target, orders.getOrderTargetUnit(follower));
-        Assertions.assertEquals(20, follower.getPositionX());
     }
 
     @Test
@@ -130,18 +107,15 @@ final class FollowBehaviorTest {
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addHook(OrderSystem.FOLLOW_TARGET, context -> this.createEnterTransport(context.require(OrderSystem.KEY)))
                 .addTickPhase(FollowBehaviorTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY);
 
         builder.getContent().register(this.follow);
         builder.getContent().register(this.guard);
-        builder.getContent().register(this.enter);
 
         TypeDefinition<UnitType> idlesInGuard = new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.IDLE_ORDER, this.guard).build();
 
         builder.getContent().register(this.soldier, idlesInGuard);
-        builder.getContent().register(this.transport, idlesInGuard);
         builder.getContent().register(this.walker,
                                       new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
                                                                                       .set(MotionProperties.ACCELERATION, ACCELERATION)
@@ -150,28 +124,13 @@ final class FollowBehaviorTest {
                                                                                       .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .build();
 
         return Game.create(builder.build(), setup);
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
-        behaviors.register(this.follow, new FollowBehavior(game.getHooks(OrderSystem.FOLLOW_TARGET), FOLLOW_RANGE));
-    }
-
-    /**
-     * Creates the follow target hook that orders a unit following a transport to enter it.
-     */
-    private @NotNull FollowTargetHook createEnterTransport(@NotNull OrderSystem orders) {
-        return (unit, target) -> {
-            if (target.getType() != this.transport) {
-                return false;
-            }
-
-            orders.assignOrder(unit, this.enter, OrderTarget.ofUnit(target));
-
-            return true;
-        };
+        behaviors.register(this.follow, new FollowBehavior(FOLLOW_RANGE));
     }
 }

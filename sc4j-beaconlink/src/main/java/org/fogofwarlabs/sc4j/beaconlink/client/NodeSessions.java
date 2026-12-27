@@ -19,13 +19,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the {@link NodeSession}s of a client's session and what it learns of other nodes. The session contacts the listed nodes, then at
- * most {@value #MAXIMUM_LEARNED_NODES} of the best learned peers of the shared peers file ({@link KnownNodes}). It records into that file the
- * nodes that register it (their key answered at their address), the full peers its embedded peer proves, and the nodes its listed nodes
- * report in their node lists (a few per list, only of the same kind of address as the reporting node: public, or local network and loopback;
- * kept as never answered until they answer), and merges them into the file every five minutes and at the close. Listed nodes always come
- * first and are never replaced by learned ones. While the session knows fewer than {@value #FEW_LEARNED_NODES} learned peers, its listed nodes
- * are asked for their node lists again ({@link NodeSession}).
+ * Holds the {@link NodeSession}s of a client's session and the peers it learns. The session contacts the listed nodes, then at most
+ * {@value #MAXIMUM_LEARNED_PEERS} of the best learned peers of the shared peers file ({@link KnownNodes}). It records into that file the nodes that
+ * register it (their key answered at their address), the full peers its embedded peer proves, and the peers its listed nodes report in their PEERS
+ * answers (a few per answer, only of the same kind of address as the reporting node: public, or local network and loopback; kept as never answered
+ * until they answer), and merges them into the file every five minutes and at the close. Listed nodes always come first and are never replaced by
+ * learned ones. While the session knows fewer than {@value #FEW_LEARNED_PEERS} learned peers, its listed nodes are asked for full peers again
+ * ({@link NodeSession}).
  * <p>
  * The session's home nodes are its first registered nodes, at most {@value HomeNodeListUtils#MAXIMUM_COUNT}.
  */
@@ -39,15 +39,15 @@ final class NodeSessions {
     /**
      * The most learned peers a session contacts.
      */
-    private static final int MAXIMUM_LEARNED_NODES = 16;
+    private static final int MAXIMUM_LEARNED_PEERS = 16;
     /**
-     * The most nodes learned from one node list.
+     * The most peers learned from one PEERS answer.
      */
-    private static final int MAXIMUM_LEARNED_PER_LIST = 4;
+    private static final int MAXIMUM_LEARNED_PER_ANSWER = 4;
     /**
-     * The number of learned peers below which the session asks its listed nodes for their node lists again.
+     * The number of learned peers below which the session asks its listed nodes for full peers again.
      */
-    private static final int FEW_LEARNED_NODES = 8;
+    private static final int FEW_LEARNED_PEERS = 8;
 
     private static boolean isLocalAddress(@NotNull InetAddress address) {
         return address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress() || address.isAnyLocalAddress();
@@ -75,7 +75,7 @@ final class NodeSessions {
         this.nodes = new ArrayList<>();
 
         List<ConfiguredNode> configuredNodes = knownNodes.getConfiguredNodes();
-        int learnedLimit = Math.clamp(MAXIMUM_NODES - configuredNodes.size(), 0, MAXIMUM_LEARNED_NODES);
+        int learnedLimit = Math.clamp(MAXIMUM_NODES - configuredNodes.size(), 0, MAXIMUM_LEARNED_PEERS);
 
         for (ConfiguredNode node : configuredNodes) {
             this.add(node, false, nowMillis);
@@ -218,12 +218,12 @@ final class NodeSessions {
     }
 
     /**
-     * Checks whether the listed nodes are asked for their node lists again.
+     * Checks whether the listed nodes are asked for full peers again.
      *
-     * @return {@code true} if the session keeps learned peers and knows fewer than {@value #FEW_LEARNED_NODES} of them, {@code false} otherwise
+     * @return {@code true} if the session keeps learned peers and knows fewer than {@value #FEW_LEARNED_PEERS} of them, {@code false} otherwise
      */
     boolean needsMore() {
-        return this.knownNodes.getPeersFile() != null && this.knownNodes.getPeerCount() < FEW_LEARNED_NODES;
+        return this.knownNodes.getPeersFile() != null && this.knownNodes.getPeerCount() < FEW_LEARNED_PEERS;
     }
 
 
@@ -254,12 +254,12 @@ final class NodeSessions {
     }
 
     /**
-     * Learns nodes that one of the session's listed nodes reported into the shared learned peers, up to {@value #MAXIMUM_LEARNED_PER_LIST} of
-     * one list, as never answered; they are contacted from the next session on. The nodes a learned node reports, nodes the session contacts
-     * already, and nodes at another kind of address than the reporting node's (public, or local network and loopback), are not taken.
+     * Learns the peers that one of the session's listed nodes reported into the shared learned peers, up to {@value #MAXIMUM_LEARNED_PER_ANSWER} of one
+     * PEERS answer, as never answered; they are contacted from the next session on. The peers a learned peer reports, nodes the session contacts
+     * already, and peers at another kind of address than the reporting node's (public, or local network and loopback), are not taken.
      *
      * @param reporter  the node that reported them
-     * @param endpoints the reported nodes with their keys
+     * @param endpoints the reported peers with their keys
      */
     void learn(@NotNull NodeSession reporter, @NotNull List<@NotNull NodeEndpoint> endpoints) {
         InetSocketAddress reporterAddress = reporter.getSocketAddress();
@@ -276,7 +276,7 @@ final class NodeSessions {
         for (NodeEndpoint endpoint : endpoints) {
             IdentityKey key = endpoint.getKey();
 
-            if (taken >= MAXIMUM_LEARNED_PER_LIST) {
+            if (taken >= MAXIMUM_LEARNED_PER_ANSWER) {
                 break;
             }
 
@@ -305,7 +305,7 @@ final class NodeSessions {
     }
 
     /**
-     * Carries out the due work of every node: registrations and their refresh, node lists.
+     * Carries out the due work of every node: registrations and their refresh, FIND_PEERS requests.
      *
      * @param nowMillis the protocol clock time
      */
@@ -335,7 +335,7 @@ final class NodeSessions {
         MeshPeer peer = this.client.getPeer();
 
         if (peer != null) {
-            this.knownNodes.recordSuccess(peer.getKnownNodes(), nowMillis);
+            this.knownNodes.recordSuccess(peer.getFullPeerEndpoints(), nowMillis);
         }
 
         this.knownNodes.flush(nowMillis);

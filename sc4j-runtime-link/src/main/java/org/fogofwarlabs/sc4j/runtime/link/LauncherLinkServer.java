@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.runtime.link;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,25 +31,29 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@link LinkRequestHandler} of their service answers with a response or a failure; a request to a service that is not registered fails. A
  * frame of another kind, or one longer than 1 MiB, closes the client's connection. {@link #publish} sends an event to every accepted client.
  * <p>
- * The server accepts clients on a daemon thread of its own and reads each client on another one. Opening replaces a file left at the socket
- * path; closing deletes the socket file.
+ * The server opens a work scope of its own in a parent scope, which its close closes: one task of the scope's blocking lane accepts clients
+ * and another one reads each client. The close of the parent scope ends them and closes the server, also before the accepting task has
+ * started. Opening replaces a file left at the socket path; closing deletes the socket file.
  */
 public final class LauncherLinkServer implements Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherLinkServer.class);
-    private static final @NotNull String ACCEPT_THREAD_NAME = "sc4j-runtime-link-accept";
-    private static final @NotNull String CLIENT_THREAD_NAME = "sc4j-runtime-link-client";
+    private static final @NotNull String WORK_SCOPE_NAME = "runtime-link";
+    private static final @NotNull String ACCEPT_LABEL = "runtime-link-accept";
+    private static final @NotNull String CLIENT_LABEL = "runtime-link-client";
 
     /**
-     * Creates a {@link LauncherLinkServer} instance on the socket of an address. Creates the socket's folder and replaces a file left at its
-     * path.
+     * Creates a {@link LauncherLinkServer} instance on the socket of an address, in a work scope of its own. Creates the socket's folder and
+     * replaces a file left at its path.
      *
      * @param address the socket and the token clients must send
      * @param version the SC4J version clients must send
+     * @param parent  the scope the server's work scope opens in
      * @return the created {@link LauncherLinkServer} instance, accepting clients
      * @throws LauncherLinkException if the socket path is longer than {@link LauncherLinkAddress#MAXIMUM_SOCKET_PATH_LENGTH}
      * @throws IOException           if the folder cannot be created, the file cannot be replaced or the socket cannot be bound
+     * @throws IllegalStateException if the parent scope is closed
      */
-    public static @NotNull LauncherLinkServer open(@NotNull LauncherLinkAddress address, @NotNull String version) throws IOException {
+    public static @NotNull LauncherLinkServer open(@NotNull LauncherLinkAddress address, @NotNull String version, @NotNull WorkScope parent) throws IOException {
         Path socket = address.getSocket();
 
         if (!LauncherLinkAddress.isSocketPathSupported(socket)) {
@@ -55,6 +61,35 @@ public final class LauncherLinkServer implements Closeable {
                                                LauncherLinkAddress.MAXIMUM_SOCKET_PATH_LENGTH, socket);
         }
 
+        WorkScope work = parent.openChild(WORK_SCOPE_NAME);
+        ServerSocketChannel channel;
+
+        try {
+            channel = openChannel(socket);
+        } catch (IOException | RuntimeException exception) {
+            work.close();
+
+            throw exception;
+        }
+
+        LauncherLinkServer server = new LauncherLinkServer(address, version, channel, work);
+
+        try {
+            work.getBlocking().submit(ACCEPT_LABEL, () -> {
+                server.acceptClients();
+
+                return null;
+            }).whenComplete((result, failure) -> server.onAcceptEnded(failure));
+        } catch (IllegalStateException exception) {
+            server.close();
+
+            throw exception;
+        }
+
+        return server;
+    }
+
+    private static @NotNull ServerSocketChannel openChannel(@NotNull Path socket) throws IOException {
         Path folder = socket.getParent();
 
         if (folder != null) {
@@ -75,11 +110,7 @@ public final class LauncherLinkServer implements Closeable {
             throw exception;
         }
 
-        LauncherLinkServer server = new LauncherLinkServer(address, version, channel);
-
-        Thread.ofPlatform().name(ACCEPT_THREAD_NAME).daemon().start(server::acceptClients);
-
-        return server;
+        return channel;
     }
 
     private static @NotNull String describeFailure(@NotNull Throwable failure) {
@@ -93,6 +124,7 @@ public final class LauncherLinkServer implements Closeable {
     private final @NotNull LauncherLinkAddress address;
     private final @NotNull String version;
     private final @NotNull ServerSocketChannel channel;
+    private final @NotNull WorkScope work;
 
     private final @NotNull Map<@NotNull String, @NotNull LinkRequestHandler> services;
 
@@ -106,11 +138,14 @@ public final class LauncherLinkServer implements Closeable {
      * @param address the socket and the token clients must send
      * @param version the SC4J version clients must send
      * @param channel the bound server channel, which the server closes
+     * @param work    the server's work scope, which the server closes
      */
-    private LauncherLinkServer(@NotNull LauncherLinkAddress address, @NotNull String version, @NotNull ServerSocketChannel channel) {
+    private LauncherLinkServer(@NotNull LauncherLinkAddress address, @NotNull String version, @NotNull ServerSocketChannel channel,
+                               @NotNull WorkScope work) {
         this.address = address;
         this.version = version;
         this.channel = channel;
+        this.work    = work;
 
         this.services = new ConcurrentHashMap<>();
 
@@ -166,6 +201,20 @@ public final class LauncherLinkServer implements Closeable {
         }
     }
 
+    /**
+     * Closes the server when its accepting task ended without closing it: cancelled by the close of the work scope, also before it started,
+     * or failed.
+     *
+     * @param failure the failure of the task, or {@code null} after its end
+     */
+    private void onAcceptEnded(@Nullable Throwable failure) {
+        if (failure != null && !(failure instanceof CancellationException)) {
+            LOGGER.warning("LAUNCHER LINK: no more clients are accepted: {0}", failure.getMessage());
+        }
+
+        this.close();
+    }
+
     private void acceptClients() {
         while (!this.closed) {
             SocketChannel accepted;
@@ -173,16 +222,24 @@ public final class LauncherLinkServer implements Closeable {
             try {
                 accepted = this.channel.accept();
             } catch (IOException exception) {
-                if (!this.closed) {
+                if (!this.closed && !this.work.isClosed()) {
                     LOGGER.warning("LAUNCHER LINK: no more clients are accepted: {0}", exception.getMessage());
                 }
+
+                this.close();
 
                 return;
             }
 
             LinkConnection connection = new LinkConnection(accepted);
 
-            Thread.ofPlatform().name(CLIENT_THREAD_NAME).daemon().start(() -> this.serveClient(connection));
+            try {
+                this.work.getBlocking().execute(CLIENT_LABEL, () -> this.serveClient(connection));
+            } catch (IllegalStateException exception) {
+                IgnoreException.execute(
+                        connection::close
+                );
+            }
         }
     }
 
@@ -292,8 +349,8 @@ public final class LauncherLinkServer implements Closeable {
     }
 
     /**
-     * Closes the server: no client is accepted any more, every client's connection is closed and the socket file is deleted. Closing a closed
-     * server has no effect.
+     * Closes the server: no client is accepted any more, every client's connection is closed, the socket file is deleted and the server's work
+     * scope is closed. Closing a closed server has no effect.
      */
     @Override
     public void close() {
@@ -316,5 +373,7 @@ public final class LauncherLinkServer implements Closeable {
         IgnoreException.execute(
                 () -> Files.deleteIfExists(this.address.getSocket())
         );
+
+        this.work.close();
     }
 }

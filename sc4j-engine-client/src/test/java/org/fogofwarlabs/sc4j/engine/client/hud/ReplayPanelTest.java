@@ -116,7 +116,7 @@ final class ReplayPanelTest {
          */
         @Override
         public @NotNull String getViewedPlayerName() {
-            return "Dawnhold";
+            return "North";
         }
 
         /**
@@ -180,7 +180,7 @@ final class ReplayPanelTest {
         canvas.end();
 
         Assertions.assertEquals(List.of("1:15 / 4:43", "x1", TEXTS.get(HudText.REPLAY_PAUSE), TEXTS.get(HudText.REPLAY_SLOWER),
-                                        TEXTS.get(HudText.REPLAY_FASTER), "Dawnhold"),
+                                        TEXTS.get(HudText.REPLAY_FASTER), "North"),
                                 font.lines);
 
         long middle = panel.findTickAt(PANEL_LEFT + PANEL_WIDTH / HALF_DIVISOR, PANEL_TOP + PADDING + LINE_HEIGHT + PADDING);

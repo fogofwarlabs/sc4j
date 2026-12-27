@@ -267,7 +267,7 @@ final class OverlayNetworkGameTest {
      * Publishes a room of the host on a view of its network and opens the room's network game.
      */
     private @NotNull Machine host(@NotNull LinkNetwork network, @NotNull String roomName) throws IOException {
-        List<RoomSlot> slots = List.of(RoomSlot.open(FIRST_SLOT, FIRST_SLOT, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, SECOND_SLOT, SECOND_SLOT));
+        List<RoomSlot> slots = List.of(RoomSlot.open(FIRST_SLOT, Team.NONE, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, Team.NONE, SECOND_SLOT));
         RoomState room = RoomState.create(this.map, slots, ROOM_CAPACITY,
                                           GameOptions.DEFAULTS, SessionRules.turnBased(new TurnSchedule(FRAMES_PER_TURN, LATENCY_TURNS)));
         LobbyHost<LinkParticipant> lobby = new LobbyHost<>(new SessionView(network), this.clock, IDENTITY, this.codec, this.maps,

@@ -57,7 +57,7 @@ final class NetworkCoordinateSimulationTest {
     private static final double NINETIETH = 0.9;
     private static final long NANOS_PER_MILLI = 1_000_000L;
 
-    private static final @NotNull RoomDescription ROOM_DESCRIPTION = new RoomDescription("Latency room", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription ROOM_DESCRIPTION = new RoomDescription("Latency room", "Crossing", 1, 4);
     private static final @Nullable NatType @NotNull [] PEER_NAT_MIX = {null, null, null, null, null, NatType.FULL_CONE, NatType.ADDRESS_RESTRICTED,
                                                                        NatType.PORT_RESTRICTED, NatType.PORT_RESTRICTED, NatType.SYMMETRIC};
     private static final @Nullable NatType @NotNull [] CLIENT_NAT_MIX = {null, NatType.PORT_RESTRICTED, NatType.ADDRESS_RESTRICTED,

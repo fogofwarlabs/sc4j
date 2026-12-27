@@ -8,6 +8,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.layout.StackPane;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.mods.ModIndex;
@@ -28,6 +30,7 @@ import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -94,9 +97,18 @@ final class ModReleaseDialogsTest {
         }
     }
 
+    private static @NotNull WorkService service;
+
     @BeforeAll
     static void startToolkit() {
         LauncherFxScenario.startToolkit();
+
+        service = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterAll
+    static void closeService() {
+        service.close();
     }
 
     @Test
@@ -278,7 +290,8 @@ final class ModReleaseDialogsTest {
             }, () -> {
             });
             Scene scene = new Scene(shell.getRoot(), SCENE_WIDTH, SCENE_HEIGHT);
-            ModReleaseDialogs dialogs = new ModReleaseDialogs(shell, texts, installer, index, () -> scanCatalog(install), changed::add);
+            ModReleaseDialogs dialogs = new ModReleaseDialogs(shell, texts, installer, index, () -> scanCatalog(install), changed::add,
+                                                              service.getRoot().getBlocking());
 
             ThemeUtils.apply(scene, language);
 

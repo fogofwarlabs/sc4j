@@ -72,8 +72,8 @@ final class ClientReachability {
     private final @NotNull AtomicReference<@NotNull FirewallState> firewallState;
 
     /**
-     * Creates a {@link ClientReachability} instance: starts the port mapping of the socket's port when the configuration names one, and the
-     * firewall check when it names a firewall and the process's executable is known.
+     * Creates a {@link ClientReachability} instance: starts the port mapping of the socket's port when the configuration names one. The
+     * firewall check starts with {@link #startFirewallCheck()}.
      *
      * @param client the client whose session others reach
      */
@@ -96,6 +96,15 @@ final class ClientReachability {
         this.firewallProgram = program;
         this.firewallState   = new AtomicReference<>(checkedFirewall == null ? FirewallState.NOT_NEEDED
                                                                              : program == null ? FirewallState.UNKNOWN : FirewallState.CHECKING);
+    }
+
+    /**
+     * Starts the firewall check, as a task of the session's blocking lane, when the configuration names a firewall and the process's executable
+     * is known. The session calls it once, after it read the state that its listeners start from.
+     */
+    void startFirewallCheck() {
+        InboundFirewall checkedFirewall = this.firewall;
+        Path program = this.firewallProgram;
 
         if (checkedFirewall != null && program != null) {
             this.firewallLane.execute(FIREWALL_LABEL, () -> this.checkFirewall(checkedFirewall, program));

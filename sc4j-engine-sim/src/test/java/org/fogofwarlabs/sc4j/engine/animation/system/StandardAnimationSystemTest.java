@@ -41,8 +41,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the engine default animation system: an engine-only run of a JSON animation pack written by the test, and playing, stopping and updating
- * one entity through the system.
+ * Tests the engine default animation system: an engine-only run of a JSON animation pack written by the test, playing, stopping and updating
+ * one entity through the system, and a binding that restarts the running animation.
  */
 final class StandardAnimationSystemTest {
     private static final long SEED = 0x5eed_0e4aL;
@@ -53,6 +53,7 @@ final class StandardAnimationSystemTest {
     private static final int FRAME_COLUMNS = 4;
     private static final int CALL_STACK_CAPACITY = 1;
     private static final int SHOWN_FRAME = 3;
+    private static final int RESTART_TICKS = 3;
 
     private static final @NotNull String PACK_MANIFEST = """
                                                          {"format": 1, "namespace": "test", "spriteSheets": {"soldier": "units/soldier.json"}, "content": "content.json"}
@@ -63,7 +64,8 @@ final class StandardAnimationSystemTest {
                                                         """;
     private static final @NotNull String SOLDIER_DEFINITION = """
                                                               {
-                                                                "image": "soldier.png", "frameWidth": 2, "frameHeight": 2, "columns": 4, "rows": 1, "anchor": {"x": 1, "y": 1},
+                                                                "layers": [{"role": "color", "image": "soldier.png"}],
+                                                                "frameWidth": 2, "frameHeight": 2, "columns": 4, "rows": 1, "anchor": {"x": 1, "y": 1},
                                                                 "animations": {
                                                                   "idle": [{"frame": 0}, {"wait": 2}, {"frame": 1}, {"waitRandom": [1, 3]}, {"randomJump": "walk", "chance": 96},
                                                                            {"jump": "idle"}],
@@ -115,6 +117,18 @@ final class StandardAnimationSystemTest {
             int gameTime = attached != null ? attached.getClock().getGameTime() : -1;
 
             this.calls.add(gameTime + ": weapon " + animated.getEntity().getIndex() + " " + mountIndex);
+        }
+    }
+
+    /**
+     * Binds the units like the engine binding and restarts their animation every tick.
+     */
+    private static final class RestartingBinding extends UnitVisualBinding {
+        @Override
+        public void bind(@NotNull Unit unit, @NotNull VisualSelection selection) {
+            super.bind(unit, selection);
+
+            selection.setRestarted(true);
         }
     }
 
@@ -200,7 +214,7 @@ final class StandardAnimationSystemTest {
 
         GameDefinition definition = builder.build();
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .setSeed(SEED)
                 .build();
         Game game = Game.create(definition, setup);
@@ -233,7 +247,7 @@ final class StandardAnimationSystemTest {
             Run first = run(pack);
             Run second = run(pack);
 
-            Assertions.assertEquals(FRAME_COLUMNS, sheet.getFrameCount());
+            Assertions.assertEquals(FRAME_COLUMNS, sheet.getLayout().getFrameCount());
             Assertions.assertArrayEquals(EXPECTED_FRAMES, first.frames, () -> "frames " + Arrays.toString(first.frames));
             Assertions.assertArrayEquals(EXPECTED_POSITIONS, first.positions, () -> "positions " + Arrays.toString(first.positions));
             Assertions.assertEquals(drawRandom(EXPECTED_DRAWS), first.random);
@@ -315,6 +329,26 @@ final class StandardAnimationSystemTest {
 
         Assertions.assertFalse(animations.isPlaying(unit));
         Assertions.assertThrows(IllegalArgumentException.class, () -> animations.isPlaying(otherUnit));
+    }
+
+    @Test
+    void a_restarted_selection_starts_the_running_animation_again() {
+        AnimationProgram program = AnimationScenario.createProgram(List.of(new ShowFrame(1), new Wait(1), new ShowFrame(SHOWN_FRAME),
+                                                                           new Wait(TICK_COUNT), End.INSTANCE));
+        AnimationScenario restarted = new AnimationScenario(program, new StandardAnimationSystem.Builder().addBinding(new RestartingBinding()));
+        AnimationScenario kept = new AnimationScenario(program, new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding()));
+        Simulation restartedSimulation = new Simulation(restarted.getGame());
+        Simulation keptSimulation = new Simulation(kept.getGame());
+        Unit restartedUnit = restarted.spawnUnit(0, 0);
+        Unit keptUnit = kept.spawnUnit(0, 0);
+
+        for (int tick = 0; tick < RESTART_TICKS; tick++) {
+            restartedSimulation.tick();
+            keptSimulation.tick();
+        }
+
+        Assertions.assertEquals(1, restarted.getState().getFrame(restartedUnit));
+        Assertions.assertEquals(SHOWN_FRAME, kept.getState().getFrame(keptUnit));
     }
 
     @Test

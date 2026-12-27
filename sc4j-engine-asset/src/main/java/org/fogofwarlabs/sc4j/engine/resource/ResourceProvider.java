@@ -12,7 +12,8 @@ import java.io.IOException;
  * <p>
  * Contract of {@link #load}:
  * <ul>
- *     <li>It runs outside the simulation, on one thread at a time; an implementation need not be thread-safe.</li>
+ *     <li>It runs outside the simulation and may run on several threads at once, such as the background preparations of GPU uploads; an
+ *     implementation is thread-safe and decides itself how it blocks, for example by reading parts of its sources one thread at a time.</li>
  *     <li>It returns an immutable model object of the type's model class, never {@code null}. Loading the same key twice returns equal
  *     objects; whether it returns the same instance (a cache) is up to the provider.</li>
  *     <li>A key the provider does not have, or a resource type the provider does not offer at all, throws

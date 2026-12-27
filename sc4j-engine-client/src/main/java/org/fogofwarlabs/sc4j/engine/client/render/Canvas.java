@@ -2,14 +2,28 @@ package org.fogofwarlabs.sc4j.engine.client.render;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage;
+import org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSlot;
+import org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial;
+import org.fogofwarlabs.sc4j.engine.client.render.material.StandardMaterials;
+import org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw;
+import org.fogofwarlabs.sc4j.engine.client.render.sprite.SpritePlacement;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws textures, distance field glyphs, rectangles and lines into the window or a {@link RenderTarget}, in drawing coordinates with a top-left
- * origin. Drawing happens between {@link #begin} and {@link #end} and may be batched until then.
+ * Draws textures, sprites, distance field glyphs, rectangles and lines into the window or a {@link RenderTarget}, in drawing coordinates with
+ * a top-left origin. Drawing happens between {@link #begin} and {@link #end} and may be batched until then.
  * <p>
  * Drawing colours are packed {@code 0xRRGGBBAA} with straight alpha and blend with {@link BlendMode#ALPHA_COVERAGE} unless {@link #setBlendMode}
  * changes it.
+ * <p>
+ * Every drawing starts with the identity transform, full opacity, {@link BlendMode#ALPHA_COVERAGE} and no clip of its own. The transform
+ * ({@link #translate}, {@link #scale}, {@link #rotate}, {@link #transform}) maps the coordinates of the following drawing calls onto the drawing
+ * coordinates; {@link #save} keeps the transform, the opacity, the blend mode and the clip until its {@link CanvasState} is closed.
  */
 public interface Canvas {
     /**
@@ -108,29 +122,80 @@ public interface Canvas {
     int getHeight();
 
     /**
-     * Returns the framebuffer pixels one drawing unit covers in the current drawing. The default returns {@code 1}.
+     * Returns the framebuffer pixels one drawing unit covers across in the current drawing, whatever the transform. The default returns
+     * {@code 1}.
      *
      * @return the pixels per drawing unit across
      */
-    default float getPixelScale() {
+    default float getPixelScaleX() {
         return 1;
     }
 
     /**
-     * Returns whether the canvas draws a texture with a team colour mask
-     * ({@link #drawTexture(Texture, Texture, int, float, float, float, float, float, float, float, float, int)}). The default returns
-     * {@code false}.
+     * Returns the framebuffer pixels one drawing unit covers down in the current drawing, whatever the transform. The default returns
+     * {@link #getPixelScaleX}.
      *
-     * @return {@code true} if the canvas draws team colour masks, {@code false} otherwise
+     * @return the pixels per drawing unit down
      */
-    default boolean supportsTeamColorMask() {
+    default float getPixelScaleY() {
+        return this.getPixelScaleX();
+    }
+
+    /**
+     * Returns whether the canvas draws a material's passes ({@link #drawSprite}); a canvas that does not draws the first material of the
+     * material's fallbacks that it draws ({@link StandardMaterials#findDrawn}). The default returns {@code false}.
+     *
+     * @param material the material
+     * @return {@code true} if the canvas draws the material's passes, {@code false} otherwise
+     */
+    default boolean supportsMaterial(@NotNull SpriteMaterial material) {
         return false;
     }
+
+    /**
+     * Saves the transform, the opacity, the blend mode and the clip of the current drawing; closing the returned state restores them. Ending
+     * the drawing drops the saved states. A later save may return a closed or dropped state again; closing it then closes that save.
+     *
+     * @return the saved state
+     */
+    @NotNull CanvasState save();
+
+    /**
+     * Moves the coordinates of the following drawing by an offset before the present transform.
+     *
+     * @param x the offset across
+     * @param y the offset down
+     */
+    void translate(float x, float y);
+
+    /**
+     * Scales the coordinates of the following drawing about the origin before the present transform.
+     *
+     * @param x the factor across
+     * @param y the factor down
+     */
+    void scale(float x, float y);
+
+    /**
+     * Rotates the coordinates of the following drawing about the origin before the present transform; a positive angle turns clockwise.
+     *
+     * @param radians the angle in radians
+     */
+    void rotate(float radians);
+
+    /**
+     * Applies a transform to the coordinates of the following drawing before the present transform ({@link Affine2#concatenate}).
+     *
+     * @param transform the transform, read at the call
+     */
+    void transform(@NotNull Affine2 transform);
 
     /**
      * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
      * ({@link #begin(int, int, int, int, int, int)}, {@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that
      * clip, and lifting the limit returns to it.
+     * <p>
+     * The rectangle passes through the present transform; the clip is the axis-aligned rectangle around the transformed one.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
@@ -138,6 +203,25 @@ public interface Canvas {
      * @param height the height
      */
     void setClip(int x, int y, int width, int height);
+
+    /**
+     * @return the opacity of the following drawing, {@code 0} to {@code 1}
+     */
+    float getOpacity();
+
+    /**
+     * Sets the opacity of the following drawing, until the drawing ends: the drawn alpha is multiplied by it, and under a blend mode that takes
+     * the drawn colour channels whole ({@link BlendFactor#ONE}, as {@link BlendMode#PREMULTIPLIED}) the colour channels too.
+     *
+     * @param opacity the opacity, {@code 0} to {@code 1}
+     * @throws IllegalArgumentException if the opacity is outside {@code 0} to {@code 1}
+     */
+    void setOpacity(float opacity);
+
+    /**
+     * @return how the following drawing combines with what is drawn below
+     */
+    @NotNull BlendMode getBlendMode();
 
     /**
      * Sets how the following drawing combines with what is drawn below, until the drawing ends; every drawing starts with
@@ -155,15 +239,16 @@ public interface Canvas {
     }
 
     /**
-     * Uploads an image as an {@link TextureFormat#RGBA8} texture of the canvas's device, sampled as {@link TextureSampling#PICTURE}.
+     * Uploads an image as an {@link TexelFormat#RGBA8} texture of the canvas's device.
      *
-     * @param width  the image width in pixels
-     * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param width    the image width in pixels
+     * @param height   the image height in pixels
+     * @param colors   the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param sampling how the texture is sampled
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
-    @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors);
+    @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling);
 
     /**
      * Draws a whole texture into a rectangle.
@@ -196,35 +281,102 @@ public interface Canvas {
                      int color);
 
     /**
-     * Draws part of a texture with a team colour added through a mask. The mask is sampled at the texture's coordinates and its red channel,
-     * {@code 0} to {@code 1}, weights the team colour: the drawn colour channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the
-     * drawn alpha is the texture's, and the result is multiplied with the colour.
+     * Draws a whole layer of a texture array into a rectangle.
      * <p>
-     * The default supports no mask ({@link #supportsTeamColorMask}).
+     * The default draws the part of the layer from texture coordinates {@code 0} to {@code 1}.
      *
-     * @param texture   the texture, of the canvas's device
-     * @param mask      the mask texture, of the canvas's device
-     * @param teamColor the team colour, packed {@code 0xRRGGBB}
-     * @param x         the left coordinate
-     * @param y         the top coordinate
-     * @param width     the drawn width
-     * @param height    the drawn height
-     * @param left      the left texture coordinate, {@code 0} to {@code 1}
-     * @param top       the top texture coordinate
-     * @param right     the right texture coordinate
-     * @param bottom    the bottom texture coordinate
-     * @param color     the packed colour multiplied with the result
-     * @throws UnsupportedOperationException if the canvas draws no team colour masks
+     * @param array  the texture array, of the canvas's device
+     * @param layer  the layer, from {@code 0} below the array's layer count
+     * @param x      the left coordinate
+     * @param y      the top coordinate
+     * @param width  the drawn width
+     * @param height the drawn height
+     * @param color  the packed colour multiplied with the layer
+     * @throws UnsupportedOperationException if the canvas draws no texture arrays
+     * @throws IndexOutOfBoundsException     if the layer is outside the array
      */
-    default void drawTexture(@NotNull Texture texture, @NotNull Texture mask, int teamColor,
-                             float x, float y, float width, float height,
-                             float left, float top, float right, float bottom,
-                             int color) {
-        throw Exceptions.newUnsupportedOperationException("The canvas {0} draws no team colour masks.", this.getClass().getSimpleName());
+    default void drawTextureLayer(@NotNull TextureArray array, int layer, float x, float y, float width, float height, int color) {
+        this.drawTextureLayer(array, layer, x, y, width, height, 0, 0, 1, 1, color);
     }
 
     /**
-     * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}) as a glyph filled with the colour, with an optional drop
+     * Draws part of a layer of a texture array into a rectangle, as {@link #drawTexture} draws part of a texture.
+     * <p>
+     * The default supports no texture arrays.
+     *
+     * @param array  the texture array, of the canvas's device
+     * @param layer  the layer, from {@code 0} below the array's layer count
+     * @param x      the left coordinate
+     * @param y      the top coordinate
+     * @param width  the drawn width
+     * @param height the drawn height
+     * @param left   the left texture coordinate, {@code 0} to {@code 1}
+     * @param top    the top texture coordinate
+     * @param right  the right texture coordinate
+     * @param bottom the bottom texture coordinate
+     * @param color  the packed colour multiplied with the layer
+     * @throws UnsupportedOperationException if the canvas draws no texture arrays
+     * @throws IndexOutOfBoundsException     if the layer is outside the array
+     */
+    default void drawTextureLayer(@NotNull TextureArray array, int layer, float x, float y, float width, float height,
+                                  float left, float top, float right, float bottom,
+                                  int color) {
+        throw Exceptions.newUnsupportedOperationException("The canvas {0} draws no texture arrays.", this.getClass().getSimpleName());
+    }
+
+    /**
+     * Draws a frame of a sprite sheet's textures with the draw's material ({@link SpriteDraw}): the passes of the draw's stage, or every pass in
+     * order without a stage, each with its blend mode, after which the canvas blends as before. A pass whose layer the textures lack samples the
+     * default colour of the material's optional slot of the layer's role ({@link MaterialSlot}) and is left out for a required slot. Draws of
+     * the same pass, textures and blend mode are batched; the order of the draws is kept.
+     * <p>
+     * The default draws the colour layer ({@link LayerRoles#COLOR}) in the {@link DrawStage#BODY} stage with {@link #drawTexture}, multiplied
+     * with the draw's tint and unrotated: without palette, team colour or shadow.
+     *
+     * @param draw the draw, its textures of the canvas's device
+     * @throws IllegalStateException if the draw has no textures
+     */
+    default void drawSprite(@NotNull SpriteDraw draw) {
+        DrawStage stage = draw.findStage();
+        SheetTextures textures = draw.getTextures();
+
+        if (stage != null && stage != DrawStage.BODY || !(textures.findTexture(LayerRoles.COLOR) instanceof Texture color)) {
+            return;
+        }
+
+        SpriteLayout layout = textures.getLayout();
+        float[] corners = new float[QuadrilateralUtils.CORNER_VALUES];
+        float[] coordinates = new float[SpritePlacement.COORDINATE_VALUES];
+
+        SpritePlacement.place(layout, draw.getFrame(), draw, corners);
+        SpritePlacement.placeTexture(layout, draw.getFrame(), draw, coordinates);
+
+        float rotation = draw.getRotation();
+
+        if (rotation != 0) {
+            float cosine = (float) Math.cos(rotation);
+            float sine = (float) Math.sin(rotation);
+
+            for (int index = 0; index < QuadrilateralUtils.CORNER_VALUES; index += 2) {
+                float offsetX = corners[index] - draw.getX();
+                float offsetY = corners[index + 1] - draw.getY();
+
+                corners[index]     = offsetX * cosine + offsetY * sine + draw.getX();
+                corners[index + 1] = offsetY * cosine - offsetX * sine + draw.getY();
+            }
+        }
+
+        // The first corner is the top left of the texels; a mirrored quad has it on the right.
+        boolean mirrored = corners[0] > corners[2];
+        float left = mirrored ? coordinates[2] : coordinates[0];
+        float right = mirrored ? coordinates[0] : coordinates[2];
+
+        this.drawTexture(color, QuadrilateralUtils.getLeft(corners), QuadrilateralUtils.getTop(corners), QuadrilateralUtils.getWidth(corners),
+                         QuadrilateralUtils.getHeight(corners), left, coordinates[1], right, coordinates[3], draw.getTint());
+    }
+
+    /**
+     * Draws part of a one-byte signed distance field page ({@link TexelFormat#R8}) as a glyph filled with the colour, with an optional drop
      * shadow. The field value {@value #DISTANCE_FIELD_EDGE} is the outline, smoothed over the texels around it.
      * <p>
      * The default draws the page as a picture.

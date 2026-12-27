@@ -9,10 +9,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Routes the keys and typed characters of a {@link UiLayer} and keeps its focus: keys and characters go to the focused widget first; Tab moves
- * the focus through the focusable widgets in drawing order; Enter activates the focused widget, else the default widget; Escape activates the
- * cancel widget, else reports a cancel; a typed hotkey ({@link TextWidget#findHotkey}) activates the first shown, enabled widget with it. The
- * events of the input method's composition go to the focused widget only. Activations and cancels go to the layer's {@link LayerController}.
+ * Routes the keys and typed characters of a {@link UiLayer} and keeps its focus: key presses, keys and characters go to the focused widget
+ * first; Tab moves the focus through the focusable widgets in drawing order; Enter activates the focused widget, else the default widget; Escape
+ * activates the cancel widget, else reports a cancel; a typed hotkey ({@link TextWidget#findHotkey}) activates the first shown, enabled widget
+ * with it. The events of the input method's composition go to the focused widget only. Activations and cancels go to the layer's
+ * {@link LayerController}.
  */
 final class KeyRouter {
     private final @NotNull UiLayer layer;
@@ -47,7 +48,7 @@ final class KeyRouter {
     }
 
     /**
-     * Sets the focused widget.
+     * Sets the focused widget and tells the containers above a newly focused widget ({@link Container#onDescendantFocused}).
      *
      * @param widget the widget that takes the focus, or {@code null} to clear it; a widget that does not take the focus clears it too
      */
@@ -65,8 +66,14 @@ final class KeyRouter {
 
         this.focused = next;
 
-        if (next != null) {
-            next.setFocused(true);
+        if (next == null) {
+            return;
+        }
+
+        next.setFocused(true);
+
+        for (Container parent = next.getParent(); parent != null; parent = parent.getParent()) {
+            parent.onDescendantFocused(next);
         }
     }
 
@@ -113,6 +120,19 @@ final class KeyRouter {
             case ESCAPE -> this.escape();
             default -> false;
         };
+    }
+
+    /**
+     * Takes the press of a key: the focused widget only.
+     *
+     * @param key       the pressed key
+     * @param modifiers the held modifiers
+     * @return {@code true} if the focused widget used the press, {@code false} otherwise
+     */
+    boolean handleKeyPressed(@NotNull Key key, int modifiers) {
+        Widget current = this.focused;
+
+        return current != null && current.isInteractive() && current.handleKeyPressed(key, modifiers);
     }
 
     /**
@@ -190,9 +210,7 @@ final class KeyRouter {
             }
         }
 
-        this.layer.getController().reportCancelled();
-
-        return true;
+        return this.layer.getController().reportCancelled();
     }
 
     private boolean activate(@NotNull Widget widget) {

@@ -189,6 +189,29 @@ final class ModManifestReaderTest {
     }
 
     @Test
+    void parse_should_report_unknown_fields_of_every_object() {
+        String manifest = VALID_MANIFEST.replace("\"format\": 1,", "\"format\": 1, \"main\": \"org.example.ExampleMod\",")
+                                        .replace("\"icon\": \"meta/icon.png\"", "\"icon\": \"meta/icon.png\", \"logo\": \"meta/logo.png\"")
+                                        .replace("\"required\": true,", "\"required\": true, \"min\": 1,")
+                                        .replace("\"contains\": [", "\"containz\": [], \"contains\": [")
+                                        .replace("\"programFolders\": [\"Example Game\"]", "\"programFolders\": [\"Example Game\"], \"registry\": []")
+                                        .replace("\"default\": \"ko-KR\",", "\"default\": \"ko-KR\", \"systemDefault\": true,");
+        String withObjects = manifest.replace("\"website\": \"https://example.org\",",
+                                              """
+                                              "website": "https://example.org",
+                                              "requires": [{"id": "base-mod", "version": "1.0.0", "optional": true}],
+                                              "tools": [{"id": "script", "main": "org.example.Script"}],
+                                              "folders": [{"id": "maps", "path": "maps", "label": {"en": "Maps"}, "icon": "maps.png"}],
+                                              """);
+        ValidationResult result = parseInvalid(withObjects);
+
+        Assertions.assertEquals(List.of("requires[0].optional", "images.logo", "settings[0].check.containz", "settings[0].detect.registry",
+                                        "settings[0].min", "settings[2].systemDefault", "tools[0].main", "folders[0].icon", "main"),
+                                result.getProblems().stream().map(ValidationProblem::getSubject).toList());
+        Assertions.assertTrue(result.getProblems().stream().allMatch(problem -> problem.getCode() == ProblemCode.FIELD_UNKNOWN), result.describe());
+    }
+
+    @Test
     void parse_should_reject_bad_id_version_engine_and_entry_syntax() {
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"example-mod\"", "\"Example\"")).hasProblem(ProblemCode.ID_SYNTAX));
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"example-mod\"", "\"example--mod\"")).hasProblem(ProblemCode.ID_SYNTAX));
@@ -343,7 +366,7 @@ final class ModManifestReaderTest {
 
         Assertions.assertEquals(300, values.get(EngineSettings.GAME_FRAME_LIMIT));
         Assertions.assertEquals(100, values.get(EngineSettings.MENU_FRAME_LIMIT));
-        Assertions.assertEquals("off", values.get(EngineSettings.VSYNC));
+        Assertions.assertEquals(VsyncMode.OFF, values.get(EngineSettings.VSYNC));
         Assertions.assertEquals(EngineSettings.SCHEMA.getDefinitions().stream().map(SettingDefinition::getName).toList(),
                                 manifest.getEngineSettings().getDefinitions().stream().map(SettingDefinition::getName).toList());
         Assertions.assertNotNull(runLimit);

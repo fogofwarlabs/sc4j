@@ -19,4 +19,14 @@ public interface TickEffect {
      */
     default void cancel() {
     }
+
+    /**
+     * Called once when the journal no longer holds the effect: at its submit for an effect the journal does not keep (a skipped duplicate, a
+     * taken over effect, or one of a tick that is neither kept nor presented), otherwise once its tick is confirmed and it played, was cancelled
+     * or was dropped. The journal neither plays nor cancels the effect afterwards, so its owner may reuse it.
+     *
+     * @implSpec Does nothing.
+     */
+    default void release() {
+    }
 }

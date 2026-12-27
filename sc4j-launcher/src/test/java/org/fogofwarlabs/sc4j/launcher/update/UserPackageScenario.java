@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.update;
 
+import org.fogofwarlabs.sc4j.install.PackagePlatform;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.ByteArrayOutputStream;

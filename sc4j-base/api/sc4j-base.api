@@ -112,6 +112,7 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonFieldException extends ja
 public final class org.fogofwarlabs.sc4j.base.json.JsonFieldProblem extends java.lang.Enum<org.fogofwarlabs.sc4j.base.json.JsonFieldProblem> {
   public static final org.fogofwarlabs.sc4j.base.json.JsonFieldProblem MISSING;
   public static final org.fogofwarlabs.sc4j.base.json.JsonFieldProblem TYPE;
+  public static final org.fogofwarlabs.sc4j.base.json.JsonFieldProblem UNKNOWN;
   public static final org.fogofwarlabs.sc4j.base.json.JsonFieldProblem VALUE;
   public static org.fogofwarlabs.sc4j.base.json.JsonFieldProblem valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.base.json.JsonFieldProblem[] values();
@@ -121,6 +122,8 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonObjectReader {
   public boolean getBoolean(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public boolean getBoolean(java.lang.String, boolean) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public boolean has(java.lang.String);
+  public float getFloat(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public float getFloat(java.lang.String, float) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public int getInt(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public int getInt(java.lang.String, int) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public java.lang.Boolean findBoolean(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
@@ -133,11 +136,13 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonObjectReader {
   public java.util.List<?> findArray(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public java.util.List<?> getArray(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public java.util.List<java.lang.String> getTextList(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public java.util.List<java.lang.String> getUnreadNames();
   public java.util.Map<java.lang.String, java.lang.String> getTextMap(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public java.util.Set<?> getNames();
   public long getLong(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public org.fogofwarlabs.sc4j.base.json.JsonObjectReader findObject(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public org.fogofwarlabs.sc4j.base.json.JsonObjectReader getObject(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public static float toFloat(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public static int toInt(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public static java.lang.String getElementLocation(java.lang.String, int);
   public static java.lang.String toText(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
@@ -148,6 +153,7 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonObjectReader {
   public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader of(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader parse(byte[], java.lang.String) throws java.io.IOException;
   public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader parse(java.nio.ByteBuffer, java.lang.String) throws java.io.IOException;
+  public void checkNoOtherFields() throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
 }
 
 public final class org.fogofwarlabs.sc4j.base.json.JsonReader {
@@ -157,6 +163,7 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonReader {
 
 public final class org.fogofwarlabs.sc4j.base.json.JsonWriterUtils {
   public static java.lang.String write(java.lang.Object);
+  public static java.lang.String write(java.lang.Object, int);
 }
 
 public final class org.fogofwarlabs.sc4j.base.log.ConsoleLogSink implements org.fogofwarlabs.sc4j.base.log.LogSink {
@@ -215,6 +222,26 @@ public final class org.fogofwarlabs.sc4j.base.log.RollingLogFile implements org.
   public static org.fogofwarlabs.sc4j.base.log.RollingLogFile open(java.nio.file.Path) throws java.io.IOException;
   public void close();
   public void write(org.fogofwarlabs.sc4j.base.log.LogLevel, java.lang.String) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils {
+  public static boolean isCurrentSystemLinux();
+  public static boolean isCurrentSystemMac();
+  public static boolean isCurrentSystemWindows();
+  public static boolean isLinux(java.lang.String);
+  public static boolean isMac(java.lang.String);
+  public static boolean isWindows(java.lang.String);
+  public static java.lang.String getCurrentSystemName();
+}
+
+public final class org.fogofwarlabs.sc4j.base.system.PlatformFonts {
+  public java.util.List<java.nio.file.Path> getFolders();
+  public org.fogofwarlabs.sc4j.base.system.PlatformFonts(java.util.List<java.nio.file.Path>);
+  public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofLinux(java.nio.file.Path, java.nio.file.Path);
+  public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofMacOs(java.nio.file.Path);
+  public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofSystem();
+  public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofWindows(java.nio.file.Path, java.nio.file.Path);
+  public synchronized java.nio.file.Path findFont(java.util.List<java.lang.String>);
 }
 
 public final class org.fogofwarlabs.sc4j.base.text.LogSelectionModel {
@@ -389,6 +416,7 @@ public abstract class org.fogofwarlabs.sc4j.base.work.WorkService implements jav
   public org.fogofwarlabs.sc4j.base.work.WorkSettings getSettings();
   public static org.fogofwarlabs.sc4j.base.work.WorkService create(org.fogofwarlabs.sc4j.base.work.WorkSettings);
   public void close();
+  public void closeOnShutdown();
 }
 
 public final class org.fogofwarlabs.sc4j.base.work.WorkSettings {

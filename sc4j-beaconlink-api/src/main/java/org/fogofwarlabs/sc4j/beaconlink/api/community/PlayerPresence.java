@@ -5,11 +5,12 @@ import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Holds what a player's presence tells: the player, its display name (shown with the player's tag, {@code Name#abcd12}), the mod it runs
- * (id and version) and whether that is this run's session identity (the two can play together), its status and away text, the channel it
+ * (id and version) and whether that is this run's session identity (the two can play together), its status and away text, the channels it
  * chats in, the estimated round trip time to the player and the number of the player's live connections (devices) it was merged from.
  */
 public final class PlayerPresence {
@@ -23,7 +24,7 @@ public final class PlayerPresence {
     private final @NotNull PlayerStatus status;
     private final @NotNull String awayText;
 
-    private final @Nullable String channel;
+    private final @NotNull List<@NotNull String> channels;
 
     private final @NotNull LatencyEstimate latency;
     private final int deviceCount;
@@ -37,12 +38,13 @@ public final class PlayerPresence {
      * @param modVersion       the version of the mod the player runs
      * @param playableTogether whether the player runs this run's session identity, so that the two can play together
      * @param status           the player's status
-     * @param channel          the name of the channel the player chats in, or {@code null} for none
+     * @param channels         the names of the channels the player chats in, in the order it joined them, empty for none
      * @param latency          the estimated round trip time to the player
      */
     public PlayerPresence(@NotNull LinkPlayer player, @NotNull String name, @NotNull String modId, @NotNull String modVersion,
-                          boolean playableTogether, @NotNull PlayerStatus status, @Nullable String channel, @NotNull LatencyEstimate latency) {
-        this(player, name, modId, modVersion, playableTogether, status, "", channel, latency, 1);
+                          boolean playableTogether, @NotNull PlayerStatus status, @NotNull List<@NotNull String> channels,
+                          @NotNull LatencyEstimate latency) {
+        this(player, name, modId, modVersion, playableTogether, status, "", channels, latency, 1);
     }
 
     /**
@@ -55,14 +57,14 @@ public final class PlayerPresence {
      * @param playableTogether whether the player runs this run's session identity, so that the two can play together
      * @param status           the player's status
      * @param awayText         the text the player shows while away, empty for none
-     * @param channel          the name of the channel the player chats in, or {@code null} for none
+     * @param channels         the names of the channels the player chats in, in the order it joined them, empty for none
      * @param latency          the estimated round trip time to the player
      * @param deviceCount      the number of the player's live connections, at least {@code 1}
      * @throws IllegalArgumentException if the device count is below {@code 1}
      */
     public PlayerPresence(@NotNull LinkPlayer player, @NotNull String name, @NotNull String modId, @NotNull String modVersion,
-                          boolean playableTogether, @NotNull PlayerStatus status, @NotNull String awayText, @Nullable String channel,
-                          @NotNull LatencyEstimate latency, int deviceCount) {
+                          boolean playableTogether, @NotNull PlayerStatus status, @NotNull String awayText,
+                          @NotNull List<@NotNull String> channels, @NotNull LatencyEstimate latency, int deviceCount) {
         if (deviceCount < 1) {
             throw Exceptions.newIllegalArgumentException("A presence has at least one device, not {0}.", deviceCount);
         }
@@ -77,7 +79,7 @@ public final class PlayerPresence {
         this.status   = status;
         this.awayText = awayText;
 
-        this.channel = channel;
+        this.channels = List.copyOf(channels);
 
         this.latency     = latency;
         this.deviceCount = deviceCount;
@@ -150,10 +152,10 @@ public final class PlayerPresence {
     }
 
     /**
-     * @return the name of the channel the player chats in, or {@code null} for none
+     * @return the names of the channels the player chats in, in the order it joined them, empty for none, unmodifiable
      */
-    public @Nullable String getChannel() {
-        return this.channel;
+    public @NotNull List<@NotNull String> getChannels() {
+        return this.channels;
     }
 
     /**

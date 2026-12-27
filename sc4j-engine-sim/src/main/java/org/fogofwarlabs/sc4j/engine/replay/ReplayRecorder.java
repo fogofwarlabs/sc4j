@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
@@ -29,6 +30,9 @@ public final class ReplayRecorder implements TickRecorder {
     private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetup setup;
 
+    private final @NotNull List<GameFileSummary.@NotNull Member> members;
+    private final long recordingMillis;
+
     private final @Nullable StateSnapshot startSnapshot;
     private final int startTick;
 
@@ -45,17 +49,24 @@ public final class ReplayRecorder implements TickRecorder {
      *
      * @param identity           the identity of the mod that records the game
      * @param setup              the setup the game was created from
+     * @param members            the members of the game's session in session order, empty for a game without session
+     * @param recordingMillis    the time the game is recorded in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME}
      * @param startSnapshot      the state of the game at its tick, or {@code null} for a game before its first tick
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none
      * @throws IllegalArgumentException if the interval is negative
      */
-    ReplayRecorder(@NotNull SessionIdentity identity, @NotNull GameSetup setup, @Nullable StateSnapshot startSnapshot, int checkpointInterval) {
+    ReplayRecorder(@NotNull SessionIdentity identity, @NotNull GameSetup setup,
+                   @NotNull List<GameFileSummary.@NotNull Member> members, long recordingMillis,
+                   @Nullable StateSnapshot startSnapshot, int checkpointInterval) {
         if (checkpointInterval < 0) {
             throw Exceptions.newIllegalArgumentException("Invalid replay checkpoint interval: {0}", checkpointInterval);
         }
 
         this.identity = identity;
         this.setup    = setup;
+
+        this.members         = List.copyOf(members);
+        this.recordingMillis = recordingMillis;
 
         this.startSnapshot = startSnapshot;
         this.startTick     = startSnapshot != null ? startSnapshot.getTick() : 0;
@@ -163,6 +174,7 @@ public final class ReplayRecorder implements TickRecorder {
      * @return the created {@link EngineReplay} instance
      */
     public @NotNull EngineReplay createReplay() {
-        return new EngineReplay(this.identity, this.setup, this.startSnapshot, this.endTick, this.commands, this.checkpoints);
+        return new EngineReplay(this.identity, this.setup, this.members, this.recordingMillis, this.startSnapshot, this.endTick, this.commands,
+                                this.checkpoints);
     }
 }

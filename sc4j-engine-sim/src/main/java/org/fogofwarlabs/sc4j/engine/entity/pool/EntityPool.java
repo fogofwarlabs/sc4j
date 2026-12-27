@@ -531,12 +531,17 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
     /**
      * Grows the pool once by its growth ({@link PoolGrowth#getGrownCapacity}): the added slots get new entities from the factory and the column
-     * defaults, the policy links them into the free list ({@link SlotPolicy#append}) and the capacity listeners are notified.
+     * defaults, the policy links them into the free list ({@link SlotPolicy#append}) and the capacity listeners are notified. A pool whose growth
+     * accepts no requests ({@link PoolGrowth#acceptsRequests()}) does not grow.
      *
-     * @return {@code true} if the pool grew, {@code false} if its growth adds no slot
+     * @return {@code true} if the pool grew, {@code false} if its growth adds no slot or accepts no requests
      * @throws IllegalStateException if the growth exceeds {@link #MAXIMUM_CAPACITY}
      */
     boolean grow() {
+        if (!this.growth.acceptsRequests()) {
+            return false;
+        }
+
         int previousCapacity = this.capacity;
         int grownCapacity = this.growth.getGrownCapacity(previousCapacity);
 
@@ -562,12 +567,12 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      *
      * @param capacity the capacity after the growth, above the current capacity, up to {@link #MAXIMUM_CAPACITY}
      * @throws IllegalArgumentException if the capacity is not above the current capacity or exceeds {@link #MAXIMUM_CAPACITY}
-     * @throws IllegalStateException    if the pool does not grow ({@link PoolGrowth#FIXED})
+     * @throws IllegalStateException    if the pool's growth accepts no requests ({@link PoolGrowth#acceptsRequests()})
      */
     void grow(int capacity) {
         int previousCapacity = this.capacity;
 
-        if (this.growth == PoolGrowth.FIXED) {
+        if (!this.growth.acceptsRequests()) {
             throw Exceptions.newIllegalStateException("The pool of {0} slots does not grow.", previousCapacity);
         }
 
@@ -861,9 +866,9 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
     /**
      * Reads the pool back, replacing the slot state, every entity and the columns that are not local; the local columns keep their values. A
-     * growable pool takes the snapshot's capacity: slots above a smaller capacity are dropped, and slots up to a larger one get new entities from
-     * the factory. Then the scratch slot is released with its column entries at their defaults, and after a capacity change the capacity
-     * listeners are notified.
+     * pool whose growth accepts requests ({@link PoolGrowth#acceptsRequests()}) takes the snapshot's capacity: slots above a smaller capacity are
+     * dropped, and slots up to a larger one get new entities from the factory. Then the scratch slot is released with its column entries at their
+     * defaults, and after a capacity change the capacity listeners are notified.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity than a fixed pool's, another column or an unknown reference
@@ -871,7 +876,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         int previousCapacity = this.capacity;
 
-        if (this.growth == PoolGrowth.FIXED) {
+        if (!this.growth.acceptsRequests()) {
             reader.readLength(this.capacity);
         } else {
             int snapshotCapacity = reader.readInt();

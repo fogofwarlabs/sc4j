@@ -72,8 +72,11 @@ public interface ModRegistration {
      * Registers the mod's in-game options: settings of the same model as the pre-run settings, which the mod's options screen changes and the
      * mod host keeps in the mod's options file ({@link ModFiles#getOptionsFile()}). The run holds their values
      * ({@link ModRun#getOptions()}). A mod registers at most one schema; its keys differ from the pre-run and engine settings.
+     * <p>
+     * A run whose options file is missing or holds values that fail the options' checks takes the defaults; a required option without a
+     * default that passes its checks then fails the start of the run.
      *
-     * @param options the schema of the options, every option with a default
+     * @param options the schema of the options, every required option with a default
      * @throws IllegalStateException if the registration is closed or options are already registered
      */
     void registerOptions(@NotNull SettingsSchema options);

@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.engine.client.text;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -35,12 +35,12 @@ final class GlyphAtlasTest {
             Assertions.assertNotNull(third);
             Assertions.assertEquals(0, first.getX());
             Assertions.assertEquals(0, first.getY());
-            Assertions.assertEquals(TALL, second.getX());
+            Assertions.assertEquals(TALL + MARGIN, second.getX());
             Assertions.assertEquals(0, second.getY());
             Assertions.assertEquals(0, third.getX());
             Assertions.assertEquals(TALL + MARGIN, third.getY());
             Assertions.assertSame(first.getPage(), third.getPage());
-            Assertions.assertEquals(TextureFormat.R8, first.getPage().getFormat());
+            Assertions.assertEquals(TexelFormat.R8, first.getPage().getFormat());
             Assertions.assertEquals(GlyphAtlas.PAGE_SIZE, first.getPage().getWidth());
             Assertions.assertNull(atlas.add(new byte[GlyphAtlas.PAGE_SIZE], GlyphAtlas.PAGE_SIZE, 1));
 

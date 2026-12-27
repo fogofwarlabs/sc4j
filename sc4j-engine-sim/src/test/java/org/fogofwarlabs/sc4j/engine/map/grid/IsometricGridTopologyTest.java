@@ -135,4 +135,15 @@ final class IsometricGridTopologyTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> grid.subdivide(3));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new IsometricGridTopology(63, CELL_HEIGHT, COLUMNS, ROWS));
     }
+
+    @Test
+    void subdivide_should_keep_the_shape_when_called_through_the_topology_interface() {
+        GridTopology grid = new IsometricGridTopology(CELL_WIDTH, CELL_HEIGHT, COLUMNS, ROWS);
+        GridTopology walkCells = grid.subdivide(WALK_DIVISIONS);
+
+        Assertions.assertInstanceOf(IsometricGridTopology.class, walkCells);
+        Assertions.assertEquals(COLUMNS * WALK_DIVISIONS, walkCells.getColumnCount());
+        Assertions.assertEquals(ROWS * WALK_DIVISIONS, walkCells.getRowCount());
+        Assertions.assertEquals(CELL_WIDTH / WALK_DIVISIONS, walkCells.getCellWidth());
+    }
 }

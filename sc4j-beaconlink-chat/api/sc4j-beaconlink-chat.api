@@ -18,6 +18,7 @@ public final class org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat implements 
   public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence> getMembers();
   public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence> getMembers(org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel);
   public java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>> listUnblockedRooms(java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>>);
+  public java.util.Locale getLocale();
   public org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer getWhisperTarget();
   public org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel getChannel();
   public org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence findPlayer(java.lang.String);
@@ -44,6 +45,7 @@ public final class org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat implements 
   public void removeFriend(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
   public void removeLog(java.util.function.Consumer<org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry>);
   public void setAway(boolean);
+  public void setLocale(java.util.Locale);
   public void setWhisperTarget(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
   public void showAvailable();
   public void submit(java.lang.String);
@@ -73,6 +75,7 @@ public final class org.fogofwarlabs.sc4j.beaconlink.chat.ChatCommand extends jav
 }
 
 public final class org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry {
+  public boolean isBacklog();
   public boolean isSent();
   public java.lang.String getPlayerName();
   public java.lang.String getPrefix();

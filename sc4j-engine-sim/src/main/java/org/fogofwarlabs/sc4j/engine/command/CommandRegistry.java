@@ -19,6 +19,12 @@ import java.io.IOException;
  */
 public final class CommandRegistry<T extends CommandType<?>> {
     /**
+     * The most ids of a command stream: {@code 0} to {@code 0xFFFE}. The id {@code 0xFFFF} is the session's departure
+     * ({@link org.fogofwarlabs.sc4j.engine.session.DepartureCommandType#ID}), which no registry holds.
+     */
+    public static final int MAXIMUM_ID_COUNT = 0xFFFF;
+
+    /**
      * Reads a command of a type and executes it.
      *
      * @param <C>    the command class
@@ -65,10 +71,10 @@ public final class CommandRegistry<T extends CommandType<?>> {
      * Creates a {@link CommandRegistry} instance without command types.
      *
      * @param idCount the number of ids, {@code 0} to {@code idCount - 1}
-     * @throws IllegalArgumentException if the count is negative
+     * @throws IllegalArgumentException if the count is negative or above {@link #MAXIMUM_ID_COUNT}
      */
     public CommandRegistry(int idCount) {
-        if (idCount < 0) {
+        if (idCount < 0 || idCount > MAXIMUM_ID_COUNT) {
             throw Exceptions.newIllegalArgumentException("Invalid command id count: {0}", idCount);
         }
 

@@ -10,12 +10,16 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -25,13 +29,16 @@ import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Tests the damage, death, target and weapon mount rules of the {@link StandardCombatSystem} and the attack order.
@@ -56,6 +63,13 @@ final class StandardCombatSystemTest {
     private static final int RIFLE_DAMAGE = 10;
     private static final int RIFLE_COOLDOWN = 15;
     private static final int RIFLE_RANGE = 32;
+    private static final int MORTAR_MINIMUM_RANGE = 40;
+    private static final int MORTAR_RANGE = 200;
+
+    private static final int FOG_MAP_TILES = 32;
+    private static final int FOG_NEAR = 96;
+    private static final int FOG_FAR = 800;
+    private static final int FOG_GAP = 100;
 
     /**
      * The unit column holding the barrier points of a unit.
@@ -112,24 +126,29 @@ final class StandardCombatSystemTest {
     }
 
     /**
-     * Records the units that leave the game.
+     * Records the units that leave the game and the credit of each removal.
      */
-    private static final class RemovalRecorder implements GameSystem, UnitLifecycleListener {
+    private static final class RemovalRecorder implements GameSystem {
         private static final @NotNull SystemKey<RemovalRecorder> KEY = SystemKey.of("removal-recorder", RemovalRecorder.class);
 
         private final @NotNull List<@NotNull Unit> removedUnits;
+        private final @NotNull List<@NotNull List<@Nullable Object>> credits;
 
-        private RemovalRecorder(@NotNull List<@NotNull Unit> removedUnits) {
+        private RemovalRecorder(@NotNull List<@NotNull Unit> removedUnits, @NotNull List<@NotNull List<@Nullable Object>> credits) {
             this.removedUnits = removedUnits;
+            this.credits      = credits;
         }
 
         @Override
         public void attach(@NotNull Game game) {
+            game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
         }
 
-        @Override
-        public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
-            this.removedUnits.add(unit);
+        private void onUnitRemoved(@NotNull UnitRemovedEvent event) {
+            DamageCredit credit = event.getCredit();
+
+            this.removedUnits.add(event.getUnit());
+            this.credits.add(Arrays.asList(credit.getAttackerUnit(), credit.getAttackerPlayer(), credit.getWeapon()));
         }
     }
 
@@ -151,14 +170,22 @@ final class StandardCombatSystemTest {
     private final @NotNull WeaponType rifle;
     private final @NotNull WeaponType needle;
     private final @NotNull WeaponType rocket;
+    private final @NotNull WeaponType mortar;
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType flyer;
     private final @NotNull UnitType launcher;
     private final @NotNull UnitType guardian;
     private final @NotNull UnitType picker;
+    private final @NotNull UnitType mortarman;
     private final @NotNull BarrierLayer barrier;
 
     private final @NotNull List<@NotNull Unit> removedUnits;
+    private final @NotNull List<@NotNull List<@Nullable Object>> credits;
+    private final @NotNull List<@NotNull String> weaponEvents;
+
+    private boolean firingCancelled;
+    private int rangeBonus;
+    private @Nullable Consumer<@NotNull UnitDamagedEvent> damagedAction;
 
     StandardCombatSystemTest() {
         this.humans    = new Faction(ContentId.of("test", "humans"));
@@ -170,14 +197,22 @@ final class StandardCombatSystemTest {
         this.rifle     = new WeaponType(ContentId.of("test", "rifle"));
         this.needle    = new WeaponType(ContentId.of("test", "needle"));
         this.rocket    = new WeaponType(ContentId.of("test", "rocket"));
+        this.mortar    = new WeaponType(ContentId.of("test", "mortar"));
         this.soldier   = new UnitType(ContentId.of("test", "soldier"));
         this.flyer     = new UnitType(ContentId.of("test", "flyer"));
         this.launcher  = new UnitType(ContentId.of("test", "launcher"));
         this.guardian  = new UnitType(ContentId.of("test", "guardian"));
         this.picker    = new UnitType(ContentId.of("test", "picker"));
+        this.mortarman = new UnitType(ContentId.of("test", "mortarman"));
         this.barrier   = new BarrierLayer(this.soldier);
 
         this.removedUnits = new ArrayList<>();
+        this.credits      = new ArrayList<>();
+        this.weaponEvents = new ArrayList<>();
+
+        this.firingCancelled = false;
+        this.rangeBonus      = 0;
+        this.damagedAction   = null;
     }
 
     @Test
@@ -209,7 +244,7 @@ final class StandardCombatSystemTest {
     }
 
     @Test
-    void damage_scale_hooks_change_the_damage_of_their_kind() {
+    void damaging_listeners_change_the_damage_of_their_kind() {
         Game game = this.createGame();
         CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, this.launcher, 0, 10, 10);
@@ -240,12 +275,47 @@ final class StandardCombatSystemTest {
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(target.getIndex()));
         Assertions.assertNull(target.getOwner());
         Assertions.assertEquals(List.of(target), this.removedUnits);
+        Assertions.assertEquals(List.of(Arrays.asList(null, null, null)), this.credits);
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(1), this.soldier));
         Assertions.assertEquals(0, economy.getCapacityUsed(game.getPlayer(1), this.supply, this.humans));
     }
 
     @Test
-    void enemies_follow_the_teams_and_weapons_the_target_kind() {
+    void a_damaged_listener_may_remove_the_lethally_hit_unit_before_its_death() {
+        Game game = this.createGame();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
+
+        this.damagedAction = event -> {
+            if (event.isLethal()) {
+                game.getUnitLifecycle().remove(event.getTargetUnit(), RemovalCause.REMOVED);
+            }
+        };
+
+        combat.dealDamage(target, combat.getHitPoints(target), null);
+
+        Assertions.assertFalse(target.isInGame());
+        Assertions.assertEquals(List.of(target), this.removedUnits);
+    }
+
+    @Test
+    void a_lethal_weapon_hit_credits_the_attacker_its_owner_and_the_weapon() {
+        Game game = this.createGame();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        Unit attacker = this.createUnit(game, this.soldier, 0, 10, 10);
+        Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
+
+        this.barrier.setPoints(game, target, 0);
+        combat.dealDamage(target, combat.getHitPoints(target) - 1, null);
+        combat.dealWeaponDamage(this.rifle, attacker, target);
+
+        Assertions.assertEquals(List.of(target), this.removedUnits);
+        Assertions.assertEquals(List.of(Arrays.asList(attacker, game.getPlayer(0), this.rifle)), this.credits);
+        Assertions.assertEquals(1, combat.getKillCount(attacker));
+    }
+
+    @Test
+    void relations_do_not_limit_an_attack_and_weapons_select_the_target_kind() {
         Game game = this.createGame();
         CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit soldier = this.createUnit(game, this.soldier, 0, 10, 10);
@@ -256,12 +326,12 @@ final class StandardCombatSystemTest {
 
         Assertions.assertFalse(game.getRelations().isEnemy(game.getPlayer(0), game.getPlayer(2)));
         Assertions.assertTrue(game.getRelations().isEnemy(game.getPlayer(0), game.getPlayer(1)));
-        Assertions.assertFalse(combat.canAttack(soldier, ally));
+        Assertions.assertTrue(combat.canAttack(soldier, ally));
         Assertions.assertFalse(combat.canAttack(soldier, null));
         Assertions.assertTrue(combat.canAttack(soldier, enemy));
         Assertions.assertFalse(combat.canAttack(soldier, enemyFlyer));
         Assertions.assertTrue(combat.canAttack(launcher, enemyFlyer));
-        Assertions.assertSame(this.rocket, combat.getWeapon(launcher, 0));
+        Assertions.assertSame(this.rocket, combat.getMounts(launcher).get(0).getWeapon());
         Assertions.assertTrue(combat.isInRange(soldier, enemy));
         Assertions.assertFalse(combat.isInRange(soldier, enemyFlyer));
         Assertions.assertFalse(combat.canAttack(launcher, enemy));
@@ -276,20 +346,147 @@ final class StandardCombatSystemTest {
         Unit enemy = this.createUnit(game, this.soldier, 1, 20, 10);
         Unit enemyFlyer = this.createUnit(game, this.flyer, 1, 10, 20);
 
-        Assertions.assertEquals(2, combat.getMountCount(guardian));
-        Assertions.assertEquals(0, combat.getTargetMount(guardian, enemy));
-        Assertions.assertEquals(1, combat.getTargetMount(guardian, enemyFlyer));
-        Assertions.assertSame(this.rocket, combat.getWeapon(guardian, combat.getTargetMount(guardian, enemyFlyer)));
-        Assertions.assertFalse(combat.fireWeapon(guardian, 0, enemyFlyer), "the rifle does not select a flyer");
-        Assertions.assertFalse(combat.fireWeapon(guardian, 2, enemy), "no third mount");
-        Assertions.assertTrue(combat.fireWeapon(guardian, enemy));
-        Assertions.assertEquals(RIFLE_COOLDOWN, combat.getRemainingCooldown(guardian, 0));
-        Assertions.assertEquals(0, combat.getRemainingCooldown(guardian, 1));
-        Assertions.assertFalse(combat.fireWeapon(guardian, enemy));
-        Assertions.assertTrue(combat.fireWeapon(guardian, enemyFlyer));
-        Assertions.assertEquals(RIFLE_COOLDOWN, combat.getRemainingCooldown(guardian, 1));
-        Assertions.assertEquals(-1, combat.getTargetMount(picker, enemy), "the mount filter takes the ground away from the rifle");
+        List<WeaponMount> mounts = combat.getMounts(guardian);
+        WeaponMount rifleMount = mounts.get(0);
+        WeaponMount rocketMount = mounts.get(1);
+
+        Assertions.assertEquals(2, mounts.size());
+        Assertions.assertSame(rifleMount, combat.findTargetMount(guardian, enemy));
+        Assertions.assertSame(rocketMount, combat.findTargetMount(guardian, enemyFlyer));
+        Assertions.assertSame(this.rocket, rocketMount.getWeapon());
+        Assertions.assertFalse(combat.fireWeapon(guardian, rifleMount, enemyFlyer), "the rifle does not select a flyer");
+        Assertions.assertFalse(combat.fireWeapon(guardian, WeaponMount.of(this.rifle), enemy), "not a mount of the guardian");
+        Assertions.assertTrue(combat.fireWeapon(guardian, rifleMount, enemy));
+        Assertions.assertEquals(RIFLE_COOLDOWN, combat.getRemainingCooldown(guardian, rifleMount));
+        Assertions.assertEquals(0, combat.getRemainingCooldown(guardian, rocketMount));
+        Assertions.assertFalse(combat.fireWeapon(guardian, rifleMount, enemy));
+        Assertions.assertTrue(combat.fireWeapon(guardian, rocketMount, enemyFlyer));
+        Assertions.assertEquals(RIFLE_COOLDOWN, combat.getRemainingCooldown(guardian, rocketMount));
+        Assertions.assertNull(combat.findTargetMount(picker, enemy), "the mount filter takes the ground away from the rifle");
         Assertions.assertFalse(combat.canAttack(picker, enemyFlyer));
+    }
+
+    @Test
+    void firing_listeners_hold_a_shot_back_and_the_fired_and_damaged_events_follow_it() {
+        Game game = this.createGame();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        Unit soldier = this.createUnit(game, this.soldier, 0, 10, 10);
+        Unit enemy = this.createUnit(game, this.soldier, 1, 20, 10);
+        WeaponMount mount = combat.getMounts(soldier).get(0);
+
+        this.firingCancelled = true;
+
+        Assertions.assertFalse(combat.fireWeapon(soldier, mount, enemy));
+        Assertions.assertEquals(0, combat.getRemainingCooldown(soldier, mount));
+        Assertions.assertEquals(SOLDIER_HIT_POINTS * POINT, combat.getHitPoints(enemy));
+
+        this.firingCancelled = false;
+
+        Assertions.assertTrue(combat.fireWeapon(soldier, mount, enemy));
+        Assertions.assertEquals(RIFLE_COOLDOWN, combat.getRemainingCooldown(soldier, mount));
+        Assertions.assertEquals(List.of("firing", "firing", "fired", "damaged 3 absorbed 5 of 20 credited"), this.weaponEvents);
+    }
+
+    @Test
+    void damage_without_weapon_is_announced_with_its_credit_and_counts_the_kill() {
+        Game game = this.createGame();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        Unit attacker = this.createUnit(game, this.soldier, 0, 10, 10);
+        Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
+        DamageCredit credit = new DamageCredit();
+
+        credit.set(attacker, game.getPlayer(0), null);
+        combat.dealDamage(target, POINT, null);
+        combat.dealDamage(target, combat.getHitPoints(target), credit);
+
+        Assertions.assertEquals(List.of("damaged 1 absorbed 0 of 20", "damaged 19 absorbed 0 of 19 lethal credited"), this.weaponEvents);
+        Assertions.assertEquals(List.of(Arrays.asList(attacker, game.getPlayer(0), null)), this.credits);
+        Assertions.assertEquals(1, combat.getKillCount(attacker));
+    }
+
+    @Test
+    void ranging_listeners_change_the_maximum_range_of_a_weapon() {
+        Game game = this.createGame();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        Unit soldier = this.createUnit(game, this.soldier, 0, 10, 10);
+        Unit enemy = this.createUnit(game, this.soldier, 1, 10 + RIFLE_RANGE * 2, 10);
+
+        Assertions.assertFalse(combat.isInRange(soldier, enemy));
+
+        this.rangeBonus = RIFLE_RANGE;
+
+        Assertions.assertTrue(combat.isInRange(soldier, enemy));
+    }
+
+    @Test
+    void a_set_remaining_cooldown_holds_the_mount_and_foreign_mounts_are_refused() {
+        Game game = this.createGame();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        Unit guardian = this.createUnit(game, this.guardian, 0, 10, 10);
+        Unit enemyFlyer = this.createUnit(game, this.flyer, 1, 10, 20);
+        WeaponMount rocketMount = combat.getMounts(guardian).get(1);
+
+        combat.setRemainingCooldown(guardian, rocketMount, RIFLE_COOLDOWN * 2);
+
+        Assertions.assertEquals(RIFLE_COOLDOWN * 2, combat.getRemainingCooldown(guardian, rocketMount));
+        Assertions.assertFalse(combat.fireWeapon(guardian, rocketMount, enemyFlyer));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> combat.getRemainingCooldown(guardian, WeaponMount.of(this.rocket)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> combat.setRemainingCooldown(guardian, rocketMount, -1));
+
+        combat.setRemainingCooldown(guardian, rocketMount, 0);
+
+        Assertions.assertTrue(combat.fireWeapon(guardian, rocketMount, enemyFlyer));
+    }
+
+    @Test
+    void units_acquire_the_nearest_enemy_beyond_the_minimum_range_and_never_their_own_or_allied_units() {
+        Game game = this.createGame();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        Unit mortarman = this.createUnit(game, this.mortarman, 0, 100, 100);
+        Unit own = this.createUnit(game, this.soldier, 0, 150, 100);
+        Unit ally = this.createUnit(game, this.soldier, 2, 160, 100);
+        Unit near = this.createUnit(game, this.soldier, 1, 100 + MORTAR_MINIMUM_RANGE / 2, 100);
+        Unit far = this.createUnit(game, this.soldier, 1, 100 + MORTAR_RANGE - 10, 100);
+
+        Assertions.assertTrue(combat.canAttack(mortarman, own));
+        Assertions.assertTrue(combat.canAttack(mortarman, ally));
+        Assertions.assertTrue(combat.canAttack(mortarman, near));
+        Assertions.assertFalse(combat.isInRange(mortarman, near), "inside the minimum range");
+        Assertions.assertSame(far, combat.findTarget(mortarman));
+
+        far.setPosition(100 + MORTAR_RANGE + 10, 100);
+
+        Assertions.assertNull(combat.findTarget(mortarman));
+    }
+
+    @Test
+    void units_acquire_only_targets_their_owner_sees_and_attack_orders_still_follow_detection_only() {
+        SkirmishScenario scenario = new SkirmishScenario();
+        GameSetup setup = new GameSetup.Builder(new MapReference("open", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.of(0), 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.of(1), 1, null))
+                .build();
+        Game game = Game.create(scenario.createDefinition(SkirmishScenario.createOpenMap(FOG_MAP_TILES, FOG_MAP_TILES)).build(), setup);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
+        Unit archer = SkirmishScenario.spawnUnit(game, game.getPlayer(0), scenario.getArcher(), FOG_NEAR, FOG_NEAR);
+        Unit enemy = SkirmishScenario.spawnUnit(game, game.getPlayer(1), scenario.getSpearman(), FOG_FAR, FOG_FAR);
+
+        Assertions.assertNotNull(archer);
+        Assertions.assertNotNull(enemy);
+
+        ((TickPhase) visibility).run(game);
+        game.getSystem(MovementSystem.KEY).place(archer, FOG_FAR - FOG_GAP, FOG_FAR);
+
+        Assertions.assertFalse(visibility.isUnitVisible(game.getPlayer(0), enemy));
+        Assertions.assertNull(combat.findTarget(archer), "the enemy in acquisition range is in the fog");
+        Assertions.assertTrue(combat.canAttack(archer, enemy));
+        Assertions.assertNotNull(combat.findTargetMount(archer, enemy));
+
+        ((TickPhase) visibility).run(game);
+
+        Assertions.assertTrue(visibility.isUnitVisible(game.getPlayer(0), enemy));
+        Assertions.assertSame(enemy, combat.findTarget(archer));
     }
 
     @Test
@@ -312,7 +509,7 @@ final class StandardCombatSystemTest {
             if (hitPoints != previousHitPoints) {
                 shots++;
 
-                Assertions.assertEquals(RIFLE_COOLDOWN, combat.getRemainingCooldown(attacker, 0));
+                Assertions.assertEquals(RIFLE_COOLDOWN, combat.getRemainingCooldown(attacker, combat.getMounts(attacker).get(0)));
             }
 
             previousHitPoints = hitPoints;
@@ -350,8 +547,9 @@ final class StandardCombatSystemTest {
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(HALF_POINT).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addHook(StandardCombatSystem.DAMAGE_SCALE, context -> this::halveExplosiveDamage)
-                .useSystem(RemovalRecorder.KEY, context -> new RemovalRecorder(this.removedUnits))
+                .addEventListeners((context, events) -> events.addListener(UnitDamagingEvent.TYPE, this::halveExplosiveDamage))
+                .addEventListeners(this::addWeaponListeners)
+                .useSystem(RemovalRecorder.KEY, context -> new RemovalRecorder(this.removedUnits, this.credits))
                 .addTickPhase(StandardCombatSystemTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY);
 
@@ -376,12 +574,16 @@ final class StandardCombatSystemTest {
         builder.getContent().register(this.launcher, this.createUnitType(List.of(WeaponMount.of(this.rocket))).build());
         builder.getContent().register(this.guardian, this.createUnitType(List.of(WeaponMount.of(this.rifle), WeaponMount.of(this.rocket))).build());
         builder.getContent().register(this.picker, this.createUnitType(List.of(WeaponMount.of(this.rifle, AIR_TARGETS))).build());
+        builder.getContent().register(this.mortar, this.createMortar());
+        builder.getContent().register(this.mortarman, this.createUnitType(List.of(WeaponMount.of(this.mortar)))
+                                                          .set(UnitProperties.TARGET_ACQUISITION_RANGE, MORTAR_RANGE)
+                                                          .build());
         builder.getContent().addDamageLayer(this.soldier, this.barrier);
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 0, 2, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.of(0), 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.of(1), 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, Team.of(0), 2, null))
                 .build();
 
         return Game.create(builder.build(), setup);
@@ -394,6 +596,18 @@ final class StandardCombatSystemTest {
                                                             .set(WeaponProperties.COOLDOWN, RIFLE_COOLDOWN)
                                                             .set(WeaponProperties.MAXIMUM_RANGE, RIFLE_RANGE)
                                                             .set(WeaponProperties.TARGETS, new TargetFilter.Builder().addLayer(target).build())
+                                                            .build();
+    }
+
+    private @NotNull TypeDefinition<WeaponType> createMortar() {
+        TargetFilter ground = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
+
+        return new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, RIFLE_DAMAGE)
+                                                            .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                                                            .set(WeaponProperties.COOLDOWN, RIFLE_COOLDOWN)
+                                                            .set(WeaponProperties.MINIMUM_RANGE, MORTAR_MINIMUM_RANGE)
+                                                            .set(WeaponProperties.MAXIMUM_RANGE, MORTAR_RANGE)
+                                                            .set(WeaponProperties.TARGETS, ground)
                                                             .build();
     }
 
@@ -410,7 +624,30 @@ final class StandardCombatSystemTest {
         behaviors.register(this.attack, new AttackBehavior((StandardCombatSystem) game.getSystem(CombatSystem.KEY)));
     }
 
-    private int halveExplosiveDamage(@NotNull DamageKind kind, @NotNull Unit target, int damage) {
-        return kind == this.explosive ? damage / 2 : damage;
+    private void addWeaponListeners(@NotNull SystemContext context, @NotNull EventBus events) {
+        events.addListener(WeaponRangingEvent.TYPE, event -> event.setRange(event.getRange() + this.rangeBonus));
+        events.addListener(WeaponFiringEvent.TYPE, event -> {
+            this.weaponEvents.add("firing");
+            event.setCancelled(this.firingCancelled);
+        });
+        events.addListener(WeaponFiredEvent.TYPE, event -> this.weaponEvents.add("fired"));
+        events.addListener(UnitDamagedEvent.TYPE, this::recordDamage);
+    }
+
+    private void recordDamage(@NotNull UnitDamagedEvent event) {
+        Unit attacker = event.getCredit().getAttackerUnit();
+
+        this.weaponEvents.add("damaged " + event.getDamage() / POINT + " absorbed " + event.getAbsorbedDamage() / POINT + " of " +
+                              event.getPreviousHitPoints() / POINT + (event.isLethal() ? " lethal" : "") + (attacker != null ? " credited" : ""));
+
+        if (this.damagedAction != null) {
+            this.damagedAction.accept(event);
+        }
+    }
+
+    private void halveExplosiveDamage(@NotNull UnitDamagingEvent event) {
+        if (event.getDamageKind() == this.explosive) {
+            event.setDamage(event.getDamage() / 2);
+        }
     }
 }

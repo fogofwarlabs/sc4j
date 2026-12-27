@@ -6,6 +6,8 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Objects;
+
 /**
  * Names what an order is aimed at: nothing, a point, a unit, or a point and a unit. Positions are world units; a unit target without a point
  * stands at the unit's position.
@@ -14,12 +16,18 @@ import org.jetbrains.annotations.Nullable;
  * order system keeps it with the order ({@link OrderSystem#findOrderOperand}).
  * <p>
  * The factories create read-only targets; {@link MutableOrderTarget} is the reusable form. The order system copies what it keeps of a target.
+ * Targets compare by their point, unit and operand.
  */
 public class OrderTarget {
     /**
      * The target of an order aimed at nothing.
      */
     public static final @NotNull OrderTarget NONE = new OrderTarget();
+
+    /**
+     * The odd multiplier that combines the hash codes of the values.
+     */
+    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Creates an {@link OrderTarget} instance of a point.
@@ -181,6 +189,35 @@ public class OrderTarget {
         return value != null && value.getKind() == kind ? (T) value : null;
     }
 
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is a target with the same point, unit and operand, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof OrderTarget target &&
+               target.point == this.point &&
+               target.x == this.x &&
+               target.y == this.y &&
+               target.unit == this.unit &&
+               target.operand == this.operand;
+    }
+
+    /**
+     * @return the hash of the point, the unit and the operand
+     */
+    @Override
+    public int hashCode() {
+        int hash = Boolean.hashCode(this.point);
+
+        hash = HASH_MULTIPLIER * hash + this.x;
+        hash = HASH_MULTIPLIER * hash + this.y;
+        hash = HASH_MULTIPLIER * hash + Objects.hashCode(this.unit);
+        hash = HASH_MULTIPLIER * hash + Objects.hashCode(this.operand);
+
+        return hash;
+    }
 
     /**
      * @return the point, the unit and the operand, for diagnostics

@@ -15,8 +15,9 @@ import java.util.List;
  * <p>
  * The directory's owner polls the directory, which carries the searches out; {@link #update()} takes the rooms of a search as soon as it is
  * complete and starts the next one once the search interval passed since the last search started ({@link #getSearchIntervalMillis()}, none by
- * default), so the list follows the network without a refresh and without asking it more often than the interval allows. It is not
- * thread-safe.
+ * default), so the list follows the network without a refresh and without asking it more often than the interval allows. While a search runs,
+ * a room whose host tells the search that it withdrew the room leaves the list at once ({@link RoomSearch#isWithdrawn}), so a screen shows
+ * {@link #getRooms()} after every update. It is not thread-safe.
  *
  * @param <A> the type of the network's addresses
  */
@@ -99,10 +100,10 @@ public final class RoomList<A> {
 
 
     /**
-     * Takes the rooms of the running search once it is complete, and starts the next search once the search interval passed since the last one
-     * started.
+     * Takes the rooms of the running search once it is complete, drops the rooms whose hosts withdrew them while it runs
+     * ({@link RoomSearch#isWithdrawn}), and starts the next search once the search interval passed since the last one started.
      *
-     * @return {@code true} if a search completed and the list now holds its rooms, with their latest descriptions and latencies, {@code false} while the search runs or the list waits for the interval
+     * @return {@code true} if a search completed and the list now holds its rooms, with their latest descriptions and latencies, {@code false} while the search runs or the list waits for the interval; a withdrawn room leaves the list either way
      * @throws IllegalStateException if the directory is closed
      */
     public boolean update() {
@@ -118,6 +119,8 @@ public final class RoomList<A> {
             this.search = null;
             this.rooms  = List.copyOf(found);
             this.failed = running.isFailed();
+        } else if (running != null) {
+            this.dropWithdrawnRooms(running);
         }
 
         long nowMillis = this.clock.getMillis();
@@ -137,6 +140,26 @@ public final class RoomList<A> {
      */
     public void refresh() {
         this.startSearch(this.clock.getMillis());
+    }
+
+    private void dropWithdrawnRooms(@NotNull RoomSearch<A> running) {
+        List<FoundRoom<A>> kept = null;
+
+        for (int index = 0; index < this.rooms.size(); index++) {
+            FoundRoom<A> room = this.rooms.get(index);
+
+            if (running.isWithdrawn(room)) {
+                if (kept == null) {
+                    kept = new ArrayList<>(this.rooms.subList(0, index));
+                }
+            } else if (kept != null) {
+                kept.add(room);
+            }
+        }
+
+        if (kept != null) {
+            this.rooms = List.copyOf(kept);
+        }
     }
 
     private void startSearch(long nowMillis) {

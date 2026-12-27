@@ -14,10 +14,11 @@ import java.util.Map;
 
 /**
  * Holds the start of a recorded game ({@link GameFileFormat#createRecording}): the game before its first recorded tick, the members of its
- * session in session order, the rules of a network session and the game's own start data by key ({@link StartDataKey}). A game without a
- * session has no members and no rules ({@link #of}).
+ * session in session order, the rules of a network session, the time the game is recorded and the game's own start data by key
+ * ({@link StartDataKey}). A game without a session has no members and no rules ({@link #of}). The simulation reads no clock: the app gives
+ * the recording time ({@link Builder#setRecordingMillis}).
  * <p>
- * A start is immutable; {@link #with} returns a copy with one more value.
+ * A start is immutable; {@link #with} returns a copy with one more value and {@link #withRecordingMillis} a copy with another recording time.
  */
 public final class RecordingStart {
     /**
@@ -77,19 +78,21 @@ public final class RecordingStart {
 
         private final @NotNull List<@NotNull Member> members;
         private @Nullable SessionRules rules;
+        private long recordingMillis;
 
         private final @NotNull Map<@NotNull StartDataKey<?>, @NotNull Object> data;
 
         /**
-         * Creates a {@link Builder} instance of a game without members, rules and start data.
+         * Creates a {@link Builder} instance of a game without members, rules, recording time and start data.
          *
          * @param game the game, between ticks before its first recorded tick
          */
         public Builder(@NotNull Game game) {
             this.game = game;
 
-            this.members = new ArrayList<>();
-            this.rules   = null;
+            this.members         = new ArrayList<>();
+            this.rules           = null;
+            this.recordingMillis = GameFileSummary.NO_RECORDING_TIME;
 
             this.data = new HashMap<>();
         }
@@ -126,6 +129,18 @@ public final class RecordingStart {
         }
 
         /**
+         * Sets the time the game is recorded, such as the wall-clock time of its first recorded tick.
+         *
+         * @param epochMillis the time in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME} to record none
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setRecordingMillis(long epochMillis) {
+            this.recordingMillis = epochMillis;
+
+            return this;
+        }
+
+        /**
          * Sets one value of the game's own start data; setting a key again replaces its value.
          *
          * @param <T>   the type of the value
@@ -152,12 +167,12 @@ public final class RecordingStart {
          * @return the built {@link RecordingStart} instance
          */
         public @NotNull RecordingStart build() {
-            return new RecordingStart(this.game, List.copyOf(this.members), this.rules, Map.copyOf(this.data));
+            return new RecordingStart(this.game, List.copyOf(this.members), this.rules, this.recordingMillis, Map.copyOf(this.data));
         }
     }
 
     /**
-     * Creates a {@link RecordingStart} instance of a game without session: no members, no rules and no start data.
+     * Creates a {@link RecordingStart} instance of a game without session: no members, no rules, no recording time and no start data.
      *
      * @param game the game, between ticks before its first recorded tick
      * @return the created {@link RecordingStart} instance
@@ -171,16 +186,18 @@ public final class RecordingStart {
 
     private final @NotNull List<@NotNull Member> members;
     private final @Nullable SessionRules rules;
+    private final long recordingMillis;
 
     private final @NotNull Map<@NotNull StartDataKey<?>, @NotNull Object> data;
 
     private RecordingStart(@NotNull Game game,
-                           @NotNull List<@NotNull Member> members, @Nullable SessionRules rules,
+                           @NotNull List<@NotNull Member> members, @Nullable SessionRules rules, long recordingMillis,
                            @NotNull Map<@NotNull StartDataKey<?>, @NotNull Object> data) {
         this.game = game;
 
-        this.members = members;
-        this.rules   = rules;
+        this.members         = members;
+        this.rules           = rules;
+        this.recordingMillis = recordingMillis;
 
         this.data = data;
     }
@@ -204,6 +221,13 @@ public final class RecordingStart {
      */
     public @Nullable SessionRules findRules() {
         return this.rules;
+    }
+
+    /**
+     * @return the time the game is recorded in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME} if the start holds none
+     */
+    public long getRecordingMillis() {
+        return this.recordingMillis;
     }
 
 
@@ -264,16 +288,28 @@ public final class RecordingStart {
      * @throws IllegalArgumentException if the value is not of the key's type
      */
     public <T> @NotNull RecordingStart with(@NotNull StartDataKey<T> key, @NotNull T value) {
-        Builder copy = new Builder(this.game).setRules(this.rules);
+        return this.copy().set(key, value).build();
+    }
+
+    /**
+     * Returns a copy of this start with another time the game is recorded.
+     *
+     * @param epochMillis the time in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME} to record none
+     * @return the copy
+     */
+    public @NotNull RecordingStart withRecordingMillis(long epochMillis) {
+        return this.copy().setRecordingMillis(epochMillis).build();
+    }
+
+    private @NotNull Builder copy() {
+        Builder copy = new Builder(this.game).setRules(this.rules).setRecordingMillis(this.recordingMillis);
 
         for (Member member : this.members) {
             copy.addMember(member.getName(), member.findPlayer());
         }
 
-        for (Map.Entry<StartDataKey<?>, Object> entry : this.data.entrySet()) {
-            copy.data.put(entry.getKey(), entry.getValue());
-        }
+        copy.data.putAll(this.data);
 
-        return copy.set(key, value).build();
+        return copy;
     }
 }

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
@@ -20,9 +21,9 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.launcher.peer.LauncherNode;
-import org.fogofwarlabs.sc4j.launcher.peer.NodeRole;
-import org.fogofwarlabs.sc4j.launcher.peer.NodeSettings;
+import org.fogofwarlabs.sc4j.launcher.node.LauncherNode;
+import org.fogofwarlabs.sc4j.launcher.node.NodeRole;
+import org.fogofwarlabs.sc4j.launcher.node.NodeSettings;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 
@@ -49,6 +50,7 @@ public final class LauncherSessionScenario implements AutoCloseable {
     private static final long WAIT_MILLIS = 60_000L;
     private static final long CHECK_MILLIS = 10L;
     private static final @NotNull String LAUNCHER_VERSION = "1.0.0";
+    private static final @NotNull String SESSION_SCOPE_NAME = "launcher-session";
 
     /**
      * Waits until a condition holds.
@@ -160,18 +162,30 @@ public final class LauncherSessionScenario implements AutoCloseable {
     }
 
     /**
-     * Starts a launcher session of an account on the scenario's node and the peers file of the account's install.
+     * Starts a launcher session of an account on the scenario's node and the peers file of the account's install, in a work scope of its own.
      *
      * @param account   the account
      * @param publisher runs the session's publication of its views
      * @return the started session
      */
     public @NotNull LauncherSession startSession(@NotNull Account account, @NotNull Executor publisher) {
-        ClientBeaconLink link = new ClientBeaconLink(this.createSetup(account), LauncherSession.createIdentity(LAUNCHER_VERSION),
-                                                     createClientConfiguration(), null, new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM,
-                                                     this.work.getRoot());
+        WorkScope sessionWork = this.work.getRoot().openChild(SESSION_SCOPE_NAME);
 
-        return LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, publisher);
+        return LauncherSession.start(account, this.createSessionLink(account, sessionWork), RuntimeFirewall.UNCHECKED, publisher, ProtocolClock.SYSTEM,
+                                     sessionWork);
+    }
+
+    /**
+     * Creates the Beacon.Link of a launcher session of an account on the scenario's node and the peers file of the account's install, whose
+     * sessions run no embedded peer.
+     *
+     * @param account the account
+     * @param work    the work scope of the session
+     * @return the created {@link ClientBeaconLink} instance
+     */
+    public @NotNull ClientBeaconLink createSessionLink(@NotNull Account account, @NotNull WorkScope work) {
+        return new ClientBeaconLink(this.createSetup(account), LauncherSession.createIdentity(LAUNCHER_VERSION), createClientConfiguration(), null,
+                                    new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM, work);
     }
 
     /**

@@ -117,7 +117,7 @@ public final class ChannelChat implements CommunityListener {
 
 
     private final @NotNull CommunitySession community;
-    private final @NotNull Locale locale;
+    private final @NotNull ChatLanguage language;
 
     private final @NotNull String channelBase;
     private final boolean keepChannels;
@@ -130,6 +130,8 @@ public final class ChannelChat implements CommunityListener {
 
     private final @NotNull FriendList friends;
     private final @NotNull BlockList blocks;
+
+    private boolean saying;
 
     /**
      * Creates a {@link ChannelChat} instance that keeps the player in one channel: joining another channel leaves the current one;
@@ -153,19 +155,37 @@ public final class ChannelChat implements CommunityListener {
      */
     public ChannelChat(@NotNull CommunitySession community, @NotNull Locale locale, @NotNull String channelBase, boolean keepChannels) {
         this.community = community;
-        this.locale    = locale;
+        this.language  = new ChatLanguage(locale);
 
         this.channelBase  = channelBase;
         this.keepChannels = keepChannels;
 
-        this.players = new ChatPlayers(community, locale);
+        this.players = new ChatPlayers(community, this.language);
 
         this.channels = new ChatChannels();
         this.history  = new ChatHistory(this.channels, this.players);
-        this.whispers = new ChatWhispers(community, locale, this.players, this.history);
+        this.whispers = new ChatWhispers(community, this.language, this.players, this.history);
 
-        this.friends = new FriendList(community, locale, this.players, this.history);
-        this.blocks  = new BlockList(community, locale, this.players, this.whispers, this.history);
+        this.friends = new FriendList(community, this.language, this.players, this.history);
+        this.blocks  = new BlockList(community, this.language, this.players, this.whispers, this.history);
+
+        this.saying = false;
+    }
+
+    /**
+     * @return the locale of the chat's texts
+     */
+    public @NotNull Locale getLocale() {
+        return this.language.getLocale();
+    }
+
+    /**
+     * Changes the locale of the chat's texts: the texts the chat writes from now on use it; the lines written before stay as they are.
+     *
+     * @param locale the locale
+     */
+    public void setLocale(@NotNull Locale locale) {
+        this.language.setLocale(locale);
     }
 
     /**
@@ -261,10 +281,10 @@ public final class ChannelChat implements CommunityListener {
         ChatChannel current = this.channels.getCurrent();
 
         if (target != null) {
-            return CommunityText.WHISPER_TO.format(this.locale, this.players.getTaggedName(target));
+            return CommunityText.WHISPER_TO.format(this.getLocale(), this.players.getTaggedName(target));
         }
 
-        return current == null ? "" : CommunityText.INPUT_CHANNEL.format(this.locale, current.getName());
+        return current == null ? "" : CommunityText.INPUT_CHANNEL.format(this.getLocale(), current.getName());
     }
 
     /**
@@ -369,8 +389,8 @@ public final class ChannelChat implements CommunityListener {
 
 
     /**
-     * Enters a named channel and starts listening to the community; the channel's recent lines come first in the log. A refused name leaves
-     * the chat as it was.
+     * Enters a named channel and starts listening to the community; the channel's recent lines come first in the log, as backlog
+     * ({@link ChatEntry#isBacklog()}). A refused name leaves the chat as it was.
      *
      * @param name the channel name
      * @throws IllegalArgumentException if the name is empty, too long or has a control character
@@ -385,7 +405,7 @@ public final class ChannelChat implements CommunityListener {
 
     /**
      * Enters the channels the session is already in, or the default channel of the base name, and starts listening to the community; the
-     * channels' recent lines come first in the log. A chat that keeps channels enters every joined channel, the last one current; else it
+     * channels' recent lines come first in the log, as backlog. A chat that keeps channels enters every joined channel, the last one current; else it
      * enters the last joined one.
      */
     public void open() {
@@ -457,9 +477,9 @@ public final class ChannelChat implements CommunityListener {
     private void addAwayInfo(boolean away) {
         String text = this.community.getSelf().getAwayText();
 
-        this.history.addInfo(!away ? CommunityText.AWAY_OFF.get(this.locale)
-                                   : text.isEmpty() ? CommunityText.AWAY_ON.get(this.locale)
-                                                    : CommunityText.STATUS_AWAY_TEXT.format(this.locale, text));
+        this.history.addInfo(!away ? CommunityText.AWAY_OFF.get(this.getLocale())
+                                   : text.isEmpty() ? CommunityText.AWAY_ON.get(this.getLocale())
+                                                    : CommunityText.STATUS_AWAY_TEXT.format(this.getLocale(), text));
     }
 
     /**
@@ -550,7 +570,7 @@ public final class ChannelChat implements CommunityListener {
      */
     public void submit(@NotNull ChatChannel chatChannel, @NotNull String typed) {
         if (!this.channels.contains(chatChannel)) {
-            this.history.addError(CommunityText.NO_CHANNEL.get(this.locale));
+            this.history.addError(CommunityText.NO_CHANNEL.get(this.getLocale()));
 
             return;
         }
@@ -589,7 +609,7 @@ public final class ChannelChat implements CommunityListener {
         ChatCommand command = ChatCommand.find(text);
 
         if (command == null) {
-            this.history.addError(CommunityText.UNKNOWN_COMMAND.format(this.locale, ChatCommand.getName(text)));
+            this.history.addError(CommunityText.UNKNOWN_COMMAND.format(this.getLocale(), ChatCommand.getName(text)));
 
             return;
         }
@@ -615,28 +635,34 @@ public final class ChannelChat implements CommunityListener {
 
         if (text.isEmpty()) {
             // Only an emote can be empty: a typed line without a command is never empty.
-            this.history.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_EMOTE.get(this.locale)));
+            this.history.addError(CommunityText.USAGE.format(this.getLocale(), CommunityText.HELP_EMOTE.get(this.getLocale())));
 
             return;
         }
 
         if (current == null) {
-            this.history.addError(CommunityText.NO_CHANNEL.get(this.locale));
+            this.history.addError(CommunityText.NO_CHANNEL.get(this.getLocale()));
 
             return;
         }
 
         if (isTextTooLong(text)) {
-            this.history.addError(CommunityText.TOO_LONG.get(this.locale));
+            this.history.addError(CommunityText.TOO_LONG.get(this.getLocale()));
 
             return;
         }
 
         // The channel hands the session's own line back to the listener, which logs it.
-        boolean sent = emote ? current.emote(text) : current.say(text);
+        this.saying = true;
 
-        if (!sent) {
-            this.history.addError(CommunityText.TOO_FAST.get(this.locale));
+        try {
+            boolean sent = emote ? current.emote(text) : current.say(text);
+
+            if (!sent) {
+                this.history.addError(CommunityText.TOO_FAST.get(this.getLocale()));
+            }
+        } finally {
+            this.saying = false;
         }
     }
 
@@ -648,7 +674,7 @@ public final class ChannelChat implements CommunityListener {
      */
     public void join(@NotNull String name) {
         if (name.isEmpty()) {
-            this.history.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_JOIN.get(this.locale)));
+            this.history.addError(CommunityText.USAGE.format(this.getLocale(), CommunityText.HELP_JOIN.get(this.getLocale())));
 
             return;
         }
@@ -659,11 +685,11 @@ public final class ChannelChat implements CommunityListener {
         try {
             joined = this.community.joinChannel(name);
         } catch (IllegalArgumentException exception) {
-            this.history.addError(CommunityText.INVALID_NAME.get(this.locale));
+            this.history.addError(CommunityText.INVALID_NAME.get(this.getLocale()));
 
             return;
         } catch (IllegalStateException exception) {
-            this.history.addError(CommunityText.LIMIT.get(this.locale));
+            this.history.addError(CommunityText.LIMIT.get(this.getLocale()));
 
             return;
         }
@@ -708,7 +734,7 @@ public final class ChannelChat implements CommunityListener {
         ChatChannel current = this.channels.getCurrent();
 
         if (current == null) {
-            this.history.addError(CommunityText.NO_CHANNEL.get(this.locale));
+            this.history.addError(CommunityText.NO_CHANNEL.get(this.getLocale()));
 
             return;
         }
@@ -724,7 +750,7 @@ public final class ChannelChat implements CommunityListener {
      */
     public void leave(@NotNull ChatChannel chatChannel) {
         if (!this.channels.contains(chatChannel)) {
-            this.history.addError(CommunityText.NO_CHANNEL.get(this.locale));
+            this.history.addError(CommunityText.NO_CHANNEL.get(this.getLocale()));
 
             return;
         }
@@ -732,26 +758,65 @@ public final class ChannelChat implements CommunityListener {
         chatChannel.leave();
         this.channels.remove(chatChannel);
 
-        this.history.addChannelInfo(chatChannel, CommunityText.CHANNEL_LEFT.format(this.locale, chatChannel.getName()), null);
+        this.history.addChannelInfo(chatChannel, CommunityText.CHANNEL_LEFT.format(this.getLocale(), chatChannel.getName()), null);
     }
 
     /**
-     * Makes a channel the current one: announces it, logs its recent lines and takes its members without notices.
+     * Makes a channel the current one: announces it, logs its recent lines as backlog and takes its members without notices.
      *
      * @param joined the joined channel
      */
     private void enter(@NotNull ChatChannel joined) {
-        Map<LinkPlayer, String> names = this.channels.enter(joined);
-
-        this.history.addChannelInfo(joined, CommunityText.CHANNEL.format(this.locale, joined.getName()), null);
+        this.channels.enter(joined);
+        this.history.addChannelInfo(joined, CommunityText.CHANNEL.format(this.getLocale(), joined.getName()), null);
 
         for (ChatLine line : joined.getLines()) {
-            this.addLine(joined, line);
+            this.addLine(joined, line, true);
         }
 
-        for (PlayerPresence member : joined.getMembers()) {
-            names.put(member.getPlayer(), member.getTaggedName());
-            this.players.rememberName(member.getPlayer(), member.getTaggedName());
+        this.takeMembers(joined, false);
+    }
+
+    /**
+     * Takes the members a channel has now as the ones the chat knows; does nothing for a channel the chat is not in.
+     *
+     * @param chatChannel the channel
+     * @param announced   whether the players who came or left since the last call are logged; this player never is
+     */
+    private void takeMembers(@NotNull ChatChannel chatChannel, boolean announced) {
+        Map<LinkPlayer, String> known = this.channels.getMemberNames(chatChannel);
+
+        if (known == null) {
+            return;
+        }
+
+        LinkPlayer self = this.community.getSelf().getPlayer();
+        Map<LinkPlayer, String> previous = new LinkedHashMap<>(known);
+
+        known.clear();
+
+        for (PlayerPresence member : chatChannel.getMembers()) {
+            LinkPlayer player = member.getPlayer();
+
+            this.players.rememberName(player, member.getTaggedName());
+
+            if (player.equals(self)) {
+                continue;
+            }
+
+            known.put(player, member.getTaggedName());
+
+            if (previous.remove(player) == null && announced) {
+                this.history.addChannelInfo(chatChannel, CommunityText.JOINED.format(this.getLocale(), member.getTaggedName()), player);
+            }
+        }
+
+        if (!announced) {
+            return;
+        }
+
+        for (Map.Entry<LinkPlayer, String> left : previous.entrySet()) {
+            this.history.addChannelInfo(chatChannel, CommunityText.LEFT.format(this.getLocale(), left.getValue()), left.getKey());
         }
     }
 
@@ -759,7 +824,7 @@ public final class ChannelChat implements CommunityListener {
         ChatChannel current = this.channels.getCurrent();
 
         if (current == null) {
-            this.history.addError(CommunityText.NO_CHANNEL.get(this.locale));
+            this.history.addError(CommunityText.NO_CHANNEL.get(this.getLocale()));
 
             return;
         }
@@ -770,12 +835,12 @@ public final class ChannelChat implements CommunityListener {
             names.add(member.getTaggedName());
         }
 
-        this.history.addInfo(CommunityText.USERS.format(this.locale, current.getName(), names.size(), String.join(LIST_SEPARATOR, names)));
+        this.history.addInfo(CommunityText.USERS.format(this.getLocale(), current.getName(), names.size(), String.join(LIST_SEPARATOR, names)));
     }
 
     private void describe(@NotNull String name) {
         if (name.isEmpty()) {
-            this.history.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_WHOIS.get(this.locale)));
+            this.history.addError(CommunityText.USAGE.format(this.getLocale(), CommunityText.HELP_WHOIS.get(this.getLocale())));
 
             return;
         }
@@ -783,34 +848,36 @@ public final class ChannelChat implements CommunityListener {
         PlayerPresence player = this.players.findPlayer(name);
 
         if (player == null) {
-            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, name));
+            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.getLocale(), name));
 
             return;
         }
 
-        this.history.addInfo(CommunityText.USER_INFO.format(this.locale, player.getTaggedName(), this.players.describeMod(player),
+        this.history.addInfo(CommunityText.USER_INFO.format(this.getLocale(), player.getTaggedName(), this.players.describeMod(player),
                                                             this.players.describeStatus(player)));
     }
 
     private void showHelp() {
-        this.history.addInfo(CommunityText.HELP_TITLE.get(this.locale));
+        this.history.addInfo(CommunityText.HELP_TITLE.get(this.getLocale()));
 
         for (ChatCommand command : ChatCommand.values()) {
-            this.history.addInfo(command.getHelp().get(this.locale));
+            this.history.addInfo(command.getHelp().get(this.getLocale()));
         }
     }
 
-    private void addLine(@NotNull ChatChannel chatChannel, @NotNull ChatLine line) {
+    private void addLine(@NotNull ChatChannel chatChannel, @NotNull ChatLine line, boolean backlog) {
         if (!this.community.isIgnored(line.getAuthor())) {
-            this.history.addLine(chatChannel, line);
+            this.history.addLine(chatChannel, line, backlog);
         }
     }
 
 
     /**
-     * Called when a joined channel got a new line, the session's own lines included; lines of ignored players are not handed out.
+     * Called when a joined channel got a line, the session's own lines included; lines of ignored players are not handed out. The lines of
+     * the channel's first content come before the channel is loaded ({@link ChatChannel#isLoaded()}).
      * <p>
-     * Logs the lines of the channels the chat is in; a blocked player's lines are hidden.
+     * Logs the lines of the channels the chat is in, the ones of the first content as backlog, not a line this chat says meanwhile; a blocked
+     * player's lines are hidden.
      *
      * @param chatChannel the channel
      * @param line        the line
@@ -818,41 +885,21 @@ public final class ChannelChat implements CommunityListener {
     @Override
     public void onChatLine(@NotNull ChatChannel chatChannel, @NotNull ChatLine line) {
         if (this.channels.contains(chatChannel)) {
-            this.addLine(chatChannel, line);
+            this.addLine(chatChannel, line, !chatChannel.isLoaded() && !this.saying);
         }
     }
 
     /**
-     * Called when a player came into a joined channel, left it, or its presence changed (status, mod, name).
+     * Called when a player came into a joined channel, left it, or its presence changed (status, mod, name). The members of the channel's
+     * first content come before the channel is loaded ({@link ChatChannel#isLoaded()}).
      * <p>
-     * Logs the players who came into or left the channels the chat is in.
+     * Logs the other players who came into or left the channels the chat is in, and takes the members of the first content without notices.
      *
      * @param chatChannel the channel
      */
     @Override
     public void onMembersChanged(@NotNull ChatChannel chatChannel) {
-        Map<LinkPlayer, String> known = this.channels.getMemberNames(chatChannel);
-
-        if (known == null) {
-            return;
-        }
-
-        Map<LinkPlayer, String> previous = new LinkedHashMap<>(known);
-
-        known.clear();
-
-        for (PlayerPresence member : chatChannel.getMembers()) {
-            known.put(member.getPlayer(), member.getTaggedName());
-            this.players.rememberName(member.getPlayer(), member.getTaggedName());
-
-            if (previous.remove(member.getPlayer()) == null) {
-                this.history.addChannelInfo(chatChannel, CommunityText.JOINED.format(this.locale, member.getTaggedName()), member.getPlayer());
-            }
-        }
-
-        for (Map.Entry<LinkPlayer, String> left : previous.entrySet()) {
-            this.history.addChannelInfo(chatChannel, CommunityText.LEFT.format(this.locale, left.getValue()), left.getKey());
-        }
+        this.takeMembers(chatChannel, chatChannel.isLoaded());
     }
 
     /**

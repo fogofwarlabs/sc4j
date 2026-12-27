@@ -216,7 +216,7 @@ final class RuntimeSessionTest {
     void run_should_go_on_without_a_launcher_link_that_cannot_be_connected(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()),
                                               true, true);
-        Path socket = directory.resolve("launcher-1.sock");
+        Path socket = directory.resolve("1.sock");
 
         Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(install, "--task", TestTask.NAME, "--launcher-link", socket.toString()));
         Assertions.assertTrue(readLog(install, MOD_ID).contains("LAUNCHER LINK: none"));

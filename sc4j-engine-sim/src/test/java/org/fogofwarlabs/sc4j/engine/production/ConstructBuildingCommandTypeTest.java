@@ -49,7 +49,7 @@ final class ConstructBuildingCommandTypeTest {
     void read_should_return_the_command_that_write_encoded() throws IOException {
         Game game = this.createGame();
         Unit worker = this.createUnit(game, 0, this.soldier);
-        ConstructBuildingCommand construction = this.construct.create(game, worker, this.barracks, -16, 640);
+        ConstructBuildingCommand construction = this.construct.create(game, worker, this.barracks, -16, 640, true);
         CommandOutput output = new CommandOutput();
 
         this.construct.write(construction, output);
@@ -62,6 +62,22 @@ final class ConstructBuildingCommandTypeTest {
         Assertions.assertEquals(game.getContent().getTable(UnitType.KIND).indexOf(this.barracks), read.getBuildingTypeIndex());
         Assertions.assertEquals(-16, read.getSiteX());
         Assertions.assertEquals(640, read.getSiteY());
+        Assertions.assertTrue(read.isQueued());
+    }
+
+    @Test
+    void read_should_refuse_unknown_flags() {
+        Game game = this.createGame();
+        Unit worker = this.createUnit(game, 0, this.soldier);
+        CommandOutput output = new CommandOutput();
+
+        this.construct.write(this.construct.create(game, worker, this.barracks, 0, 0, false), output);
+
+        byte[] payload = output.toByteArray();
+
+        payload[payload.length - 1] = 2;
+
+        Assertions.assertThrows(IOException.class, () -> this.construct.read(new CommandInput(payload)));
     }
 
     @Test
@@ -70,14 +86,14 @@ final class ConstructBuildingCommandTypeTest {
         ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
         Unit worker = this.createUnit(game, 1, this.soldier);
 
-        this.construct.execute(game, game.getPlayer(0), this.construct.create(game, worker, this.barracks, 100, 100));
-        this.construct.execute(game, game.getPlayer(1), this.construct.create(game, worker, this.soldier, 100, 100));
+        this.construct.execute(game, game.getPlayer(0), this.construct.create(game, worker, this.barracks, 100, 100, false));
+        this.construct.execute(game, game.getPlayer(1), this.construct.create(game, worker, this.soldier, 100, 100, false));
 
-        Assertions.assertNull(construction.getConstructionType(worker));
+        Assertions.assertNull(construction.findConstructionType(worker));
 
-        this.construct.execute(game, game.getPlayer(1), this.construct.create(game, worker, this.barracks, 100, 100));
+        this.construct.execute(game, game.getPlayer(1), this.construct.create(game, worker, this.barracks, 100, 100, false));
 
-        Assertions.assertSame(this.barracks, construction.getConstructionType(worker));
+        Assertions.assertSame(this.barracks, construction.findConstructionType(worker));
         Assertions.assertSame(this.build, game.getSystem(OrderSystem.KEY).getOrderType(worker));
     }
 
@@ -110,8 +126,8 @@ final class ConstructBuildingCommandTypeTest {
                                                                                                 .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, null))
                 .build();
 
         return Game.create(builder.build(), setup);

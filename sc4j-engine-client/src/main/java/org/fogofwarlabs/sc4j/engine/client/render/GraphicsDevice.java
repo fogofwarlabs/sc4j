@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.render;
 
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,8 +13,12 @@ import org.jetbrains.annotations.Nullable;
  * uploads through a {@link SharedGraphicsContext}. A device compiles shader sources of the languages in
  * {@link GraphicsCapabilities#getShaderLanguages}.
  * <p>
- * A write of a texture, texture array, texture buffer or vertex buffer takes its data before it returns. A direct buffer is read in place; a
- * heap buffer is copied through staging memory that the device reuses.
+ * A write of a texture, texture array, texture buffer or vertex buffer takes its data before it returns. A direct buffer or native segment is
+ * read in place; a heap buffer or segment is copied through staging memory that the device reuses.
+ * <p>
+ * Textures and texture arrays are created from a layout ({@link #createLayout}), which says how the device stores the texels of a spec: a
+ * format the device does not store natively is stored converted, such as decoded blocks. Making a layout reads only the capabilities, so a
+ * loader thread lays out and converts data before it uploads it. A device stores the levels its data gives and makes no mip levels.
  * <p>
  * One pass or one canvas drawing runs at a time ({@link #beginPass}, {@link Canvas#begin}) and owns the drawing state (target, viewport,
  * scissor, blend mode, colour masks, program and textures) from its begin to its end. Writes, new resources, colour target changes of the
@@ -44,6 +49,14 @@ public interface GraphicsDevice {
      */
     @NotNull RenderTarget getWindowTarget();
 
+    /**
+     * Returns the bytes of the GPU data created through the device or its shared contexts ({@link #createSharedContext}) and not released; a
+     * shared context's device reports the same bytes.
+     *
+     * @return the bytes by kind, read at the call
+     */
+    @NotNull GraphicsMemory getMemory();
+
 
     /**
      * Creates a {@link DeviceCanvas} instance that draws the device's textures into its targets.
@@ -54,31 +67,73 @@ public interface GraphicsDevice {
     @NotNull DeviceCanvas createCanvas();
 
     /**
-     * Creates a {@link Texture} instance with undefined texels.
+     * Creates a {@link TextureLayout} instance: how the device stores a texture of a spec. It makes no GPU calls and may be called from any
+     * thread.
+     *
+     * @param spec the spec
+     * @return the created {@link TextureLayout} instance
+     * @throws IllegalArgumentException if the size or the layer count is above the device's limits, or the device stores the format in no way
+     * @implSpec Returns {@link StandardTextureLayout#of} with the device's capabilities.
+     */
+    default @NotNull TextureLayout createLayout(@NotNull TextureSpec spec) {
+        return StandardTextureLayout.of(spec, this.getCapabilities());
+    }
+
+    /**
+     * Creates a {@link Texture} instance of one level with undefined texels.
      *
      * @param width    the width in texels
      * @param height   the height in texels
-     * @param format   the texel format
+     * @param format   the format of the texel data
      * @param sampling the sampling
      * @return the created {@link Texture} instance, closed by the caller
-     * @throws IllegalArgumentException if a dimension is not positive or above the device's limit, or the device does not take the format
+     * @throws IllegalArgumentException if a dimension is not positive or above the device's limit, or the device stores the format in no way
      * @throws IllegalStateException    if the device fails
+     * @implSpec Creates the texture from the layout of {@link TextureSpec#of} ({@link #createLayout}).
      */
-    @NotNull Texture createTexture(int width, int height, @NotNull TextureFormat format, @NotNull TextureSampling sampling);
+    default @NotNull Texture createTexture(int width, int height, @NotNull TexelFormat format, @NotNull TextureSampling sampling) {
+        return this.createTexture(this.createLayout(TextureSpec.of(width, height, format)), sampling);
+    }
 
     /**
-     * Creates a {@link TextureArray} instance with undefined texels.
+     * Creates a {@link Texture} instance of a layout with undefined texels.
+     *
+     * @param layout   the layout of a spec of one layer
+     * @param sampling the sampling
+     * @return the created {@link Texture} instance, closed by the caller
+     * @throws IllegalArgumentException if the spec has more layers than one or is above the device's limits, or its stored format is not native
+     * @throws IllegalStateException    if the device fails
+     */
+    @NotNull Texture createTexture(@NotNull TextureLayout layout, @NotNull TextureSampling sampling);
+
+    /**
+     * Creates a {@link TextureArray} instance of one level with undefined texels.
      *
      * @param width      the width of a layer in texels
      * @param height     the height of a layer in texels
      * @param layerCount the number of layers
-     * @param format     the texel format
+     * @param format     the format of the texel data
      * @param sampling   the sampling
      * @return the created {@link TextureArray} instance, closed by the caller
-     * @throws IllegalArgumentException if a dimension or the layer count is not positive, or the device does not take the format
+     * @throws IllegalArgumentException if a dimension or the layer count is not positive or above the limits, or the device stores the format in no way
+     * @throws IllegalStateException    if the device fails
+     * @implSpec Creates the array from the layout of {@link TextureSpec#of} with the layers ({@link #createLayout}).
+     */
+    default @NotNull TextureArray createTextureArray(int width, int height, int layerCount,
+                                                     @NotNull TexelFormat format, @NotNull TextureSampling sampling) {
+        return this.createTextureArray(this.createLayout(TextureSpec.of(width, height, format).withLayers(layerCount)), sampling);
+    }
+
+    /**
+     * Creates a {@link TextureArray} instance of a layout with undefined texels.
+     *
+     * @param layout   the layout
+     * @param sampling the sampling
+     * @return the created {@link TextureArray} instance, closed by the caller
+     * @throws IllegalArgumentException if the spec is above the device's limits or the device does not store the stored format natively
      * @throws IllegalStateException    if the device fails
      */
-    @NotNull TextureArray createTextureArray(int width, int height, int layerCount, @NotNull TextureFormat format, @NotNull TextureSampling sampling);
+    @NotNull TextureArray createTextureArray(@NotNull TextureLayout layout, @NotNull TextureSampling sampling);
 
     /**
      * Creates an empty {@link TextureBuffer} instance.
@@ -88,7 +143,7 @@ public interface GraphicsDevice {
      * @throws IllegalArgumentException if the format is compressed
      * @throws IllegalStateException    if the device fails
      */
-    @NotNull TextureBuffer createTextureBuffer(@NotNull TextureFormat format);
+    @NotNull TextureBuffer createTextureBuffer(@NotNull TexelFormat format);
 
     /**
      * Creates a {@link RenderTarget} instance without colour targets.
@@ -150,4 +205,12 @@ public interface GraphicsDevice {
      * Submits the commands issued so far to the GPU without waiting for them.
      */
     void flush();
+
+    /**
+     * Inserts a fence after the commands issued so far and submits them.
+     *
+     * @return the fence, signaled once the commands before it completed, closed by the caller
+     * @throws IllegalStateException if the device fails
+     */
+    @NotNull GpuFence insertFence();
 }

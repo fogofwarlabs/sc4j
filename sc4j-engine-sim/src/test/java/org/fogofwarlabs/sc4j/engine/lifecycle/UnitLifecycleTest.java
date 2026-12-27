@@ -10,13 +10,14 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
+import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that the {@link UnitLifecycle} changes units, keeps the players' unit counts and announces every change to the systems in registration
+ * Tests that the {@link UnitLifecycle} changes units, keeps the players' unit counts and announces every change to the listeners in registration
  * order.
  */
 final class UnitLifecycleTest {
@@ -37,9 +38,9 @@ final class UnitLifecycleTest {
     private static final @NotNull SystemKey<Recorder> SECOND = SystemKey.of("second-recorder", Recorder.class);
 
     /**
-     * Records the lifecycle calls it receives, with its name.
+     * Records the lifecycle events it receives, with its name; it listens from its attach.
      */
-    private static final class Recorder implements GameSystem, UnitLifecycleListener {
+    private static final class Recorder implements GameSystem {
         private final @NotNull String name;
         private final @NotNull List<@NotNull String> calls;
 
@@ -50,36 +51,59 @@ final class UnitLifecycleTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            EventBus events = game.getEvents();
+
+            events.addListener(UnitSpawnedEvent.TYPE, this::onUnitSpawned);
+            events.addListener(UnitCompletedEvent.TYPE, this::onUnitCompleted);
+            events.addListener(UnitConstructionRestartedEvent.TYPE, this::onUnitConstructionRestarted);
+            events.addListener(UnitOwnerChangedEvent.TYPE, this::onUnitOwnerChanged);
+            events.addListener(UnitTypeChangedEvent.TYPE, this::onUnitTypeChanged);
+            events.addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
+            events.addListener(UnitReleasedEvent.TYPE, this::onUnitReleased);
         }
 
-        @Override
-        public void onSpawned(@NotNull Unit unit) {
+        private void onUnitSpawned(@NotNull UnitSpawnedEvent event) {
+            Unit unit = event.getUnit();
+
             this.calls.add(this.name + " spawned " + unit.getIndex() + " " + unit.getLifecycleState());
         }
 
-        @Override
-        public void onCompleted(@NotNull Unit unit) {
+        private void onUnitCompleted(@NotNull UnitCompletedEvent event) {
+            Unit unit = event.getUnit();
+
             this.calls.add(this.name + " completed " + unit.getIndex() + " " + unit.getLifecycleState());
         }
 
-        @Override
-        public void onConstructionRestarted(@NotNull Unit unit) {
+        private void onUnitConstructionRestarted(@NotNull UnitConstructionRestartedEvent event) {
+            Unit unit = event.getUnit();
+
             this.calls.add(this.name + " restarted " + unit.getIndex() + " " + unit.getLifecycleState());
         }
 
-        @Override
-        public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
-            this.calls.add(this.name + " removed " + unit.getIndex() + " " + cause + " " + unit.getOwner() + " " + unit.getLifecycleState());
+        private void onUnitOwnerChanged(@NotNull UnitOwnerChangedEvent event) {
+            Unit unit = event.getUnit();
+
+            this.calls.add(this.name + " owner " + unit.getIndex() + " " + event.getPreviousOwner() + " " + unit.getOwner());
         }
 
-        @Override
-        public void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
-            this.calls.add(this.name + " owner " + unit.getIndex() + " " + previousOwner + " " + unit.getOwner());
+        private void onUnitTypeChanged(@NotNull UnitTypeChangedEvent event) {
+            Unit unit = event.getUnit();
+
+            this.calls.add(this.name + " type " + unit.getIndex() + " " + event.getPreviousType() + " " + unit.getType());
         }
 
-        @Override
-        public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
-            this.calls.add(this.name + " type " + unit.getIndex() + " " + previousType + " " + unit.getType());
+        private void onUnitRemoved(@NotNull UnitRemovedEvent event) {
+            Unit unit = event.getUnit();
+
+            String state = unit.getOwner() + " " + unit.getLifecycleState();
+
+            this.calls.add(this.name + " removed " + unit.getIndex() + " " + event.getCause() + " " + state);
+        }
+
+        private void onUnitReleased(@NotNull UnitReleasedEvent event) {
+            Unit unit = event.getUnit();
+
+            this.calls.add(this.name + " released " + unit.getIndex() + " " + unit.getOwner() + " " + unit.getLifecycleState());
         }
     }
 
@@ -182,7 +206,8 @@ final class UnitLifecycleTest {
         this.calls.clear();
         lifecycle.remove(unit, RemovalCause.DEATH);
 
-        Assertions.assertEquals(List.of("first removed 1 death Player 0 COMPLETE", "second removed 1 death Player 0 COMPLETE"), this.calls);
+        Assertions.assertEquals(List.of("first removed 1 death Player 0 COMPLETE", "second removed 1 death Player 0 COMPLETE",
+                                        "first released 1 Player 0 COMPLETE", "second released 1 Player 0 COMPLETE"), this.calls);
         Assertions.assertSame(UnitLifecycleState.REMOVED, unit.getLifecycleState());
         Assertions.assertNull(unit.getOwner());
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(unit.getIndex()));
@@ -228,6 +253,8 @@ final class UnitLifecycleTest {
 
         simulation.tick();
 
+        Assertions.assertEquals(List.of("first removed 1 death Player 0 COMPLETE", "second removed 1 death Player 0 COMPLETE",
+                                        "first released 1 Player 0 DYING", "second released 1 Player 0 DYING"), this.calls);
         Assertions.assertSame(UnitLifecycleState.REMOVED, unit.getLifecycleState());
         Assertions.assertNull(unit.getOwner());
         Assertions.assertNull(units.getFirstRetired());
@@ -242,9 +269,12 @@ final class UnitLifecycleTest {
 
         Assertions.assertNotNull(unit);
 
+        this.calls.clear();
         lifecycle.remove(unit, RemovalCause.REMOVED, DYING_TIME);
         lifecycle.release(unit);
 
+        Assertions.assertEquals(List.of("first removed 1 removed Player 0 SPAWNED", "second removed 1 removed Player 0 SPAWNED",
+                                        "first released 1 Player 0 DYING", "second released 1 Player 0 DYING"), this.calls);
         Assertions.assertSame(UnitLifecycleState.REMOVED, unit.getLifecycleState());
         Assertions.assertFalse(game.getPool(Unit.KIND).isRetired(unit.getIndex()));
         Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.release(unit));
@@ -403,23 +433,259 @@ final class UnitLifecycleTest {
         Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.tower));
     }
 
+    @Test
+    void remove_until_released_should_announce_the_removal_and_the_release_on_release() {
+        Game game = this.createGame();
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(game.getPlayer(0), this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        this.calls.clear();
+        lifecycle.removeUntilReleased(unit, RemovalCause.REMOVED);
+
+        Assertions.assertEquals(List.of("first removed 1 removed Player 0 SPAWNED", "second removed 1 removed Player 0 SPAWNED"), this.calls);
+        Assertions.assertSame(UnitLifecycleState.DYING, unit.getLifecycleState());
+
+        new Simulation(game).tick();
+        lifecycle.release(unit);
+
+        Assertions.assertEquals(List.of("first removed 1 removed Player 0 SPAWNED", "second removed 1 removed Player 0 SPAWNED",
+                                        "first released 1 Player 0 DYING", "second released 1 Player 0 DYING"), this.calls);
+    }
+
+    @Test
+    void every_removing_listener_is_called_and_a_cancelled_removal_keeps_the_unit_in_the_game() {
+        List<String> answers = new ArrayList<>();
+        Game game = this.createGame(true, (context, events) -> {
+            events.addListener(UnitRemovingEvent.TYPE, event -> {
+                answers.add("first " + event.getCause() + " " + event.isCancelled());
+                event.setCancelled(true);
+            });
+            events.addListener(UnitRemovingEvent.TYPE, event -> answers.add("second " + event.isCancelled()));
+        });
+        Player owner = game.getPlayer(0);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        this.calls.clear();
+        lifecycle.remove(unit, RemovalCause.DEATH);
+        lifecycle.removeUntilReleased(unit, RemovalCause.REMOVED);
+
+        Assertions.assertEquals(List.of("first death false", "second true", "first removed false", "second true"), answers);
+        Assertions.assertEquals(List.of(), this.calls, "no removal is announced");
+        Assertions.assertTrue(unit.isInGame());
+        Assertions.assertSame(owner, unit.getOwner());
+        Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(unit.getIndex()));
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
+    }
+
+    @Test
+    void a_later_removing_listener_decides_over_an_earlier_cancellation() {
+        Game game = this.createGame(true, (context, events) -> {
+            events.addListener(UnitRemovingEvent.TYPE, event -> event.setCancelled(true));
+            events.addListener(UnitRemovingEvent.TYPE, event -> event.setCancelled(false));
+        });
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(game.getPlayer(0), this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        this.calls.clear();
+        lifecycle.remove(unit, RemovalCause.REMOVED);
+
+        Assertions.assertEquals(List.of("first removed 1 removed Player 0 SPAWNED", "second removed 1 removed Player 0 SPAWNED",
+                                        "first released 1 Player 0 SPAWNED", "second released 1 Player 0 SPAWNED"), this.calls);
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(unit.getIndex()));
+    }
+
+    @Test
+    void a_unit_a_removing_listener_removes_itself_is_removed_once() {
+        List<Game> games = new ArrayList<>();
+        Game game = this.createGame(true, (context, events) -> events.addListener(UnitRemovingEvent.TYPE, event -> {
+            if (event.getCause() == RemovalCause.DEATH) {
+                games.getFirst().getUnitLifecycle().remove(event.getUnit(), RemovalCause.REMOVED);
+            }
+        }));
+        Player owner = game.getPlayer(0);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        games.add(game);
+        this.calls.clear();
+        lifecycle.remove(unit, RemovalCause.DEATH);
+
+        Assertions.assertEquals(List.of("first removed 1 removed Player 0 SPAWNED", "second removed 1 removed Player 0 SPAWNED",
+                                        "first released 1 Player 0 SPAWNED", "second released 1 Player 0 SPAWNED"), this.calls);
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
+    }
+
+    @Test
+    void a_unit_a_removing_listener_spawns_into_the_freed_slot_stays_in_the_game() {
+        List<Game> games = new ArrayList<>();
+        List<Unit> replacements = new ArrayList<>();
+        Game game = this.createGame(true, (context, events) -> events.addListener(UnitRemovingEvent.TYPE, event -> {
+            if (event.getCause() == RemovalCause.DEATH) {
+                UnitLifecycle lifecycle = games.getFirst().getUnitLifecycle();
+
+                lifecycle.remove(event.getUnit(), RemovalCause.REMOVED);
+                replacements.add(lifecycle.spawn(games.getFirst().getPlayer(0), this.soldier, POSITION_X, POSITION_Y));
+            }
+        }));
+        Player owner = game.getPlayer(0);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        games.add(game);
+        this.calls.clear();
+        lifecycle.remove(unit, RemovalCause.DEATH);
+
+        Assertions.assertSame(unit, replacements.getFirst(), "the replacement reuses the freed slot");
+        Assertions.assertEquals(List.of("first removed 1 removed Player 0 SPAWNED", "second removed 1 removed Player 0 SPAWNED",
+                                        "first released 1 Player 0 SPAWNED", "second released 1 Player 0 SPAWNED", "first spawned 1 SPAWNED",
+                                        "second spawned 1 SPAWNED"), this.calls);
+        Assertions.assertTrue(unit.isInGame());
+        Assertions.assertSame(owner, unit.getOwner());
+        Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(unit.getIndex()));
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
+    }
+
+    @Test
+    void a_released_listener_that_releases_the_next_dying_unit_leaves_the_release_walk_intact() {
+        List<Game> games = new ArrayList<>();
+        List<Unit> dying = new ArrayList<>();
+        Game game = this.createGame(true, (context, events) -> events.addListener(UnitReleasedEvent.TYPE, event -> {
+            Unit next = dying.get(1);
+
+            if (event.getUnit() == dying.getFirst() && next.getLifecycleState() == UnitLifecycleState.DYING) {
+                games.getFirst().getUnitLifecycle().release(next);
+            }
+        }));
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Simulation simulation = new Simulation(game);
+        Unit first = lifecycle.spawn(game.getPlayer(0), this.soldier, POSITION_X, POSITION_Y);
+        Unit second = lifecycle.spawn(game.getPlayer(0), this.soldier, POSITION_X, POSITION_Y);
+        Unit kept = lifecycle.spawn(game.getPlayer(0), this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(first);
+        Assertions.assertNotNull(second);
+        Assertions.assertNotNull(kept);
+
+        games.add(game);
+        dying.add(first);
+        dying.add(second);
+        lifecycle.remove(first, RemovalCause.REMOVED, DYING_TIME);
+        lifecycle.remove(second, RemovalCause.REMOVED, DYING_TIME);
+        lifecycle.removeUntilReleased(kept, RemovalCause.REMOVED);
+        this.calls.clear();
+
+        for (int tick = 0; tick < DYING_TIME; tick++) {
+            simulation.tick();
+        }
+
+        Assertions.assertEquals(List.of("first released 1 Player 0 DYING", "second released 1 Player 0 DYING", "first released 2 Player 0 DYING",
+                                        "second released 2 Player 0 DYING"), this.calls);
+        Assertions.assertSame(UnitLifecycleState.REMOVED, first.getLifecycleState());
+        Assertions.assertSame(UnitLifecycleState.REMOVED, second.getLifecycleState());
+        Assertions.assertSame(UnitLifecycleState.DYING, kept.getLifecycleState());
+        Assertions.assertSame(kept, game.getPool(Unit.KIND).getFirstRetired());
+        Assertions.assertNull(game.getPool(Unit.KIND).getNextRetired(kept));
+    }
+
+    @Test
+    void remove_should_pass_the_credit_to_the_removing_and_removed_listeners() {
+        List<String> credits = new ArrayList<>();
+        Game game = this.createGame(true, (context, events) -> {
+            events.addListener(UnitRemovingEvent.TYPE, event -> credits.add("removing " + toText(event.getCredit())));
+            events.addListener(UnitRemovedEvent.TYPE, event -> credits.add("removed " + toText(event.getCredit())));
+        });
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit attacker = lifecycle.spawn(game.getPlayer(1), this.soldier, POSITION_X, POSITION_Y);
+        Unit unit = lifecycle.spawn(game.getPlayer(0), this.soldier, POSITION_X, POSITION_Y);
+        Unit other = lifecycle.spawn(game.getPlayer(0), this.soldier, POSITION_X, POSITION_Y);
+        DamageCredit credit = new DamageCredit();
+
+        Assertions.assertNotNull(attacker);
+        Assertions.assertNotNull(unit);
+        Assertions.assertNotNull(other);
+
+        credit.set(attacker, game.getPlayer(1), null);
+        lifecycle.remove(unit, RemovalCause.DEATH, credit);
+        credit.clear();
+        lifecycle.remove(other, RemovalCause.REMOVED);
+
+        Assertions.assertEquals(List.of("removing 1 Player 1 null", "removed 1 Player 1 null", "removing null null null",
+                                        "removed null null null"), credits);
+    }
+
+    @Test
+    void a_game_without_lifecycle_listeners_changes_units_and_counts_the_same_way() {
+        Game game = this.createGame(true, false, (context, events) -> {
+        });
+        Player owner = game.getPlayer(0);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+        Assertions.assertFalse(game.getEvents().getChannel(UnitRemovingEvent.TYPE).isListened());
+        Assertions.assertFalse(game.getEvents().getChannel(UnitRemovedEvent.TYPE).isListened());
+
+        lifecycle.complete(unit);
+        lifecycle.setType(unit, this.tower);
+        lifecycle.transfer(unit, game.getPlayer(1));
+
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, game.getPlayer(1), this.tower));
+
+        lifecycle.remove(unit, RemovalCause.DEATH);
+
+        Assertions.assertSame(UnitLifecycleState.REMOVED, unit.getLifecycleState());
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(unit.getIndex()));
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, game.getPlayer(1), this.tower));
+        Assertions.assertEquals(List.of(), this.calls);
+    }
+
+    private static @NotNull String toText(@NotNull DamageCredit credit) {
+        Unit attackerUnit = credit.getAttackerUnit();
+
+        return (attackerUnit != null ? attackerUnit.getIndex() : null) + " " + credit.getAttackerPlayer() + " " + credit.getWeapon();
+    }
+
     private @NotNull Game createGame() {
         return this.createGame(true);
     }
 
     private @NotNull Game createGame(boolean countingUnits) {
+        return this.createGame(countingUnits, (context, events) -> {
+        });
+    }
+
+    private @NotNull Game createGame(boolean countingUnits, @NotNull EventListenerFactory listeners) {
+        return this.createGame(countingUnits, true, listeners);
+    }
+
+    private @NotNull Game createGame(boolean countingUnits, boolean recording, @NotNull EventListenerFactory listeners) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setCountingUnits(countingUnits)
-                .useSystem(FIRST, context -> new Recorder("first", this.calls))
-                .useSystem(SECOND, context -> new Recorder("second", this.calls));
+                .addEventListeners(listeners);
+
+        if (recording) {
+            builder.useSystem(FIRST, context -> new Recorder("first", this.calls))
+                   .useSystem(SECOND, context -> new Recorder("second", this.calls));
+        }
 
         builder.getContent().register(this.soldier);
         builder.getContent().register(this.tower);
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, null))
                 .build();
 
         return Game.create(builder.build(), setup);

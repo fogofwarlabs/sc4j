@@ -17,11 +17,12 @@ public final class ScriptMemoryException extends ScriptException {
     /**
      * Creates a {@link ScriptMemoryException} instance.
      *
-     * @param errorName   the name of the error, or {@code null} if it has none
-     * @param message     the message
-     * @param scriptStack the script stack of the error, or {@code null} if it has none
+     * @param errorName    the name of the error, or {@code null} if it has none
+     * @param errorMessage the own message of the error, or {@code null} if it has none
+     * @param message      the message
+     * @param scriptStack  the script stack of the error, or {@code null} if it has none
      */
-    ScriptMemoryException(@Nullable String errorName, @NotNull String message, @Nullable String scriptStack) {
-        super(errorName, message, scriptStack, null);
+    ScriptMemoryException(@Nullable String errorName, @Nullable String errorMessage, @NotNull String message, @Nullable String scriptStack) {
+        super(errorName, errorMessage, message, scriptStack, null);
     }
 }

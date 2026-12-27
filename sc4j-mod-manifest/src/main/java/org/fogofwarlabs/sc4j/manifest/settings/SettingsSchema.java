@@ -20,8 +20,10 @@ import java.util.regex.PatternSyntaxException;
  * <p>
  * Each entry has the common fields {@code key}, {@code type}, {@code label}, {@code description}, {@code required}, {@code default} and
  * {@code message}, and the fields of its type: {@code check.contains}, {@code check.containsAny}, {@code detect.uninstallEntries},
- * {@code detect.programFolders} and {@code shared} ({@code directory}), {@code extensions} ({@code file}), {@code options} and
- * {@code localeDefault} ({@code choice}), {@code min} and {@code max} ({@code integer}) and {@code pattern} ({@code string}). A manifest declares
+ * {@code detect.programFolders} and {@code shared} ({@code directory}), {@code extensions} ({@code file}), {@code options}, {@code optionLabels}
+ * and {@code localeDefault} ({@code choice}), {@code min}, {@code max} and {@code valueLabels} ({@code integer}) and {@code pattern}
+ * ({@code string}). The labels of options and values are localized texts by option or by number, which forms show in place of the option or
+ * the number. A manifest declares
  * only the types of {@link SettingType#isManifestType}; a schema built in code ({@link #of}) may also hold enumerations, decimal numbers, key
  * bindings, lists, pairs of integers and pairs of decimal numbers. No two settings of one mod have the same {@code shared} name, and no setting
  * of the manifest has the key of an engine setting ({@link EngineSettings}).
@@ -53,9 +55,11 @@ public final class SettingsSchema {
     private static final @NotNull String SHARED_FIELD = "shared";
     private static final @NotNull String EXTENSIONS_FIELD = "extensions";
     private static final @NotNull String OPTIONS_FIELD = "options";
+    private static final @NotNull String OPTION_LABELS_FIELD = "optionLabels";
     private static final @NotNull String LOCALE_DEFAULT_FIELD = "localeDefault";
     private static final @NotNull String MINIMUM_FIELD = "min";
     private static final @NotNull String MAXIMUM_FIELD = "max";
+    private static final @NotNull String VALUE_LABELS_FIELD = "valueLabels";
     private static final @NotNull String PATTERN_FIELD = "pattern";
 
     /**
@@ -85,7 +89,8 @@ public final class SettingsSchema {
     }
 
     /**
-     * Reads the manifest's {@code settings} list. Every problem is reported; the schema holds the entries without problems.
+     * Reads the manifest's {@code settings} list. Every problem is reported, a field that the entry's type does not know included; the schema
+     * holds the entries without problems.
      *
      * @param settings the parsed list, or {@code null} when the manifest has no settings
      * @param path     the path of the list in the manifest, such as {@code settings}
@@ -169,7 +174,15 @@ public final class SettingsSchema {
             case ENUM, DECIMAL, KEY_BINDINGS, LIST, PAIR, DECIMAL_PAIR -> null;
         };
 
-        return definition == null ? null : readDefault(entry, DEFAULT_FIELD, definition);
+        if (definition == null) {
+            return null;
+        }
+
+        SettingDefinition<?> withDefault = readDefault(entry, DEFAULT_FIELD, definition);
+
+        entry.checkNoOtherFields();
+
+        return withDefault;
     }
 
     /**
@@ -244,6 +257,14 @@ public final class SettingsSchema {
         String sharedName = entry.readOptionalString(SHARED_FIELD);
         boolean valid = true;
 
+        if (check != null) {
+            check.checkNoOtherFields();
+        }
+
+        if (detect != null) {
+            detect.checkNoOtherFields();
+        }
+
         for (String containedPath : containedPaths) {
             if (!isRelativeInside(containedPath)) {
                 problems.add(ProblemCode.SETTING_INVALID, entry.getPath(CHECK_FIELD) + "." + CONTAINS_FIELD,
@@ -294,6 +315,7 @@ public final class SettingsSchema {
                                                              @Nullable LocalizedText description, boolean required,
                                                              @Nullable LocalizedText message) {
         List<String> options = readList(entry, OPTIONS_FIELD);
+        Map<String, LocalizedText> labels = readLabels(entry, OPTION_LABELS_FIELD);
         Boolean localeDefault = entry.readOptionalBoolean(LOCALE_DEFAULT_FIELD);
 
         if (options.isEmpty()) {
@@ -302,7 +324,21 @@ public final class SettingsSchema {
             return null;
         }
 
-        return new ChoiceSetting(key, label, description, required, null, message, options, localeDefault != null && localeDefault);
+        if (labels == null) {
+            return null;
+        }
+
+        for (String option : labels.keySet()) {
+            if (!options.contains(option)) {
+                entry.getProblems().add(ProblemCode.SETTING_INVALID, entry.getPath(OPTION_LABELS_FIELD) + '.' + option,
+                                        "{0} is not an option.", option);
+
+                return null;
+            }
+        }
+
+        return new ChoiceSetting(key, label, description, required, null, message, options, localeDefault != null && localeDefault)
+                .withOptionLabels(labels);
     }
 
     private static @Nullable IntegerSetting readIntegerSetting(@NotNull JsonFieldReader entry, @NotNull String key, @NotNull LocalizedText label,
@@ -310,6 +346,8 @@ public final class SettingsSchema {
                                                                @Nullable LocalizedText message) {
         Integer minimum = readBound(entry, MINIMUM_FIELD);
         Integer maximum = readBound(entry, MAXIMUM_FIELD);
+        Map<String, LocalizedText> labels = readLabels(entry, VALUE_LABELS_FIELD);
+        Map<Integer, LocalizedText> valueLabels = new HashMap<>();
 
         if (minimum != null && maximum != null && minimum > maximum) {
             entry.getProblems().add(ProblemCode.SETTING_INVALID, entry.getPath(MINIMUM_FIELD), "min {0} is above max {1}.", minimum, maximum);
@@ -317,7 +355,24 @@ public final class SettingsSchema {
             return null;
         }
 
-        return new IntegerSetting(key, label, description, required, null, message, minimum, maximum);
+        if (labels == null) {
+            return null;
+        }
+
+        for (Map.Entry<String, LocalizedText> labelled : labels.entrySet()) {
+            Integer value = parseInteger(labelled.getKey());
+
+            if (value == null || (minimum != null && value < minimum) || (maximum != null && value > maximum)) {
+                entry.getProblems().add(ProblemCode.SETTING_INVALID, entry.getPath(VALUE_LABELS_FIELD) + '.' + labelled.getKey(),
+                                        "{0} is not a whole number in the range.", labelled.getKey());
+
+                return null;
+            }
+
+            valueLabels.put(value, labelled.getValue());
+        }
+
+        return new IntegerSetting(key, label, description, required, null, message, minimum, maximum).withValueLabels(valueLabels);
     }
 
     private static @Nullable StringSetting readStringSetting(@NotNull JsonFieldReader entry, @NotNull String key, @NotNull LocalizedText label,
@@ -349,6 +404,42 @@ public final class SettingsSchema {
         List<String> values = entry.readOptionalStringList(name);
 
         return values == null ? List.of() : values;
+    }
+
+    /**
+     * Reads an optional object of labels: a localized text by the option or the number it labels.
+     *
+     * @param entry the JSON object
+     * @param name  the field name
+     * @return the labels by name, empty when the field is missing, or {@code null} after a problem
+     */
+    private static @Nullable Map<@NotNull String, @NotNull LocalizedText> readLabels(@NotNull JsonFieldReader entry, @NotNull String name) {
+        JsonFieldReader object = entry.readOptionalObject(name);
+        Map<String, LocalizedText> labels = new LinkedHashMap<>();
+
+        if (object == null) {
+            return entry.has(name) ? null : labels;
+        }
+
+        for (String labelled : object.getNames()) {
+            LocalizedText label = object.readRequiredLocalizedText(labelled);
+
+            if (label == null) {
+                return null;
+            }
+
+            labels.put(labelled, label);
+        }
+
+        return labels;
+    }
+
+    private static @Nullable Integer parseInteger(@NotNull String text) {
+        try {
+            return Integer.valueOf(text);
+        } catch (NumberFormatException exception) {
+            return null;
+        }
     }
 
     private static @Nullable Integer readBound(@NotNull JsonFieldReader entry, @NotNull String name) {

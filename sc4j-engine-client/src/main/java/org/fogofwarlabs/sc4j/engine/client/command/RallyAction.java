@@ -3,9 +3,11 @@ package org.fogofwarlabs.sc4j.engine.client.command;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.SetRallyPointCommandType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -21,7 +23,7 @@ public final class RallyAction implements CommandAction {
     private final @NotNull SetRallyPointCommandType commandType;
 
     private final @NotNull PlayerActions actions;
-    private final @NotNull ProductionOffers offers;
+    private final @NotNull ProductionSystem production;
 
     private final @NotNull CommandRequest commandRequest;
     private final @NotNull ActorCheckUtils.ActorCheck check;
@@ -37,8 +39,8 @@ public final class RallyAction implements CommandAction {
 
         this.commandType = commandType;
 
-        this.actions = game.getPlayerActions();
-        this.offers  = new ProductionOffers(game);
+        this.actions    = game.getPlayerActions();
+        this.production = game.getSystem(ProductionSystem.KEY);
 
         this.commandRequest = new CommandRequest(commandType);
         this.check          = this::checkRallyPoint;
@@ -53,13 +55,20 @@ public final class RallyAction implements CommandAction {
     }
 
     /**
-     * Checks whether a unit is a producer ({@link ProductionOffers#isProducer}).
+     * Checks whether a unit is a producer: it offers the training of a unit type its type lists ({@link PlayerActions#getTrainingOffers},
+     * {@link ProductionSystem#isOffered}).
      *
      * @param unit the unit
      * @return {@code true} if the unit trains units, {@code false} otherwise
      */
     public boolean isProducer(@NotNull Unit unit) {
-        return this.offers.isProducer(unit);
+        for (UnitType type : this.actions.getTrainingOffers(unit)) {
+            if (this.production.isOffered(unit, type)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
 

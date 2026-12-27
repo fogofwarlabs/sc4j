@@ -23,10 +23,13 @@ public class TextInput extends TextWidget {
      * The look of text inputs.
      */
     public static final @NotNull StyleKey<WidgetSkin<TextInput>> SKIN = StyleKey.of("text-input-skin", TextInput::drawPlain);
+    /**
+     * The least distance of a text input's text from its edges; a larger field padding wins.
+     */
+    public static final @NotNull StyleKey<Float> TEXT_INSET = StyleKey.of("text-input-text-inset", 3f);
 
     private static final int FIRST_PRINTABLE = 0x20;
 
-    private static final float TEXT_INSET = 3;
     private static final float CURSOR_WIDTH = 1;
     private static final float UNDERLINE_HEIGHT = 1;
     private static final float HALF = 2;
@@ -36,7 +39,7 @@ public class TextInput extends TextWidget {
         float width = input.getWidth();
         float height = input.getHeight();
         int color = theme.getColor(input.isEnabled() ? TEXT_COLOR : DISABLED_TEXT_COLOR);
-        float inset = FieldSkinUtils.getInset(theme, TEXT_INSET);
+        float inset = FieldSkinUtils.getInset(theme, theme.getSize(TEXT_INSET));
         float textTop = y + (height - font.getLineHeight()) / HALF;
         String text = input.getText();
         int cursor = input.getCursor();

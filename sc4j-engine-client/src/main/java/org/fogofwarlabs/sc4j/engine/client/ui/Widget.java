@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle;
@@ -579,6 +580,17 @@ public abstract class Widget {
      * @return {@code true} if the widget used the key, {@code false} to let the layer handle it
      */
     public boolean handleKey(@NotNull UiKey key) {
+        return false;
+    }
+
+    /**
+     * Takes the press of a key while the widget has the focus, before the layer takes it as a {@link UiKey} ({@link #handleKey}).
+     *
+     * @param key       the pressed key
+     * @param modifiers the held modifiers, a mask of {@link KeyModifier} bits
+     * @return {@code true} if the widget used the press, {@code false} to let the layer handle it
+     */
+    public boolean handleKeyPressed(@NotNull Key key, int modifiers) {
         return false;
     }
 

@@ -70,6 +70,20 @@ public final class org.fogofwarlabs.sc4j.install.ModFiles {
   public static final java.lang.String SETTINGS_FILE = "settings.json";
 }
 
+public final class org.fogofwarlabs.sc4j.install.PackagePlatform extends java.lang.Enum<org.fogofwarlabs.sc4j.install.PackagePlatform> {
+  public java.lang.String getId();
+  public static final org.fogofwarlabs.sc4j.install.PackagePlatform LINUX_ARM64;
+  public static final org.fogofwarlabs.sc4j.install.PackagePlatform LINUX_X64;
+  public static final org.fogofwarlabs.sc4j.install.PackagePlatform MACOS_ARM64;
+  public static final org.fogofwarlabs.sc4j.install.PackagePlatform MACOS_X64;
+  public static final org.fogofwarlabs.sc4j.install.PackagePlatform WINDOWS_X64;
+  public static org.fogofwarlabs.sc4j.install.PackagePlatform find(java.lang.String, java.lang.String);
+  public static org.fogofwarlabs.sc4j.install.PackagePlatform findById(java.lang.String);
+  public static org.fogofwarlabs.sc4j.install.PackagePlatform findCurrent();
+  public static org.fogofwarlabs.sc4j.install.PackagePlatform valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.install.PackagePlatform[] values();
+}
+
 public final class org.fogofwarlabs.sc4j.install.TranslationFiles {
   public java.nio.file.Path getCacheDirectory();
   public java.nio.file.Path getDirectory();
@@ -82,4 +96,69 @@ public interface org.fogofwarlabs.sc4j.install.records.InstallationRecords {
   public abstract java.util.List<java.nio.file.Path> getProgramDirectories();
   public static final org.fogofwarlabs.sc4j.install.records.InstallationRecords NONE;
   public static org.fogofwarlabs.sc4j.install.records.InstallationRecords system();
+}
+
+public class org.fogofwarlabs.sc4j.install.runtime.ClasspathRuntimeProgram extends org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram {
+  protected org.fogofwarlabs.sc4j.install.runtime.ClasspathRuntimeProgram(java.nio.file.Path, java.util.List<java.lang.String>, java.util.List<java.nio.file.Path>, java.lang.String);
+  public java.lang.String getMainClass();
+  public java.nio.file.Path findMissingFile();
+  public java.util.List<java.lang.String> createArguments(java.util.List<java.lang.String>);
+  public java.util.List<java.lang.String> getJvmOptions();
+  public java.util.List<java.nio.file.Path> getClassPath();
+  public static org.fogofwarlabs.sc4j.install.runtime.ClasspathRuntimeProgram create(java.nio.file.Path, boolean, java.util.List<java.lang.String>, java.util.List<java.nio.file.Path>, java.lang.String);
+}
+
+public class org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram extends org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram {
+  protected org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram(org.fogofwarlabs.sc4j.install.InstallLayout, java.nio.file.Path, java.util.List<java.lang.String>);
+  public java.nio.file.Path findMissingFile();
+  public java.util.List<java.lang.String> createArguments(java.util.List<java.lang.String>);
+  public java.util.List<java.lang.String> getLaunchArguments();
+  public org.fogofwarlabs.sc4j.install.InstallLayout getInstall();
+  public static final java.lang.String APPLICATION_HOME_TOKEN = "${APP_HOME}";
+  public static final java.lang.String LAUNCH_FILE = "sc4j-runtime.launch";
+  public static org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram create(org.fogofwarlabs.sc4j.install.InstallLayout, java.nio.file.Path, boolean);
+}
+
+public final class org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand {
+  public java.lang.String describe();
+  public java.nio.file.Path findTemporaryDirectory();
+  public java.nio.file.Path getWorkingDirectory();
+  public java.util.List<java.lang.String> getArguments();
+  public java.util.List<java.lang.String> getJvmOptions();
+  public java.util.List<java.lang.String> toArguments();
+  public java.util.Map<java.lang.String, java.lang.String> getEnvironment();
+  public org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram getProgram();
+}
+
+public final class org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand$Builder {
+  public org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand build();
+  public org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand$Builder addArguments(java.util.List<java.lang.String>);
+  public org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand$Builder addJvmOption(java.lang.String);
+  public org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand$Builder putEnvironment(java.lang.String, java.lang.String);
+  public org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand$Builder setWorkingDirectory(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand$Builder(org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram);
+}
+
+public interface org.fogofwarlabs.sc4j.install.runtime.RuntimeListener {
+  public abstract void onExit(int);
+  public abstract void onOutput(java.lang.String);
+}
+
+public final class org.fogofwarlabs.sc4j.install.runtime.RuntimeProcess {
+  public boolean waitFor(java.time.Duration) throws java.lang.InterruptedException;
+  public int waitFor() throws java.lang.InterruptedException;
+  public long getPid();
+  public static org.fogofwarlabs.sc4j.install.runtime.RuntimeProcess start(org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand, org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.install.runtime.RuntimeListener) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.install.runtime.RuntimeProcess startInheritingOutput(org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand) throws java.io.IOException;
+  public void stop();
+}
+
+public abstract class org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram {
+  protected org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram(java.nio.file.Path);
+  public abstract java.nio.file.Path findMissingFile();
+  public abstract java.util.List<java.lang.String> createArguments(java.util.List<java.lang.String>);
+  public java.nio.file.Path getJavaProgram();
+  public static java.nio.file.Path getCurrentJavaHome();
+  public static java.nio.file.Path getCurrentJavaProgram();
+  public static java.nio.file.Path getJavaProgram(java.nio.file.Path, boolean);
 }

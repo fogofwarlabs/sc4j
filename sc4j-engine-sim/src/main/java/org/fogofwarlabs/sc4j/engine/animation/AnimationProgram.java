@@ -177,6 +177,19 @@ public final class AnimationProgram extends ContentType {
         return position >= 0 && position < this.instructions.length;
     }
 
+    /**
+     * Reads one pass of the program from a position: the frames it shows and the tick each starts at ({@link ClipTimeline}).
+     *
+     * @param startPosition the position the pass starts at, such as the start of an animation
+     * @return the pass, or {@code null} if it waits no tick
+     * @throws IndexOutOfBoundsException if the position is outside the program
+     */
+    public @Nullable ClipTimeline findTimeline(int startPosition) {
+        Objects.checkIndex(startPosition, this.instructions.length);
+
+        return ClipTimeline.read(this, startPosition);
+    }
+
 
     /**
      * @return the kind of the animation programs of the animation library, {@link #KIND}

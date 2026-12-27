@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.movement.MotionState;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,21 +30,46 @@ public final class InstantHitProjectiles implements ProjectileSystem, TickPhase 
     }
 
     /**
-     * @return {@code null}: the system flies no projectiles
-     */
-    @Override
-    public @Nullable MotionState getMotionState() {
-        return null;
-    }
-
-    /**
-     * Returns the weapon that launched a projectile in flight.
+     * Finds the weapon that launched a projectile in flight.
      *
      * @param projectile the projectile
      * @return {@code null}: no projectile is ever in flight
      */
     @Override
-    public @Nullable WeaponType getWeapon(@NotNull Projectile projectile) {
+    public @Nullable WeaponType findWeapon(@NotNull Projectile projectile) {
+        return null;
+    }
+
+    /**
+     * Finds the unit that launched a projectile in flight, while it lives.
+     *
+     * @param projectile the projectile
+     * @return {@code null}: no projectile is ever in flight
+     */
+    @Override
+    public @Nullable Unit findSourceUnit(@NotNull Projectile projectile) {
+        return null;
+    }
+
+    /**
+     * Finds the player whose unit launched a projectile in flight: the owner of the source unit at the launch.
+     *
+     * @param projectile the projectile
+     * @return {@code null}: no projectile is ever in flight
+     */
+    @Override
+    public @Nullable Player findSourcePlayer(@NotNull Projectile projectile) {
+        return null;
+    }
+
+    /**
+     * Finds the target unit of a projectile in flight, while it is a target: it lives and is on the map.
+     *
+     * @param projectile the projectile
+     * @return {@code null}: no projectile is ever in flight
+     */
+    @Override
+    public @Nullable Unit findTargetUnit(@NotNull Projectile projectile) {
         return null;
     }
 
@@ -66,11 +91,36 @@ public final class InstantHitProjectiles implements ProjectileSystem, TickPhase 
      * @param weapon     the weapon, which names the projectile's motion profile
      * @param sourceUnit the attacking unit, where the projectile starts
      * @param targetUnit the target unit
-     * @return {@code false}: no projectile is launched, the caller deals the hit at once
+     * @return {@code null}: no projectile is launched, the caller deals the hit at once
      */
     @Override
-    public boolean launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, @NotNull Unit targetUnit) {
-        return false;
+    public @Nullable Projectile launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, @NotNull Unit targetUnit) {
+        return null;
+    }
+
+    /**
+     * Launches the projectile of a weapon from a unit at a point.
+     *
+     * @param weapon     the weapon, which names the projectile's motion profile
+     * @param sourceUnit the attacking unit, where the projectile starts
+     * @param targetX    the x coordinate of the target point
+     * @param targetY    the y coordinate of the target point
+     * @return {@code null}: no projectile is launched, the caller deals the hit at once
+     */
+    @Override
+    public @Nullable Projectile launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, int targetX, int targetY) {
+        return null;
+    }
+
+    /**
+     * Removes a projectile in flight without a hit.
+     * <p>
+     * No projectile is ever in flight, so nothing is removed.
+     *
+     * @param projectile the projectile
+     */
+    @Override
+    public void remove(@NotNull Projectile projectile) {
     }
 
     /**

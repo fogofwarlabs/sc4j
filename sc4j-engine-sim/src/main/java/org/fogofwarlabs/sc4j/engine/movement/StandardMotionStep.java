@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
  * The step keeps the prospective position, exact position and movement flags after the step; it drops the distance and the animation
  * requests.
  */
-public final class StandardMotionStep implements MotionStep {
+public class StandardMotionStep implements MotionStep {
     private int positionX;
     private int positionY;
 

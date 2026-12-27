@@ -87,6 +87,18 @@ public final class FileSetting extends SettingDefinition<Path> {
     }
 
     /**
+     * Describes what the checks expect: the extensions.
+     *
+     * @param code     the kind of the problem
+     * @param language the display language, such as {@code ko}
+     * @return the expectation
+     */
+    @Override
+    @NotNull String describeExpectation(@NotNull ProblemCode code, @NotNull String language) {
+        return String.join(LIST_SEPARATOR, this.extensions);
+    }
+
+    /**
      * Converts a parsed JSON value to the Java value of this setting's type. A value of the wrong JSON type is not valid.
      *
      * @param json the parsed JSON value

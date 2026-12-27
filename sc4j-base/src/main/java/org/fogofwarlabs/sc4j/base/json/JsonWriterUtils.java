@@ -10,7 +10,8 @@ import java.util.Map;
 /**
  * Writes the values {@link JsonReader} produces back as JSON text in one stable layout: objects keep their key order,
  * two spaces indent every level, an object or array that holds no non-empty object or array is written on one line,
- * strings escape the quote, the backslash and the control characters, and the text ends with a line feed.
+ * strings escape the quote, the backslash and the control characters, and the text ends with a line feed. A line width puts each element of a
+ * longer one-line array on a line of its own.
  */
 public final class JsonWriterUtils {
     private static final @NotNull String INDENT = "  ";
@@ -28,24 +29,37 @@ public final class JsonWriterUtils {
      * @throws IllegalArgumentException if a value has another type, an object key is not a string or a number is not finite
      */
     public static @NotNull String write(@Nullable Object value) {
+        return write(value, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Writes a value; an array without a non-empty object or array whose line would be longer than the line width, such as the rows of a map, is
+     * written with one element per line.
+     *
+     * @param value     a {@link Map} with string keys, a {@link List}, a {@link String}, a {@link Long}, an {@link Integer}, a finite {@link Double}, a {@link Boolean} or {@code null}
+     * @param lineWidth the most characters the line of an array has up to its closing bracket
+     * @return the JSON text, ending with a line feed
+     * @throws IllegalArgumentException if a value has another type, an object key is not a string or a number is not finite
+     */
+    public static @NotNull String write(@Nullable Object value, int lineWidth) {
         StringBuilder text = new StringBuilder();
 
-        append(text, value, 0);
+        append(text, value, lineWidth, 0);
 
         return text.append(LINE_FEED).toString();
     }
 
-    private static void append(@NotNull StringBuilder text, @Nullable Object value, int depth) {
+    private static void append(@NotNull StringBuilder text, @Nullable Object value, int lineWidth, int depth) {
         if (value instanceof Map<?, ?> object) {
-            appendObject(text, object, depth);
+            appendObject(text, object, lineWidth, depth);
         } else if (value instanceof List<?> array) {
-            appendArray(text, array, depth);
+            appendArray(text, array, lineWidth, depth);
         } else {
             appendScalar(text, value);
         }
     }
 
-    private static void appendObject(@NotNull StringBuilder text, @NotNull Map<?, ?> object, int depth) {
+    private static void appendObject(@NotNull StringBuilder text, @NotNull Map<?, ?> object, int lineWidth, int depth) {
         if (object.isEmpty()) {
             text.append("{}");
 
@@ -74,7 +88,7 @@ public final class JsonWriterUtils {
 
             appendString(text, key);
             text.append(": ");
-            append(text, entry.getValue(), depth + 1);
+            append(text, entry.getValue(), lineWidth, depth + 1);
         }
 
         if (!flat) {
@@ -85,15 +99,31 @@ public final class JsonWriterUtils {
         text.append('}');
     }
 
-    private static void appendArray(@NotNull StringBuilder text, @NotNull List<?> array, int depth) {
+    private static void appendArray(@NotNull StringBuilder text, @NotNull List<?> array, int lineWidth, int depth) {
         if (array.isEmpty()) {
             text.append("[]");
 
             return;
         }
 
-        boolean flat = array.stream().noneMatch(JsonWriterUtils::isContainer);
+        if (array.stream().noneMatch(JsonWriterUtils::isContainer)) {
+            int start = text.length();
 
+            appendElements(text, array, true, lineWidth, depth);
+
+            int lineStart = text.lastIndexOf(String.valueOf(LINE_FEED)) + 1;
+
+            if (text.length() - lineStart <= lineWidth) {
+                return;
+            }
+
+            text.setLength(start);
+        }
+
+        appendElements(text, array, false, lineWidth, depth);
+    }
+
+    private static void appendElements(@NotNull StringBuilder text, @NotNull List<?> array, boolean flat, int lineWidth, int depth) {
         text.append('[');
 
         for (int index = 0; index < array.size(); index++) {
@@ -104,7 +134,7 @@ public final class JsonWriterUtils {
                 text.append(INDENT.repeat(depth + 1));
             }
 
-            append(text, array.get(index), depth + 1);
+            append(text, array.get(index), lineWidth, depth + 1);
         }
 
         if (!flat) {

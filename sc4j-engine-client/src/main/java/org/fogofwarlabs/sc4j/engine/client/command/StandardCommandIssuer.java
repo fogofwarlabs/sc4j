@@ -8,7 +8,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.function.Consumer;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 
 /**
@@ -22,14 +23,15 @@ import java.util.function.Supplier;
  * Shift queues the commands after the units' current orders; a binding table that compares {@link #COMPARED_MODIFIERS} runs a bound action with
  * Shift as well. The commands go to the {@link CommandSink} in issue order. No action runs and no default action is issued while the selection is
  * empty, but a pending action is issued even if the selection emptied meanwhile. A refused action ({@link CommandAction#findRefusal}) neither runs
- * nor waits, a pending action that became refused is dropped when it would be issued, and each refused verdict goes to the refusal listener.
+ * nor waits, a pending action that became refused is dropped when it would be issued, and each refused verdict goes to the listeners. The listeners
+ * are called in the order they were added; a listener added or removed while they are called takes part from the next call on.
  * <p>
  * An issuer without a player (an observer or a replay viewer) issues nothing and takes no input. The issuer reads its player at each use, fixed or
  * from a supplier ({@link #ofPlayerSupplier}); a pending action stays pending when the player changes and is issued for the player of that time.
  * <p>
  * The picker reads the event's position, so it takes the coordinates of the events the issuer receives ({@link InputEvent#createAt}).
  */
-public final class StandardCommandIssuer implements CommandIssuer {
+public class StandardCommandIssuer implements CommandIssuer {
     /**
      * The modifiers the key bindings of an issuer compare: Control, Alt and Super, not Shift.
      */
@@ -66,7 +68,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
 
     private @Nullable CommandAction defaultAction;
 
-    private @Nullable Consumer<@NotNull ActionVerdict> refusalListener;
+    private final @NotNull List<@NotNull Listener> listeners;
 
     /**
      * Creates a {@link StandardCommandIssuer} instance without a default action and with its own targeting mode.
@@ -130,7 +132,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
 
         this.defaultAction = null;
 
-        this.refusalListener = null;
+        this.listeners = new CopyOnWriteArrayList<>();
     }
 
     /**
@@ -183,24 +185,6 @@ public final class StandardCommandIssuer implements CommandIssuer {
     }
 
     /**
-     * @return the receiver of the refusals of the actions the player tries to run, or {@code null} for none
-     */
-    @Override
-    public @Nullable Consumer<@NotNull ActionVerdict> getRefusalListener() {
-        return this.refusalListener;
-    }
-
-    /**
-     * Sets the receiver of the refusals of the actions the player tries to run.
-     *
-     * @param refusalListener the receiver, or {@code null} for none
-     */
-    @Override
-    public void setRefusalListener(@Nullable Consumer<@NotNull ActionVerdict> refusalListener) {
-        this.refusalListener = refusalListener;
-    }
-
-    /**
      * @return the targeted action waiting for its target, or {@code null} if none
      */
     @Override
@@ -210,7 +194,29 @@ public final class StandardCommandIssuer implements CommandIssuer {
 
 
     /**
-     * Submits one command of the local player to the command receiver. An issuer without a player submits nothing.
+     * Adds a listener of the submitted commands and the refused actions, called after the listeners added before it.
+     *
+     * @param listener the listener
+     */
+    @Override
+    public void addListener(@NotNull Listener listener) {
+        this.listeners.add(listener);
+    }
+
+    /**
+     * Removes a listener of the submitted commands and the refused actions.
+     *
+     * @param listener the listener
+     * @return {@code true} if the issuer held the listener, {@code false} otherwise
+     */
+    @Override
+    public boolean removeListener(@NotNull Listener listener) {
+        return this.listeners.remove(listener);
+    }
+
+
+    /**
+     * Submits one command of the local player to the command receiver and tells the listeners. An issuer without a player submits nothing.
      *
      * @param <C>     the command class
      * @param type    the command type
@@ -221,14 +227,20 @@ public final class StandardCommandIssuer implements CommandIssuer {
         Player current = this.getPlayer();
         CommandSink currentSink = this.sink;
 
-        if (current != null && currentSink != null) {
-            currentSink.submit(current, type, command);
+        if (current == null || currentSink == null) {
+            return;
+        }
+
+        currentSink.submit(current, type, command);
+
+        for (Listener listener : this.listeners) {
+            listener.onCommandSubmitted(type, command);
         }
     }
 
     /**
      * Runs an action for the selected units. An action without a target issues its commands at once and a targeted one becomes the pending
-     * action; a refused action does neither and its verdict goes to the refusal listener.
+     * action; a refused action does neither and its verdict goes to the listeners.
      *
      * @param action the action
      * @param queued whether the commands queue after the units' current orders
@@ -326,7 +338,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
     }
 
     /**
-     * Checks whether an action is refused and hands its verdict to the refusal listener.
+     * Checks whether an action is refused and hands its verdict to the listeners.
      *
      * @param action the action
      * @return {@code true} if the action is refused, {@code false} otherwise
@@ -338,10 +350,8 @@ public final class StandardCommandIssuer implements CommandIssuer {
             return false;
         }
 
-        Consumer<ActionVerdict> listener = this.refusalListener;
-
-        if (listener != null) {
-            listener.accept(refusal);
+        for (Listener listener : this.listeners) {
+            listener.onCommandRefused(refusal);
         }
 
         return true;

@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Fills the replay controls role of a HUD: shows the playback of a replay and controls its player (pause, speed, seeking, the followed player).
- * The HUD hosts it in its queue region in place of the production queue. The engine default is the {@link ReplayPanel}.
+ * The HUD's layout places it ({@link HudLayout}). The engine default is the {@link ReplayPanel}.
  */
 public interface ReplayControls extends HudPart {
     /**

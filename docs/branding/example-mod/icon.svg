@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>SC4J example mod icon</title>
+  <rect x="8" y="8" width="240" height="240" rx="36" fill="#14614a"/>
+  <path d="M 8 120 H 248 M 8 184 H 248 M 72 8 V 248 M 136 8 V 248 M 200 8 V 248 M 8 56 H 248" stroke="#3fd39a" stroke-opacity="0.25"
+        stroke-width="2"/>
+  <path d="M 214 20 L 236 42 L 160 118 L 138 96 Z M 118 138 L 96 116 L 20 192 L 42 214 Z" fill="#26394f"/>
+  <circle cx="76" cy="76" r="30" fill="#3c78d8" stroke="#f6faff" stroke-width="6"/>
+  <rect x="152" y="152" width="56" height="56" rx="6" fill="#d8503c" stroke="#f6faff" stroke-width="6"/>
+  <path d="M 128 106 L 150 128 L 128 150 L 106 128 Z" fill="#38d6ff"/>
+</svg>

@@ -7,19 +7,19 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes a room for the clients that list it: the mod fingerprint, the room and map names, the player counts, whether the room is private
- * and whether its game started, and the mod's own data about the room. A private room carries its join key: the X25519 public key with which
- * a guest proves the room's password to the room host without sending it. Nodes store and forward it inside a signed {@link RoomAdvertisement}
- * and never interpret it.
+ * Describes a room for the clients that list it: the mod fingerprint, the room, host and map names, the player counts, whether the room is private
+ * and whether its game started, and the mod's own data about the room. A private room carries its join key: the X25519 public key with which a
+ * guest proves the room's password to the room host without sending it. Nodes store and forward it inside a signed {@link RoomAdvertisement} and
+ * never interpret it.
  * <p>
- * On the wire: the fingerprint, the room name and the map name (UTF-8, at most {@value #MAXIMUM_NAME_LENGTH} bytes each, the room name not
- * empty), the players and the capacity (one byte each, players at most the capacity, capacity at least {@code 1}), the flags (one byte: bit 0
- * private, bit 1 started, the other bits zero), the join key ({@value #JOIN_KEY_LENGTH} bytes, private rooms only) and the mod data (a
+ * On the wire: the fingerprint, the room name, the host name and the map name (UTF-8, at most {@value #MAXIMUM_NAME_LENGTH} bytes each, the room
+ * name not empty), the players and the capacity (one byte each, players at most the capacity, capacity at least {@code 1}), the flags (one byte:
+ * bit 0 private, bit 1 started, the other bits zero), the join key ({@value #JOIN_KEY_LENGTH} bytes, private rooms only) and the mod data (a
  * one-byte length, at most {@value #MAXIMUM_MOD_DATA_LENGTH}, and the bytes).
  */
 public final class AdvertisedRoomBody {
     /**
-     * The largest UTF-8 length of the room name and the map name.
+     * The largest UTF-8 length of the room name, the host name and the map name.
      */
     public static final int MAXIMUM_NAME_LENGTH = 48;
     /**
@@ -54,6 +54,7 @@ public final class AdvertisedRoomBody {
     public static @Nullable AdvertisedRoomBody read(@NotNull WireReader reader) {
         ModFingerprint fingerprint = ModFingerprint.read(reader);
         String roomName = reader.readText(MAXIMUM_NAME_LENGTH);
+        String hostName = reader.readText(MAXIMUM_NAME_LENGTH);
         String mapName = reader.readText(MAXIMUM_NAME_LENGTH);
         int players = reader.readUnsigned8();
         int capacity = reader.readUnsigned8();
@@ -74,13 +75,14 @@ public final class AdvertisedRoomBody {
             return null;
         }
 
-        return new AdvertisedRoomBody(fingerprint, roomName, mapName, players, capacity, (flags & STARTED_FLAG) != 0, joinKey, modData);
+        return new AdvertisedRoomBody(fingerprint, roomName, hostName, mapName, players, capacity, (flags & STARTED_FLAG) != 0, joinKey, modData);
     }
 
 
     private final @NotNull ModFingerprint fingerprint;
 
     private final @NotNull String roomName;
+    private final @NotNull String hostName;
     private final @NotNull String mapName;
 
     private final int players;
@@ -92,7 +94,7 @@ public final class AdvertisedRoomBody {
     private final byte @NotNull [] modData;
 
     /**
-     * Creates an {@link AdvertisedRoomBody} instance of a public room whose game has not started, without mod data.
+     * Creates an {@link AdvertisedRoomBody} instance of a public room whose game has not started, without host name and mod data.
      *
      * @param fingerprint the fingerprint of what the room runs
      * @param roomName    the room name, not empty
@@ -102,11 +104,11 @@ public final class AdvertisedRoomBody {
      * @throws IllegalArgumentException if a value is out of its range
      */
     public AdvertisedRoomBody(@NotNull ModFingerprint fingerprint, @NotNull String roomName, @NotNull String mapName, int players, int capacity) {
-        this(fingerprint, roomName, mapName, players, capacity, false, null, NO_MOD_DATA);
+        this(fingerprint, roomName, "", mapName, players, capacity, false, null, NO_MOD_DATA);
     }
 
     /**
-     * Creates an {@link AdvertisedRoomBody} instance of a public room whose game has not started.
+     * Creates an {@link AdvertisedRoomBody} instance of a public room whose game has not started, without host name.
      *
      * @param fingerprint the fingerprint of what the room runs
      * @param roomName    the room name, not empty
@@ -120,7 +122,7 @@ public final class AdvertisedRoomBody {
                               @NotNull String roomName, @NotNull String mapName,
                               int players, int capacity,
                               byte @NotNull [] modData) {
-        this(fingerprint, roomName, mapName, players, capacity, false, null, modData);
+        this(fingerprint, roomName, "", mapName, players, capacity, false, null, modData);
     }
 
     /**
@@ -128,6 +130,7 @@ public final class AdvertisedRoomBody {
      *
      * @param fingerprint the fingerprint of what the room runs
      * @param roomName    the room name, not empty
+     * @param hostName    the host's name, empty if the host gives none
      * @param mapName     the map name
      * @param players     the number of players in the room
      * @param capacity    the largest number of players
@@ -137,14 +140,14 @@ public final class AdvertisedRoomBody {
      * @throws IllegalArgumentException if a value is out of its range
      */
     public AdvertisedRoomBody(@NotNull ModFingerprint fingerprint,
-                              @NotNull String roomName, @NotNull String mapName,
+                              @NotNull String roomName, @NotNull String hostName, @NotNull String mapName,
                               int players, int capacity,
                               boolean started, byte @Nullable [] joinKey,
                               byte @NotNull [] modData) {
         if (roomName.isEmpty() || WireWriter.getTextLength(roomName) > MAXIMUM_NAME_LENGTH ||
-            WireWriter.getTextLength(mapName) > MAXIMUM_NAME_LENGTH) {
-            throw Exceptions.newIllegalArgumentException("The room name {0} or the map name {1} is empty or longer than {2} UTF-8 bytes.",
-                                                         roomName, mapName, MAXIMUM_NAME_LENGTH);
+            WireWriter.getTextLength(hostName) > MAXIMUM_NAME_LENGTH || WireWriter.getTextLength(mapName) > MAXIMUM_NAME_LENGTH) {
+            throw Exceptions.newIllegalArgumentException("The room name {0} is empty or a name of {0}, {1} and {2} is longer than {3} UTF-8 bytes.",
+                                                         roomName, hostName, mapName, MAXIMUM_NAME_LENGTH);
         }
 
         if (capacity < 1 || capacity > MAXIMUM_CAPACITY || players < 0 || players > capacity) {
@@ -162,6 +165,7 @@ public final class AdvertisedRoomBody {
         this.fingerprint = fingerprint;
 
         this.roomName = roomName;
+        this.hostName = hostName;
         this.mapName  = mapName;
 
         this.players  = players;
@@ -185,6 +189,13 @@ public final class AdvertisedRoomBody {
      */
     public @NotNull String getRoomName() {
         return this.roomName;
+    }
+
+    /**
+     * @return the host's name, empty if the host gave none
+     */
+    public @NotNull String getHostName() {
+        return this.hostName;
     }
 
     /**
@@ -240,8 +251,9 @@ public final class AdvertisedRoomBody {
      * @return the length of the description's wire form
      */
     public int getEncodedLength() {
-        return this.fingerprint.getEncodedLength() + 1 + WireWriter.getTextLength(this.roomName) + 1 + WireWriter.getTextLength(this.mapName) +
-               COUNT_LENGTH * 2 + FLAGS_LENGTH + (this.joinKey == null ? 0 : JOIN_KEY_LENGTH) + MOD_DATA_LENGTH_LENGTH + this.modData.length;
+        return this.fingerprint.getEncodedLength() + 1 + WireWriter.getTextLength(this.roomName) + 1 + WireWriter.getTextLength(this.hostName) +
+               1 + WireWriter.getTextLength(this.mapName) + COUNT_LENGTH * 2 + FLAGS_LENGTH + (this.joinKey == null ? 0 : JOIN_KEY_LENGTH) +
+               MOD_DATA_LENGTH_LENGTH + this.modData.length;
     }
 
 
@@ -253,6 +265,7 @@ public final class AdvertisedRoomBody {
     public void write(@NotNull WireWriter writer) {
         this.fingerprint.write(writer);
         writer.writeText(this.roomName, MAXIMUM_NAME_LENGTH);
+        writer.writeText(this.hostName, MAXIMUM_NAME_LENGTH);
         writer.writeText(this.mapName, MAXIMUM_NAME_LENGTH);
         writer.writeUnsigned8(this.players);
         writer.writeUnsigned8(this.capacity);

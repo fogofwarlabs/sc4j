@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
@@ -9,6 +10,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.gl.GlGraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsCursorClip;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -27,7 +30,6 @@ import java.nio.IntBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.LongSupplier;
 
 /**
@@ -59,9 +61,6 @@ public final class GlfwHostWindow implements HostWindow {
     private static final @NotNull GlfwKeyCodes KEY_CODES = GlfwKeyCodes.getInstance();
 
     private static final @NotNull Logger LOGGER = Logger.of(GlfwHostWindow.class);
-
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String WINDOWS_PREFIX = "windows";
 
     /**
      * The longest wait for the previous frame's commands at a buffer swap.
@@ -114,6 +113,10 @@ public final class GlfwHostWindow implements HostWindow {
     private @Nullable WindowsCursorClip cursorClip;
     private boolean cursorClipBound;
     private boolean cursorClipApplied;
+    /**
+     * Whether the system cursor clip waits for a pointer position in the content area ({@link #confinePointer}).
+     */
+    private boolean cursorClipPending;
 
     private boolean closed;
 
@@ -161,6 +164,7 @@ public final class GlfwHostWindow implements HostWindow {
         this.cursorClip        = null;
         this.cursorClipBound   = false;
         this.cursorClipApplied = false;
+        this.cursorClipPending = false;
 
         this.closed = false;
     }
@@ -536,15 +540,24 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Sets the rectangle of the content area a captured pointer stays in.
+     * @return the pointer clip last set, applied or not, or {@code null} for none
+     */
+    @Override
+    public @Nullable PointerClip getPointerClip() {
+        return this.pointerClip;
+    }
+
+    /**
+     * Sets the rectangle of the content area the pointer stays in.
      * <p>
-     * The clip holds while the pointer mode is {@link PointerMode#CAPTURED} and the window is focused and not minimized
-     * ({@link PointerClip#isApplied}); otherwise it is released. It is kept in framebuffer pixels and follows the content area's position and size.
+     * The clip holds in every pointer mode while the window is focused and not minimized ({@link PointerClip#isApplied}); otherwise it is
+     * released. It is kept in framebuffer pixels and follows the content area's position and size.
      * <p>
-     * On Windows the system cursor is clipped; elsewhere a pointer reported outside is moved to the nearest point inside, where the platform
-     * allows it.
+     * On Windows the system cursor is clipped and the window's focus changes apply or release the clip; a window that gains the focus while the
+     * pointer is outside its content area, such as from a click on its title bar, applies the clip once the pointer is reported in the content
+     * area. Elsewhere a pointer reported outside is moved to the nearest point inside, where the platform allows it.
      *
-     * @param clip the rectangle in framebuffer pixels, or {@code null} for the whole content area
+     * @param clip the rectangle in framebuffer pixels, or {@code null} for none: a {@link PointerMode#CAPTURED} pointer stays in the whole content area
      */
     @Override
     public void setPointerClip(@Nullable PointerClip clip) {
@@ -553,14 +566,36 @@ public final class GlfwHostWindow implements HostWindow {
         if (clip != null && !this.cursorClipBound) {
             this.cursorClip      = WindowsCursorClip.create();
             this.cursorClipBound = true;
+
+            if (this.cursorClip != null) {
+                GLFW.glfwSetWindowFocusCallback(this.handle, (targetWindow, focused) -> this.onFocusChanged(focused));
+            }
         }
 
         this.applyPointerClip();
     }
 
     /**
-     * Keeps a reported pointer position inside the applied clip: a position outside applies the clip again and moves the pointer to the nearest
-     * point inside.
+     * Applies or releases the pointer clip when the window's focus changes; a window that gains the focus while the pointer is outside its
+     * content area leaves the system cursor alone until the pointer is reported in the content area ({@link #confinePointer}), so a drag of
+     * its title bar or frame and a click on its caption buttons stay free.
+     *
+     * @param focused whether the window has the input focus
+     */
+    private void onFocusChanged(boolean focused) {
+        if (!focused || this.isPointerInside()) {
+            this.applyPointerClip(focused);
+
+            return;
+        }
+
+        this.pointerClipBounds = this.toPointerClipBounds(true);
+        this.cursorClipPending = this.pointerClipBounds != null;
+    }
+
+    /**
+     * Keeps a reported pointer position inside the applied clip: the first position after the window gains the focus applies a waiting
+     * system clip ({@link #onFocusChanged}), and a position outside applies the clip again and moves the pointer to the nearest point inside.
      *
      * @param x the reported column in window coordinates
      * @param y the reported row in window coordinates
@@ -570,37 +605,49 @@ public final class GlfwHostWindow implements HostWindow {
         int[] bounds = this.pointerClipBounds;
 
         if (bounds == null || !this.positionSupported ||
-            !PointerClip.isApplied(this.pointerClip, this.pointerMode, this.isFocused(), this.isMinimized(), this.closed)) {
+            !PointerClip.isApplied(this.pointerClip, this.isFocused(), this.isMinimized(), this.closed)) {
             return false;
         }
 
         double insideX = Math.clamp(x, bounds[PointerClip.LEFT_INDEX], bounds[PointerClip.RIGHT_INDEX] - 1);
         double insideY = Math.clamp(y, bounds[PointerClip.TOP_INDEX], bounds[PointerClip.BOTTOM_INDEX] - 1);
+        boolean inside = insideX == x && insideY == y;
 
-        if (insideX == x && insideY == y) {
+        if (inside && !this.cursorClipPending) {
             return false;
         }
 
         this.applyPointerClip();
+
+        if (inside) {
+            return false;
+        }
+
         GLFW.glfwSetCursorPos(this.handle, insideX, insideY);
 
         return true;
     }
 
     /**
-     * Applies the pointer clip when it holds the pointer ({@link PointerClip#isApplied}): sets the window bounds for {@link #confinePointer} and,
-     * on Windows, clips the system cursor in screen coordinates. Without a clip, a captured, focused window clips the system cursor to the
-     * whole content area.
+     * Applies the pointer clip at the window's current focus ({@link #applyPointerClip(boolean)}).
      */
     private void applyPointerClip() {
-        PointerClip clip = this.pointerClip;
-        boolean focused = this.isFocused();
+        this.applyPointerClip(this.isFocused());
+    }
+
+    /**
+     * Applies the pointer clip when it holds the pointer ({@link PointerClip#isApplied}): sets the window bounds for {@link #confinePointer} and,
+     * on Windows, clips the system cursor in screen coordinates. A clip that stops holding gives a captured, focused window the whole content
+     * area and releases the system cursor in the other pointer modes; GLFW releases a captured pointer when the window loses the focus.
+     *
+     * @param focused whether the window has the input focus
+     */
+    private void applyPointerClip(boolean focused) {
         boolean minimized = this.isMinimized();
-        int[] bounds = clip != null && PointerClip.isApplied(clip, this.pointerMode, focused, minimized, this.closed)
-                       ? clip.toWindowBounds(this.getWidth(), this.getHeight(), this.getFramebufferWidth(), this.getFramebufferHeight())
-                       : null;
+        int[] bounds = this.toPointerClipBounds(focused);
 
         this.pointerClipBounds = bounds;
+        this.cursorClipPending = false;
 
         WindowsCursorClip system = this.cursorClip;
 
@@ -621,11 +668,27 @@ public final class GlfwHostWindow implements HostWindow {
             return;
         }
 
-        if (this.pointerMode == PointerMode.CAPTURED && focused && !minimized && !this.closed) {
+        if (this.pointerMode != PointerMode.CAPTURED) {
+            system.release();
+        } else if (focused && !minimized && !this.closed) {
             system.clip(left[0], top[0], left[0] + this.getWidth(), top[0] + this.getHeight());
         }
 
         this.cursorClipApplied = false;
+    }
+
+    /**
+     * Converts the pointer clip to window coordinates when it holds the pointer ({@link PointerClip#isApplied}).
+     *
+     * @param focused whether the window has the input focus
+     * @return the clip's bounds in window coordinates ({@link PointerClip#toWindowBounds}), or {@code null} while no clip applies
+     */
+    private int @Nullable [] toPointerClipBounds(boolean focused) {
+        PointerClip clip = this.pointerClip;
+
+        return clip != null && PointerClip.isApplied(clip, focused, this.isMinimized(), this.closed)
+               ? clip.toWindowBounds(this.getWidth(), this.getHeight(), this.getFramebufferWidth(), this.getFramebufferHeight())
+               : null;
     }
 
     /**
@@ -830,7 +893,7 @@ public final class GlfwHostWindow implements HostWindow {
 
         method = new NoTextInputMethod();
 
-        if (System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_PREFIX)) {
+        if (OperatingSystemUtils.isCurrentSystemWindows()) {
             try {
                 method = new WindowsTextInputMethod(this);
             } catch (Throwable exception) {

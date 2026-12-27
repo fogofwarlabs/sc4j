@@ -57,7 +57,7 @@ final class RoomFilterTest {
 
         Arrays.fill(bytes, (byte) key);
 
-        return new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1, new RoomDescription(name, "Ashen Ford", 1, capacity),
+        return new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1, new RoomDescription(name, "Crossing", 1, capacity),
                                refusal, latency);
     }
 
@@ -69,11 +69,11 @@ final class RoomFilterTest {
     @Test
     void select_should_list_full_and_started_rooms_as_closed_rooms_after_the_joinable_ones() {
         LinkParticipant host = LinkParticipant.of(LinkPlayer.of(new byte[LinkPlayer.KEY_LENGTH]), 1L);
-        FoundRoom<LinkParticipant> open = new FoundRoom<>(host, 1, new RoomDescription("Open", "Ashen Ford", 1, TWO_PLAYERS), null,
+        FoundRoom<LinkParticipant> open = new FoundRoom<>(host, 1, new RoomDescription("Open", "Crossing", 1, TWO_PLAYERS), null,
                                                           LatencyEstimate.of(POOR_MILLISECONDS));
-        FoundRoom<LinkParticipant> full = new FoundRoom<>(host, 2, new RoomDescription("Full", "Ashen Ford", TWO_PLAYERS, TWO_PLAYERS), null,
+        FoundRoom<LinkParticipant> full = new FoundRoom<>(host, 2, new RoomDescription("Full", "Crossing", TWO_PLAYERS, TWO_PLAYERS), null,
                                                           LatencyEstimate.of(GOOD_MILLISECONDS));
-        FoundRoom<LinkParticipant> started = new FoundRoom<>(host, 3, new RoomDescription("Started", "Ashen Ford", 1, TWO_PLAYERS, true, new byte[0]),
+        FoundRoom<LinkParticipant> started = new FoundRoom<>(host, 3, new RoomDescription("Started", "Crossing", 1, TWO_PLAYERS, true, new byte[0]),
                                                              null, LatencyEstimate.of(GOOD_MILLISECONDS));
         RoomFilter filter = new RoomFilter();
 
@@ -102,7 +102,7 @@ final class RoomFilterTest {
 
         Assertions.assertEquals(List.of("Alpha", "alpha two"), select(filter));
 
-        filter.setQuery("ashen");
+        filter.setQuery("crossing");
 
         Assertions.assertEquals(ROOMS.size(), select(filter).size(), "every room's map");
 

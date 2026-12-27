@@ -6,8 +6,10 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -41,11 +43,11 @@ final class LinkRoomDirectoryTest {
         }
 
         @Override
-        public boolean admit(@NotNull HostedRoom room, @NotNull ParticipantChannel channel) {
+        public @Nullable JoinRefusal findRefusal(@NotNull HostedRoom room, @NotNull ParticipantChannel channel) {
             this.admitted.add(channel.getPeer());
             this.host.getOverlay().close();
 
-            return true;
+            return null;
         }
 
         @Override

@@ -2,51 +2,45 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureArray;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureLayout;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSpec;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 
+import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * Holds an OpenGL two-dimensional array texture of a {@link GlGraphicsDevice}: the {@link TextureArray} of the OpenGL device.
+ * Holds an OpenGL two-dimensional array texture of a {@link GlGraphicsDevice}: the {@link TextureArray} of the OpenGL device, with the levels
+ * and swizzle of its layout.
  */
 final class GlTextureArray implements TextureArray {
     private final @NotNull GlGraphicsDevice device;
 
     private final int name;
 
-    private final int width;
-    private final int height;
-    private final int layerCount;
-    private final @NotNull TextureFormat format;
+    private final @NotNull TextureLayout layout;
 
     private @NotNull TextureSampling sampling;
 
     private boolean closed;
 
     /**
-     * Creates a {@link GlTextureArray} instance: allocates the layers with undefined texels.
+     * Creates a {@link GlTextureArray} instance: allocates the levels of the layout with undefined texels.
      *
-     * @param device     the device that creates it
-     * @param width      the width of a layer in texels
-     * @param height     the height of a layer in texels
-     * @param layerCount the number of layers
-     * @param format     the texel format
-     * @param sampling   the sampling
+     * @param device   the device that creates it
+     * @param layout   the layout, of a stored format the device takes natively
+     * @param sampling the sampling
      */
-    GlTextureArray(@NotNull GlGraphicsDevice device, int width, int height, int layerCount,
-                   @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
+    GlTextureArray(@NotNull GlGraphicsDevice device, @NotNull TextureLayout layout, @NotNull TextureSampling sampling) {
         this.device = device;
 
         this.name = glGenTextures();
 
-        this.width      = width;
-        this.height     = height;
-        this.layerCount = layerCount;
-        this.format     = format;
+        this.layout = layout;
 
         this.sampling = sampling;
 
@@ -56,14 +50,7 @@ final class GlTextureArray implements TextureArray {
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D_ARRAY, this.name);
         GlFormatUtils.applySampling(GL_TEXTURE_2D_ARRAY, sampling);
-
-        if (format.isCompressed()) {
-            glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GlFormatUtils.toInternalFormat(format), width, height, layerCount, 0,
-                                   format.getDataSize(width, height) * layerCount, 0L);
-        } else {
-            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GlFormatUtils.toInternalFormat(format), width, height, layerCount, 0,
-                         GlFormatUtils.toPixelFormat(format), GlFormatUtils.toPixelType(format), (ByteBuffer) null);
-        }
+        GlFormatUtils.allocateLevels(GL_TEXTURE_2D_ARRAY, layout);
     }
 
     /**
@@ -74,27 +61,27 @@ final class GlTextureArray implements TextureArray {
     }
 
     /**
-     * @return the texel layout
+     * @return the format the texel data comes in; a texture or texture array may store it converted ({@link TextureLayout#getStoredFormat})
      */
     @Override
-    public @NotNull TextureFormat getFormat() {
-        return this.format;
+    public @NotNull TexelFormat getFormat() {
+        return this.layout.getRequestedFormat();
     }
 
     /**
-     * @return the width of a layer in texels
+     * @return the width of level {@code 0} of a layer in texels
      */
     @Override
     public int getWidth() {
-        return this.width;
+        return this.layout.getSpec().getWidth();
     }
 
     /**
-     * @return the height of a layer in texels
+     * @return the height of level {@code 0} of a layer in texels
      */
     @Override
     public int getHeight() {
-        return this.height;
+        return this.layout.getSpec().getHeight();
     }
 
     /**
@@ -102,7 +89,15 @@ final class GlTextureArray implements TextureArray {
      */
     @Override
     public int getLayerCount() {
-        return this.layerCount;
+        return this.layout.getSpec().getLayerCount();
+    }
+
+    /**
+     * @return how the device stores the texels
+     */
+    @Override
+    public @NotNull TextureLayout getLayout() {
+        return this.layout;
     }
 
     /**
@@ -129,37 +124,40 @@ final class GlTextureArray implements TextureArray {
 
 
     /**
-     * Replaces the texels of one layer.
+     * Replaces the texels of one level of one layer with texels in the stored format ({@link TextureLayout#getStoredFormat}).
      *
      * @param layer  the layer, from {@code 0} below {@link #getLayerCount()}
-     * @param texels the layer's texels in the array's format ({@link TextureFormat#getDataSize}), from the buffer's position
-     * @throws IllegalArgumentException  if the buffer holds fewer bytes than a layer needs
-     * @throws IndexOutOfBoundsException if the layer is outside the array
+     * @param level  the level, from {@code 0} below the spec's level count
+     * @param texels the level's texels in the stored format ({@link TextureLayout#getStoredSize}), from the segment's start
+     * @throws IllegalArgumentException  if the segment holds fewer bytes than the level needs
+     * @throws IndexOutOfBoundsException if the layer or the level is outside the array
      * @throws IllegalStateException     if the array is closed
      */
     @Override
-    public void writeLayer(int layer, @NotNull ByteBuffer texels) {
-        if (layer < 0 || layer >= this.layerCount) {
-            throw Exceptions.newIndexOutOfBoundsException("Layer {0} is outside {1} layers.", layer, this.layerCount);
+    public void writeLayerLevel(int layer, int level, @NotNull MemorySegment texels) {
+        if (this.closed) {
+            throw Exceptions.newIllegalStateException("The texture array is closed.");
         }
 
-        int size = this.format.getDataSize(this.width, this.height);
-
-        if (texels.remaining() < size) {
-            throw Exceptions.newIllegalArgumentException("A layer needs {0} bytes, not {1}.", size, texels.remaining());
+        if (layer < 0 || layer >= this.getLayerCount()) {
+            throw Exceptions.newIndexOutOfBoundsException("Layer {0} is outside {1} layers.", layer, this.getLayerCount());
         }
 
-        ByteBuffer data = this.device.stageBytes(texels, size);
+        TextureSpec spec = this.layout.getSpec();
+        int width = spec.getLevelWidth(level);
+        int height = spec.getLevelHeight(level);
+        int size = GlFormatUtils.checkWrite(this.layout, level, 0, 0, width, height, texels.byteSize());
+        TexelFormat format = this.layout.getStoredFormat();
+        ByteBuffer data = this.device.stageSegment(texels, size);
 
         this.bind();
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-        if (this.format.isCompressed()) {
-            glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, this.width, this.height, 1,
-                                      GlFormatUtils.toInternalFormat(this.format), data);
+        if (format.isCompressed()) {
+            glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, level, 0, 0, layer, width, height, 1, GlFormatUtils.toInternalFormat(format), data);
         } else {
-            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, this.width, this.height, 1,
-                            GlFormatUtils.toPixelFormat(this.format), GlFormatUtils.toPixelType(this.format), data);
+            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, level, 0, 0, layer, width, height, 1,
+                            GlFormatUtils.toPixelFormat(format), GlFormatUtils.toPixelType(format), data);
         }
     }
 
@@ -175,7 +173,7 @@ final class GlTextureArray implements TextureArray {
 
 
     /**
-     * Disposes resources: deletes the texture. Closing again does nothing.
+     * Disposes resources: deletes the texture and stops counting it in the device's memory. Closing again does nothing.
      */
     @Override
     public void close() {
@@ -186,5 +184,6 @@ final class GlTextureArray implements TextureArray {
         this.closed = true;
 
         glDeleteTextures(this.name);
+        this.device.releaseTextureArray(this.layout);
     }
 }

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.replay;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityException;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -10,7 +11,9 @@ import org.fogofwarlabs.sc4j.engine.file.*;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
+import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
@@ -26,18 +29,21 @@ import java.util.function.LongSupplier;
 
 /**
  * Writes and reads the engine replay format, the default replay {@link GameFileFormat} of a mod without its own. A replay holds the identity
- * of the recording mod, the game setup ({@link GameSetupCodec}), the optional start snapshot, the commands and the state hash checkpoints.
+ * of the recording mod, the game setup ({@link GameSetupCodec}), the members of the game's session, the recording time, the optional start
+ * snapshot, the commands and the state hash checkpoints.
  * {@link #createRecorder} records a game, {@link #write} writes the replay and {@link #read} reads it back, refusing a replay of another
  * identity ({@link SessionIdentityException}) or a damaged one.
  * <p>
- * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic
- * {@code SC4R} (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup
- * ({@link GameSetupCodec#write}), the end tick (four bytes), a byte {@value #START_SNAPSHOT} and the start snapshot
- * ({@link StateSnapshot#write}) or a byte {@value #NO_START_SNAPSHOT}, then the records in tick order. Each record is a kind byte and the
- * ticks since the previous record (four bytes; the first counts from the start tick). A command ({@value #COMMAND_RECORD}) adds the player's
- * slot index (one byte), the command id (two bytes), the payload length (two bytes) and the payload; a checkpoint ({@value #CHECKPOINT_RECORD})
- * adds the shared state hash of its tick (eight bytes). The end record ({@value #END_RECORD}, kind byte only) closes the records; the last
- * four bytes are the CRC-32 of everything before them.
+ * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic {@code SC4R}
+ * (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup ({@link GameSetupCodec#write}), the
+ * end tick (four bytes), the number of session members (two bytes) and each member's name ({@link DataOutputStream#writeUTF}) and slot index (two
+ * bytes, {@value #OBSERVER_SLOT} for an observer), the recording time in milliseconds since the epoch (eight bytes,
+ * {@link GameFileSummary#NO_RECORDING_TIME} for none), a byte {@value #START_SNAPSHOT} and the start snapshot ({@link StateSnapshot#write}) or a byte
+ * {@value #NO_START_SNAPSHOT}, then the records in tick order. Each record is a kind byte and the ticks since the previous record (four bytes; the
+ * first counts from the start tick). A command ({@value #COMMAND_RECORD}) adds the player's slot index (one byte), the command id (two bytes;
+ * {@link DepartureCommandType#ID} is a departure), the payload length (two bytes) and the payload; a checkpoint ({@value #CHECKPOINT_RECORD}) adds
+ * the shared state hash of its tick (eight bytes). The end record ({@value #END_RECORD}, kind byte only) closes the records; the last four bytes are
+ * the CRC-32 of everything before them.
  */
 public final class EngineReplayFormat implements GameFileFormat<GameFileSummary> {
     /**
@@ -97,6 +103,10 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * The byte of a replay recorded from a later tick, before its start snapshot.
      */
     private static final int START_SNAPSHOT = 1;
+    /**
+     * The slot index of a member that observes.
+     */
+    private static final int OBSERVER_SLOT = -1;
 
     /**
      * Records a game in the engine replay format.
@@ -192,6 +202,56 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         return snapshot;
     }
 
+    private static @NotNull List<GameFileSummary.@NotNull Member> readMembers(@NotNull DataInputStream input,
+                                                                              @NotNull GameSetup setup) throws IOException {
+        int count = input.readUnsignedShort();
+        List<GameFileSummary.Member> members = new ArrayList<>(count);
+
+        for (int index = 0; index < count; index++) {
+            String name = input.readUTF();
+            int slotIndex = input.readShort();
+            PlayerSlot slot = slotIndex == OBSERVER_SLOT ? null : findSlot(setup, slotIndex);
+
+            if (slotIndex != OBSERVER_SLOT && slot == null) {
+                throw Exceptions.newIOException("The engine replay's member {0} plays the slot {1}, which the setup does not have.", name,
+                                                slotIndex);
+            }
+
+            members.add(new GameFileSummary.Member(name, slot));
+        }
+
+        return members;
+    }
+
+    private static @Nullable PlayerSlot findSlot(@NotNull GameSetup setup, int slotIndex) {
+        for (PlayerSlot slot : setup.getPlayers()) {
+            if (slot.getSlotIndex() == slotIndex) {
+                return slot;
+            }
+        }
+
+        return null;
+    }
+
+    private static @NotNull List<GameFileSummary.@NotNull Member> createMembers(@NotNull RecordingStart start) {
+        GameSetup setup = start.getGame().getSetup();
+        List<GameFileSummary.Member> members = new ArrayList<>(start.getMembers().size());
+
+        for (RecordingStart.Member member : start.getMembers()) {
+            Player player = member.findPlayer();
+            PlayerSlot slot = player == null ? null : findSlot(setup, player.getIndex());
+
+            if (player != null && slot == null) {
+                throw Exceptions.newIllegalArgumentException("The member {0} plays the player {1}, which has no slot in the setup.", member.getName(),
+                                                             player);
+            }
+
+            members.add(new GameFileSummary.Member(member.getName(), slot));
+        }
+
+        return members;
+    }
+
     private static void writeRecordStart(@NotNull DataOutputStream output, int kind, int tickDelta) throws IOException {
         if (tickDelta < 0) {
             throw Exceptions.newIllegalArgumentException("The records of the replay are {0} ticks apart.", tickDelta);
@@ -244,8 +304,9 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     }
 
     /**
-     * Creates a recorder of a game from its tick on, to set on the game's simulation before the next tick. A game at a later tick than
-     * {@code 0} is recorded from a state snapshot without the local section ({@link StateSnapshot#withoutLocalSection()}).
+     * Creates a recorder of a game without session members and recording time from its tick on, to set on the game's simulation before the
+     * next tick. A game at a later tick than {@code 0} is recorded from a state snapshot without the local section
+     * ({@link StateSnapshot#withoutLocalSection()}).
      *
      * @param game               the game, between ticks
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none
@@ -254,26 +315,44 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * @throws IllegalStateException    if a game at a later tick cannot be captured ({@link StateSnapshot#capture})
      */
     public @NotNull ReplayRecorder createRecorder(@NotNull Game game, int checkpointInterval) {
-        StateSnapshot start = game.getClock().getTick() == 0 ? null : StateSnapshot.capture(game).withoutLocalSection();
+        return this.createRecorder(RecordingStart.of(game), checkpointInterval);
+    }
 
-        return new ReplayRecorder(this.identity, game.getSetup(), start, checkpointInterval);
+    /**
+     * Creates a recorder of a game with the session members and the recording time of its start from its tick on, to set on the game's
+     * simulation before the next tick. A game at a later tick than {@code 0} is recorded from a state snapshot without the local section
+     * ({@link StateSnapshot#withoutLocalSection()}).
+     *
+     * @param start              the start of the game, between ticks
+     * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none
+     * @return the created {@link ReplayRecorder} instance
+     * @throws IllegalArgumentException if the interval is negative or a member plays a player without slot in the setup
+     * @throws IllegalStateException    if a game at a later tick cannot be captured ({@link StateSnapshot#capture})
+     */
+    public @NotNull ReplayRecorder createRecorder(@NotNull RecordingStart start, int checkpointInterval) {
+        Game game = start.getGame();
+        StateSnapshot snapshot = game.getClock().getTick() == 0 ? null : StateSnapshot.capture(game).withoutLocalSection();
+
+        return new ReplayRecorder(this.identity, game.getSetup(), createMembers(start), start.getRecordingMillis(), snapshot, checkpointInterval);
     }
 
     /**
      * Creates the recording of a game from its current tick on. The caller sets it as the recorder of the game's simulation before the next
-     * tick. The start holds what the file needs beside the ticks: the game, the session members, the session rules and the game's own start data.
+     * tick. The start holds what the file needs beside the ticks: the game, the session members, the session rules, the recording time and the
+     * game's own start data.
      * <p>
-     * The recording is a {@link #createRecorder recorder} of the start's game; it records neither the session members nor the session commands.
+     * The recording is a {@link #createRecorder(RecordingStart, int) recorder} of the start; it records the session members and the recording
+     * time, not the session rules or the session commands.
      *
      * @param start              the start of the game, between ticks
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none; a format without checkpoints ignores it
      * @return the created recording
-     * @throws IllegalArgumentException if the interval is negative
+     * @throws IllegalArgumentException if the interval is negative or a member plays a player without slot in the setup
      * @throws IllegalStateException    if a game at a later tick cannot be captured ({@link StateSnapshot#capture})
      */
     @Override
     public @NotNull GameRecording createRecording(@NotNull RecordingStart start, int checkpointInterval) {
-        return new Recording(this, this.createRecorder(start.getGame(), checkpointInterval));
+        return new Recording(this, this.createRecorder(start, checkpointInterval));
     }
 
     /**
@@ -329,6 +408,8 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         try {
             GameSetup setup = this.setupCodec.read(input);
             int endTick = readEndTick(input);
+            List<GameFileSummary.Member> members = readMembers(input, setup);
+            long recordingMillis = input.readLong();
             StateSnapshot startSnapshot = readStartSnapshot(input, endTick);
             List<RecordedCommand> recordedCommands = new ArrayList<>();
             List<StateCheckpoint> checkpoints = new ArrayList<>();
@@ -339,7 +420,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
                 throw Exceptions.newIOException("The engine replay has {0} bytes after its end record.", input.available());
             }
 
-            return new EngineReplay(this.identity, setup, startSnapshot, endTick, recordedCommands, checkpoints);
+            return new EngineReplay(this.identity, setup, members, recordingMillis, startSnapshot, endTick, recordedCommands, checkpoints);
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The engine replay ends inside its records.");
         }
@@ -348,21 +429,25 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     /**
      * Reads the summary of a file: its map, its tick and its players.
      * <p>
-     * The tick is the replay's end tick; the players are those of the playing slots.
+     * The tick is the replay's end tick; the players are those of the playing slots; the members and the recording time are the replay's. A
+     * replay recorded by another session identity is summarized too, with the first differing part ({@link GameFileSummary#findMismatch()}).
      *
      * @param contents the file contents
      * @return the created {@link GameFileSummary} instance
-     * @throws SessionIdentityException if the replay was recorded by another session identity
-     * @throws IOException              if the contents are no engine replay of this version or are damaged
+     * @throws IOException if the contents are no engine replay of this version or are damaged, or the setup codec cannot read their setup
      */
     @Override
     public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
-        DataInputStream input = FRAME.openBody(contents, this.identity);
+        DataInputStream input = FRAME.openFrame(contents);
+        SessionIdentityMismatch mismatch = this.identity.findMismatch(SessionIdentity.read(input));
 
         try {
             GameSetup setup = this.setupCodec.read(input);
+            int endTick = readEndTick(input);
+            List<GameFileSummary.Member> members = readMembers(input, setup);
 
-            return new GameFileSummary(setup.getMap().getName(), readEndTick(input), GameFileSummary.findPlayingSlots(setup.getPlayers()));
+            return new GameFileSummary(setup.getMap().getName(), endTick, GameFileSummary.findPlayingSlots(setup.getPlayers()), members,
+                                       input.readLong(), mismatch);
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The engine replay ends inside its header.");
         }
@@ -378,6 +463,16 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
 
         this.setupCodec.write(replay.getSetup(), output);
         output.writeInt(replay.getEndTick());
+        output.writeShort(replay.getMembers().size());
+
+        for (GameFileSummary.Member member : replay.getMembers()) {
+            PlayerSlot slot = member.findSlot();
+
+            output.writeUTF(member.getName());
+            output.writeShort(slot != null ? slot.getSlotIndex() : OBSERVER_SLOT);
+        }
+
+        output.writeLong(replay.getRecordingMillis());
 
         if (startSnapshot != null) {
             output.writeByte(START_SNAPSHOT);
@@ -438,7 +533,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
                     int playerIndex = input.readUnsignedByte();
                     int typeId = input.readUnsignedShort();
                     byte[] payload = new byte[input.readUnsignedShort()];
-                    CommandType<?> type = this.commands.find(typeId);
+                    CommandType<?> type = typeId == DepartureCommandType.ID ? DepartureCommandType.INSTANCE : this.commands.find(typeId);
 
                     input.readFully(payload);
 

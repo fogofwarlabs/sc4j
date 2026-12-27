@@ -1,8 +1,12 @@
 public final class org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario implements java.io.Closeable {
+  public boolean awaitRequestedLifetimes(org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol, java.util.function.Predicate<java.util.List<java.lang.Integer>>, long) throws java.lang.InterruptedException;
   public int getDatagramCount();
+  public java.lang.String describeRequests();
   public java.net.InetSocketAddress getAddress();
   public java.util.List<java.lang.Integer> getRequestedLifetimes(org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol);
   public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration$Builder createConfiguration();
+  public static final long ANSWER_MILLIS = 400l;
+  public static final long WAIT_MILLIS = 20000l;
   public static org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario open(java.net.InetAddress) throws java.io.IOException;
   public void close();
   public void setExternalAddress(java.net.InetAddress);

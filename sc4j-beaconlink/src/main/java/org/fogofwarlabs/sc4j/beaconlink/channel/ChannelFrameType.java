@@ -28,7 +28,8 @@ public enum ChannelFrameType {
      */
     PONG(5),
     /**
-     * Tells the other participant that the channel is closed. Body: empty.
+     * Tells the other participant that the channel is closed. Body: empty, or the code of the room's refusal of the other participant's join
+     * ({@link org.fogofwarlabs.sc4j.net.discovery.JoinRefusal#getCode()}, one byte).
      */
     CLOSE(6),
     /**

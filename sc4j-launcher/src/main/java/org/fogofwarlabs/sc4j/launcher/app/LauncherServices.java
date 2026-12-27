@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.launcher.app;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.base.work.WorkLane;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
-import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
@@ -15,7 +15,7 @@ import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.install.ModInstaller;
 import org.fogofwarlabs.sc4j.launcher.launch.GraphicsPreference;
 import org.fogofwarlabs.sc4j.launcher.launch.LauncherLinkHost;
-import org.fogofwarlabs.sc4j.launcher.peer.LauncherNodeRunner;
+import org.fogofwarlabs.sc4j.launcher.node.LauncherNodeRunner;
 import org.fogofwarlabs.sc4j.launcher.session.LauncherSession;
 import org.fogofwarlabs.sc4j.launcher.session.LauncherSessionView;
 import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettingsFile;
@@ -39,10 +39,11 @@ import java.util.function.Function;
  * the launcher's link to the started runtimes, the translation, the Beacon.Link node, the install files, the launcher updater, the release
  * service, the mod installer, the mod catalog, the graphics preference, the background lane and the launcher's work service.
  * <p>
- * The services are created once at launcher start and closed in reverse order ({@link #close}). The background lane is a view of the blocking
- * lane of the work service's root scope.
+ * The services are created once at launcher start and closed in reverse order ({@link #close}). Each service runs in a work scope of its own
+ * below the work service's root scope; the release client and the background lane share the background scope.
  */
 public final class LauncherServices implements Closeable {
+    private static final @NotNull String BACKGROUND_SCOPE_NAME = "launcher-background";
     private static final @NotNull String BACKGROUND_LANE_NAME = "launcher-background";
     private static final int BACKGROUND_TASKS = 4;
 
@@ -56,13 +57,13 @@ public final class LauncherServices implements Closeable {
      * @param openFolder    the action that opens a folder in the system file manager
      * @param playChatSound the action that plays the chat notification sound
      * @param publisher     the executor that publishes session changes on the user interface thread
+     * @param work          the launcher's work service, which the services run their work in and close
      * @return the opened services
      */
     public static @NotNull LauncherServices open(@NotNull InstallLayout install, @NotNull String version,
                                                  @NotNull Consumer<@NotNull String> showDocument, @NotNull Consumer<@NotNull Path> openFolder,
-                                                 @NotNull Runnable playChatSound, @NotNull Executor publisher) {
-        WorkService work = WorkService.create(WorkSettings.createDefault());
-        LauncherLinkHost link = LauncherLinkHost.open(install, Sc4jVersion.CURRENT.toString());
+                                                 @NotNull Runnable playChatSound, @NotNull Executor publisher, @NotNull WorkService work) {
+        LauncherLinkHost link = LauncherLinkHost.open(install, Sc4jVersion.CURRENT.toString(), work.getRoot());
         LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets(), work.getRoot());
         LauncherNodeRunner nodeRunner = new LauncherNodeRunner(install, work.getRoot());
 
@@ -99,6 +100,7 @@ public final class LauncherServices implements Closeable {
 
     private final @NotNull GraphicsPreference graphicsPreference;
 
+    private final @NotNull WorkScope background;
     private final @NotNull WorkLane backgroundLane;
     private final @NotNull WorkService work;
 
@@ -122,7 +124,8 @@ public final class LauncherServices implements Closeable {
                             @NotNull Function<@NotNull Account, @NotNull LauncherSessionView> openSession, @NotNull Runnable playChatSound,
                             @Nullable LauncherLinkHost launcherLink, @NotNull LauncherTranslation translation, @NotNull LauncherNodeRunner nodeRunner,
                             @NotNull WorkService work) {
-        ReleaseClient releaseClient = new ReleaseClient(ReleaseClient.GITHUB_API, work.getRoot().getBlocking());
+        WorkScope background = work.getRoot().openChild(BACKGROUND_SCOPE_NAME);
+        ReleaseClient releaseClient = new ReleaseClient(ReleaseClient.GITHUB_API, background.getBlocking());
 
         this.install = install;
         this.version = version;
@@ -149,7 +152,8 @@ public final class LauncherServices implements Closeable {
 
         this.graphicsPreference = GraphicsPreference.createDefault();
 
-        this.backgroundLane = work.getRoot().getBlocking().createLimited(BACKGROUND_LANE_NAME, BACKGROUND_TASKS);
+        this.background     = background;
+        this.backgroundLane = background.getBlocking().createLimited(BACKGROUND_LANE_NAME, BACKGROUND_TASKS);
         this.work           = work;
 
         if (launcherLink != null) {
@@ -207,6 +211,15 @@ public final class LauncherServices implements Closeable {
         LauncherLinkHost link = this.launcherLink;
 
         return link == null ? null : link.getAddress();
+    }
+
+    /**
+     * @return {@code true} if the launcher has no link because the install folder's socket path is too long, {@code false} otherwise
+     */
+    public boolean isLauncherLinkPathTooLong() {
+        LauncherLinkHost link = this.launcherLink;
+
+        return link != null && link.isSocketPathTooLong();
     }
 
     /**
@@ -287,8 +300,15 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * Returns the lane of the background work, such as pings and update checks: a view of the blocking lane of the work service's root scope
-     * that runs a limited number of tasks at a time.
+     * @return the root scope of the launcher's work service, which the runs open their work scopes in
+     */
+    public @NotNull WorkScope getWork() {
+        return this.work.getRoot();
+    }
+
+    /**
+     * Returns the lane of the background work, such as pings and update checks: a view of the blocking lane of the background scope that
+     * runs a limited number of tasks at a time.
      *
      * @return the lane of the background work
      */
@@ -298,8 +318,8 @@ public final class LauncherServices implements Closeable {
 
 
     /**
-     * Closes the services in reverse order: the Beacon.Link node, the translation, the launcher's link and the work service, which stops the
-     * work that runs in it.
+     * Closes the services in reverse order: the Beacon.Link node, the translation, the launcher's link, the background scope and the work
+     * service, which stops the work that still runs in it.
      */
     @Override
     public void close() {
@@ -313,6 +333,7 @@ public final class LauncherServices implements Closeable {
                         link.close();
                     }
                 },
+                this.background::close,
                 this.work::close
         );
     }

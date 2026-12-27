@@ -8,34 +8,40 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decides at the host of a room what its members may change and how the game starts: whether a {@link RoomChange} is allowed, the change the
- * host applies for it, whether the room is ready to start, the game setup built from the room at the start, and the map name and the mod's
- * data of the room's published description. The engine default is {@link StandardRoomRules}; a mod extends it with its own limits and the
- * parts of its setup the room does not hold. Only the host runs the rules; a guest sees their outcome in the room the host announces.
+ * Decides at the host of a room what its members may change and how the game starts: whether a {@link RoomChange} is allowed, the room the
+ * host keeps for it, whether the room is ready to start, the game setup built from the room at the start, and the map name and the mod's data
+ * of the room's published description. Every change of the room's members passes the rules: a guest's join ({@link RoomChange.Join}) and a
+ * member's leave ({@link RoomChange.Leave}) as well as the changes members request. The engine default is {@link StandardRoomRules}; a mod
+ * extends it with its own limits and the parts of its setup the room does not hold. Only the host runs the rules; a guest sees their outcome in
+ * the room the host announces.
  */
 public interface RoomRules {
     /**
-     * Checks a change a member asks for. A host change ({@link RoomChange#isHostChange()}) of another member than the host is refused by the
-     * lobby before the rules see it.
+     * Checks a change a member asks for, or a guest's join. A host change ({@link RoomChange#isHostChange()}) of another member than the host is
+     * refused by the lobby before the rules see it; a refused join refuses the guest as if the room were full. A leave is not checked.
      *
      * @param room   the room
-     * @param member the member that asks
+     * @param member the member that asks, or the joining member of a join
      * @param change the change
      * @return {@code true} if the host applies the change, {@code false} otherwise
      */
     boolean allows(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change);
 
     /**
-     * Resolves an allowed change into the change the host applies for the member, for example a request of a team into the slot of that team
-     * the host picks, or into a swap of two slots ({@link RoomChange#swapSlots}). The host applies the resolved change without another check.
+     * Resolves an allowed change into the room the host keeps, for example a request of a team into the slot of that team the host picks, a
+     * swap of two slots ({@link RoomChange#swapSlots}), or a map change with the slots and capacity of the new map ({@link RoomState#withSlots},
+     * {@link RoomState#withCapacity}). The rules may combine changes; the host keeps the resulting room without another check and announces it.
+     * <p>
+     * A join whose resulting room is {@code null} or lacks the joining member refuses the guest; a leave whose resulting room is {@code null} or
+     * still has the leaving member is applied as it is ({@link RoomChange#apply}).
      *
      * @param room   the room
-     * @param member the member that asks
+     * @param member the member that asks, or the joining or leaving member of a join or leave
      * @param change the change, which the rules allow
-     * @return the change the host applies, by default the change itself, or {@code null} to apply none
+     * @return the resulting room, by default the change applied to the room ({@link RoomChange#apply}), or {@code null} to apply none
      */
-    default @Nullable RoomChange resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
-        return change;
+    default @Nullable RoomState resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
+        return change.apply(room, member);
     }
 
     /**
@@ -47,7 +53,8 @@ public interface RoomRules {
     boolean isReadyToStart(@NotNull RoomState room);
 
     /**
-     * Creates the game setup of the room at the start.
+     * Creates the game setup of the room at the start. The slot options ({@link RoomSlot#getOptions()}) stay in the room; rules that need them
+     * in the game put them into the setup.
      *
      * @param room the room
      * @param seed the seed of the game's random generator

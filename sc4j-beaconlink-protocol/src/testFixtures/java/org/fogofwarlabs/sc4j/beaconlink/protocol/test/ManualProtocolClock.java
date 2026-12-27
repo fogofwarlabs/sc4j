@@ -1,9 +1,12 @@
 package org.fogofwarlabs.sc4j.beaconlink.protocol.test;
 
 import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Supplies a protocol time that only the test advances.
+ * Supplies a protocol time that only the test advances. Other threads see an advance at their next read.
  */
 public final class ManualProtocolClock implements ProtocolClock {
     /**
@@ -11,13 +14,13 @@ public final class ManualProtocolClock implements ProtocolClock {
      */
     public static final long START_MILLIS = 1_800_000_000_000L;
 
-    private long epochMillis;
+    private final @NotNull AtomicLong epochMillis;
 
     /**
      * Creates a {@link ManualProtocolClock} instance at {@link #START_MILLIS}.
      */
     public ManualProtocolClock() {
-        this.epochMillis = START_MILLIS;
+        this.epochMillis = new AtomicLong(START_MILLIS);
     }
 
     /**
@@ -25,7 +28,7 @@ public final class ManualProtocolClock implements ProtocolClock {
      */
     @Override
     public long getEpochMillis() {
-        return this.epochMillis;
+        return this.epochMillis.get();
     }
 
 
@@ -35,6 +38,6 @@ public final class ManualProtocolClock implements ProtocolClock {
      * @param millis the time to add in milliseconds
      */
     public void advance(long millis) {
-        this.epochMillis += millis;
+        this.epochMillis.addAndGet(millis);
     }
 }

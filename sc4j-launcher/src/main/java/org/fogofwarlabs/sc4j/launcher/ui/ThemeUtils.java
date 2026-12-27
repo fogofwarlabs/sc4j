@@ -3,9 +3,9 @@ package org.fogofwarlabs.sc4j.launcher.ui;
 import javafx.css.PseudoClass;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
-import javafx.scene.text.Font;
 import javafx.stage.Screen;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.system.PlatformFonts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.jetbrains.annotations.NotNull;
 
@@ -16,7 +16,8 @@ import java.util.List;
 
 /**
  * Loads the launcher theme: the stylesheet {@code theme/sc4j-launcher.css} next to this class, the font fallback, Korean
- * and Chinese font stylesheets, and the branding images. The theme uses no game assets.
+ * and Chinese font stylesheets, and the branding images. The theme uses no game assets. Whether a font is installed is whether the
+ * operating system's font folders hold its file ({@link PlatformFonts}).
  * <p>
  * Sizes are JavaFX logical units; on a scaled display one unit covers several screen pixels. Raster images are decoded at their logical size
  * times an image scale ({@link #getImageScale}) and shown at their logical size.
@@ -42,11 +43,16 @@ public final class ThemeUtils {
     private static final @NotNull String CHINESE_STYLESHEET = "theme/sc4j-launcher-zh.css";
 
     /**
-     * The font families the stylesheet names; when one is missing the portable stylesheet replaces all of them.
+     * The font files of the families the stylesheet names (Segoe UI, Segoe UI Semibold, Cascadia Mono); when one is missing the portable
+     * stylesheet replaces all of them.
      */
-    private static final @NotNull List<@NotNull String> THEME_FONT_FAMILIES = List.of("Segoe UI", "Segoe UI Semibold", "Cascadia Mono");
-    private static final @NotNull String KOREAN_FONT_FAMILY = "Malgun Gothic";
-    private static final @NotNull String CHINESE_FONT_FAMILY = "Microsoft YaHei";
+    private static final @NotNull List<@NotNull String> THEME_FONT_FILES = List.of("segoeui.ttf", "seguisb.ttf", "CascadiaMono.ttf");
+    /**
+     * The font files of the families of the Korean and Chinese stylesheets (Malgun Gothic, Microsoft YaHei).
+     */
+    private static final @NotNull String KOREAN_FONT_FILE = "malgun.ttf";
+    private static final @NotNull String CHINESE_FONT_FILE = "msyh.ttc";
+    private static final @NotNull PlatformFonts SYSTEM_FONTS = PlatformFonts.ofSystem();
 
     /**
      * Returns the image scale for the current screens: the largest output scale of any screen.
@@ -76,20 +82,19 @@ public final class ThemeUtils {
     }
 
     private static @NotNull List<@NotNull String> getStylesheets(@NotNull UiLanguage language) {
-        List<String> families = Font.getFamilies();
         List<String> stylesheets = new ArrayList<>();
 
         stylesheets.add(getResource(STYLESHEET).toExternalForm());
 
-        if (!families.containsAll(THEME_FONT_FAMILIES)) {
+        if (!THEME_FONT_FILES.stream().allMatch(file -> SYSTEM_FONTS.findFont(List.of(file)) != null)) {
             stylesheets.add(getResource(PORTABLE_STYLESHEET).toExternalForm());
         }
 
-        if (language == UiLanguage.KOREAN && families.contains(KOREAN_FONT_FAMILY)) {
+        if (language == UiLanguage.KOREAN && SYSTEM_FONTS.findFont(List.of(KOREAN_FONT_FILE)) != null) {
             stylesheets.add(getResource(KOREAN_STYLESHEET).toExternalForm());
         }
 
-        if (language == UiLanguage.CHINESE && families.contains(CHINESE_FONT_FAMILY)) {
+        if (language == UiLanguage.CHINESE && SYSTEM_FONTS.findFont(List.of(CHINESE_FONT_FILE)) != null) {
             stylesheets.add(getResource(CHINESE_STYLESHEET).toExternalForm());
         }
 

@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.*;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -103,6 +104,33 @@ final class RollbackSessionTest {
     }
 
     /**
+     * Records every departure command of the confirmed ticks as its tick and its player.
+     */
+    private static final class DepartureRecorder implements TickRecorder {
+        private final @NotNull List<@NotNull String> lines;
+
+        private int tick;
+
+        private DepartureRecorder() {
+            this.lines = new ArrayList<>();
+
+            this.tick = 0;
+        }
+
+        @Override
+        public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+            this.tick = tick;
+        }
+
+        @Override
+        public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            if (type == DepartureCommandType.INSTANCE) {
+                this.lines.add(this.tick + " " + player);
+            }
+        }
+    }
+
+    /**
      * Submits two effects per tick: one keyed by the game's state hash after the tick and one keyed by the game's player count.
      */
     private static final class StateEffects implements TickListener {
@@ -160,6 +188,7 @@ final class RollbackSessionTest {
     private static final class UnsnapshotSystem implements GameSystem, SnapshotContributor {
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(UNSNAPSHOT.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -193,6 +222,8 @@ final class RollbackSessionTest {
         @Override
         public void attach(@NotNull Game game) {
             this.game = game;
+
+            game.addStateContributor(GROWING.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -532,6 +563,12 @@ final class RollbackSessionTest {
         List<RollbackGameScenario.Machine> machines = this.createMachines(new int[]{ROLLBACK_DELAY, DELAY, ROLLBACK_DELAY},
                                                                           new InputMode[]{InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK});
 
+        Player leaver = this.scenario.getLockstep().getScoutPlayer(machines.get(0).getGame());
+        DepartureRecorder first = new DepartureRecorder();
+        DepartureRecorder third = new DepartureRecorder();
+
+        machines.get(0).setRecorder(first);
+        machines.get(2).setRecorder(third);
         machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
 
         try (InfoLines lines = InfoLines.attach()) {
@@ -545,6 +582,9 @@ final class RollbackSessionTest {
         // The leaver's last input is the one of the tick before the leave plus its delay; the departure takes effect at the tick after it.
         Assertions.assertEquals(List.of((LEAVE_TICK + DELAY) + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
+        Assertions.assertEquals(List.of((LEAVE_TICK + DELAY) + " " + leaver), first.lines,
+                                "the departure is a command of the leaver's player at the departure tick");
+        Assertions.assertEquals(first.lines, third.lines);
         Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT),
                                 machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
         Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());

@@ -37,9 +37,11 @@ tasks.withType(GroovyCompile).configureEach {
     sourceCompatibility = '17'
     targetCompatibility = '17'
 }
-// The Javadoc documents the extension, not the generated plugin adapters.
+// The Javadoc documents the extension, not the generated plugin adapters, and leaves out the web fonts.
 tasks.named('javadoc', Javadoc) {
     source = fileTree('src/main/java')
+
+    options.addBooleanOption('-no-fonts', true)
 }
 
 // The plugin carries its engine version, the engine API version of that engine (MAJOR.MINOR of the engine version, EngineVersion.CURRENT),
@@ -79,8 +81,15 @@ tasks.withType(org.gradle.jvm.tasks.Jar).configureEach {
     }
 }
 
-// The values of every POM: the project, its licence and the organization as its developer (as the engine modules).
-def projectUrl = 'https://github.com/fogofwarlabs/sc4j'
+// The values of every POM: the project, its licence and the organization as its developer, from the POM_* keys of the engine build's
+// gradle.properties (as the engine modules).
+def readPomValue = { String key ->
+    def value = engineProperties.getProperty(key)
+    if (value == null || value.isBlank()) {
+        throw new GradleException('The engine build\'s gradle.properties has no ' + key + '.')
+    }
+    return value
+}
 def signingKey = providers.gradleProperty('signingInMemoryKey').filter { key -> !key.isBlank() }
 
 mavenPublishing {
@@ -93,24 +102,24 @@ mavenPublishing {
     pom {
         name = project.name
         description = 'SC4J mod plugin: compiles a mod against the engine API, packs and checks its jar, runs it and installs it.'
-        url = projectUrl
+        url = readPomValue('POM_URL')
         licenses {
             license {
-                name = 'Apache-2.0'
-                url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+                name = readPomValue('POM_LICENSE_NAME')
+                url = readPomValue('POM_LICENSE_URL')
             }
         }
         developers {
             developer {
-                id = 'fogofwarlabs'
-                name = 'Fog of War Labs'
-                url = 'https://fogofwarlabs.org'
+                id = readPomValue('POM_DEVELOPER_ID')
+                name = readPomValue('POM_DEVELOPER_NAME')
+                url = readPomValue('POM_DEVELOPER_URL')
             }
         }
         scm {
-            url = projectUrl
-            connection = 'scm:git:' + projectUrl + '.git'
-            developerConnection = 'scm:git:ssh://git@github.com/fogofwarlabs/sc4j.git'
+            url = readPomValue('POM_SCM_URL')
+            connection = readPomValue('POM_SCM_CONNECTION')
+            developerConnection = readPomValue('POM_SCM_DEV_CONNECTION')
         }
     }
 }

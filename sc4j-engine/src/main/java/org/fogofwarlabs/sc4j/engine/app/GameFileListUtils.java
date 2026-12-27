@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -13,10 +14,10 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Lists the stored games of a folder through a mod's registered formats of one kind: the replays its replay formats read, or the saved games
- * its save formats read. A file that no format recognizes is left out; a file that cannot be read or whose header cannot be read is left out
- * and logged; a missing folder lists nothing. The entries are sorted newest first (by the time the file was last written), files of the same
- * time by name.
+ * Lists the stored games of a folder through a mod's registered formats of one kind: the replays its replay formats read, or the saved games its
+ * save formats read. A file that no format recognizes is left out; a file that cannot be read or whose header cannot be read is left out and
+ * logged; a file of another version or content of the mod is listed when its format summarizes it ({@link GameFileSummary#findMismatch()}); a
+ * missing folder lists nothing. The entries are sorted newest first (by the time the file was last written), files of the same time by name.
  */
 public final class GameFileListUtils {
     private static final @NotNull Logger LOGGER = Logger.of(GameFileListUtils.class);

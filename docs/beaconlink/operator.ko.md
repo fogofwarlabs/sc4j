@@ -4,6 +4,8 @@
 
 다른 플레이어가 네트워크에 들어올 때 거치는 노드를 실행하는 방법입니다. 계속 켜 두는 데스크톱에서는 런처의 노드를, 서버에서는 헤드리스 노드 `sc4j-beaconlink-node`를 씁니다. 모든 SC4J는 Beacon.Link 피어이며 중앙 서버는 없습니다. 와이어 세부 사항: [프로토콜 참조](protocol.ko.md).
 
+노드는 사용자가 보는, 네트워크에서 실행 중인 SC4J 프로그램입니다: 런처의 노드, 헤드리스 노드, 노드 목록의 항목. 피어는 프로토콜이 보는 참가자(노드, 또는 게임에 내장된 피어)이거나 연결의 상대편입니다: 피어 키, 전체 피어, 학습한 피어.
+
 ## 전체 피어가 하는 일
 
 전체 피어는 모르는 상대가 닿을 수 있는 피어입니다. 하는 일은 다음과 같습니다.
@@ -96,7 +98,7 @@ journalctl -u sc4j-node -f                         # or /var/lib/sc4j-node/logs/
 - `MemoryMax=`는 프로세스 전체의 상한입니다. 힙보다 넉넉히 크게 둡니다.
 - 공인 IP가 있는 인터페이스의 주소에 바인딩합니다(`ip -4 addr`).
 - 방화벽: 들어오는 UDP만. 예: `firewall-cmd --permanent --add-port=7455/udp && firewall-cmd --reload` 또는 `ufw allow 7455/udp`.
-- 다른 컴퓨터에서 런처의 피어 확인(설정, Beacon.Link, 피어, Ping)으로 확인합니다. 왕복 시간, 버전(`sc4j-beaconlink-peer 0.11`), 관찰된 외부 IP가 나오거나 "응답 없음"이 나옵니다.
+- 다른 컴퓨터에서 런처의 노드 확인(설정, Beacon.Link, 노드, Ping)으로 확인합니다. 왕복 시간, 버전(`sc4j-beaconlink-peer 0.11`), 관찰된 외부 IP가 나오거나 "응답 없음"이 나옵니다.
 
 **업데이트**:
 
@@ -149,12 +151,12 @@ journalctl -u sc4j-node -f                         # or /var/lib/sc4j-node/logs/
 
 | 문구 | 의미 |
 |---|---|
-| "연결됨", "연결 중...", "응답하는 피어 없음", "피어 없음" | 네트워크 상태 |
+| "연결됨", "연결 중...", "응답하는 노드 없음", "노드 없음" | 네트워크 상태 |
 | "외부 접속 가능" | 통과한 자체 시험이나 모르는 상대의 hello. 맨 처음 시드는 다른 피어가 연결할 때까지 "외부 접속 확인 안 됨" |
 | "외부 접속 확인 안 됨" | 아직 자체 시험 결과가 없음 |
 | "외부 접속 안 됨 (UDP 7455)" | 자체 시험 실패 |
 | "내부 IP ... \| 외부 IP ..." | 로컬 주소와 관찰된 외부 주소 |
-| "피어 ... \| 알려진 피어 ..." | 피어 수 |
+| "노드 ... \| 알려진 노드 ..." | 노드 수 |
 | "다른 런처에서 실행 중" | 설치본의 다른 런처가 노드를 가지고 있음 |
 
 **파일**(`<install>/userdata/beaconlink/`, [형식](protocol.ko.md#파일)):
@@ -165,7 +167,7 @@ journalctl -u sc4j-node -f                         # or /var/lib/sc4j-node/logs/
 | `peer.key` | 노드의 키 |
 | `node.lock` | 노드를 실행하는 런처가 잡고 있음 |
 | `peers.json` | 학습한 피어 |
-| `nodes.json` | 사용자의 노드 목록(패널의 "피어" 버튼). 저장하기 전까지 `<install>/launcher/seeds.json`이 대신함 |
+| `nodes.json` | 사용자의 노드 목록(패널의 "노드" 버튼). 저장하기 전까지 `<install>/launcher/seeds.json`이 대신함 |
 
 ### 런처와 게임 로그 줄
 
@@ -201,7 +203,7 @@ sc4j-beaconlink-node --state <dir> --bind <ip>:<port> [--peer <host>:<port>]...
 | `1` | 실행 실패. 바인딩할 수 없는 주소, 쓸 수 없는 상태 폴더 등 |
 | `2` | 명령줄 오류 |
 
-노드는 런처 노드와 같은 피어를 기본 한계로, 멈출 때까지 실행합니다. 멈출 때 학습한 피어를 `peers.json`에 병합하고 카운트를 로그에 남깁니다.
+노드는 런처 노드와 똑같이 기본 한계로, 멈출 때까지 실행합니다. 멈출 때 학습한 피어를 `peers.json`에 병합하고 카운트를 로그에 남깁니다.
 
 | 환경 변수 | 의미 |
 |---|---|
@@ -225,10 +227,10 @@ sc4j-beaconlink-node --state <dir> --bind <ip>:<port> [--peer <host>:<port>]...
 | `Node <key> listens at /<ip>:<port>.`, `Peer key: <64 hexadecimal digits>` | 시작할 때마다. 16진수 키는 시드의 고정 키 항목에 씀 |
 | `Joining the network through <n> seeds and learned peers.` | 시작할 때 시드와 학습한 피어에 인사함 |
 | `Network state: CONNECTED` | 피어가 답함. 첫 시드(`0 seeds`)는 첫 피어가 올 때 남김 |
-| `Network state: NO_PEER_REACHABLE` | 30초 안에 아무 피어도 답하지 않음 |
+| `Network state: NO_NODE_REACHABLE` | 30초 안에 아무 노드도 답하지 않음 |
 | `Reachable: an unrequested hello arrived from ...`, `Reachable: an unrequested probe arrived from ...` | 노드가 전체 피어임 |
 | `Not reachable: the probe of a dial-back to ... did not arrive.` | 포워딩, 방화벽, 바인딩 주소를 확인 |
-| `Peer counts: handled ..., dropped ...` | 한 시간마다([카운터](#카운터)) |
+| `Node counts: handled ..., dropped ...` | 한 시간마다([카운터](#카운터)) |
 | `Peer <key> stops: handled ..., dropped ...` | 멈출 때 |
 | `Graylisted the peer <key> at <address> for <time> ms.` | 피어가 벌점 한계에 이름([한계](#한계)) |
 

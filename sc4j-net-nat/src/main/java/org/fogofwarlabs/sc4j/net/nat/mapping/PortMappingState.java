@@ -5,11 +5,11 @@ package org.fogofwarlabs.sc4j.net.nat.mapping;
  */
 public enum PortMappingState {
     /**
-     * The mapper asks the routers, or holds their mappings until a node observes the public address.
+     * The mapper asks the routers, or holds their mappings until a peer observes the public address.
      */
     STARTING,
     /**
-     * The mapper keeps the mapping whose external address a node observed and renews it at half its lease.
+     * The mapper keeps the mapping whose external address a peer observed and renews it at half its lease.
      */
     MAPPED,
     /**

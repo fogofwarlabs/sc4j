@@ -5,10 +5,7 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,9 +21,11 @@ import java.util.List;
  * from the largest one if none is that large ({@link DetailSet}). At about one physical pixel per resource pixel or less it draws the resource
  * itself.
  * <p>
- * Everything a detail places is {@code n} times the resource's: the size, anchor and borders of a picture; the frame box, anchor and frame
- * rectangles of a sprite sheet; the tile size of a tileset. A detail has the same layers (team colour mask, shadow), frames and tiles as its
- * resource.
+ * Everything a detail places is {@code n} times the resource's: the size, anchor and borders of a picture; the frame box and anchor of a
+ * sprite sheet; the tile size of a tileset. A detail has the same layers (team colour mask, shadow), number of frames and tiles as its resource.
+ * <p>
+ * The multiple of a detail sheet is its colour texels per projected pixel ({@link SpriteSheet#getTexelsPerPixel}) over those of the sheet. A
+ * detail sheet is drawn by its own layout, so its frames may be cut and packed in another way than the sheet's.
  */
 public final class DetailUtils {
     /**
@@ -41,7 +40,7 @@ public final class DetailUtils {
     private static final @NotNull String KEY_SEPARATOR = "-";
     private static final @NotNull String KEY_SUFFIX = "x";
     /**
-     * The tolerance of the pixels per resource pixel when a detail is picked.
+     * The tolerance of the pixels per resource pixel when a detail is picked, and of the multiple of a detail sheet.
      */
     private static final float TOLERANCE = 0.05f;
 
@@ -53,6 +52,16 @@ public final class DetailUtils {
     @FunctionalInterface
     private interface Loader<T> {
         @NotNull T load(@NotNull ResourceKey key) throws IOException;
+    }
+
+    /**
+     * Converts a loaded detail to the detail that is drawn.
+     *
+     * @param <T> the type of the resource
+     */
+    @FunctionalInterface
+    private interface Converter<T> {
+        @NotNull T convert(@NotNull T resource, @NotNull T detail, int multiple);
     }
 
     /**
@@ -108,21 +117,26 @@ public final class DetailUtils {
      * @throws IllegalArgumentException  if a detail's size, anchor, borders or team colour mask does not match the picture at its multiple
      */
     public static @NotNull DetailSet<Picture> loadPictures(@NotNull ResourceProvider resources, @NotNull ResourceKey key) throws IOException {
-        return load(key, pictureKey -> resources.load(ResourceTypes.PICTURE, pictureKey), DetailUtils::findPictureMismatch);
+        return load(key, pictureKey -> resources.load(ResourceTypes.PICTURE, pictureKey), (picture, detail, multiple) -> detail,
+                    DetailUtils::findPictureMismatch);
     }
 
     /**
      * Loads a sprite sheet of a provider with its detail sheets.
+     * <p>
+     * A detail sheet with as many colour texels per projected pixel as the sheet, such as a sheet of a pack, is measured in its own pixels: its
+     * units per pixel are multiplied by the detail's multiple ({@link SpriteLayout#withUnitsPerPixel}).
      *
      * @param resources the provider
      * @param key       the key of the sprite sheet
      * @return the sprite sheet with its details
      * @throws ResourceNotFoundException if the provider has no sprite sheet under the key
      * @throws IOException               if the sheet or a detail cannot be read
-     * @throws IllegalArgumentException  if a detail's frame box, anchor, frames, frame count or layers do not match the sheet at its multiple
+     * @throws IllegalArgumentException  if a detail has no colour layer, or its layers, texels per pixel, frame box, anchor or frame count do not match the sheet at its multiple
      */
     public static @NotNull DetailSet<SpriteSheet> loadSpriteSheets(@NotNull ResourceProvider resources, @NotNull ResourceKey key) throws IOException {
-        return load(key, sheetKey -> resources.load(ResourceTypes.SPRITE_SHEET, sheetKey), DetailUtils::findSpriteSheetMismatch);
+        return load(key, sheetKey -> resources.load(ResourceTypes.SPRITE_SHEET, sheetKey), DetailUtils::convertSpriteSheet,
+                    DetailUtils::findSpriteSheetMismatch);
     }
 
     /**
@@ -136,10 +150,12 @@ public final class DetailUtils {
      * @throws IllegalArgumentException  if a detail's tile size, tile count, shape or pixel format does not match the tileset at its multiple
      */
     public static @NotNull DetailSet<TileGraphics> loadTileGraphics(@NotNull ResourceProvider resources, @NotNull ResourceKey key) throws IOException {
-        return load(key, tilesetKey -> resources.load(ResourceTypes.TILE_GRAPHICS, tilesetKey), DetailUtils::findTileGraphicsMismatch);
+        return load(key, tilesetKey -> resources.load(ResourceTypes.TILE_GRAPHICS, tilesetKey), (tiles, detail, multiple) -> detail,
+                    DetailUtils::findTileGraphicsMismatch);
     }
 
-    private static <T> @NotNull DetailSet<T> load(@NotNull ResourceKey key, @NotNull Loader<T> loader, @NotNull Check<T> check) throws IOException {
+    private static <T> @NotNull DetailSet<T> load(@NotNull ResourceKey key, @NotNull Loader<T> loader, @NotNull Converter<T> converter,
+                                                  @NotNull Check<T> check) throws IOException {
         T resource = loader.load(key);
         List<T> details = new ArrayList<>();
         int[] multiples = new int[MAXIMUM_MULTIPLE - MINIMUM_MULTIPLE + 1];
@@ -154,6 +170,8 @@ public final class DetailUtils {
                 // The provider has no detail of this multiple.
                 continue;
             }
+
+            detail = converter.convert(resource, detail, multiple);
 
             String mismatch = check.findMismatch(resource, detail, multiple);
 
@@ -186,35 +204,73 @@ public final class DetailUtils {
         return (detail.getTeamMask() == null) != (picture.getTeamMask() == null) ? "team colour mask" : null;
     }
 
+    /**
+     * Gives the units per pixel of its multiple to a detail sheet that has as many colour texels per projected pixel as the sheet.
+     */
+    private static @NotNull SpriteSheet convertSpriteSheet(@NotNull SpriteSheet sheet, @NotNull SpriteSheet detail, int multiple) {
+        if (!hasSameLayers(sheet, detail) || !isMultiple(sheet, detail, 1)) {
+            return detail;
+        }
+
+        SpriteLayout layout = detail.getLayout();
+
+        return new SpriteSheet(layout.withUnitsPerPixel(layout.getUnitsPerPixel() * multiple), detail.getLayers());
+    }
+
+    private static boolean isMultiple(@NotNull SpriteSheet sheet, @NotNull SpriteSheet detail, int multiple) {
+        double ratio = detail.getTexelsPerPixel(LayerRoles.COLOR) / sheet.getTexelsPerPixel(LayerRoles.COLOR);
+
+        return Math.abs(ratio - multiple) <= TOLERANCE;
+    }
+
     private static @Nullable String findSpriteSheetMismatch(@NotNull SpriteSheet sheet, @NotNull SpriteSheet detail, int multiple) {
-        if (detail.getWidth() != sheet.getWidth() * multiple || detail.getHeight() != sheet.getHeight() * multiple) {
-            return "frame box " + detail.getWidth() + "x" + detail.getHeight() + " of " + sheet.getWidth() + "x" + sheet.getHeight();
-        }
+        SpriteLayout layout = sheet.getLayout();
+        SpriteLayout detailLayout = detail.getLayout();
+        int units = layout.getUnitsPerPixel();
+        int detailUnits = detailLayout.getUnitsPerPixel();
 
-        if (detail.getAnchorX() != sheet.getAnchorX() * multiple || detail.getAnchorY() != sheet.getAnchorY() * multiple) {
-            return "anchor";
-        }
-
-        if (detail.getColor().getFormat() != sheet.getColor().getFormat() || (detail.getTeamMask() == null) != (sheet.getTeamMask() == null) ||
-            (detail.getShadow() == null) != (sheet.getShadow() == null)) {
+        if (!hasSameLayers(sheet, detail)) {
             return "layers";
         }
 
-        if (detail.getFrameCount() != sheet.getFrameCount()) {
-            return "frame count " + detail.getFrameCount() + " of " + sheet.getFrameCount();
+        if (!isMultiple(sheet, detail, multiple)) {
+            return "texels per pixel " + detail.getTexelsPerPixel(LayerRoles.COLOR) + " of " + sheet.getTexelsPerPixel(LayerRoles.COLOR);
         }
 
-        for (int index = 0; index < sheet.getFrameCount(); index++) {
-            SpriteFrame frame = sheet.getFrame(index);
-            SpriteFrame detailFrame = detail.getFrame(index);
+        if (detailLayout.getBoxWidth() * units != layout.getBoxWidth() * detailUnits ||
+            detailLayout.getBoxHeight() * units != layout.getBoxHeight() * detailUnits) {
+            return "frame box " + detailLayout.getBoxWidth() + "x" + detailLayout.getBoxHeight() + " of " +
+                   layout.getBoxWidth() + "x" + layout.getBoxHeight();
+        }
 
-            if (detailFrame.getX() != frame.getX() * multiple || detailFrame.getY() != frame.getY() * multiple ||
-                detailFrame.getWidth() != frame.getWidth() * multiple || detailFrame.getHeight() != frame.getHeight() * multiple) {
-                return "frame " + index;
+        if (detailLayout.getAnchorX() * units != layout.getAnchorX() * detailUnits ||
+            detailLayout.getAnchorY() * units != layout.getAnchorY() * detailUnits) {
+            return "anchor";
+        }
+
+        return detailLayout.getFrameCount() != layout.getFrameCount()
+               ? "frame count " + detailLayout.getFrameCount() + " of " + layout.getFrameCount()
+               : null;
+    }
+
+    /**
+     * Checks whether two sheets have layers of the same roles, with colour layers of the same texel format.
+     */
+    private static boolean hasSameLayers(@NotNull SpriteSheet sheet, @NotNull SpriteSheet detail) {
+        if (detail.getLayers().size() != sheet.getLayers().size()) {
+            return false;
+        }
+
+        for (SheetLayer layer : sheet.getLayers()) {
+            SheetLayer detailLayer = detail.findLayer(layer.getRole());
+
+            if (detailLayer == null ||
+                layer.getRole() == LayerRoles.COLOR && detailLayer.getStorage().getTexelFormat() != layer.getStorage().getTexelFormat()) {
+                return false;
             }
         }
 
-        return null;
+        return true;
     }
 
     private static @Nullable String findTileGraphicsMismatch(@NotNull TileGraphics tiles, @NotNull TileGraphics detail, int multiple) {
@@ -223,7 +279,7 @@ public final class DetailUtils {
         }
 
         if (detail.getTileCount() != tiles.getTileCount() || detail.getShape() != tiles.getShape() ||
-            detail.getPixels().getFormat() != tiles.getPixels().getFormat()) {
+            detail.getPixels().getPixelFormat() != tiles.getPixels().getPixelFormat()) {
             return "tiles";
         }
 

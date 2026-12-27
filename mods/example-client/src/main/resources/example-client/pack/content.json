@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "resourceKinds": {
+    "ore": {"gatherAmount": 8, "gatherTime": 24}
+  },
+  "orders": {
+    "idle": {"targetKind": "none"}, "guard": {"targetKind": "none"}, "move": {"targetKind": "point-or-unit"}, "stop": {"targetKind": "none"},
+    "attack": {"targetKind": "unit"}, "attack-move": {"targetKind": "point"}, "patrol": {"targetKind": "point"},
+    "hold-position": {"targetKind": "none"}, "gather": {"targetKind": "unit"}, "return-resources": {"targetKind": "none"},
+    "build": {"targetKind": "point"}, "load": {"targetKind": "unit"}, "unload": {"targetKind": "point"}
+  },
+  "motionProfiles": {
+    "stride": {"topSpeed": 384, "acceleration": 64, "stoppingDistance": 1280, "turnRate": 40}
+  },
+  "weapons": {
+    "blade": {"damage": 8, "cooldown": 22, "maximumRange": 20, "targets": {"layers": ["ground"]}}
+  },
+  "factions": {
+    "settlers": {"worker": "worker", "townHall": "hall", "resourceKinds": ["ore"], "startUnits": ["worker", "worker", "worker", "worker"]}
+  },
+  "units": {
+    "ore-field": {"collision": {"left": 31, "up": 31, "right": 31, "down": 31}, "footprint": {"width": 2, "height": 2},
+                  "tags": ["structure", "resource-container"]},
+    "worker": {"faction": "settlers", "motionProfile": "stride", "hitPoints": 40, "sightRange": 224, "cost": {"ore": 50}, "buildTime": 60,
+               "collision": {"left": 6, "up": 6, "right": 6, "down": 6}, "tags": ["worker"], "idleOrder": "idle", "dyingTime": 32,
+               "builds": ["hall"]},
+    "hall": {"faction": "settlers", "hitPoints": 800, "armor": 1, "sightRange": 288, "cost": {"ore": 400}, "buildTime": 600,
+             "collision": {"left": 47, "up": 47, "right": 47, "down": 47}, "footprint": {"width": 3, "height": 3},
+             "tags": ["structure", "resource-depot"], "dyingTime": 120, "trains": ["worker", "fighter"]},
+    "fighter": {"faction": "settlers", "motionProfile": "stride", "hitPoints": 60, "armor": 1, "sightRange": 224, "targetAcquisitionRange": 160,
+                "weapons": ["blade"], "cost": {"ore": 50}, "buildTime": 120, "collision": {"left": 7, "up": 7, "right": 7, "down": 7},
+                "idleOrder": "guard", "dyingTime": 32}
+  },
+  "requirements": {
+    "worker": [{"actor": "hall"}],
+    "hall": [{"actor": "worker"}],
+    "fighter": [{"actor": "hall"}]
+  }
+}

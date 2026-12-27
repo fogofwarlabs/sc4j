@@ -31,8 +31,8 @@ final class SetRelationActionTest {
                 .addAction(new SetRelationAction(PlayerSelector.CURRENT, PlayerSelector.ofSlot(1), PlayerRelation.ALLY))
                 .build();
         GameSetup setup = new GameSetup.Builder(new MapReference("open", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, this.scenario.getRaiders()))
                 .build();
         Game game = Game.create(this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES), List.of(alliance)).build(),
                                 setup);

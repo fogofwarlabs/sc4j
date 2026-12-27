@@ -29,8 +29,9 @@ import org.jetbrains.annotations.Nullable;
  * Creates what a {@link NetworkGame} needs beside the game of the start's setup ({@link GameSource}): the time this machine's game is created
  * ({@link #createGame}), the game and message links (for example with added latency to try a game under bad network conditions), the
  * transport's timing with its waiting times, the delay policy, the prediction and the snapshot interval of a tick-stamped session, the
- * receivers of desyncs and departures, the policy of the waiting state's countdown, the pacer of the game's new ticks and the recorder of the
- * game's ticks. Every method has the engine default, so a mod overrides only where it differs ({@link #defaults()} for none).
+ * policy of the waiting state's countdown, the pacer of the game's new ticks and the recorder of the game's ticks. The desyncs and departures
+ * go to the network game's listeners ({@link NetworkGame#addDesyncListener}, {@link NetworkGame#addDepartureListener}). Every method has the
+ * engine default, so a mod overrides only where it differs ({@link #defaults()} for none).
  * <p>
  * Three methods replace one layer of the engine defaults and keep the others:
  * <ul>
@@ -40,9 +41,9 @@ import org.jetbrains.annotations.Nullable;
  *     <li>{@link #createSimulation} and {@link #getInputsWrapper}: the simulation the session runs and the wrapper of the session's inputs, by
  *     default a new simulation of the game and none; a game whose simulation exists before its session or whose tick has phases of its own
  *     keeps the engine's sessions.</li>
- *     <li>{@link #createSession}: the session, by default the one the start's rules name with this factory's policy, prediction, snapshot
- *     interval and listeners ({@link NetworkGameStart#createNetworkSession}); a game with its own session keeps the transport, the messages,
- *     the start barrier, the departures and the statistics.</li>
+ *     <li>{@link #createSession}: the session, by default the one the start's rules name with this factory's policy, prediction and snapshot
+ *     interval and the network game's receivers of desyncs and departures ({@link NetworkGameStart#createNetworkSession}); a game with its
+ *     own session keeps the transport, the messages, the start barrier, the departures and the statistics.</li>
  * </ul>
  * The lobby is replaced through the game's {@link GameStartSource}.
  *
@@ -152,21 +153,23 @@ public interface NetworkGameFactory<A> {
     /**
      * Creates this machine's session of the game over its simulation and transport.
      *
-     * @param simulation the simulation of this machine's game ({@link #createSimulation}), without inputs
-     * @param start      the started game
-     * @param transport  this machine's transport ({@link #createTransport})
-     * @param commands   the command types of the game by id
+     * @param simulation        the simulation of this machine's game ({@link #createSimulation}), without inputs
+     * @param start             the started game
+     * @param transport         this machine's transport ({@link #createTransport})
+     * @param commands          the command types of the game by id
+     * @param desyncListener    the receiver of detected desyncs, which hands them to the network game's listeners
+     * @param departureListener the receiver of the transport's departures, which hands them to the network game's listeners
      * @return the created session
      * @implSpec The session the start's rules name ({@link NetworkGameStart#createNetworkSession}), with {@link #getInputsWrapper()},
-     *         {@link #createDelayPolicy()}, {@link #getPrediction()}, {@link #getSnapshotIntervalSetting()}, {@link #getDesyncListener()} and
-     *         {@link #getDepartureListener()}; the history of {@link #getStateHashHistory()}, if any, is attached to it
-     *         ({@link StateHashHistory#attach}).
+     *         {@link #createDelayPolicy()}, {@link #getPrediction()}, {@link #getSnapshotIntervalSetting()} and the two receivers; the history
+     *         of {@link #getStateHashHistory()}, if any, is attached to it ({@link StateHashHistory#attach}).
      */
     default @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<A> start,
-                                                  @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands) {
+                                                  @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                  @NotNull DesyncListener desyncListener, @NotNull PeerDepartureListener departureListener) {
         NetworkSession session = start.createNetworkSession(simulation, this.getInputsWrapper(), transport, commands,
                                                             this.createDelayPolicy(), this.getPrediction(), this.getSnapshotIntervalSetting(),
-                                                            this.getDesyncListener(), this.getDepartureListener());
+                                                            desyncListener, departureListener);
         StateHashHistory history = this.getStateHashHistory();
 
         if (history != null) {
@@ -203,23 +206,9 @@ public interface NetworkGameFactory<A> {
     }
 
     /**
-     * @return the receiver of detected desyncs, or {@code null} (the default) to only count them
-     */
-    default @Nullable DesyncListener getDesyncListener() {
-        return null;
-    }
-
-    /**
      * @return the history of this machine's state hashes for a desync report, or {@code null} (the default) to keep none
      */
     default @Nullable StateHashHistory getStateHashHistory() {
-        return null;
-    }
-
-    /**
-     * @return the receiver of the transport's departures, or {@code null} (the default) to only keep them
-     */
-    default @Nullable PeerDepartureListener getDepartureListener() {
         return null;
     }
 

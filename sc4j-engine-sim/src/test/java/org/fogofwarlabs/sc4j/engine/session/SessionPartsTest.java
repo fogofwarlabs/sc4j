@@ -124,6 +124,9 @@ final class SessionPartsTest {
         Assertions.assertEquals(List.of(), heard);
         Assertions.assertTrue(departures.hasDeparted(this.remote));
         Assertions.assertTrue(departures.hasDeparted(1));
+        Assertions.assertTrue(departures.isDepartureTick(1, DEPARTURE_TICK), "the departure goes into the player's input of its tick");
+        Assertions.assertFalse(departures.isDepartureTick(1, DEPARTURE_TICK - 1));
+        Assertions.assertFalse(departures.isDepartureTick(0, DEPARTURE_TICK));
 
         departures.notifyDue(DEPARTURE_TICK);
         departures.notifyDue(DEPARTURE_TICK);

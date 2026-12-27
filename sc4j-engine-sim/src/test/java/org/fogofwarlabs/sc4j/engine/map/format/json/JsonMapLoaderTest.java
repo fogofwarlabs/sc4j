@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.map.format.json;
 
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
@@ -9,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
+import org.fogofwarlabs.sc4j.engine.map.MapDataKey;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.PreplacedUnit;
@@ -17,12 +20,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
-import org.fogofwarlabs.sc4j.engine.trigger.Comparison;
-import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
-import org.fogofwarlabs.sc4j.engine.trigger.action.DisplayTextAction;
-import org.fogofwarlabs.sc4j.engine.trigger.action.MoveRegionAction;
-import org.fogofwarlabs.sc4j.engine.trigger.action.OutcomeAction;
-import org.fogofwarlabs.sc4j.engine.trigger.action.RepeatTriggerAction;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
+import org.fogofwarlabs.sc4j.engine.trigger.action.*;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.UnitCountCondition;
 import org.jetbrains.annotations.NotNull;
@@ -61,6 +60,10 @@ final class JsonMapLoaderTest {
                                                          """;
 
     private static final int SCOUT_HIT_POINTS = 55;
+    /**
+     * The walk divisions of the minimal map.
+     */
+    private static final int WALK_DIVISIONS = 4;
 
     private final @NotNull UnitType scout;
     private final @NotNull ResourceKind gold;
@@ -172,6 +175,37 @@ final class JsonMapLoaderTest {
     }
 
     @Test
+    void read_should_keep_the_final_tiles_beside_the_tile_codes() throws IOException {
+        TerrainGrid terrain = this.loader.read(createTiledMap("[\"  7 104\", \"0  65535 \"]"), "tiled.json").getTerrain();
+        TerrainLayer finalTiles = terrain.findLayer(TerrainLayerKey.FINAL_TILE);
+        TerrainLayer codes = terrain.findLayer(TerrainLayerKey.TILE);
+
+        Assertions.assertNotNull(finalTiles);
+        Assertions.assertNotNull(codes);
+        Assertions.assertEquals(7, finalTiles.get(0, 0));
+        Assertions.assertEquals(104, finalTiles.get(1, 0));
+        Assertions.assertEquals(0, finalTiles.get(0, 1));
+        Assertions.assertEquals(TerrainLayerKey.LARGEST_MAXIMUM_VALUE, finalTiles.get(1, 1));
+        Assertions.assertEquals('#', codes.get(1, 0));
+        Assertions.assertTrue(terrain.isBuildable(0, 0));
+        Assertions.assertFalse(terrain.isBuildable(1, 0));
+
+        Assertions.assertNull(this.read("").getTerrain().findLayer(TerrainLayerKey.FINAL_TILE), "a map without final tiles");
+    }
+
+    @Test
+    void read_should_name_the_broken_final_tiles_of_a_map() {
+        this.assertBrokenTiles("[\"1 2\"]", "terrain.tiles: 1 rows for 2 grid rows");
+        this.assertBrokenTiles("[\"1 2\", \"3\"]", "terrain.tiles[1]: 1 final tiles for 2 grid columns");
+        this.assertBrokenTiles("[\"\", \"3 4\"]", "terrain.tiles[0]: 0 final tiles for 2 grid columns");
+        this.assertBrokenTiles("[\"1 2\", \"3 -4\"]", "terrain.tiles[1]: the final tile -4 of the column 1");
+        this.assertBrokenTiles("[\"1 .\", \"3 4\"]", "terrain.tiles[0]: the final tile . of the column 1");
+        this.assertBrokenTiles("[\"65536 2\", \"3 4\"]", "is not a number of 0 to 65535");
+        this.assertBrokenTiles("[[1, 2], [3, 4]]", "terrain.tiles[0]");
+        this.assertBrokenTiles("[\"1 2\", \"3 4\"], \"tile\": []", "terrain.tile: unknown field");
+    }
+
+    @Test
     void read_should_apply_content_settings_through_the_schema() throws IOException {
         String settings = ", \"content\": {\"units\": {\"test:scout\": {\"hitPoints\": 55, \"movementLayer\": \"sc4j:air\"}}}," +
                           " \"playerContent\": [{\"slot\": 1, \"units\": {\"test:scout\": {\"available\": false}}}]";
@@ -220,6 +254,78 @@ final class JsonMapLoaderTest {
     }
 
     @Test
+    void read_should_refuse_an_unknown_field_of_every_object_of_the_map() {
+        this.assertUnknown(", \"extra\": 1", "tiny.json.extra");
+        this.assertUnknown(", \"startLocations\": [{\"slot\": 0, \"x\": 1, \"y\": 1, \"team\": 1}]", "startLocations[0].team");
+        this.assertUnknown(", \"units\": [{\"type\": \"test:scout\", \"slot\": 0, \"x\": 1, \"y\": 1, \"level\": 1}]", "units[0].level");
+        this.assertUnknown(", \"resources\": [{\"type\": \"test:gold-mine\", \"kind\": \"test:gold\", \"amount\": 1, \"x\": 1, \"y\": 1, \"slot\": 0}]",
+                           "resources[0].slot");
+        this.assertUnknown(", \"locations\": [{\"name\": \"a\", \"left\": 0, \"top\": 0, \"right\": 1, \"bottom\": 1, \"width\": 1}]",
+                           "locations[0].width");
+        this.assertUnknown(", \"variables\": [{\"name\": \"a\", \"start\": 1}]", "variables[0].start");
+        this.assertUnknown(", \"triggers\": [{\"players\": \"all\", \"repeat\": true}]", "triggers[0].repeat");
+        this.assertUnknown(", \"triggers\": [{\"players\": \"all\", \"conditions\": [{\"type\": \"always\", \"amount\": 1}]}]",
+                           "triggers[0].conditions[0].amount");
+        this.assertUnknown(", \"triggers\": [{\"players\": \"all\", \"actions\": [{\"type\": \"wait\", \"amount\": 1, \"timer\": 1}]}]",
+                           "triggers[0].actions[0].timer");
+        this.assertUnknown(", \"variables\": [{\"name\": \"a\"}], \"triggers\": [{\"players\": \"all\", \"actions\": [" +
+                           "{\"type\": \"set-variable\", \"variable\": \"a\", \"player\": 0}]}]", "triggers[0].actions[0].player");
+
+        String gridded = MINIMAL_MAP.formatted("").replace("\"columns\": 2", "\"columns\": 2, \"depth\": 1");
+        String legend = MINIMAL_MAP.formatted("").replace("\"buildable\": true", "\"buildable\": true, \"color\": 1");
+
+        this.assertUnknown(gridded.getBytes(StandardCharsets.UTF_8), "grid.depth");
+        this.assertUnknown(legend.getBytes(StandardCharsets.UTF_8), "color");
+    }
+
+    @Test
+    void read_should_read_the_trigger_variables() throws IOException {
+        StandardMapData data = this.read("""
+                                         , "variables": [{"name": "wave", "value": 1}, {"name": "kills", "scope": "player"}],
+                                         "triggers": [{"players": "all", "actions": [{"type": "set-variable", "variable": "kills", "player": "all",
+                                                                                      "operation": "add", "amount": 2}]}]
+                                         """).get(StandardMapData.KEY);
+        TriggerVariable wave = data.getVariables().getFirst();
+        TriggerVariable kills = data.getVariables().getLast();
+        SetVariableAction set = Assertions.assertInstanceOf(SetVariableAction.class, data.getTriggers().getFirst().getRecords().getAction(0));
+
+        Assertions.assertEquals("wave", wave.getName());
+        Assertions.assertSame(TriggerVariableScope.GAME, wave.getScope());
+        Assertions.assertEquals(1, wave.getStartValue());
+        Assertions.assertSame(TriggerVariableScope.PLAYER, kills.getScope());
+        Assertions.assertEquals(0, kills.getStartValue());
+        Assertions.assertSame(kills, set.getVariable());
+        Assertions.assertSame(PlayerSelector.ALL, set.getPlayer());
+        Assertions.assertSame(ValueOperation.ADD, set.getOperation());
+
+        this.assertBroken(", \"variables\": [{\"name\": \"a\"}, {\"name\": \"a\"}]", "variables[1].name");
+        this.assertBroken(", \"variables\": [{\"name\": \"a\", \"scope\": \"team\"}]", "variables[0].scope");
+        this.assertBroken(", \"triggers\": [{\"players\": \"all\", \"actions\": [{\"type\": \"set-variable\", \"variable\": \"b\"}]}]",
+                          "triggers[0].actions[0].variable");
+    }
+
+    @Test
+    void read_should_let_a_trigger_type_name_what_a_mod_section_holds() throws IOException {
+        MapDataKey<String> bannerKey = MapDataKey.of("test:banner", String.class);
+        JsonMapSections sections = new JsonMapSections.Builder()
+                .addSection("banner", (value, location, terrain, map, types) -> map.set(bannerKey, JsonObjectReader.toText(value, location)),
+                            map -> null)
+                .build();
+        JsonTriggerTypes types = JsonTriggerTypes.createStandardBuilder()
+                                                 .addAction("show-banner",
+                                                            fields -> new DisplayTextAction(PlayerSelector.CURRENT, fields.requireMapData(bannerKey)),
+                                                            (action, fields) -> false)
+                                                 .build();
+        String map = MINIMAL_MAP.formatted(", \"triggers\": [{\"players\": \"all\", \"actions\": [{\"type\": \"show-banner\"}]}], " +
+                                           "\"banner\": \"Hold\"");
+        StandardMapData data = new JsonMapLoader(this.content, types, sections).read(map.getBytes(StandardCharsets.UTF_8), "banner.json")
+                                                                               .get(StandardMapData.KEY);
+        DisplayTextAction action = Assertions.assertInstanceOf(DisplayTextAction.class, data.getTriggers().getFirst().getRecords().getAction(0));
+
+        Assertions.assertEquals("Hold", action.getText());
+    }
+
+    @Test
     void read_should_build_an_isometric_terrain_with_a_passability_per_movement_layer() throws IOException {
         MapModel map = this.loader.read(ISOMETRIC_MAP.getBytes(StandardCharsets.UTF_8), "atoll.json");
         TerrainGrid terrain = map.getTerrain();
@@ -250,8 +356,68 @@ final class JsonMapLoaderTest {
         Assertions.assertSame(PlayerOutcome.DRAW, Assertions.assertInstanceOf(OutcomeAction.class, trigger.getRecords().getAction(1)).getOutcome());
     }
 
+    @Test
+    void read_should_pass_a_mod_section_the_unsealed_terrain_and_the_map_builder() throws IOException {
+        JsonMapSections sections = new JsonMapSections.Builder().addSection("rocks", JsonMapLoaderTest::readRocks, map -> null).build();
+        JsonMapLoader loader = new JsonMapLoader(this.content, JsonTriggerTypes.STANDARD, sections);
+        String rocks = MINIMAL_MAP.formatted(", \"rocks\": [{\"column\": 0, \"row\": 1}]");
+        MapModel map = loader.read(rocks.getBytes(StandardCharsets.UTF_8), "rocks.json");
+
+        Assertions.assertTrue(map.getTerrain().isSealed());
+        Assertions.assertFalse(map.getTerrain().isBuildable(0, 1));
+        Assertions.assertTrue(map.getTerrain().isBuildable(1, 1));
+        Assertions.assertFalse(map.getTerrain().isPassable(MovementLayer.GROUND, 0, WALK_DIVISIONS));
+        Assertions.assertTrue(map.getTerrain().isPassable(MovementLayer.GROUND, WALK_DIVISIONS, WALK_DIVISIONS));
+        Assertions.assertThrows(IOException.class, () -> this.loader.read(rocks.getBytes(StandardCharsets.UTF_8), "rocks.json"));
+    }
+
+    /**
+     * Reads a test section of rocks, each a tile that units do not pass and buildings do not take.
+     */
+    private static void readRocks(@NotNull Object value, @NotNull String location, @NotNull TerrainGrid terrain, MapModel.@NotNull Builder map,
+                                  @NotNull PropertyReadContext types) throws IOException {
+        List<?> rocks = JsonObjectReader.toArray(value, location);
+
+        for (int index = 0; index < rocks.size(); index++) {
+            JsonObjectReader rock = JsonObjectReader.of(rocks.get(index), JsonObjectReader.getElementLocation(location, index));
+            int column = rock.getInt("column");
+            int row = rock.getInt("row");
+
+            terrain.setBuildable(column, row, false);
+
+            for (int walkRow = row * WALK_DIVISIONS; walkRow < (row + 1) * WALK_DIVISIONS; walkRow++) {
+                for (int walkColumn = column * WALK_DIVISIONS; walkColumn < (column + 1) * WALK_DIVISIONS; walkColumn++) {
+                    terrain.setPassable(MovementLayer.GROUND, walkColumn, walkRow, false);
+                }
+            }
+        }
+    }
+
     private @NotNull MapModel read(@NotNull String extra) throws IOException {
         return this.loader.read(MINIMAL_MAP.formatted(extra).getBytes(StandardCharsets.UTF_8), "tiny.json");
+    }
+
+    /**
+     * Creates the contents of the minimal map with a value of the field {@code terrain.tiles}.
+     */
+    private static byte @NotNull [] createTiledMap(@NotNull String tiles) {
+        return MINIMAL_MAP.formatted("").replace("\"terrain\": {", "\"terrain\": {\"tiles\": " + tiles + ", ").getBytes(StandardCharsets.UTF_8);
+    }
+
+    private void assertBrokenTiles(@NotNull String tiles, @NotNull String message) {
+        IOException exception = Assertions.assertThrows(IOException.class, () -> this.loader.read(createTiledMap(tiles), "tiled.json"));
+
+        Assertions.assertTrue(exception.getMessage().contains(message), exception.getMessage());
+    }
+
+    private void assertUnknown(@NotNull String extra, @NotNull String field) {
+        this.assertUnknown(MINIMAL_MAP.formatted(extra).getBytes(StandardCharsets.UTF_8), field);
+    }
+
+    private void assertUnknown(byte @NotNull [] map, @NotNull String field) {
+        IOException exception = Assertions.assertThrows(IOException.class, () -> this.loader.read(map, "tiny.json"));
+
+        Assertions.assertTrue(exception.getMessage().contains(field + ": unknown field"), exception.getMessage());
     }
 
     private void assertBroken(@NotNull String extra, @NotNull String field) {

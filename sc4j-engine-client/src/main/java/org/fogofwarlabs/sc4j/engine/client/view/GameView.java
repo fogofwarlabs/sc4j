@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
@@ -37,9 +38,33 @@ public interface GameView {
     @NotNull List<@NotNull Player> getPlayers();
 
     /**
+     * Returns the player this client plays, who gives the commands. It stays the same for the session; the player whose sight the client shows
+     * is the viewed player ({@link #findViewedPlayer()}).
+     *
      * @return the player this client plays, or {@code null} for an observer or a replay viewer
      */
     @Nullable Player getLocalPlayer();
+
+    /**
+     * Finds the player whose sight the client shows: the fog, the minimap, the drawn and picked units and the HUD's resources follow it. The
+     * default returns the local player.
+     *
+     * @return the viewed player, or {@code null} to show everything without fog
+     */
+    default @Nullable Player findViewedPlayer() {
+        return this.getLocalPlayer();
+    }
+
+    /**
+     * Sets the player whose sight the client shows, for example the player a replay's viewer follows. The local player stays the same. The
+     * default throws {@link UnsupportedOperationException}.
+     *
+     * @param player the player, or {@code null} to show everything without fog
+     * @throws UnsupportedOperationException if the view keeps the local player's sight
+     */
+    default void setViewedPlayer(@Nullable Player player) {
+        throw Exceptions.newUnsupportedOperationException("The game view shows the sight of its local player only.");
+    }
 
     /**
      * Returns the presentation of a player: faction, team, colour and controller.

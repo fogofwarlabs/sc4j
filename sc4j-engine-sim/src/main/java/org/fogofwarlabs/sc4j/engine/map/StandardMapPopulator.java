@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
  * {@link FactionProperties#START_UNITS}). Every unit is spawned complete at the free position the collision system finds nearest to its
  * position. A unit of a slot the game does not have, or without a free position, is not placed.
  */
-public final class StandardMapPopulator implements MapPopulator {
+public class StandardMapPopulator implements MapPopulator {
     /**
      * Spawns a complete unit at the free position the placement finds near a point.
      */

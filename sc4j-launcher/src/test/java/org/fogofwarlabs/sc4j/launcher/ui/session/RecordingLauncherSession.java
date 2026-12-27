@@ -252,6 +252,16 @@ public final class RecordingLauncherSession implements LauncherSessionView {
     }
 
     /**
+     * Records the change of the chat's locale.
+     *
+     * @param locale the locale
+     */
+    @Override
+    public void setChatLocale(@NotNull Locale locale) {
+        this.commands.add("chat locale " + locale.getLanguage());
+    }
+
+    /**
      * Joins a channel; the chat keeps the channels it is in. A refused name or the channel limit shows as an error entry.
      *
      * @param name the channel name

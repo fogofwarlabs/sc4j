@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.mod.task;
 
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -26,7 +28,7 @@ import java.util.Set;
  * --ticks <number>       the most ticks to run (default 100000)
  * --tick-hashes <file>   writes the shared state hash after every tick, one hexadecimal number per line
  * --outcome <file>       writes the ticks and every player's outcome
- * --record <file>        records the game's replay in the mod's first replay format
+ * --record <file>        records the game's replay in the mod's first replay format, every playing slot a member
  *}
  * Two runs of the same mod, map and seed write the same files on every machine.
  */
@@ -75,12 +77,30 @@ public final class SimulateTask implements HeadlessTask {
      */
     public static final int CHECKPOINT_INTERVAL = 100;
 
+    /**
+     * The name of a recorded member before its slot number.
+     */
+    private static final @NotNull String MEMBER_NAME = "Player ";
     private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(MAP_OPTION, SEED_OPTION, TICKS_OPTION, TICK_HASHES_OPTION,
                                                                               OUTCOME_OPTION, RECORD_OPTION);
 
+    /**
+     * Creates the start of the recording: every playing slot is a member named {@code Player} and its slot index plus one, without recording
+     * time, so that two runs write the same replay.
+     */
+    private static @NotNull RecordingStart createRecordingStart(@NotNull Game game) {
+        RecordingStart.Builder start = new RecordingStart.Builder(game);
+
+        for (PlayerSlot slot : GameFileSummary.findPlayingSlots(game.getSetup().getPlayers())) {
+            start.addMember(MEMBER_NAME + (slot.getSlotIndex() + 1), game.getPlayer(slot.getSlotIndex()));
+        }
+
+        return start.build();
+    }
+
     private static @NotNull GameRecording createRecording(@NotNull ModRun run, @NotNull Game game) throws ModException {
         GameFileFormat<?> format = run.findRecordingFormat();
-        GameRecording recording = format == null ? null : format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
+        GameRecording recording = format == null ? null : format.createRecording(createRecordingStart(game), CHECKPOINT_INTERVAL);
 
         if (recording == null) {
             throw ModException.create("The task {0} records replays in the first replay format of the mod, which records no games: {1}.", NAME,

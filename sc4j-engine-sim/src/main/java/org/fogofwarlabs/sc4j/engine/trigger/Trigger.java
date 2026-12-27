@@ -48,7 +48,7 @@ public final class Trigger {
         }
 
         /**
-         * Makes the trigger run for every player slot of the setup that is not {@link ControllerKind#NEUTRAL}.
+         * Makes the trigger run for every player slot of the setup a person or a computer plays ({@link ControllerKind#isPlaying()}).
          *
          * @return this instance for chaining
          */
@@ -210,7 +210,7 @@ public final class Trigger {
     }
 
     /**
-     * @return {@code true} if the trigger runs for every player slot that is not neutral, {@code false} if only for its listed slots
+     * @return {@code true} if the trigger runs for every player slot a person or a computer plays, {@code false} if only for its listed slots
      */
     public boolean isForAllPlayers() {
         return this.allPlayers;

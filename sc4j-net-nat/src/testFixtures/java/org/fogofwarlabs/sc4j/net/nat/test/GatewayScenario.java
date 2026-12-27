@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.net.*;
 import java.nio.ByteBuffer;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 /**
  * Emulates a router's PCP (version 2) and NAT-PMP server on one 127.0.0.1 UDP socket, answered on a daemon thread: {@code ANNOUNCE} and
@@ -17,11 +19,28 @@ import java.util.*;
  * protocol can map, answer with the other protocol's "unsupported version" or stay silent; mapping requests can be refused with a result
  * code, granted another external port and a shorter lifetime. A mapping keeps its external port while it is renewed, and a request with
  * lifetime {@code 0} deletes it. The socket also takes SSDP searches and never answers them.
+ * <p>
+ * The gateway records the requested lifetime of each mapping request once: a datagram whose sender and bytes equal that sender's previous
+ * datagram, and that arrives within {@value #ANSWER_MILLIS} milliseconds of it, is a resend of one exchange, answered again but not
+ * recorded. Each recorded request wakes the threads that wait for the requests ({@link #awaitRequestedLifetimes}).
  */
 public final class GatewayScenario implements Closeable {
+    /**
+     * The answer time of the configurations the gateway creates ({@link #createConfiguration()}), in milliseconds.
+     */
+    public static final long ANSWER_MILLIS = 400L;
+    /**
+     * The answer times of {@link #WAIT_MILLIS}: far more than the searches, mappings, renewals and releases of a port mapper take one after
+     * another.
+     */
+    private static final int WAIT_ANSWERS = 50;
+    /**
+     * The longest wait for a port mapper's exchanges with the gateway, in milliseconds: {@value #WAIT_ANSWERS} answer times.
+     */
+    public static final long WAIT_MILLIS = ANSWER_MILLIS * WAIT_ANSWERS;
+
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
     private static final @NotNull String THREAD_NAME = "gateway-scenario";
-    private static final long ANSWER_MILLIS = 400L;
     private static final int RECEIVE_TIMEOUT_MILLIS = 50;
     private static final int BUFFER_LENGTH = 1100;
 
@@ -121,6 +140,9 @@ public final class GatewayScenario implements Closeable {
 
     private final @NotNull Map<@NotNull Integer, @NotNull Integer> externalPorts;
     private final @NotNull Map<@NotNull MappingProtocol, @NotNull List<@NotNull Integer>> lifetimes;
+    private final @NotNull Map<@NotNull SocketAddress, byte @NotNull []> previousDatagrams;
+    private final @NotNull Map<@NotNull SocketAddress, @NotNull Long> previousArrivalNanos;
+    private int resentCount;
 
     private volatile @NotNull InetAddress externalAddress;
     private volatile @NotNull PcpAnswer pcpAnswer;
@@ -137,8 +159,11 @@ public final class GatewayScenario implements Closeable {
         this.socket = new DatagramSocket(new InetSocketAddress(LOOPBACK, 0));
         this.thread = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(this::run);
 
-        this.externalPorts = new HashMap<>();
-        this.lifetimes     = new EnumMap<>(MappingProtocol.class);
+        this.externalPorts        = new HashMap<>();
+        this.lifetimes            = new EnumMap<>(MappingProtocol.class);
+        this.previousDatagrams    = new HashMap<>();
+        this.previousArrivalNanos = new HashMap<>();
+        this.resentCount          = 0;
 
         this.externalAddress        = externalAddress;
         this.pcpAnswer              = PcpAnswer.MAPPING;
@@ -216,14 +241,15 @@ public final class GatewayScenario implements Closeable {
     }
 
     /**
-     * @return the number of datagrams the gateway received, searches included
+     * @return the number of datagrams the gateway received, searches and resends included
      */
     public int getDatagramCount() {
         return this.datagramCount;
     }
 
     /**
-     * Lists the requested lifetimes of the mapping requests of a protocol, in the order they arrived: a release asks for {@code 0}.
+     * Lists the requested lifetimes of the mapping requests of a protocol, in the order they arrived, without resends: a release asks for
+     * {@code 0}.
      *
      * @param protocol {@link MappingProtocol#PCP} or {@link MappingProtocol#NAT_PMP}
      * @return the lifetimes in seconds
@@ -232,6 +258,54 @@ public final class GatewayScenario implements Closeable {
         synchronized (this.lifetimes) {
             return List.copyOf(this.lifetimes.getOrDefault(protocol, List.of()));
         }
+    }
+
+    /**
+     * Describes the recorded mapping requests, for failure messages: the requested lifetimes of each protocol and the number of resent
+     * datagrams.
+     *
+     * @return the description, such as {@code PCP [3600, 0], NAT-PMP [], 1 resent}
+     */
+    public @NotNull String describeRequests() {
+        StringJoiner described = new StringJoiner(", ");
+
+        synchronized (this.lifetimes) {
+            for (MappingProtocol protocol : List.of(MappingProtocol.PCP, MappingProtocol.NAT_PMP)) {
+                described.add(protocol.getName() + " " + this.lifetimes.getOrDefault(protocol, List.of()));
+            }
+
+            described.add(this.resentCount + " resent");
+        }
+
+        return described.toString();
+    }
+
+    /**
+     * Waits until the requested lifetimes of a protocol meet a condition, checking them again at each mapping request the gateway records.
+     *
+     * @param protocol  {@link MappingProtocol#PCP} or {@link MappingProtocol#NAT_PMP}
+     * @param condition the condition on the lifetimes ({@link #getRequestedLifetimes})
+     * @param millis    the longest wait in milliseconds
+     * @return {@code true} if the lifetimes met the condition in time, {@code false} otherwise
+     * @throws InterruptedException if the wait is interrupted
+     */
+    public boolean awaitRequestedLifetimes(@NotNull MappingProtocol protocol, @NotNull Predicate<@NotNull List<@NotNull Integer>> condition,
+                                           long millis) throws InterruptedException {
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(millis);
+
+        synchronized (this.lifetimes) {
+            while (!condition.test(this.getRequestedLifetimes(protocol))) {
+                long remainingMillis = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime());
+
+                if (remainingMillis <= 0L) {
+                    return false;
+                }
+
+                this.lifetimes.wait(remainingMillis);
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -263,7 +337,9 @@ public final class GatewayScenario implements Closeable {
 
             this.datagramCount++;
 
-            byte[] answer = this.answer(ByteBuffer.wrap(Arrays.copyOf(buffer, packet.getLength())));
+            long arrivalNanos = System.nanoTime();
+            byte[] request = Arrays.copyOf(buffer, packet.getLength());
+            byte[] answer = this.answer(ByteBuffer.wrap(request), this.isResent(packet.getSocketAddress(), request, arrivalNanos));
 
             if (answer == null) {
                 continue;
@@ -277,7 +353,32 @@ public final class GatewayScenario implements Closeable {
         }
     }
 
-    private byte @Nullable [] answer(@NotNull ByteBuffer request) {
+    /**
+     * Tells whether a datagram resends its sender's previous datagram in the same exchange, and remembers it and its arrival time as that
+     * sender's previous datagram.
+     *
+     * @param sender       the sender's address
+     * @param datagram     the datagram
+     * @param arrivalNanos the arrival time of the datagram, from {@link System#nanoTime()}
+     * @return {@code true} if the datagram equals the sender's previous datagram and arrived within {@value #ANSWER_MILLIS} milliseconds of
+     *         it, {@code false} otherwise
+     */
+    private boolean isResent(@NotNull SocketAddress sender, byte @NotNull [] datagram, long arrivalNanos) {
+        synchronized (this.lifetimes) {
+            byte[] previous = this.previousDatagrams.put(sender, datagram);
+            Long previousNanos = this.previousArrivalNanos.put(sender, arrivalNanos);
+            boolean resent = Arrays.equals(previous, datagram) && previousNanos != null
+                             && arrivalNanos - previousNanos <= TimeUnit.MILLISECONDS.toNanos(ANSWER_MILLIS);
+
+            if (resent) {
+                this.resentCount++;
+            }
+
+            return resent;
+        }
+    }
+
+    private byte @Nullable [] answer(@NotNull ByteBuffer request, boolean resent) {
         if (request.limit() < 2 || request.get(0) == SEARCH_FIRST_BYTE) {
             return null;
         }
@@ -287,7 +388,7 @@ public final class GatewayScenario implements Closeable {
 
         if (version == PCP_VERSION && request.limit() >= PCP_HEADER_LENGTH) {
             return switch (this.pcpAnswer) {
-                case MAPPING -> this.answerPcp(request, opcode);
+                case MAPPING -> this.answerPcp(request, opcode, resent);
                 case NAT_PMP_ONLY -> ByteBuffer.allocate(NAT_PMP_UNSUPPORTED_LENGTH).put((byte) NAT_PMP_VERSION).put((byte) (RESPONSE_BIT | opcode))
                                                .putShort((short) UNSUPPORTED_VERSION).putInt(EPOCH_SECONDS).array();
                 case OLD_VERSION -> this.createPcpHeader(OLD_PCP_VERSION, opcode, UNSUPPORTED_VERSION, 0).array();
@@ -297,7 +398,7 @@ public final class GatewayScenario implements Closeable {
 
         if (version == NAT_PMP_VERSION) {
             return switch (this.natPmpAnswer) {
-                case MAPPING -> this.answerNatPmp(request, opcode);
+                case MAPPING -> this.answerNatPmp(request, opcode, resent);
                 case PCP_ONLY -> this.createPcpHeader(PCP_VERSION, opcode, UNSUPPORTED_VERSION, 0).array();
                 case SILENT -> null;
             };
@@ -316,7 +417,7 @@ public final class GatewayScenario implements Closeable {
         return answer;
     }
 
-    private byte @Nullable [] answerPcp(@NotNull ByteBuffer request, int opcode) {
+    private byte @Nullable [] answerPcp(@NotNull ByteBuffer request, int opcode, boolean resent) {
         if (opcode == PCP_ANNOUNCE) {
             return this.createPcpHeader(PCP_VERSION, PCP_ANNOUNCE, 0, 0).array();
         }
@@ -329,7 +430,7 @@ public final class GatewayScenario implements Closeable {
         int internalPort = request.getShort(PCP_INTERNAL_PORT_OFFSET) & PORT_MASK;
         int suggestedPort = request.getShort(PCP_SUGGESTED_PORT_OFFSET) & PORT_MASK;
         int result = this.resultCode;
-        int assignedPort = result == 0 ? this.assign(MappingProtocol.PCP, internalPort, suggestedPort, lifetime) : 0;
+        int assignedPort = result == 0 ? this.assign(MappingProtocol.PCP, internalPort, suggestedPort, lifetime, resent) : 0;
         ByteBuffer answer = this.createPcpHeader(PCP_VERSION, PCP_MAP, result, Math.min(lifetime, this.maximumLifetimeSeconds));
         byte[] address = new byte[PCP_ADDRESS_LENGTH];
 
@@ -344,7 +445,7 @@ public final class GatewayScenario implements Closeable {
         return answer.array();
     }
 
-    private byte @Nullable [] answerNatPmp(@NotNull ByteBuffer request, int opcode) {
+    private byte @Nullable [] answerNatPmp(@NotNull ByteBuffer request, int opcode, boolean resent) {
         if (opcode == NAT_PMP_EXTERNAL_ADDRESS) {
             return ByteBuffer.allocate(NAT_PMP_EXTERNAL_ADDRESS_LENGTH).put((byte) NAT_PMP_VERSION).put((byte) RESPONSE_BIT).putShort((short) 0)
                              .putInt(EPOCH_SECONDS).put(this.externalAddress.getAddress()).array();
@@ -358,7 +459,7 @@ public final class GatewayScenario implements Closeable {
         int suggestedPort = request.getShort(NAT_PMP_SUGGESTED_PORT_OFFSET) & PORT_MASK;
         int lifetime = request.getInt(NAT_PMP_LIFETIME_OFFSET);
         int result = this.resultCode;
-        int assignedPort = result == 0 ? this.assign(MappingProtocol.NAT_PMP, internalPort, suggestedPort, lifetime) : 0;
+        int assignedPort = result == 0 ? this.assign(MappingProtocol.NAT_PMP, internalPort, suggestedPort, lifetime, resent) : 0;
 
         return ByteBuffer.allocate(NAT_PMP_MAP_ANSWER_LENGTH).put((byte) NAT_PMP_VERSION).put((byte) (RESPONSE_BIT | NAT_PMP_MAP_UDP))
                          .putShort((short) result).putInt(EPOCH_SECONDS).putShort((short) internalPort).putShort((short) assignedPort)
@@ -366,18 +467,23 @@ public final class GatewayScenario implements Closeable {
     }
 
     /**
-     * Records a mapping request and grants its external port: the port of the mapping the internal port holds, else the suggested port (the
-     * internal port for none) moved by the port offset; lifetime {@code 0} deletes the mapping.
+     * Records a mapping request that is not a resend, wakes the threads that wait for the requests, and grants its external port: the port of
+     * the mapping the internal port holds, else the suggested port (the internal port for none) moved by the port offset; lifetime {@code 0}
+     * deletes the mapping.
      *
      * @param protocol      the protocol of the request
      * @param internalPort  the requested internal port
      * @param suggestedPort the suggested external port, {@code 0} for none
      * @param lifetime      the requested lifetime in seconds
+     * @param resent        whether the request resends the sender's previous one
      * @return the granted external port
      */
-    private int assign(@NotNull MappingProtocol protocol, int internalPort, int suggestedPort, int lifetime) {
+    private int assign(@NotNull MappingProtocol protocol, int internalPort, int suggestedPort, int lifetime, boolean resent) {
         synchronized (this.lifetimes) {
-            this.lifetimes.computeIfAbsent(protocol, key -> new ArrayList<>()).add(lifetime);
+            if (!resent) {
+                this.lifetimes.computeIfAbsent(protocol, key -> new ArrayList<>()).add(lifetime);
+                this.lifetimes.notifyAll();
+            }
 
             if (lifetime == 0) {
                 this.externalPorts.remove(internalPort);

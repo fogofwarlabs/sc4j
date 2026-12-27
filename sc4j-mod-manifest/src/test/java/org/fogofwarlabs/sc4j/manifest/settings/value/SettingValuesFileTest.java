@@ -201,6 +201,25 @@ final class SettingValuesFileTest {
     }
 
     @Test
+    void resolve_should_give_the_default_for_each_invalid_value_and_keep_the_others() throws IOException, SettingValuesException {
+        Map<String, Object> saved = Map.of("graphics.quality", "medium", "input.sensitivity", 2.0, "maps.recent", List.of(1L));
+        ValidationResult.Builder problems = new ValidationResult.Builder();
+        SettingValues values = SettingValues.resolve(OPTIONS, saved, problems);
+        ValidationResult result = problems.build();
+
+        Assertions.assertEquals(Quality.HIGH, values.get(QUALITY.getKey()));
+        Assertions.assertEquals(2.0, values.get(SENSITIVITY.getKey()));
+        Assertions.assertEquals(List.of(), values.get(RECENT_MAPS.getKey()));
+        Assertions.assertEquals(List.of("graphics.quality", "maps.recent"), result.getProblems().stream().map(ValidationProblem::getSubject).toList());
+
+        SettingsSchema schema = readSchema();
+        Map<String, Object> invalidFolder = Map.of("folder", 5L);
+
+        Assertions.assertThrows(SettingValuesException.class, () -> SettingValues.resolve(schema, invalidFolder, new ValidationResult.Builder()),
+                                "a required setting without a default has nothing to fall back to");
+    }
+
+    @Test
     void a_key_binding_setting_that_shares_strokes_binds_one_character_key_to_several_actions(@TempDir @NotNull Path directory) throws IOException,
                                                                                                                                        SettingValuesException {
         KeyBindingSetting cards = new KeyBindingSetting("input.cards", LABEL, null, false, KeyBindings.EMPTY, null,

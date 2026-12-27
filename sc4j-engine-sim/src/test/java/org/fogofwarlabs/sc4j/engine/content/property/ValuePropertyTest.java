@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
@@ -57,10 +58,10 @@ final class ValuePropertyTest {
         StateSnapshot snapshot = StateSnapshot.capture(game);
         long hash = game.computeStateHash();
         WeaponType weapon = mounts.getFirst().getWeapon();
-        TargetFilter ownOnly = new TargetFilter.Builder().addRelation(TargetRelation.OWN).build();
+        TargetFilter airOnly = new TargetFilter.Builder().addLayer(MovementLayer.AIR).build();
         TargetFilter original = game.getContent().getTable(WeaponType.KIND).get(WeaponProperties.TARGETS, weapon);
 
-        game.getContent().getTable(WeaponType.KIND).set(WeaponProperties.TARGETS, weapon, ownOnly);
+        game.getContent().getTable(WeaponType.KIND).set(WeaponProperties.TARGETS, weapon, airOnly);
 
         Assertions.assertFalse(combat.canAttack(attacker, target), "the combat sees the game's filter");
         Assertions.assertNotEquals(hash, game.computeStateHash());
@@ -68,7 +69,7 @@ final class ValuePropertyTest {
 
         units.set(UnitProperties.WEAPONS, spearman, List.of());
 
-        Assertions.assertEquals(-1, combat.getTargetMount(attacker, target));
+        Assertions.assertNull(combat.findTargetMount(attacker, target));
 
         snapshot.restore(game);
 
@@ -104,8 +105,8 @@ final class ValuePropertyTest {
         MapModel map = SkirmishScenario.createOpenMap(MAP_SIZE, MAP_SIZE);
         GameDefinition definition = this.scenario.createDefinition(map).build();
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, this.scenario.getRaiders()))
                 .build();
         Game[] games = new Game[count];
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
@@ -32,6 +33,16 @@ public interface GameWorld extends AutoCloseable {
      * @return the unit layer of the world view, drawn over the terrain
      */
     @NotNull WorldLayer getUnitLayer();
+
+    /**
+     * Tells whether the screen's selection layer also draws the bars of the damaged units that are not selected
+     * ({@link GameScreen.Builder#setDamagedUnitBarsShown}).
+     *
+     * @return {@code true} if damaged units show their bars, {@code false} if only selected units show them
+     */
+    default boolean isDamagedUnitBarsShown() {
+        return false;
+    }
 
     /**
      * Finds what draws a building that waits for its site.

@@ -30,11 +30,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>
  * The service loads its models on its first request; without a service every request answers {@link TranslationStatus#UNAVAILABLE}. The
  * presets are downloaded ({@link PresetDownload}) and deleted here on the user's request; a chosen preset gets its service once its download
- * completes. Choosing another device replaces the service.
+ * completes. Choosing another device replaces the service. The service and the downloads run in a work scope of the translation's own, which
+ * its close closes.
  */
 public final class LauncherTranslation implements Translator, Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherTranslation.class);
 
+    private static final @NotNull String WORK_SCOPE_NAME = "launcher-translation";
     private static final @NotNull String CLOSE_LABEL = "launcher-translation-close";
 
     private final @NotNull TranslationFiles files;
@@ -56,10 +58,12 @@ public final class LauncherTranslation implements Translator, Closeable {
      *
      * @param files   the translation files of the install
      * @param presets the presets offered for download
-     * @param work    the work scope of the translation service's worker thread and of the downloads' HTTP clients, whose blocking lane closes
-     *                replaced services
+     * @param parent  the scope the translation's work scope opens in
+     * @throws IllegalStateException if the parent scope is closed
      */
-    public LauncherTranslation(@NotNull TranslationFiles files, @NotNull List<@NotNull TranslationPreset> presets, @NotNull WorkScope work) {
+    public LauncherTranslation(@NotNull TranslationFiles files, @NotNull List<@NotNull TranslationPreset> presets, @NotNull WorkScope parent) {
+        WorkScope work = parent.openChild(WORK_SCOPE_NAME);
+
         this.files   = files;
         this.presets = List.copyOf(presets);
         this.work    = work;
@@ -170,6 +174,7 @@ public final class LauncherTranslation implements Translator, Closeable {
      *
      * @param preset the preset, one of {@link #getPresets()}
      * @return the running download
+     * @throws IllegalStateException if the translation is closed
      */
     public synchronized @NotNull PresetDownload download(@NotNull TranslationPreset preset) {
         PresetDownload running = this.downloads.get(preset.getId());
@@ -181,7 +186,7 @@ public final class LauncherTranslation implements Translator, Closeable {
         PresetDownload started = new PresetDownload(this.getInstallation(preset), this::onDownloadEnded);
 
         this.downloads.put(preset.getId(), started);
-        started.start();
+        started.start(this.work.getBlocking());
 
         return started;
     }
@@ -282,7 +287,7 @@ public final class LauncherTranslation implements Translator, Closeable {
     }
 
     /**
-     * Cancels the running downloads and closes the service.
+     * Cancels the running downloads, closes the service and closes the translation's work scope.
      */
     @Override
     public void close() {
@@ -295,5 +300,6 @@ public final class LauncherTranslation implements Translator, Closeable {
         }
 
         this.updateService(true);
+        this.work.close();
     }
 }

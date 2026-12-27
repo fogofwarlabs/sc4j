@@ -11,7 +11,8 @@ import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Checks that a dedicated executor runs its calls on its own thread, inline from that thread, and keeps the caller's interrupt flag.
+ * Checks that a dedicated executor runs its calls on its own thread, inline from that thread, keeps the caller's interrupt flag and waits for its
+ * thread at the close.
  */
 final class DedicatedExecutorTest {
     private static final long STACK_SIZE = 64L * 1024 * 1024;
@@ -63,16 +64,40 @@ final class DedicatedExecutorTest {
     }
 
     @Test
-    void close_should_run_the_tasks_given_before_it_and_refuse_later_ones() throws InterruptedException {
+    void close_should_run_the_tasks_given_before_it_wait_for_the_thread_and_refuse_later_ones() {
         DedicatedExecutor executor = this.service.getRoot().startExecutor(ThreadSpec.named("closing"));
         AtomicBoolean ran = new AtomicBoolean();
 
         executor.execute(() -> ran.set(true));
         executor.close();
 
-        Assertions.assertTrue(executor.getThread().join(Duration.ofSeconds(10)));
+        Assertions.assertFalse(executor.getThread().isAlive());
         Assertions.assertTrue(ran.get());
         Assertions.assertThrows(IllegalStateException.class, () -> executor.execute(() -> {
         }));
+    }
+
+    @Test
+    void close_should_not_wait_when_called_from_the_executor_thread() throws InterruptedException {
+        DedicatedExecutor executor = this.service.getRoot().startExecutor(ThreadSpec.named("self-closing"));
+
+        executor.call(() -> {
+            executor.close();
+
+            return null;
+        });
+
+        Assertions.assertTrue(executor.getThread().join(Duration.ofSeconds(10)));
+    }
+
+    @Test
+    void close_should_keep_the_interrupt_flag_of_the_caller() {
+        DedicatedExecutor executor = this.service.getRoot().startExecutor(ThreadSpec.named("interrupted-closing"));
+
+        Thread.currentThread().interrupt();
+        executor.close();
+
+        Assertions.assertTrue(Thread.interrupted());
+        Assertions.assertFalse(executor.getThread().isAlive());
     }
 }

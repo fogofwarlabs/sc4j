@@ -13,8 +13,8 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodePingResult;
-import org.fogofwarlabs.sc4j.launcher.peer.LauncherNodeRunner;
+import org.fogofwarlabs.sc4j.launcher.node.LauncherNodeRunner;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodePingResult;
 import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherShell;
@@ -60,7 +60,7 @@ final class OptionsScreenTest {
     private static final @NotNull String SMALL_PRESET_FILE = "model.bin";
     private static final int SMALL_PRESET_SIZE = 16;
 
-    private static final int PEER_TOGGLES = 4;
+    private static final int NODE_LIST_TOGGLES = 4;
     private static final int NODE_PORT = 7455;
     private static final @NotNull List<@NotNull ConfiguredNode> NODES = List.of(ConfiguredNode.of("node.example.org", NODE_PORT, null),
                                                                                 ConfiguredNode.of("192.0.2.10", NODE_PORT, null),
@@ -371,7 +371,8 @@ final class OptionsScreenTest {
         LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), presets, this.service.getRoot());
         LauncherNodeRunner runner = new LauncherNodeRunner(install, this.service.getRoot());
 
-        return new OptionsScreen(shell, texts, null, false, true, false, view, NODES, null, runner, translation, actions);
+        return new OptionsScreen(shell, texts, null, false, true, false, view, NODES, null, runner, translation, this.service.getRoot().getBlocking(),
+                                 actions);
     }
 
     @Test
@@ -415,7 +416,7 @@ final class OptionsScreenTest {
 
             // The Beacon.Link panel on the right, and the node list under it once shown.
             Assertions.assertEquals(List.of(texts.get("beaconlink.title")), listPanelTitles(right));
-            Assertions.assertEquals(2, LauncherFxScenario.assertHeaderInsets(root), "Check now and Peers are checked");
+            Assertions.assertEquals(2, LauncherFxScenario.assertHeaderInsets(root), "Check now and Nodes are checked");
 
             view.showStatus(texts.format("update.available", NEWER_VERSION), Tone.ACCENT, true);
             root.applyCss();
@@ -427,14 +428,14 @@ final class OptionsScreenTest {
             Assertions.assertEquals(List.of(texts.get("beaconlink.title"), texts.get("nodes.title")), listPanelTitles(right));
             Assertions.assertTrue(getSceneBounds(right.getChildrenUnmodifiable().get(0)).getMaxY() <=
                                   getSceneBounds(right.getChildrenUnmodifiable().get(1)).getMinY(), "the node list is under the Beacon.Link panel");
-            Assertions.assertEquals(3, LauncherFxScenario.assertHeaderInsets(root), "Check now, Peers and Ping are checked");
-            Assertions.assertEquals(1, LauncherFxScenario.assertFooterInsets(root), "the peer footer is checked");
+            Assertions.assertEquals(3, LauncherFxScenario.assertHeaderInsets(root), "Check now, Nodes and Ping are checked");
+            Assertions.assertEquals(1, LauncherFxScenario.assertFooterInsets(root), "the node list footer is checked");
 
-            // Peers hides and shows the list again; the Beacon.Link header keeps its height.
+            // Nodes hides and shows the list again; the Beacon.Link header keeps its height.
             Region header = (Region) right.getChildrenUnmodifiable().getFirst().lookup(HEADER_SELECTOR);
             double height = header.getHeight();
 
-            for (int toggle = 0; toggle < PEER_TOGGLES; toggle++) {
+            for (int toggle = 0; toggle < NODE_LIST_TOGGLES; toggle++) {
                 boolean shown = toggle % 2 == 1;
 
                 LauncherFxScenario.findButton(root, texts.get(shown ? "beaconlink.advanced.show" : "beaconlink.advanced.hide")).fire();
@@ -459,7 +460,8 @@ final class OptionsScreenTest {
             PingActions actions = new PingActions();
             UpdateView view = createUpdateView(texts);
             GridPane root = new OptionsScreen(createShell(texts, directory), texts, null, false, true, true, view, NODES, null,
-                                              new LauncherNodeRunner(install, this.service.getRoot()), translation, actions).getRoot();
+                                              new LauncherNodeRunner(install, this.service.getRoot()), translation,
+                                              this.service.getRoot().getBlocking(), actions).getRoot();
             GridPane hidden = this.createScreen(texts, directory, new PingActions()).getRoot();
             List<Node> fields = ((Parent) root.lookup(FORM_SELECTOR)).getChildrenUnmodifiable();
             CheckBox gpu = (CheckBox) fields.get(3).lookup(CHECK_BOX_SELECTOR);
@@ -547,7 +549,7 @@ final class OptionsScreenTest {
     }
 
     @Test
-    void ping_should_mark_every_listed_peer_until_the_results_come(@TempDir @NotNull Path directory) throws Exception {
+    void ping_should_mark_every_listed_node_until_the_results_come(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         PingActions actions = new PingActions();
 
@@ -596,7 +598,7 @@ final class OptionsScreenTest {
     }
 
     @Test
-    void showing_the_peer_list_keeps_the_columns_inside_the_smallest_window(@TempDir @NotNull Path directory) throws Exception {
+    void showing_the_node_list_keeps_the_columns_inside_the_smallest_window(@TempDir @NotNull Path directory) throws Exception {
         for (UiLanguage language : UiLanguage.values()) {
             LauncherTexts texts = LauncherTexts.of(language);
 

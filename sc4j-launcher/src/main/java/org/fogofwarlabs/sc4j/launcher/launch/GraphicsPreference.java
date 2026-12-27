@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.launcher.launch;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -69,7 +70,7 @@ public final class GraphicsPreference {
      * @return the created {@link GraphicsPreference} instance, which changes nothing outside Windows
      */
     public static @NotNull GraphicsPreference createDefault() {
-        return new GraphicsPreference(RuntimeCommandLine.isWindows(), GraphicsPreference::runProcess);
+        return new GraphicsPreference(OperatingSystemUtils.isCurrentSystemWindows(), GraphicsPreference::runProcess);
     }
 
     private static @Nullable String runProcess(@NotNull List<@NotNull String> command) throws IOException {

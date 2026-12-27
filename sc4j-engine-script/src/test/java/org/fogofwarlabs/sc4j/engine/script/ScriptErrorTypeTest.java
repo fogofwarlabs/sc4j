@@ -49,7 +49,7 @@ final class ScriptErrorTypeTest {
                 throw new ScriptException(MESSAGE);
             });
             machine.defineFunction("hostThrowOther", 0, call -> {
-                throw new ScriptException("EvalError", MESSAGE, null, null);
+                throw new ScriptException("EvalError", MESSAGE, MESSAGE, null, null);
             });
 
             Assertions.assertEquals("Error,refused", machine.evaluate("<test>", "try { hostThrowPlain(); } catch (e) { [e.name, e.message].join() }"));
@@ -83,9 +83,18 @@ final class ScriptErrorTypeTest {
                                           function failText() { throw 'text'; }
                                           """);
 
-            Assertions.assertEquals("RangeError", Assertions.assertThrows(ScriptException.class, () -> machine.call("failRange")).getErrorName());
-            Assertions.assertEquals("GameError", Assertions.assertThrows(ScriptException.class, () -> machine.call("failOwn")).getErrorName());
-            Assertions.assertNull(Assertions.assertThrows(ScriptException.class, () -> machine.call("failText")).getErrorName());
+            ScriptException range = Assertions.assertThrows(ScriptException.class, () -> machine.call("failRange"));
+            ScriptException own = Assertions.assertThrows(ScriptException.class, () -> machine.call("failOwn"));
+            ScriptException text = Assertions.assertThrows(ScriptException.class, () -> machine.call("failText"));
+
+            Assertions.assertEquals("RangeError", range.getErrorName());
+            Assertions.assertEquals("range", range.getErrorMessage());
+            Assertions.assertEquals("RangeError: range", range.getMessage());
+            Assertions.assertEquals("GameError", own.getErrorName());
+            Assertions.assertEquals("own", own.getErrorMessage());
+            Assertions.assertNull(text.getErrorName());
+            Assertions.assertNull(text.getErrorMessage());
+            Assertions.assertEquals("text", text.getMessage());
             Assertions.assertEquals("ReferenceError",
                                     Assertions.assertThrows(ScriptException.class, () -> machine.evaluate("<test>", "missingName")).getErrorName());
         }
@@ -98,6 +107,24 @@ final class ScriptErrorTypeTest {
             machine.defineFunction("hostFail", 0, call -> call.getMachine().call("fail"));
 
             Assertions.assertEquals(Boolean.TRUE, machine.evaluate("<test>", "try { hostFail(); } catch (e) { e instanceof TypeError }"));
+        }
+    }
+
+    @Test
+    void error_of_a_nested_call_keeps_its_message_through_a_host_function() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine()) {
+            machine.evaluate("fail.js", """
+                                        class GameError extends Error {
+                                            constructor(message) { super(message); this.name = 'GameError'; }
+                                        }
+                                        function failType() { throw new TypeError('x'); }
+                                        function failOwn() { throw new GameError('own'); }
+                                        """);
+            machine.defineFunction("hostFailType", 0, call -> call.getMachine().call("failType"));
+            machine.defineFunction("hostFailOwn", 0, call -> call.getMachine().call("failOwn"));
+
+            Assertions.assertEquals("TypeError: x", machine.evaluate("<test>", "try { hostFailType(); } catch (e) { String(e) }"));
+            Assertions.assertEquals("Error: GameError: own", machine.evaluate("<test>", "try { hostFailOwn(); } catch (e) { String(e) }"));
         }
     }
 }

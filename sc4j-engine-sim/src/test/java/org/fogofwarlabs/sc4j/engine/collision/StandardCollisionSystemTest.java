@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
@@ -26,7 +27,8 @@ import java.util.List;
 
 /**
  * Tests the unit separation of the {@link StandardCollisionSystem}: stacked idle units spread and settle, a moving unit pushes an idle unit
- * aside, and a unit slides along a building.
+ * aside, a unit slides along a building, an immovable unit stays, the listeners of {@link UnitBlockingEvent} decide which units block, and the
+ * listeners of {@link UnitPushingEvent} decide which units a push moves.
  */
 final class StandardCollisionSystemTest {
     private static final int UNIT_LIMIT = 8;
@@ -173,6 +175,87 @@ final class StandardCollisionSystemTest {
     }
 
     @Test
+    void every_other_placed_unit_blocks_without_blocking_listeners() {
+        Game game = this.createGame();
+        CollisionSystem collision = game.getSystem(CollisionSystem.KEY);
+        Unit first = this.createUnit(game, this.soldier, 100, 100);
+        Unit second = this.createUnit(game, this.soldier, 120, 100);
+
+        Assertions.assertTrue(collision.isBlocking(first, second));
+        Assertions.assertFalse(collision.isBlocking(first, first));
+    }
+
+    @Test
+    void blocking_listeners_decide_in_registration_order_whether_another_unit_blocks() {
+        List<String> answers = new ArrayList<>();
+        Game game = this.createGame((context, events) -> {
+            events.addListener(UnitBlockingEvent.TYPE, event -> {
+                answers.add("first " + event.getOtherUnit().getIndex() + " " + event.isBlocking());
+                event.setBlocking(false);
+            });
+            events.addListener(UnitBlockingEvent.TYPE, event -> {
+                answers.add("second " + event.getOtherUnit().getIndex() + " " + event.isBlocking());
+                event.setBlocking(event.getOtherUnit().getType() == this.tower);
+            });
+        });
+        CollisionSystem collision = game.getSystem(CollisionSystem.KEY);
+        Unit mover = this.createUnit(game, this.soldier, 100, 100);
+        Unit soldier = this.createUnit(game, this.soldier, 120, 100);
+        Unit building = this.createUnit(game, this.tower, 160, 100);
+
+        Assertions.assertFalse(collision.isBlocking(mover, soldier));
+        Assertions.assertTrue(collision.isBlocking(mover, building));
+        Assertions.assertFalse(collision.isBlocking(mover, mover));
+        Assertions.assertEquals(List.of("first 2 true", "second 2 false", "first 3 true", "second 3 false"), answers);
+    }
+
+    @Test
+    void push_listeners_hear_the_rule_answer_and_keep_a_pair_overlapping() {
+        List<PushKind> answers = new ArrayList<>();
+        Game game = this.createGame((context, events) -> events.addListener(UnitPushingEvent.TYPE, event -> {
+            answers.add(event.getPush());
+            event.setPush(PushKind.NONE);
+        }));
+        Unit first = this.createUnit(game, this.soldier, 100, 100);
+        Unit second = this.createUnit(game, this.soldier, 100, 100);
+
+        this.runTicks(game, STILL_TICKS);
+
+        Assertions.assertEquals(PushKind.BOTH, answers.getFirst(), "two idle units share the push");
+        Assertions.assertEquals(100, first.getPositionX());
+        Assertions.assertEquals(100, second.getPositionX());
+        Assertions.assertEquals(100, first.getPositionY());
+        Assertions.assertEquals(100, second.getPositionY());
+    }
+
+    @Test
+    void a_push_answered_for_one_unit_moves_only_that_unit() {
+        Game game = this.createGame((context, events) -> events.addListener(UnitPushingEvent.TYPE, event -> event.setPush(PushKind.UNIT)));
+        Unit first = this.createUnit(game, this.soldier, 100, 100);
+        Unit second = this.createUnit(game, this.soldier, 100, 100);
+
+        this.runTicks(game, FRAME_LIMIT);
+
+        Assertions.assertEquals(100, second.getPositionX());
+        Assertions.assertEquals(100, second.getPositionY());
+        Assertions.assertFalse(this.overlapsBeyondTolerance(game.getUnitBounds(), first, second));
+    }
+
+    @Test
+    void an_immovable_unit_is_not_pushed() {
+        Game game = this.createGame();
+        Unit first = this.createUnit(game, this.soldier, 100, 100);
+        Unit second = this.createUnit(game, this.soldier, 100, 100);
+
+        game.getSystem(MovementSystem.KEY).setImmovable(first, true);
+        this.runTicks(game, FRAME_LIMIT);
+
+        Assertions.assertEquals(100, first.getPositionX());
+        Assertions.assertEquals(100, first.getPositionY());
+        Assertions.assertFalse(this.overlapsBeyondTolerance(game.getUnitBounds(), first, second));
+    }
+
+    @Test
     void get_gap_should_measure_the_space_between_the_bounds() {
         Game game = this.createGame();
         Unit first = this.createUnit(game, this.soldier, 100, 100);
@@ -230,6 +313,11 @@ final class StandardCollisionSystemTest {
     }
 
     private @NotNull Game createGame() {
+        return this.createGame((context, events) -> {
+        });
+    }
+
+    private @NotNull Game createGame(@NotNull EventListenerFactory listeners) {
         CollisionShape unitShape = CollisionShape.box(UNIT_EXTENT);
         CollisionShape buildingShape = CollisionShape.box(BUILDING_EXTENT);
         GameDefinition.Builder builder = new GameDefinition.Builder()
@@ -237,6 +325,7 @@ final class StandardCollisionSystemTest {
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SEARCH_DISTANCE))
+                .addEventListeners(listeners)
                 .addTickPhase(MovementSystem.KEY)
                 .addTickPhase(CollisionSystem.KEY);
 
@@ -253,7 +342,7 @@ final class StandardCollisionSystemTest {
                                                                                              .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .build();
 
         return Game.create(builder.build(), setup);

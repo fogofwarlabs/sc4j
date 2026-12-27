@@ -8,11 +8,12 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListProblem;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListReading;
+import org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeRun;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodePingResult;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodePinger;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodePingResult;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodePinger;
 import org.fogofwarlabs.sc4j.launcher.session.LauncherSessionView;
 import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettings;
 import org.fogofwarlabs.sc4j.launcher.settings.WindowState;
@@ -315,6 +316,13 @@ public final class LauncherController {
     }
 
     /**
+     * @return {@code true} if the notice that the install folder's path is too long for the link to the games shows, {@code false} otherwise
+     */
+    public boolean isLinkPathWarningShown() {
+        return this.services.isLauncherLinkPathTooLong();
+    }
+
+    /**
      * @return {@code true} if the firewall warning shows, {@code false} otherwise
      */
     public boolean isFirewallWarningShown() {
@@ -473,12 +481,19 @@ public final class LauncherController {
 
 
     /**
-     * Changes the user interface language, saves it and scans the mods folder again ({@link InstalledMods#refresh}).
+     * Changes the user interface language and the language of the session's chat, saves it and scans the mods folder again
+     * ({@link InstalledMods#refresh}).
      *
      * @param language the chosen language, or {@code null} to follow the operating system
      */
     public void changeLanguage(@Nullable UiLanguage language) {
+        LauncherSessionView opened = this.session;
+
         this.texts = LauncherTexts.of(UiLanguage.select(language, Locale.getDefault()));
+
+        if (opened != null) {
+            opened.setChatLocale(this.texts.getLocale());
+        }
 
         this.changeSettings(this.settings.withLanguage(language));
         this.mods.refresh();
@@ -502,7 +517,7 @@ public final class LauncherController {
         this.changeSettings(this.settings.withHighPerformanceGpu(highPerformanceGpu));
 
         if (!highPerformanceGpu) {
-            this.services.getGraphicsPreference().removeHighPerformance(RunControl.getRuntimeProgram());
+            this.services.getGraphicsPreference().removeHighPerformance(RuntimeProgram.getCurrentJavaProgram());
         }
     }
 

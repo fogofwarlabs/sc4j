@@ -7,9 +7,10 @@ import javafx.scene.control.TextArea;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
-import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
 import org.fogofwarlabs.sc4j.launcher.release.ReleaseNotesUtils;
 import org.fogofwarlabs.sc4j.launcher.update.InvalidPackageException;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherRelease;
@@ -24,6 +25,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.List;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -46,12 +48,13 @@ public final class LauncherUpdateDialog {
 
     private final @NotNull Runnable skip;
     private final @NotNull Runnable close;
+    private final @NotNull WorkLane lane;
 
     private final @NotNull ModalDialog dialog;
     private final @NotNull Label note;
 
     private @NotNull AtomicBoolean cancelled;
-    private @Nullable Thread work;
+    private @Nullable Future<?> work;
 
     /**
      * Creates a {@link LauncherUpdateDialog} instance.
@@ -65,10 +68,11 @@ public final class LauncherUpdateDialog {
      * @param running        {@code true} while a game runs
      * @param skip           called after Skip this version closed the dialog, to save the skipped version
      * @param close          closes the launcher once the updater runs
+     * @param lane           the lane that runs the download and the unpacking
      */
     public LauncherUpdateDialog(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, double imageScale,
                                 @NotNull LauncherUpdater updater, @NotNull LauncherRelease release, @NotNull String runningVersion,
-                                @NotNull ObservableBooleanValue running, @NotNull Runnable skip, @NotNull Runnable close) {
+                                @NotNull ObservableBooleanValue running, @NotNull Runnable skip, @NotNull Runnable close, @NotNull WorkLane lane) {
         double logoSize = IconSize.L.getSize();
         Label title = LabelUtils.createLabel(texts.get("update.offer"), "text-title");
         Label versions = LabelUtils.createLabel(texts.format("update.versions", runningVersion, release.getVersion()), "text-subtitle");
@@ -90,6 +94,7 @@ public final class LauncherUpdateDialog {
 
         this.skip  = skip;
         this.close = close;
+        this.lane  = lane;
 
         this.dialog = new ModalDialog(texts.get("update.title"), ModalDialog.Width.WIDE);
         this.note   = LabelUtils.createParagraph(texts.get("update.note"), "text-caption");
@@ -155,7 +160,7 @@ public final class LauncherUpdateDialog {
         this.cancelled = downloadCancelled;
         this.dialog.setButtons(cancel, null);
         cancel.setOnAction(event -> this.cancel());
-        this.work = this.dialog.runWork(share -> this.describeProgress(share, size), downloadCancelled,
+        this.work = this.dialog.runWork(this.lane, share -> this.describeProgress(share, size), downloadCancelled,
                                         progress -> this.updater.download(this.release, progress),
                                         packageFile -> this.unpack(downloadCancelled, packageFile), this::describe, this::showRetry);
         cancel.requestFocus();
@@ -170,19 +175,19 @@ public final class LauncherUpdateDialog {
     }
 
     private void unpack(@NotNull AtomicBoolean unpackCancelled, @NotNull Path packageFile) {
-        this.work = this.dialog.runWork(this.texts.get("update.unpacking"), unpackCancelled,
+        this.work = this.dialog.runWork(this.lane, this.texts.get("update.unpacking"), unpackCancelled,
                                         progress -> this.updater.unpack(this.release, packageFile),
                                         this::showReady, this::describe, this::showRetry);
     }
 
     private void cancel() {
-        Thread stopped = this.work;
+        Future<?> stopped = this.work;
 
         this.cancelled.set(true);
         this.work = null;
 
         if (stopped != null) {
-            stopped.interrupt();
+            stopped.cancel(true);
         }
 
         this.dialog.showProgress(null, 0);
@@ -220,7 +225,7 @@ public final class LauncherUpdateDialog {
         }
 
         try {
-            this.updater.startUpdater(packageRoot, ProcessHandle.current().pid(), RuntimeCommandLine.isWindows());
+            this.updater.startUpdater(packageRoot, ProcessHandle.current().pid(), OperatingSystemUtils.isCurrentSystemWindows());
         } catch (IOException exception) {
             this.dialog.showMessage(this.describe(exception));
 

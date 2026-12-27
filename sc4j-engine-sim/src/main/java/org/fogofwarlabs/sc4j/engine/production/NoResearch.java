@@ -66,6 +66,18 @@ public final class NoResearch implements ResearchSystem, TickPhase {
     }
 
     /**
+     * Sets the ticks a producer's research still needs.
+     * <p>
+     * Does nothing: no unit researches.
+     *
+     * @param producer the producing unit
+     * @param time     the remaining ticks, {@code 0} or more
+     */
+    @Override
+    public void setResearchRemainingTime(@NotNull Unit producer, int time) {
+    }
+
+    /**
      * Returns the total ticks of a producer's research.
      *
      * @param producer the producing unit

@@ -17,7 +17,7 @@ public final class PlayerSlot {
 
     private final int slotIndex;
     private final @NotNull ControllerKind controllerKind;
-    private final int team;
+    private final @NotNull Team team;
     private final int colorIndex;
     private final @Nullable Faction faction;
 
@@ -26,14 +26,14 @@ public final class PlayerSlot {
      *
      * @param slotIndex      the slot index, at least {@code 0}; units name their owner by it
      * @param controllerKind who controls the slot
-     * @param team           the team, at least {@code 0}; slots of one team are allies
+     * @param team           the team, {@link Team#NONE} for none; slots of one team are allies
      * @param colorIndex     the index of the player colour, at least {@code 0}
      * @param faction        the faction the player plays, registered in the game content, or {@code null} for none
-     * @throws IllegalArgumentException if an index or the team is negative
+     * @throws IllegalArgumentException if an index is negative
      */
-    public PlayerSlot(int slotIndex, @NotNull ControllerKind controllerKind, int team, int colorIndex, @Nullable Faction faction) {
-        if (slotIndex < 0 || team < 0 || colorIndex < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid player slot: slot {0}, team {1}, color {2}", slotIndex, team, colorIndex);
+    public PlayerSlot(int slotIndex, @NotNull ControllerKind controllerKind, @NotNull Team team, int colorIndex, @Nullable Faction faction) {
+        if (slotIndex < 0 || colorIndex < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid player slot: slot {0}, color {1}", slotIndex, colorIndex);
         }
 
         this.slotIndex      = slotIndex;
@@ -58,9 +58,9 @@ public final class PlayerSlot {
     }
 
     /**
-     * @return the team; slots of one team are allies
+     * @return the team, {@link Team#NONE} for none; slots of one team are allies
      */
-    public int getTeam() {
+    public @NotNull Team getTeam() {
         return this.team;
     }
 
@@ -88,7 +88,7 @@ public final class PlayerSlot {
     @Override
     public boolean equals(@Nullable Object other) {
         return other instanceof PlayerSlot slot && this.slotIndex == slot.slotIndex && this.controllerKind == slot.controllerKind &&
-               this.team == slot.team && this.colorIndex == slot.colorIndex && this.faction == slot.faction;
+               this.team.equals(slot.team) && this.colorIndex == slot.colorIndex && this.faction == slot.faction;
     }
 
     /**
@@ -99,7 +99,7 @@ public final class PlayerSlot {
         int hash = this.slotIndex;
 
         hash = HASH_MULTIPLIER * hash + this.controllerKind.ordinal();
-        hash = HASH_MULTIPLIER * hash + this.team;
+        hash = HASH_MULTIPLIER * hash + this.team.hashCode();
         hash = HASH_MULTIPLIER * hash + this.colorIndex;
         hash = HASH_MULTIPLIER * hash + ContentType.hashOf(this.faction);
 

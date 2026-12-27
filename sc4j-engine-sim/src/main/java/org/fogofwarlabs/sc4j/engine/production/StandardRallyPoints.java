@@ -19,9 +19,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Keeps one rally point per producing unit in unit columns and sends each unit a producer makes there with a rally order: the engine default
- * {@link RallyPoints}. A mod registers it under {@link RallyPoints#KEY} with its rally order type; the system declares its unit columns
- * ({@link #declareColumns}).
+ * Keeps one rally point per producing unit in unit columns and sends each unit a producer makes there with a rally order
+ * ({@link #onUnitProduced}): the engine default {@link RallyPoints}. A mod registers it under {@link RallyPoints#KEY} with its rally order type;
+ * the system declares its unit columns ({@link #declareColumns}).
  * {@snippet :
  * builder.useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(move));
  *}
@@ -33,25 +33,25 @@ import org.jetbrains.annotations.Nullable;
  * Determinism contract: the system draws no random value and allocates nothing after it is attached. Its state is in its unit columns, which the
  * unit pool mixes into the state hash.
  */
-public final class StandardRallyPoints implements RallyPoints {
+public class StandardRallyPoints implements RallyPoints {
     /**
      * The unit column holding whether a producer has a rally point.
      */
-    public static final @NotNull ColumnKey<BooleanColumn> RALLY_POINT_SET = ColumnKey.ofBoolean("production.rally-point-set", false,
-                                                                                                ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<BooleanColumn> RALLY_POINT_SET = ColumnKey.ofBoolean("production.rally-point-set", false,
+                                                                                                 ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the x coordinate of a producer's rally point.
      */
-    public static final @NotNull ColumnKey<IntColumn> RALLY_POINT_X = ColumnKey.ofInt("production.rally-point-x", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> RALLY_POINT_X = ColumnKey.ofInt("production.rally-point-x", 0, ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the y coordinate of a producer's rally point.
      */
-    public static final @NotNull ColumnKey<IntColumn> RALLY_POINT_Y = ColumnKey.ofInt("production.rally-point-y", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> RALLY_POINT_Y = ColumnKey.ofInt("production.rally-point-y", 0, ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the reference to the unit a producer's rally point targets.
      */
-    public static final @NotNull ColumnKey<EntityRefColumn<Unit>> RALLY_TARGET = EntityRefColumn.key("production.rally-target", Unit.KIND,
-                                                                                                     ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<EntityRefColumn<Unit>> RALLY_TARGET = EntityRefColumn.key("production.rally-target", Unit.KIND,
+                                                                                                      ColumnReset.ON_ALLOCATE);
 
     private static <T> @NotNull T requireAttached(@Nullable T value) {
         if (value == null) {
@@ -158,7 +158,7 @@ public final class StandardRallyPoints implements RallyPoints {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the order system and the unit pool with this system's columns.
+     * Binds the order system and the unit pool with this system's columns, and listens to {@link UnitProducedEvent} ({@link #onUnitProduced}).
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system
@@ -173,6 +173,8 @@ public final class StandardRallyPoints implements RallyPoints {
         this.rallyPointsX   = pool.getColumn(RALLY_POINT_X);
         this.rallyPointsY   = pool.getColumn(RALLY_POINT_Y);
         this.rallyTargets   = pool.getColumn(RALLY_TARGET);
+
+        game.getEvents().addListener(UnitProducedEvent.TYPE, this::onUnitProduced);
     }
 
     /**
@@ -256,16 +258,16 @@ public final class StandardRallyPoints implements RallyPoints {
     }
 
     /**
-     * Sends a unit a producer made to the producer's rally point, if it has one.
+     * Sends the made unit to its producer's rally point, if the producer has one.
      * <p>
      * The unit gets the rally order on the point, or on the target unit at its position.
      *
-     * @param producer the producing unit
-     * @param unit     the unit it made
+     * @param event the event of the made unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void sendToRallyPoint(@NotNull Unit producer, @NotNull Unit unit) {
+    protected void onUnitProduced(@NotNull UnitProducedEvent event) {
+        Unit producer = event.getProducer();
+        Unit unit = event.getUnit();
         int index = producer.getIndex();
 
         if (!requireAttached(this.rallyPointsSet).get(index)) {

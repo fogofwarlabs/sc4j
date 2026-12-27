@@ -2,49 +2,45 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureLayout;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 
+import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * Holds an OpenGL two-dimensional texture of a {@link GlGraphicsDevice}: the {@link Texture} of the OpenGL device. Writes and sampling
- * changes bind it on texture unit {@code 0}; a pass binds its textures again at each draw.
+ * Holds an OpenGL two-dimensional texture of a {@link GlGraphicsDevice}: the {@link Texture} of the OpenGL device, with the levels and
+ * swizzle of its layout. Writes and sampling changes bind it on texture unit {@code 0}; a pass binds its textures again at each draw.
  */
 final class GlTexture implements Texture {
     private final @NotNull GlGraphicsDevice device;
 
     private final int name;
 
-    private final int width;
-    private final int height;
-    private final @NotNull TextureFormat format;
+    private final @NotNull TextureLayout layout;
 
     private @NotNull TextureSampling sampling;
 
     private boolean closed;
 
     /**
-     * Creates a {@link GlTexture} instance: allocates the texture with undefined texels.
+     * Creates a {@link GlTexture} instance: allocates the levels of the layout with undefined texels.
      *
      * @param device   the device that creates it
-     * @param width    the width in texels
-     * @param height   the height in texels
-     * @param format   the texel format
+     * @param layout   the layout, of one layer and a stored format the device takes natively
      * @param sampling the sampling
      */
-    GlTexture(@NotNull GlGraphicsDevice device, int width, int height, @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
+    GlTexture(@NotNull GlGraphicsDevice device, @NotNull TextureLayout layout, @NotNull TextureSampling sampling) {
         this.device = device;
 
         this.name = glGenTextures();
 
-        this.width  = width;
-        this.height = height;
-        this.format = format;
+        this.layout = layout;
 
         this.sampling = sampling;
 
@@ -54,13 +50,7 @@ final class GlTexture implements Texture {
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, this.name);
         GlFormatUtils.applySampling(GL_TEXTURE_2D, sampling);
-
-        if (format.isCompressed()) {
-            glCompressedTexImage2D(GL_TEXTURE_2D, 0, GlFormatUtils.toInternalFormat(format), width, height, 0, format.getDataSize(width, height), 0L);
-        } else {
-            glTexImage2D(GL_TEXTURE_2D, 0, GlFormatUtils.toInternalFormat(format), width, height, 0,
-                         GlFormatUtils.toPixelFormat(format), GlFormatUtils.toPixelType(format), (ByteBuffer) null);
-        }
+        GlFormatUtils.allocateLevels(GL_TEXTURE_2D, layout);
     }
 
     /**
@@ -71,27 +61,35 @@ final class GlTexture implements Texture {
     }
 
     /**
-     * @return the texel layout
+     * @return the format the texel data comes in; a texture or texture array may store it converted ({@link TextureLayout#getStoredFormat})
      */
     @Override
-    public @NotNull TextureFormat getFormat() {
-        return this.format;
+    public @NotNull TexelFormat getFormat() {
+        return this.layout.getRequestedFormat();
     }
 
     /**
-     * @return the width in texels
+     * @return the width of level {@code 0} in texels
      */
     @Override
     public int getWidth() {
-        return this.width;
+        return this.layout.getSpec().getWidth();
     }
 
     /**
-     * @return the height in texels
+     * @return the height of level {@code 0} in texels
      */
     @Override
     public int getHeight() {
-        return this.height;
+        return this.layout.getSpec().getHeight();
+    }
+
+    /**
+     * @return how the device stores the texels
+     */
+    @Override
+    public @NotNull TextureLayout getLayout() {
+        return this.layout;
     }
 
     /**
@@ -118,86 +116,84 @@ final class GlTexture implements Texture {
 
 
     /**
-     * Replaces a rectangle of texels. A compressed format takes whole blocks: the rectangle starts on a block boundary.
+     * Replaces a rectangle of texels of one level with texels in the stored format ({@link TextureLayout#getStoredFormat}). A compressed format
+     * takes whole blocks: the rectangle starts on a block boundary and ends on one or at the level's edge.
      *
+     * @param level  the level, from {@code 0} below the spec's level count
      * @param x      the left texel
      * @param y      the top texel
      * @param width  the width in texels
      * @param height the height in texels
-     * @param texels the texels in the texture's format ({@link TextureFormat#getDataSize}), from the buffer's position
-     * @throws IllegalArgumentException  if the buffer holds fewer bytes than the rectangle needs
-     * @throws IndexOutOfBoundsException if the rectangle is not inside the texture
+     * @param texels the texels in the stored format ({@link TexelFormat#getDataSize}), from the segment's start
+     * @throws IllegalArgumentException  if the segment holds fewer bytes than the rectangle needs or a block rectangle is off the block grid
+     * @throws IndexOutOfBoundsException if the level is outside the levels or the rectangle is not inside the level
      * @throws IllegalStateException     if the texture is closed
      */
     @Override
-    public void write(int x, int y, int width, int height, @NotNull ByteBuffer texels) {
-        if (x < 0 || y < 0 || width < 0 || height < 0 || x + width > this.width || y + height > this.height) {
-            throw Exceptions.newIndexOutOfBoundsException("The rectangle {0}, {1}, {2} by {3} is outside the texture.", x, y, width, height);
+    public void writeLevel(int level, int x, int y, int width, int height, @NotNull MemorySegment texels) {
+        if (this.closed) {
+            throw Exceptions.newIllegalStateException("The texture is closed.");
         }
 
-        int size = this.format.getDataSize(width, height);
-
-        if (texels.remaining() < size) {
-            throw Exceptions.newIllegalArgumentException("{0} texels of {1} by {2} need {3} bytes, not {4}.", this.format, width, height,
-                                                         size, texels.remaining());
-        }
-
-        ByteBuffer data = this.device.stageBytes(texels, size);
+        int size = GlFormatUtils.checkWrite(this.layout, level, x, y, width, height, texels.byteSize());
+        TexelFormat format = this.layout.getStoredFormat();
+        ByteBuffer data = this.device.stageSegment(texels, size);
 
         this.bind();
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-        if (this.format.isCompressed()) {
-            glCompressedTexSubImage2D(GL_TEXTURE_2D, 0, x, y, width, height, GlFormatUtils.toInternalFormat(this.format), data);
+        if (format.isCompressed()) {
+            glCompressedTexSubImage2D(GL_TEXTURE_2D, level, x, y, width, height, GlFormatUtils.toInternalFormat(format), data);
         } else {
-            glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, width, height,
-                            GlFormatUtils.toPixelFormat(this.format), GlFormatUtils.toPixelType(this.format), data);
+            glTexSubImage2D(GL_TEXTURE_2D, level, x, y, width, height, GlFormatUtils.toPixelFormat(format), GlFormatUtils.toPixelType(format), data);
         }
     }
 
     /**
-     * Replaces rows of an {@link TextureFormat#RGBA8} texture from packed {@code 0xRRGGBBAA} ints of the whole texture.
+     * Replaces rows of level {@code 0} of an {@link TexelFormat#RGBA8} texture from packed {@code 0xAARRGGBB} pixels of the whole level with
+     * straight alpha.
      * <p>
-     * The rows upload as {@code GL_UNSIGNED_INT_8_8_8_8} without a byte conversion.
+     * The rows upload as {@code GL_BGRA} with {@code GL_UNSIGNED_INT_8_8_8_8_REV} without a byte conversion.
      *
      * @param top    the first row to replace
      * @param bottom the last row to replace; nothing is replaced when it is above the first
-     * @param pixels the whole texture's row-major texels, top row first
-     * @throws IllegalArgumentException if the texture is not {@link TextureFormat#RGBA8} or the pixels do not cover the rows
+     * @param argb   the whole level's row-major pixels, top row first
+     * @throws IllegalArgumentException if the texture is not {@link TexelFormat#RGBA8} or the pixels do not cover the rows
      * @throws IllegalStateException    if the texture is closed
      */
     @Override
-    public void writeRows(int top, int bottom, int @NotNull [] pixels) {
+    public void writeArgbRows(int top, int bottom, int @NotNull [] argb) {
+        int width = this.getWidth();
         int rows = bottom - top + 1;
 
-        if (this.format != TextureFormat.RGBA8) {
-            throw Exceptions.newIllegalArgumentException("Packed pixels fill RGBA8 textures, not {0}.", this.format);
+        if (this.getFormat() != TexelFormat.RGBA8) {
+            throw Exceptions.newIllegalArgumentException("Packed pixels fill RGBA8 textures, not {0}.", this.getFormat());
         }
 
         if (rows <= 0) {
             return;
         }
 
-        if (top < 0 || bottom >= this.height || pixels.length < (bottom + 1) * this.width) {
-            throw Exceptions.newIllegalArgumentException("The texels do not cover rows {0} to {1}.", top, bottom);
+        if (top < 0 || bottom >= this.getHeight() || argb.length < (bottom + 1) * width) {
+            throw Exceptions.newIllegalArgumentException("The pixels do not cover rows {0} to {1}.", top, bottom);
         }
 
-        IntBuffer buffer = this.device.getStagingPixels(this.width * rows);
+        IntBuffer buffer = this.device.getStagingPixels(width * rows);
 
-        buffer.put(0, pixels, top * this.width, this.width * rows);
+        buffer.put(0, argb, top * width, width * rows);
 
         this.bind();
         glPixelStorei(GL_UNPACK_ALIGNMENT, Integer.BYTES);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, top, this.width, rows, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8, buffer.slice(0, this.width * rows));
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, top, width, rows, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, buffer.slice(0, width * rows));
     }
 
     /**
-     * Uploads RGBA bytes over the whole texture.
+     * Uploads RGBA bytes over level {@code 0} of an {@link TexelFormat#RGBA8} texture.
      *
      * @param rgbaPixels the row-major RGBA bytes, top row first
      */
     void writeRgba(byte @NotNull [] rgbaPixels) {
-        this.write(0, 0, this.width, this.height, ByteBuffer.wrap(rgbaPixels));
+        this.writeLevel(0, 0, 0, this.getWidth(), this.getHeight(), MemorySegment.ofArray(rgbaPixels));
     }
 
     private void bind() {
@@ -212,7 +208,7 @@ final class GlTexture implements Texture {
 
 
     /**
-     * Disposes resources: deletes the texture. Closing again does nothing.
+     * Disposes resources: deletes the texture and stops counting it in the device's memory. Closing again does nothing.
      */
     @Override
     public void close() {
@@ -224,5 +220,6 @@ final class GlTexture implements Texture {
 
         this.device.flushCanvas();
         glDeleteTextures(this.name);
+        this.device.releaseTexture(this.layout);
     }
 }

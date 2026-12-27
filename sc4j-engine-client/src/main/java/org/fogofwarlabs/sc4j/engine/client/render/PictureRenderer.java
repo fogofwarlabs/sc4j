@@ -4,33 +4,51 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailUtils;
+import org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial;
+import org.fogofwarlabs.sc4j.engine.client.render.material.StandardMaterials;
+import org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.MissAction;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentResource;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet;
+import org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.PicturePreparation;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadedTexture;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
  * Loads the {@link Picture}s of a resource provider once and draws them on one {@link Canvas}: scaled ({@link PictureScaling}), sliced by their
- * borders ({@link SliceFill}) or tiled. A picture with a team colour mask is drawn in a team colour through {@link TeamColorTextures}; a picture
- * without mask ignores the team colour. Textures are uploaded at their first drawing and kept until {@link #close()}.
+ * borders ({@link SliceFill}) or tiled, each piece as a source region of the picture's sheet ({@link Canvas#drawSprite}). A picture with a team
+ * colour mask is drawn in a team colour with {@link StandardMaterials#teamColor} of {@link TeamColorRule#LERP}; a picture without mask ignores
+ * the team colour. On a canvas that does not draw that material, a masked picture is drawn as its texture composed in the team colour
+ * ({@link #getTexture}). The pictures' textures are tracked in a residency pool, uploaded at their first drawing and released at
+ * {@link #close()}.
  * <p>
  * A picture may have detail pictures at whole multiples of its size, named {@code <key>-2x}, {@code <key>-3x} and {@code <key>-4x}
  * ({@link DetailUtils#loadPictures}). A picture is laid out at its own size and drawn from the smallest detail whose multiple is at least the
- * framebuffer pixels per picture pixel ({@link Canvas#getPixelScale} times the canvas units per picture pixel), or else from the largest one;
+ * framebuffer pixels per picture pixel ({@link Canvas#getPixelScaleX} times the canvas units per picture pixel), or else from the largest one;
  * a picture without details is scaled.
  */
 public final class PictureRenderer implements AutoCloseable {
     /**
      * The team colour a picture is drawn in when it shows no player: its mask, if any, mixes in black.
      */
-    public static final int NO_TEAM_COLOR = TeamColorTextures.NO_TEAM_COLOR;
+    public static final int NO_TEAM_COLOR = 0;
     /**
      * The colour that draws a picture as it is.
      */
@@ -38,26 +56,51 @@ public final class PictureRenderer implements AutoCloseable {
 
     private static final float HALF_DIVISOR = 2;
 
+    private static final int TEAM_COLOR_SHIFT = 8;
+    private static final int OPAQUE_ALPHA = 0xFF;
+    private static final int RGB_MASK = 0xFFFFFF;
+    private static final int PICTURE_FRAME = 0;
+
+    private static final @NotNull SpriteMaterial TEAM_COLOR_MATERIAL = StandardMaterials.teamColor(TeamColorRule.LERP);
+
+    private static int toTeamColor(int teamColor) {
+        return teamColor << TEAM_COLOR_SHIFT | OPAQUE_ALPHA;
+    }
+
+
     private final @NotNull Canvas canvas;
     private final @NotNull ResourceProvider resources;
+    private final @NotNull ResidencyPool pool;
+    private final @NotNull SheetTextureOptions options;
 
     private final @NotNull Map<@NotNull ResourceKey, @NotNull DetailSet<Picture>> pictures;
     private final @NotNull Map<@NotNull Picture, @NotNull DetailSet<Picture>> details;
-    private final @NotNull TeamColorTextures textures;
+    private final @NotNull Map<@NotNull Picture, @NotNull ResidentSheet> sheets;
+    private final @NotNull Map<@NotNull Picture, @NotNull Map<@NotNull Integer, @NotNull ResidentResource<UploadedTexture>>> composed;
+
+    private final @NotNull SpriteDraw draw;
 
     /**
      * Creates a {@link PictureRenderer} instance; it loads and uploads nothing until a picture is asked for.
      *
      * @param canvas    the canvas the pictures are drawn on
      * @param resources the provider the pictures are loaded from
+     * @param pool      the pool the pictures' textures are tracked in, of the canvas's device
+     * @param sampling  how the pictures' textures are sampled, {@link TextureSampling#LINEAR} for the look of the engine
      */
-    public PictureRenderer(@NotNull Canvas canvas, @NotNull ResourceProvider resources) {
+    public PictureRenderer(@NotNull Canvas canvas, @NotNull ResourceProvider resources,
+                           @NotNull ResidencyPool pool, @NotNull TextureSampling sampling) {
         this.canvas    = canvas;
         this.resources = resources;
+        this.pool      = pool;
+        this.options   = SheetTextureOptions.of(sampling);
 
         this.pictures = new HashMap<>();
         this.details  = new IdentityHashMap<>();
-        this.textures = new TeamColorTextures(canvas);
+        this.sheets   = new IdentityHashMap<>();
+        this.composed = new IdentityHashMap<>();
+
+        this.draw = new SpriteDraw();
     }
 
     /**
@@ -65,6 +108,20 @@ public final class PictureRenderer implements AutoCloseable {
      */
     public @NotNull Canvas getCanvas() {
         return this.canvas;
+    }
+
+    /**
+     * @return the pool the pictures' textures are tracked in
+     */
+    public @NotNull ResidencyPool getPool() {
+        return this.pool;
+    }
+
+    /**
+     * @return how the pictures' textures are sampled
+     */
+    public @NotNull TextureSampling getSampling() {
+        return this.options.getSampling();
     }
 
     /**
@@ -126,24 +183,45 @@ public final class PictureRenderer implements AutoCloseable {
     public int findDrawnMultiple(@NotNull Picture picture, float scale) {
         DetailSet<Picture> pictureDetails = this.details.get(picture);
 
-        return pictureDetails != null ? pictureDetails.findMultiple(this.canvas.getPixelScale() * scale) : 1;
+        return pictureDetails != null ? pictureDetails.findMultiple(this.canvas.getPixelScaleX() * scale) : 1;
     }
 
     private @NotNull Picture findDrawnPicture(@NotNull Picture picture, float scale) {
         DetailSet<Picture> pictureDetails = this.details.get(picture);
 
-        return pictureDetails != null ? pictureDetails.find(this.canvas.getPixelScale() * scale) : picture;
+        return pictureDetails != null ? pictureDetails.find(this.canvas.getPixelScaleX() * scale) : picture;
     }
 
     /**
-     * Returns the texture of a picture in a team colour, composing and uploading it at the first call.
+     * Returns the texture of a picture in a team colour ({@link PicturePreparation}), tracked in the pool and uploaded at the first call; it stays
+     * the same texture while it is resident.
      *
      * @param picture   the picture
      * @param teamColor the team colour, packed {@code 0xRRGGBB}; ignored for a picture without team colour mask
-     * @return the texture, owned by this renderer
+     * @return the texture, owned by the pool
+     * @throws UncheckedIOException  if the picture cannot be read
+     * @throws IllegalStateException if the pool is closed
      */
     public @NotNull Texture getTexture(@NotNull Picture picture, int teamColor) {
-        return this.textures.getTexture(picture, teamColor);
+        int color = picture.getTeamMask() != null ? teamColor & RGB_MASK : NO_TEAM_COLOR;
+        Map<Integer, ResidentResource<UploadedTexture>> byColor = this.composed.computeIfAbsent(picture, key -> new HashMap<>());
+        ResidentResource<UploadedTexture> entry = byColor.get(color);
+
+        if (entry == null) {
+            entry = this.pool.track(() -> new PicturePreparation(picture, toTeamColor(color), this.options.getSampling()));
+            byColor.put(color, entry);
+        }
+
+        UploadedTexture texture = entry.acquire(MissAction.WAIT);
+
+        if (texture == null) {
+            IOException failure = this.pool.findFailure(entry);
+
+            throw failure != null ? Exceptions.newUncheckedIOException(failure)
+                                  : Exceptions.newIllegalStateException("The picture texture is not resident.");
+        }
+
+        return texture.getTexture();
     }
 
 
@@ -172,13 +250,13 @@ public final class PictureRenderer implements AutoCloseable {
         Picture drawn = this.findDrawnPicture(picture, scale);
 
         switch (scaling) {
-            case STRETCH -> this.textures.draw(drawn, teamColor, x, y, width, height, 0, 0, 1, 1, color);
+            case STRETCH -> this.drawPart(drawn, teamColor, x, y, width, height, 0, 0, 1, 1, color);
             case FIT -> {
                 float drawnWidth = picture.getWidth() * scale;
                 float drawnHeight = picture.getHeight() * scale;
 
-                this.textures.draw(drawn, teamColor, x + (width - drawnWidth) / HALF_DIVISOR, y + (height - drawnHeight) / HALF_DIVISOR,
-                                   drawnWidth, drawnHeight, 0, 0, 1, 1, color);
+                this.drawPart(drawn, teamColor, x + (width - drawnWidth) / HALF_DIVISOR, y + (height - drawnHeight) / HALF_DIVISOR,
+                              drawnWidth, drawnHeight, 0, 0, 1, 1, color);
             }
             case FILL -> {
                 float shownWidth = width / scale / picture.getWidth();
@@ -186,7 +264,7 @@ public final class PictureRenderer implements AutoCloseable {
                 float left = (1 - shownWidth) / HALF_DIVISOR;
                 float top = (1 - shownHeight) / HALF_DIVISOR;
 
-                this.textures.draw(drawn, teamColor, x, y, width, height, left, top, left + shownWidth, top + shownHeight, color);
+                this.drawPart(drawn, teamColor, x, y, width, height, left, top, left + shownWidth, top + shownHeight, color);
             }
         }
     }
@@ -230,7 +308,6 @@ public final class PictureRenderer implements AutoCloseable {
         this.checkCanvas(canvas);
 
         Picture drawn = this.findDrawnPicture(picture, 1);
-        Texture texture = this.getTexture(drawn, NO_TEAM_COLOR);
         float drawnWidth = drawn.getWidth();
         float drawnHeight = drawn.getHeight();
         int horizontalBorders = picture.getBorderLeft() + picture.getBorderRight();
@@ -256,12 +333,11 @@ public final class PictureRenderer implements AutoCloseable {
                 }
 
                 if (fill == SliceFill.TILE && pieceWidths[column] > 0 && pieceHeights[row] > 0) {
-                    this.drawRepeated(canvas, texture, columns[column], rows[row], partWidth, partHeight, pieceWidths[column], pieceHeights[row],
+                    this.drawRepeated(drawn, columns[column], rows[row], partWidth, partHeight, pieceWidths[column], pieceHeights[row],
                                       textureColumns[column], textureRows[row], textureColumns[column + 1], textureRows[row + 1], color);
                 } else {
-                    canvas.drawTexture(texture, columns[column], rows[row], partWidth, partHeight,
-                                       textureColumns[column], textureRows[row], textureColumns[column + 1], textureRows[row + 1],
-                                       color);
+                    this.drawPart(drawn, NO_TEAM_COLOR, columns[column], rows[row], partWidth, partHeight,
+                                  textureColumns[column], textureRows[row], textureColumns[column + 1], textureRows[row + 1], color);
                 }
             }
         }
@@ -295,7 +371,7 @@ public final class PictureRenderer implements AutoCloseable {
             return;
         }
 
-        Texture texture = this.getTexture(this.findDrawnPicture(picture, 1), NO_TEAM_COLOR);
+        Picture drawn = this.findDrawnPicture(picture, 1);
         float firstX = originX + (float) Math.floor((x - originX) / tileWidth) * tileWidth;
         float firstY = originY + (float) Math.floor((y - originY) / tileHeight) * tileHeight;
 
@@ -307,17 +383,17 @@ public final class PictureRenderer implements AutoCloseable {
                 float left = Math.max(x, tileX);
                 float right = Math.min(x + width, tileX + tileWidth);
 
-                canvas.drawTexture(texture, left, top, right - left, bottom - top, (left - tileX) / tileWidth, (top - tileY) / tileHeight,
-                                   (right - tileX) / tileWidth, (bottom - tileY) / tileHeight, color);
+                this.drawPart(drawn, NO_TEAM_COLOR, left, top, right - left, bottom - top, (left - tileX) / tileWidth, (top - tileY) / tileHeight,
+                              (right - tileX) / tileWidth, (bottom - tileY) / tileHeight, color);
             }
         }
     }
 
     /**
-     * Repeats a piece of a texture over a part at the piece's size, from the part's top left corner; the last piece of each row and column is
+     * Repeats a piece of a picture over a part at the piece's size, from the part's top left corner; the last piece of each row and column is
      * cut to the part.
      */
-    private void drawRepeated(@NotNull Canvas canvas, @NotNull Texture texture,
+    private void drawRepeated(@NotNull Picture drawn,
                               float x, float y, float width, float height,
                               float pieceWidth, float pieceHeight,
                               float left, float top, float right, float bottom,
@@ -330,9 +406,69 @@ public final class PictureRenderer implements AutoCloseable {
                 float shownWidth = Math.min(pieceWidth, width - pieceX);
                 float pieceRight = left + (right - left) * shownWidth / pieceWidth;
 
-                canvas.drawTexture(texture, x + pieceX, y + pieceY, shownWidth, shownHeight, left, top, pieceRight, pieceBottom, color);
+                this.drawPart(drawn, NO_TEAM_COLOR, x + pieceX, y + pieceY, shownWidth, shownHeight, left, top, pieceRight, pieceBottom, color);
             }
         }
+    }
+
+    /**
+     * Draws a part of a picture, given in texture coordinates from {@code 0} to {@code 1}, into a rectangle: as a source region of the picture's
+     * sheet, or as the texture composed in the team colour on a canvas that does not draw the team colour material.
+     */
+    private void drawPart(@NotNull Picture drawn, int teamColor,
+                          float x, float y, float width, float height,
+                          float left, float top, float right, float bottom,
+                          int color) {
+        boolean masked = drawn.getTeamMask() != null;
+
+        if (masked && !this.canvas.supportsMaterial(TEAM_COLOR_MATERIAL)) {
+            this.canvas.drawTexture(this.getTexture(drawn, teamColor), x, y, width, height, left, top, right, bottom, color);
+
+            return;
+        }
+
+        SpriteMaterial material = masked ? TEAM_COLOR_MATERIAL : StandardMaterials.COLOR;
+        SheetTextures textures = this.findSheet(drawn).acquire(material.getRoles());
+
+        if (textures == null) {
+            return;
+        }
+
+        SpriteLayout layout = textures.getLayout();
+        SpriteFrame frame = layout.getFrame(PICTURE_FRAME);
+        float regionX = left * frame.getWidth();
+        float regionY = top * frame.getHeight();
+        float regionWidth = (right - left) * frame.getWidth();
+        float regionHeight = (bottom - top) * frame.getHeight();
+
+        if (regionWidth == 0 || regionHeight == 0) {
+            return;
+        }
+
+        SpriteDraw part = this.draw;
+
+        part.reset();
+        part.setTextures(textures);
+        part.setMaterial(material);
+        part.setTint(color);
+        part.setTeamColor(toTeamColor(teamColor));
+        part.setSourceRegion(regionX, regionY, regionWidth, regionHeight);
+        part.setDestinationSize(width, height);
+        part.setPosition(x - (frame.getX() + regionX - layout.getAnchorX()) * width / regionWidth,
+                         y - (frame.getY() + regionY - layout.getAnchorY()) * height / regionHeight);
+        this.canvas.drawSprite(part);
+        part.reset();
+    }
+
+    private @NotNull ResidentSheet findSheet(@NotNull Picture drawn) {
+        ResidentSheet entry = this.sheets.get(drawn);
+
+        if (entry == null) {
+            entry = this.pool.trackSheet(drawn.getSheet(), this.options);
+            this.sheets.put(drawn, entry);
+        }
+
+        return entry;
     }
 
     private void checkCanvas(@NotNull Canvas canvas) {
@@ -342,14 +478,26 @@ public final class PictureRenderer implements AutoCloseable {
     }
 
     /**
-     * Disposes resources: releases the uploaded textures and forgets the loaded pictures and their details.
+     * Disposes resources: closes the pool entries of the pictures' textures and forgets the loaded pictures and their details.
      */
     @Override
     public void close() {
-        IgnoreException.execute(
-                this.textures::close
-        );
+        for (ResidentSheet entry : this.sheets.values()) {
+            IgnoreException.execute(
+                    entry::close
+            );
+        }
 
+        for (Map<Integer, ResidentResource<UploadedTexture>> byColor : this.composed.values()) {
+            for (ResidentResource<UploadedTexture> entry : byColor.values()) {
+                IgnoreException.execute(
+                        entry::close
+                );
+            }
+        }
+
+        this.composed.clear();
+        this.sheets.clear();
         this.details.clear();
         this.pictures.clear();
     }

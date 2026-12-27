@@ -15,7 +15,8 @@ import java.util.List;
  * <p>
  * It gives the room as the host announced it ({@link RoomState}), this machine's member, the room's chat, why the lobby ended for a guest, the start
  * and the round trip time to each member's machine. It asks for changes of the room ({@link RoomChange}), which the host applies if its rules allow
- * them, and sends chat lines.
+ * them, and sends chat lines. Its listeners ({@link #addListener}) hear the announced rooms, the members that join and leave, the map states,
+ * the chat lines, the lobby's state and the start.
  * <p>
  * A lobby is not thread-safe and never blocks: its owner polls it ({@link #poll()}) on the thread that polls the network, and closes it.
  *
@@ -77,6 +78,20 @@ public interface GameLobby<A> extends GameStartSource<A> {
      * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} for this machine's member, a member this machine does not reach and before a measurement
      */
     long getRoundTripMillis(@NotNull LockstepPeer peer);
+
+    /**
+     * Adds a listener of the lobby. Listeners are called in the order they were added; a listener added during a notification hears the next one.
+     *
+     * @param listener the listener
+     */
+    void addListener(@NotNull LobbyListener<A> listener);
+
+    /**
+     * Removes a listener that {@link #addListener} added.
+     *
+     * @param listener the listener
+     */
+    void removeListener(@NotNull LobbyListener<A> listener);
 
 
     /**

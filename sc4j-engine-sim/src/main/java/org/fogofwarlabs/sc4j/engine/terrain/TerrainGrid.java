@@ -13,8 +13,9 @@ import java.util.List;
  * Holds the terrain of a map as layers ({@link TerrainLayerKey}) over two grids of the same world plane: the tile grid, the map's topology,
  * whose cells take buildings, and the finer walk grid, whose cells units stand on. The engine layers are the buildability of every tile
  * ({@link #getBuildability()}), the elevation of every walk cell ({@link #getElevations()}, {@code 0} for the lowest ground), the tile code of
- * every tile ({@link TerrainLayerKey#TILE}) and the passability of every walk cell per movement layer ({@link #findPassability}). A game's own
- * layers follow ({@link #addLayer}). A movement layer without passability passes no walk cell.
+ * every tile ({@link TerrainLayerKey#TILE}) and the passability of every walk cell per movement layer ({@link #findPassability}). The final
+ * tiles of a map that stores them ({@link TerrainLayerKey#FINAL_TILE}) and a game's own layers follow ({@link #addLayer}). A movement layer
+ * without passability passes no walk cell.
  * <p>
  * A new terrain passes no cell, takes no building and is at elevation {@code 0} everywhere. The terrain is sealed when its map is built
  * ({@link #seal()}, {@link org.fogofwarlabs.sc4j.engine.map.MapModel.Builder#build()}); a game changes its own copy ({@link GameTerrain}).
@@ -104,7 +105,7 @@ public final class TerrainGrid {
     }
 
     /**
-     * @return the keys of every layer in the order they were added: buildability, elevations, tiles, then passabilities and game layers
+     * @return the keys of every layer in the order they were added: buildability, elevations and tiles, then every other layer
      */
     public @NotNull List<@NotNull TerrainLayerKey> getLayerKeys() {
         return List.copyOf(this.layerKeys);
@@ -131,7 +132,7 @@ public final class TerrainGrid {
     }
 
     /**
-     * Adds a layer of a game's own, {@code 0} in every cell; adding a layer the terrain has returns it.
+     * Adds a layer, a game's own or {@link TerrainLayerKey#FINAL_TILE}, {@code 0} in every cell; adding a layer the terrain has returns it.
      *
      * @param key the layer key
      * @return the layer of the key

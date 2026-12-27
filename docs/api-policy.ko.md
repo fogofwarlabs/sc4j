@@ -76,7 +76,7 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.gl` | OpenGL 그래픽 장치 | `engine.client.render`: `HostWindow.getGraphicsDevice()`가 캔버스, 텍스처, 렌더 타깃, 셰이더 프로그램, 정점 버퍼, 패스를 만듦 |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.openal` | OpenAL 오디오 장치 | `engine.client.audio`: `ClientPlatform.openAudio()` |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw` | GLFW 호스트, 창, 입력, 커서, 감마 제어, Windows 입력기 | `engine.client.host` 인터페이스(`ClientPlatform.createHost()`, `HostWindow`, `WindowInput`)와 값 타입 |
-| `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis 디코더 | `ClientPlatform.getSoundDecoder()` |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis 코덱 | `ClientPlatform.getSoundCodecs()` |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows 부가 기능 | `PlatformExtras.findTickClock()`, `PlatformExtras.findPointerSpeed()` |
 | `org.fogofwarlabs.sc4j.engine.script.wasmtime` | Java FFM API로 만든 wasmtime 바인딩 | `engine.script`의 스크립트 호스트 |
 

@@ -204,4 +204,64 @@ final class CameraTest {
 
         Assertions.assertEquals((SCREEN_WIDTH / 2f - SCREEN_WIDTH) / 2, camera.getShownX(), DELTA, "the center alignment centers it again");
     }
+
+    @Test
+    void set_zoom_should_keep_the_projected_point_under_the_anchor() {
+        Camera camera = new Camera(new SquareProjection(), MAP_WIDTH, MAP_WIDTH);
+
+        camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+        camera.centerOn(1000, 1000);
+
+        ViewTransform view = camera.getTransform();
+        float anchorX = SCREEN_WIDTH / 4f;
+        float anchorY = SCREEN_HEIGHT / 4f;
+        float projectedX = view.toProjectedX(anchorX);
+        float projectedY = view.toProjectedY(anchorY);
+
+        camera.setZoom(1.5f, anchorX, anchorY);
+
+        Assertions.assertEquals(1.5f, camera.getZoom(), DELTA);
+        Assertions.assertEquals(projectedX, view.toProjectedX(anchorX), DELTA);
+        Assertions.assertEquals(projectedY, view.toProjectedY(anchorY), DELTA);
+
+        camera.setZoom(10, anchorX, anchorY);
+
+        Assertions.assertEquals(Camera.DEFAULT_MAXIMUM_ZOOM, camera.getZoom(), DELTA, "the zoom stays within the limits");
+        Assertions.assertEquals(projectedX, view.toProjectedX(anchorX), DELTA, "around the same point");
+
+        camera.moveTo(0, 0);
+        camera.setZoom(1, SCREEN_WIDTH, SCREEN_HEIGHT);
+
+        Assertions.assertEquals(0, camera.getX(), DELTA, "the camera stays inside the map");
+        Assertions.assertEquals(0, camera.getY(), DELTA);
+        Assertions.assertThrows(IllegalArgumentException.class, () -> camera.setZoom(1, Float.NaN, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> camera.setZoom(0, 0, 0));
+    }
+
+    @Test
+    void margins_let_the_shown_area_cover_room_beyond_the_map() {
+        Camera camera = new Camera(new SquareProjection(), MAP_WIDTH, MAP_HEIGHT);
+
+        camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+        camera.setMargins(SIDE_INSET, TOP_INSET, SIDE_INSET, TOP_INSET);
+        camera.moveTo(-MAP_WIDTH, -MAP_HEIGHT);
+
+        Assertions.assertEquals(-SIDE_INSET, camera.getX(), DELTA);
+        Assertions.assertEquals(-TOP_INSET, camera.getY(), DELTA);
+        Assertions.assertEquals(camera.getMinimumX(), camera.getX(), DELTA);
+
+        camera.moveTo(MAP_WIDTH, MAP_HEIGHT);
+
+        Assertions.assertEquals(MAP_WIDTH + SIDE_INSET - SCREEN_WIDTH, camera.getX(), DELTA);
+        Assertions.assertEquals(MAP_HEIGHT + TOP_INSET - SCREEN_HEIGHT, camera.getY(), DELTA);
+        Assertions.assertEquals(camera.getMaximumY(), camera.getY(), DELTA);
+
+        camera.setMargins(SCREEN_WIDTH, 0, 0, 0);
+        camera.moveTo(-MAP_WIDTH, 0);
+
+        Assertions.assertEquals(-SCREEN_WIDTH / 2f, camera.getX(), DELTA, "the center of the shown area stays over the map");
+        Assertions.assertEquals(SCREEN_WIDTH, camera.getMarginLeft(), DELTA);
+        Assertions.assertThrows(IllegalArgumentException.class, () -> camera.setMargins(0, -1, 0, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> camera.setMargins(0, 0, Float.POSITIVE_INFINITY, 0));
+    }
 }

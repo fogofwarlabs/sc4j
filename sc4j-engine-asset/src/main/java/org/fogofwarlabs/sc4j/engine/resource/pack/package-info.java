@@ -1,6 +1,6 @@
 /**
  * Reads the resources of the engine standard data pack, format {@code 1}: a folder, a zip archive or class loader resources (a mod's own jar) of JSON
- * definitions, PNG pictures and WAV sounds that a mod without its own data format ships.
+ * definitions, PNG pictures and WAV or Ogg Vorbis sounds that a mod without its own data format ships.
  * {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackSource} reads the files, {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest} the
  * manifest and {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets} is the typed resource provider over them. The content definitions file
  * of a pack and its animations are read by the simulation's {@code engine.pack}.
@@ -26,20 +26,31 @@
  * pack path. Each resource type the pack offers reads one section: the engine types read {@code spriteSheets}, {@code palettes},
  * {@code tilesets} (tile graphics and tileset legends), {@code pictures}, {@code sounds}, {@code stringTables}, {@code fonts} and
  * {@code files} (raw files such as dialog definitions, which a client reads itself); a mod adds a type with its own section and loader
- * ({@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets#addType}). The order of the sections and of their entries is free. A palette
- * file is a JSON array of {@code "#RRGGBB"} or {@code "#AARRGGBB"} strings, a string table file a JSON array of strings, a sound an
- * uncompressed PCM WAV file.
+ * ({@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets#addType}), such as the particle styles of the engine client in the section
+ * {@code particles}. The order of the sections and of their entries is free. A palette file is a JSON array of {@code "#RRGGBB"} or
+ * {@code "#AARRGGBB"} strings, a string table file a JSON array of strings, a sound an uncompressed PCM WAV file or an Ogg Vorbis file, kept
+ * undecoded ({@link org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound}).
  * <p>
- * A sprite sheet definition gives its PNG pictures relative to its own folder, the frame grid and the anchor; its {@code animations} are read
- * with the content ({@code engine.pack}), other fields are ignored:
+ * A sprite sheet definition gives its layers, the frame grid and the anchor; its {@code animations} are read with the content
+ * ({@code engine.pack}), other fields are ignored:
  * {@snippet lang = "json":
  * {
- *   "image": "footman.png", "teamMask": "footman_team.png", "shadow": "footman_shadow.png",
+ *   "layers": [{"role": "color", "image": "footman.png"},
+ *              {"role": "team_mask", "image": "footman_team.png"},
+ *              {"role": "shadow", "image": "footman_shadow.png", "channel": "alpha"}],
  *   "frameWidth": 72, "frameHeight": 72, "columns": 14, "rows": 8,
  *   "anchor": {"x": 32, "y": 52}
  * }
  *}
- * Frame {@code row * columns + column} is the grid cell at that row and column.
+ * Each layer names its role ({@code color}, {@code team_mask}, {@code shadow} or a role the mod adds,
+ * {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets#addLayerRole}) and its PNG picture of the whole grid, relative to the
+ * definition's folder; each role once. A colour or data role keeps the picture's colours; a scalar role, such as a team mask or a shadow,
+ * keeps one channel, {@code "channel"} {@code red} (grey for a greyscale PNG), {@code green}, {@code blue} or {@code alpha}. Without
+ * {@code "channel"} every scalar role reads {@code red}, a shadow and a role the mod adds too. A palette PNG reads through its palette
+ * colours and transparency. Frame {@code row * columns + column} is the grid cell at that row and column; with {@code "trimmed": true} every
+ * frame is cut to its visible pixels, equal frames are stored once and every stored frame has a transparent border of its edge colours.
+ * Linear sampling blends the pixels at a cell's edge with the neighbouring cell: a sheet that is not trimmed leaves one transparent pixel at
+ * the edges of its cells, or is drawn with a sampling that keeps the pixels of an enlarged picture sharp.
  * <p>
  * A tileset definition ({@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#TILE_GRAPHICS},
  * {@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#TILESET_LEGEND}) gives its PNG picture of tiles in a grid, tile
@@ -57,8 +68,8 @@
  * {"image": "body.png", "cellWidth": 8, "cellHeight": 12, "characters": " !0123456789ABC", "lineHeight": 13, "spaceAdvance": 4}
  *}
  * A picture ({@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#PICTURE}) is a PNG file, a plain picture, or a JSON picture
- * definition that gives its PNG pictures relative to its own folder, an optional team colour mask (the first channel of its picture, as in a
- * sprite sheet), an optional anchor (for a cursor its hot spot) and optional nine-slice borders, each border {@code 0} by default:
+ * definition that gives its PNG pictures relative to its own folder, an optional team colour mask (the red channel of its picture, grey for a
+ * greyscale PNG), an optional anchor (for a cursor its hot spot) and optional nine-slice borders, each border {@code 0} by default:
  * {@snippet lang = "json":
  * {"image": "panel.png", "teamMask": "panel_team.png", "anchor": {"x": 2, "y": 2},
  *  "borders": {"left": 12, "top": 12, "right": 12, "bottom": 12}}
@@ -68,11 +79,12 @@
  * {@code "body-2x": "fonts/body-2x.json"} or {@code "hud/panel-2x": "hud/panel-2x.json"}. A detail font's line height is {@code n} times the
  * font's; a detail picture is {@code n} times the picture's width and height, with its own team colour mask, and its anchor and borders are
  * {@code n} times the picture's; a detail sprite sheet has the sheet's grid and layers with a frame size and anchor {@code n} times the
- * sheet's; a detail tileset has the tileset's tiles and shape at {@code n} times the tile size (its tile codes are the tileset's). The client
- * lays a resource out at its own size and draws it from the detail that matches the display's pixels per unit; a resource without details is
- * scaled.
+ * sheet's, and each of the two is trimmed or not; a detail tileset has the tileset's tiles and shape at {@code n} times the tile size (its
+ * tile codes are the tileset's). The client lays a resource out at its own size and draws it from the detail that matches the display's pixels
+ * per unit; a resource without details is scaled.
  * <p>
- * Every failure is an {@link java.io.IOException} that names the file and the field; a resource id the pack does not list, or a type the
- * pack does not offer, is a {@link org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException}.
+ * Every picture a definition names is a PNG file; a picture of another format is refused. Every failure is an {@link java.io.IOException}
+ * that names the file and the field; a resource id the pack does not list, or a type the pack does not offer, is a
+ * {@link org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException}.
  */
 package org.fogofwarlabs.sc4j.engine.resource.pack;

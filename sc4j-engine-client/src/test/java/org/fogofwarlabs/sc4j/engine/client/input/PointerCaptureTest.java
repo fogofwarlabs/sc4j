@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.input;
 
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -130,5 +131,44 @@ final class PointerCaptureTest {
 
         Assertions.assertFalse(capture.isCaptured());
         Assertions.assertNull(capture.getDrag());
+    }
+
+    @Test
+    void find_clip_should_give_the_rectangle_of_the_running_drag() {
+        PointerClip clip = PointerClip.of(FIRST_X, FIRST_Y, SECOND_X, SECOND_Y);
+        PointerCapture capture = new PointerCapture();
+        PointerDrag clipped = new PointerDrag() {
+            @Override
+            public @NotNull PointerClip findClip() {
+                return clip;
+            }
+
+            @Override
+            public void move(float x, float y) {
+            }
+
+            @Override
+            public boolean release(@NotNull InputEvent event) {
+                return true;
+            }
+
+            @Override
+            public void cancel() {
+            }
+        };
+
+        Assertions.assertNull(capture.findClip());
+
+        capture.begin(new RecordingDrag("free", new ArrayList<>()));
+
+        Assertions.assertNull(capture.findClip(), "a drag leaves the pointer free by default");
+
+        capture.begin(clipped);
+
+        Assertions.assertEquals(clip, capture.findClip());
+
+        capture.cancel();
+
+        Assertions.assertNull(capture.findClip());
     }
 }

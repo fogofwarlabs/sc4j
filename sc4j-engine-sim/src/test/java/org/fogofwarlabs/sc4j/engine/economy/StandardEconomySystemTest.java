@@ -6,14 +6,19 @@ import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Tests the amounts, costs, refunds and capacities of the {@link StandardEconomySystem}.
+ * Tests the amounts, costs, refunds, capacities, capacity limits and amount events of the {@link StandardEconomySystem}.
  */
 final class StandardEconomySystemTest {
     private static final @NotNull ResourceKind ORE = new ResourceKind(ContentId.of("test", "ore"));
@@ -32,6 +37,7 @@ final class StandardEconomySystemTest {
     private static final int FARM_SUPPLY = 8;
     private static final int FARM_HOUSING = 2;
     private static final int SOLDIER_SUPPLY = 2;
+    private static final int SUPPLY_LIMIT = 10;
 
     @Test
     void spend_should_take_every_amount_or_nothing() {
@@ -113,11 +119,114 @@ final class StandardEconomySystemTest {
         Assertions.assertTrue(economy.hasCapacityFor(first, FOOTMAN));
     }
 
+    @Test
+    void every_change_of_an_amount_publishes_the_previous_and_the_new_amount() {
+        List<String> heard = new ArrayList<>();
+        Game game = createGame(heard);
+        EconomySystem economy = game.getSystem(EconomySystem.KEY);
+        Player first = game.getPlayer(0);
+        ResourceCost cost = new ResourceCost.Builder().add(ORE, 50).add(WOOD, 20).build();
+
+        economy.setAmount(first, ORE, 60);
+        economy.setAmount(first, ORE, 60);
+        economy.setAmount(first, WOOD, 25);
+
+        Assertions.assertEquals(List.of("ore 0 -> 60", "wood 0 -> 25"), heard, "a set to the same amount publishes nothing");
+
+        heard.clear();
+        economy.spend(first, cost);
+        economy.refund(first, cost);
+
+        Assertions.assertEquals(List.of("ore 60 -> 10", "wood 25 -> 5", "ore 10 -> 60", "wood 5 -> 25"), heard);
+
+        heard.clear();
+
+        Assertions.assertFalse(economy.spend(first, new ResourceCost.Builder().add(ORE, 100).build()));
+        Assertions.assertEquals(List.of(), heard, "a cost the player cannot pay changes nothing");
+    }
+
+    @Test
+    void spend_and_refund_change_every_amount_before_the_first_event() {
+        List<Integer> woodAmounts = new ArrayList<>();
+        Game game = createGame((context, events) -> events.addListener(ResourceAmountChangedEvent.TYPE, event -> {
+            if (event.getResourceKind() == ORE) {
+                woodAmounts.add(context.require(EconomySystem.KEY).getAmount(event.getPlayer(), WOOD));
+            }
+        }));
+        EconomySystem economy = game.getSystem(EconomySystem.KEY);
+        Player first = game.getPlayer(0);
+        ResourceCost cost = new ResourceCost.Builder().add(ORE, 50).add(WOOD, 20).build();
+
+        economy.setAmount(first, WOOD, 25);
+        economy.setAmount(first, ORE, 60);
+        woodAmounts.clear();
+        economy.spend(first, cost);
+        economy.refund(first, cost);
+
+        Assertions.assertEquals(List.of(5, 25), woodAmounts, "the listener of the first kind reads the second kind already changed");
+    }
+
+    @Test
+    void capacity_limit_counts_the_provided_capacity_up_to_it() {
+        Game game = createGame();
+        EconomySystem economy = game.getSystem(EconomySystem.KEY);
+        Player first = game.getPlayer(0);
+
+        economy.addCapacityProvided(first, FARM, 3);
+        economy.addCapacityUsed(first, FOOTMAN, 4);
+
+        Assertions.assertEquals(EconomySystem.NO_CAPACITY_LIMIT, economy.getCapacityLimit(first, SUPPLY, HUMANS));
+        Assertions.assertEquals(3 * FARM_SUPPLY, economy.getCapacityProvided(first, SUPPLY, HUMANS));
+
+        long before = game.computeStateHash();
+
+        economy.setCapacityLimit(first, SUPPLY, HUMANS, SUPPLY_LIMIT);
+        economy.setCapacityLimit(first, SUPPLY, null, 0);
+
+        Assertions.assertNotEquals(before, game.computeStateHash());
+        Assertions.assertEquals(SUPPLY_LIMIT, economy.getCapacityLimit(first, SUPPLY, HUMANS));
+        Assertions.assertEquals(EconomySystem.NO_CAPACITY_LIMIT, economy.getCapacityLimit(first, SUPPLY, ORCS));
+        Assertions.assertEquals(EconomySystem.NO_CAPACITY_LIMIT, economy.getCapacityLimit(first, SUPPLY, null));
+        Assertions.assertEquals(EconomySystem.NO_CAPACITY_LIMIT, economy.getCapacityLimit(game.getPlayer(1), SUPPLY, HUMANS));
+        Assertions.assertEquals(SUPPLY_LIMIT, economy.getCapacityProvided(first, SUPPLY, HUMANS));
+        Assertions.assertTrue(economy.hasCapacityFor(first, FOOTMAN));
+
+        economy.addCapacityUsed(first, FOOTMAN, 1);
+
+        Assertions.assertFalse(economy.hasCapacityFor(first, FOOTMAN), "the supply in use reached the limit");
+
+        economy.setCapacityLimit(first, SUPPLY, HUMANS, EconomySystem.NO_CAPACITY_LIMIT);
+
+        Assertions.assertTrue(economy.hasCapacityFor(first, FOOTMAN));
+        Assertions.assertEquals(3 * FARM_SUPPLY, economy.getCapacityProvided(first, SUPPLY, HUMANS));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> economy.setCapacityLimit(first, HOUSING, null, -1));
+    }
+
     private static @NotNull Game createGame() {
+        return createGame((EventListenerFactory) null);
+    }
+
+    /**
+     * Creates a game whose listener adds a line per changed amount to a list.
+     */
+    private static @NotNull Game createGame(@NotNull List<String> heard) {
+        return createGame((context, events) -> events.addListener(ResourceAmountChangedEvent.TYPE, event -> heard.add(
+                event.getResourceKind().getId().getName() + " " + event.getPreviousAmount() + " -> " + event.getAmount()
+        )));
+    }
+
+    /**
+     * Creates a game with the given listeners, if any.
+     */
+    private static @NotNull Game createGame(@Nullable EventListenerFactory listeners) {
         GameDefinition.Builder builder = new GameDefinition.Builder().useSystem(EconomySystem.KEY, context -> new StandardEconomySystem());
         TypeAmounts<CapacityKind> farmCapacity = new TypeAmounts.Builder<CapacityKind>().add(SUPPLY, FARM_SUPPLY).add(HOUSING, FARM_HOUSING).build();
         TypeAmounts<CapacityKind> footmanCapacity = new TypeAmounts.Builder<CapacityKind>().add(SUPPLY, SOLDIER_SUPPLY).add(HOUSING, 1).build();
         TypeAmounts<CapacityKind> gruntCapacity = TypeAmounts.of(SUPPLY, SOLDIER_SUPPLY);
+
+        if (listeners != null) {
+            builder.addEventListeners(listeners);
+        }
 
         builder.getContent().register(ORE);
         builder.getContent().register(WOOD);
@@ -136,8 +245,8 @@ final class StandardEconomySystemTest {
                                                                                         .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null))
                 .build();
 
         return Game.create(builder.build(), setup);

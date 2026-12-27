@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.script.wasmtime;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
-import java.util.Locale;
 
 /**
  * Prepares the stack of a thread that runs Wasm code. On Windows it commits the stack down to near its bottom, moves the stack limit of the
@@ -19,9 +19,6 @@ public final class NativeStackUtils {
      */
     private static final long BOTTOM_RESERVE = 1024L * 1024;
     private static final long PAGE_SIZE = 4096;
-
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String WINDOWS_PREFIX = "windows";
 
     /**
      * Binds the system functions on the first commit.
@@ -87,7 +84,7 @@ public final class NativeStackUtils {
      * @throws IllegalStateException if the stack cannot be committed
      */
     public static void commitCurrentThreadStack() {
-        if (!System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_PREFIX)) {
+        if (!OperatingSystemUtils.isCurrentSystemWindows()) {
             return;
         }
 

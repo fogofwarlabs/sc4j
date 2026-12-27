@@ -9,8 +9,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Keeps the rally points of producing units and sends the units they make there ({@link #sendToRallyPoint}). A game without rally points gets
- * {@link NoRallyPoints}.
+ * Keeps the rally points of producing units and sends the units they make there, on the announcement of each made unit
+ * ({@link UnitProducedEvent}). A game without rally points gets {@link NoRallyPoints}.
  * <p>
  * A rally point is a point or a unit ({@link #setRallyTarget}). The point of a unit target is the unit's position; a target that left the game
  * leaves the point where it was last set.
@@ -77,12 +77,4 @@ public interface RallyPoints extends GameSystem {
      * @param producer the producing unit
      */
     void clearRallyPoint(@NotNull Unit producer);
-
-    /**
-     * Sends a unit a producer made to the producer's rally point, if it has one.
-     *
-     * @param producer the producing unit
-     * @param unit     the unit it made
-     */
-    void sendToRallyPoint(@NotNull Unit producer, @NotNull Unit unit);
 }

@@ -24,7 +24,7 @@ final class ChannelChatTest {
     private static final @NotNull Locale KOREAN = Locale.KOREAN;
     private static final @NotNull Locale CHINESE = Locale.SIMPLIFIED_CHINESE;
 
-    private static final @NotNull String BASE = "Demo";
+    private static final @NotNull String BASE = "Example";
     private static final @NotNull String FIRST_CHANNEL = BASE + "-1";
     private static final @NotNull String SECOND_CHANNEL = BASE + "-2";
     /**
@@ -35,7 +35,7 @@ final class ChannelChatTest {
 
     private static final @NotNull String OTHER_MOD = "other";
     private static final @NotNull String OTHER_VERSION = "0.0.9";
-    private static final @NotNull String MOD_ID = "demo";
+    private static final @NotNull String MOD_ID = "example";
     private static final @NotNull String MOD_VERSION = "1.0.0";
 
     /**
@@ -135,7 +135,7 @@ final class ChannelChatTest {
     }
 
     @Test
-    void open_should_stay_in_the_joined_channel_and_log_its_recent_lines() {
+    void open_should_stay_in_the_joined_channel_and_log_its_recent_lines_as_backlog() {
         RecordingCommunitySession.Channel joined = (RecordingCommunitySession.Channel) this.community.joinChannel("SC4J");
 
         joined.receiveLine(this.kira, ChatLineKind.SAY, "gg");
@@ -144,9 +144,13 @@ final class ChannelChatTest {
 
         chat.addLog(this.log, false);
         chat.open();
+        joined.receiveLine(this.kira, ChatLineKind.SAY, "rematch?");
 
         Assertions.assertSame(joined, chat.getChannel());
-        Assertions.assertEquals(List.of("INFO Channel: SC4J", "SAY " + this.kira.getTaggedName() + ": gg"), this.describeEntries());
+        Assertions.assertEquals(List.of("INFO Channel: SC4J", "SAY " + this.kira.getTaggedName() + ": gg",
+                                        "SAY " + this.kira.getTaggedName() + ": rematch?"),
+                                this.describeEntries());
+        Assertions.assertEquals(List.of(false, true, false), this.entries.stream().map(ChatEntry::isBacklog).toList());
     }
 
     @Test
@@ -191,6 +195,58 @@ final class ChannelChatTest {
         channel.removeMember(this.kira);
 
         Assertions.assertEquals(List.of("INFO " + this.kira.getTaggedName() + " joined", "INFO " + this.kira.getTaggedName() + " left"),
+                                this.describeEntries());
+    }
+
+    @Test
+    void first_content_of_a_joined_channel_is_backlog_without_member_notices() {
+        this.community.setChannelSetup(channel -> channel.setLoaded(false));
+        this.openChat(ENGLISH);
+
+        RecordingCommunitySession.Channel channel = this.requireChannel(FIRST_CHANNEL);
+
+        channel.addMember(this.kira);
+        channel.addMember(this.zane);
+        channel.receiveLine(this.kira, ChatLineKind.SAY, "gg");
+        channel.removeMember(this.zane);
+        channel.setLoaded(true);
+        channel.addMember(this.tamsin);
+        channel.receiveLine(this.tamsin, ChatLineKind.SAY, "hi");
+        channel.removeMember(this.kira);
+
+        Assertions.assertEquals(List.of("SAY " + this.kira.getTaggedName() + ": gg", "INFO " + this.tamsin.getTaggedName() + " joined",
+                                        "SAY " + this.tamsin.getTaggedName() + ": hi", "INFO " + this.kira.getTaggedName() + " left"),
+                                this.describeEntries());
+        Assertions.assertEquals(List.of(true, false, false, false), this.entries.stream().map(ChatEntry::isBacklog).toList());
+    }
+
+    @Test
+    void line_typed_before_the_first_content_is_in_is_no_backlog() {
+        this.community.setChannelSetup(channel -> channel.setLoaded(false));
+
+        ChannelChat chat = this.openChat(ENGLISH);
+
+        chat.submit("hello");
+        this.requireChannel(FIRST_CHANNEL).receiveLine(this.self, ChatLineKind.SAY, "gg");
+
+        Assertions.assertEquals(List.of("SAY " + this.self.getTaggedName() + ": hello", "SAY " + this.self.getTaggedName() + ": gg"),
+                                this.describeEntries());
+        Assertions.assertEquals(List.of(false, true), this.entries.stream().map(ChatEntry::isBacklog).toList());
+    }
+
+    @Test
+    void own_player_is_never_announced() {
+        this.community.setAppearOffline(true);
+        this.openChat(ENGLISH);
+
+        RecordingCommunitySession.Channel channel = this.requireChannel(FIRST_CHANNEL);
+
+        this.community.setAppearOffline(false);
+        channel.addMember(this.kira);
+        this.community.setAppearOffline(true);
+        channel.addMember(this.tamsin);
+
+        Assertions.assertEquals(List.of("INFO " + this.kira.getTaggedName() + " joined", "INFO " + this.tamsin.getTaggedName() + " joined"),
                                 this.describeEntries());
     }
 
@@ -368,6 +424,20 @@ final class ChannelChatTest {
 
         Assertions.assertEquals(List.of("ERROR 알 수 없는 명령: /dance", "ERROR 너무 김"), this.describeEntries());
         Assertions.assertTrue(this.requireChannel(FIRST_CHANNEL).getSaid().isEmpty());
+    }
+
+    @Test
+    void set_locale_should_write_the_later_texts_of_the_chat_and_its_whispers_in_the_new_locale() {
+        ChannelChat chat = this.openChat(ENGLISH);
+
+        chat.submit("/dance");
+        chat.setLocale(KOREAN);
+        chat.submit("/dance");
+        chat.submit("/r Hi");
+
+        Assertions.assertEquals(KOREAN, chat.getLocale());
+        Assertions.assertEquals(List.of("ERROR Unknown command: /dance", "ERROR 알 수 없는 명령: /dance", "ERROR 답장할 귓속말 없음"),
+                                this.describeEntries());
     }
 
     @Test
@@ -585,9 +655,9 @@ final class ChannelChatTest {
 
         ChannelChat chat = new ChannelChat(this.community, ENGLISH, BASE);
         FoundRoom<LinkParticipant> kiraRoom = new FoundRoom<>(LinkParticipant.of(this.kira.getPlayer(), 1L), 1,
-                                                              new RoomDescription("Kira's game", "Ashen Ford", 1, 2));
+                                                              new RoomDescription("Kira's game", "Crossing", 1, 2));
         FoundRoom<LinkParticipant> tamsinRoom = new FoundRoom<>(LinkParticipant.of(this.tamsin.getPlayer(), 1L), 1,
-                                                                new RoomDescription("Tamsin's game", "Ashen Ford", 1, 2));
+                                                                new RoomDescription("Tamsin's game", "Crossing", 1, 2));
         RecordingCommunitySession.Channel channel;
 
         chat.addLog(this.log, false);

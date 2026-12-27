@@ -8,6 +8,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
 import org.fogofwarlabs.sc4j.launcher.translation.PresetDownload;
@@ -188,6 +189,7 @@ final class TranslationPanel {
     private final @NotNull LauncherShell shell;
     private final @NotNull LauncherTexts texts;
     private final @NotNull LauncherTranslation translation;
+    private final @NotNull WorkLane lane;
     private final @NotNull OptionsScreen.Actions actions;
 
     private final @NotNull PresetOption off;
@@ -209,15 +211,17 @@ final class TranslationPanel {
      * @param shell       shows the panel's dialogs
      * @param texts       the launcher texts of the display language
      * @param translation the launcher's translation, its presets and their downloads
+     * @param lane        the lane that runs the deletion of a preset
      * @param actions     receives the chosen preset and device and the licence addresses to open
      */
-    TranslationPanel(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull LauncherTranslation translation,
+    TranslationPanel(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull LauncherTranslation translation, @NotNull WorkLane lane,
                      @NotNull OptionsScreen.Actions actions) {
         VBox body;
 
         this.shell       = shell;
         this.texts       = texts;
         this.translation = translation;
+        this.lane        = lane;
         this.actions     = actions;
 
         this.off          = new PresetOption(null, texts.get("translation.none"));
@@ -404,7 +408,7 @@ final class TranslationPanel {
         });
         delete.setOnAction(event -> {
             delete.setDisable(true);
-            dialog.runWork(this.texts.get("translation.delete"), cancelled, progress -> {
+            dialog.runWork(this.lane, this.texts.get("translation.delete"), cancelled, progress -> {
                 this.translation.delete(preset);
 
                 return Boolean.TRUE;

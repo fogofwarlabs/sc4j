@@ -8,8 +8,11 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
 import org.fogofwarlabs.sc4j.engine.production.CancelResearchCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.QueueEntry;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Cancels, for the first selected unit of the local player whose cancel the game's rules allow ({@link #canCancel}), its construction, else the
@@ -56,8 +59,9 @@ public final class CancelAction implements CommandAction {
     }
 
     /**
-     * Checks whether the game's rules let a player cancel the construction or the last queue entry of a unit ({@link PlayerActions#cancel}), else
-     * its research ({@link PlayerActions#cancelResearch}). Research counts only when the action has a research cancel command.
+     * Checks whether the game's rules let a player cancel the construction of a building under construction
+     * ({@link PlayerActions#cancelConstruction}) or the last queue entry of another unit ({@link PlayerActions#cancelTraining}), else its research
+     * ({@link PlayerActions#cancelResearch}). Research counts only when the action has a research cancel command.
      *
      * @param player the player
      * @param unit   the unit
@@ -68,10 +72,14 @@ public final class CancelAction implements CommandAction {
             return false;
         }
 
-        int slot = this.findCancelledSlot(unit);
+        if (unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
+            return this.actions.cancelConstruction(this.commandRequest.getPreview(player), unit).isAllowed();
+        }
 
-        if (slot >= 0) {
-            return this.actions.cancel(this.commandRequest.getPreview(player), unit, slot).isAllowed();
+        QueueEntry entry = this.findCancelledEntry(unit);
+
+        if (entry != null) {
+            return this.actions.cancelTraining(this.commandRequest.getPreview(player), entry).isAllowed();
         }
 
         CommandRequest researchRequest = this.researchCommandRequest;
@@ -80,13 +88,15 @@ public final class CancelAction implements CommandAction {
     }
 
     /**
-     * Returns the slot the action cancels at a unit: {@code 0} for a building under construction, else the last queue entry.
+     * Finds the queue entry the action cancels at a unit that is not under construction: the last entry of its queue.
      *
      * @param unit the unit
-     * @return the slot, or {@code -1} if the unit is not under construction and its queue is empty
+     * @return the entry, or {@code null} if the queue is empty
      */
-    private int findCancelledSlot(@NotNull Unit unit) {
-        return unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION ? 0 : this.production.getQueueLength(unit) - 1;
+    private @Nullable QueueEntry findCancelledEntry(@NotNull Unit unit) {
+        List<QueueEntry> entries = this.production.getQueueEntries(unit);
+
+        return entries.isEmpty() ? null : entries.getLast();
     }
 
 
@@ -111,10 +121,16 @@ public final class CancelAction implements CommandAction {
                 continue;
             }
 
-            int slot = this.findCancelledSlot(unit);
+            if (unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
+                this.cancelConstruction(issuer, unit);
 
-            if (slot >= 0) {
-                this.cancelSlot(issuer, unit, slot);
+                return true;
+            }
+
+            QueueEntry entry = this.findCancelledEntry(unit);
+
+            if (entry != null) {
+                this.cancelEntry(issuer, entry);
             } else {
                 this.cancelResearch(issuer, unit);
             }
@@ -126,14 +142,23 @@ public final class CancelAction implements CommandAction {
     }
 
     /**
-     * Cancels one slot of a producer: a queue entry, or slot {@code 0} of a building under construction for its construction.
+     * Cancels the construction of a building under construction.
      *
      * @param issuer   the issuer with the local player and the command sink
-     * @param producer the producer
-     * @param slot     the queue slot
+     * @param building the building under construction
      */
-    public void cancelSlot(@NotNull CommandIssuer issuer, @NotNull Unit producer, int slot) {
-        issuer.submit(this.commandType, this.commandType.create(this.game, producer, slot));
+    public void cancelConstruction(@NotNull CommandIssuer issuer, @NotNull Unit building) {
+        issuer.submit(this.commandType, this.commandType.create(this.game, building));
+    }
+
+    /**
+     * Cancels an entry of a producer's queue.
+     *
+     * @param issuer the issuer with the local player and the command sink
+     * @param entry  the entry, read from the game's production system
+     */
+    public void cancelEntry(@NotNull CommandIssuer issuer, @NotNull QueueEntry entry) {
+        issuer.submit(this.commandType, this.commandType.create(this.game, entry));
     }
 
     /**

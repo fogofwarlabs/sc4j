@@ -69,6 +69,16 @@ public final class ConsoleCommandRegistry {
     }
 
     /**
+     * Removes a registered command; a command of the same name that replaced it stays.
+     *
+     * @param command the command
+     * @return {@code true} if the registry held the command, {@code false} otherwise
+     */
+    public boolean unregister(@NotNull ConsoleCommand command) {
+        return this.commands.remove(command.getName(), command);
+    }
+
+    /**
      * Runs a command line: {@code /help} and {@code /?} return the command list, {@code /help <command>} that command's detailed help,
      * {@code /more} the next page of the last paged reply, a registered name runs its command with the remaining words, anything else returns
      * {@link #UNKNOWN_COMMAND}.

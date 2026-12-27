@@ -28,7 +28,7 @@ import org.fogofwarlabs.sc4j.launcher.app.LauncherController;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherServices;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
-import org.fogofwarlabs.sc4j.launcher.peer.LauncherNodeRunner;
+import org.fogofwarlabs.sc4j.launcher.node.LauncherNodeRunner;
 import org.fogofwarlabs.sc4j.launcher.session.*;
 import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettings;
 import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettingsFile;
@@ -84,7 +84,7 @@ final class LauncherWindowTest {
     private static final long FX_TIMEOUT_SECONDS = 60;
 
     private static final @NotNull String VERSION = "1.0.0";
-    private static final long RAYNOR_USE_MILLIS = Instant.parse("2026-11-10T18:30:00Z").toEpochMilli();
+    private static final long RACHEL_USE_MILLIS = Instant.parse("2026-11-10T18:30:00Z").toEpochMilli();
 
     private static final @NotNull String NAVIGATION_SELECTOR = ".nav-button";
     private static final @NotNull String ACCOUNT_SELECTOR = ".account-button";
@@ -128,15 +128,15 @@ final class LauncherWindowTest {
                                                         }
                                                         """;
 
-    private static @NotNull IdentityKeyPair raynorKey;
-    private static @NotNull PlayerStamp raynorStamp;
+    private static @NotNull IdentityKeyPair rachelKey;
+    private static @NotNull PlayerStamp rachelStamp;
 
     @BeforeAll
     static void startToolkitAndSolveStamp() {
         LauncherFxScenario.startToolkit();
 
-        raynorKey   = IdentityKeyPair.generate(new SecureRandom());
-        raynorStamp = PlayerStamp.solve(raynorKey.getPublicKey(), "Raynor", PlayerStamp.DEFAULT_DIFFICULTY);
+        rachelKey   = IdentityKeyPair.generate(new SecureRandom());
+        rachelStamp = PlayerStamp.solve(rachelKey.getPublicKey(), "Rachel", PlayerStamp.DEFAULT_DIFFICULTY);
     }
 
     private static @NotNull LauncherWindow createWindow(@NotNull Stage stage, @NotNull InstallLayout install,
@@ -270,7 +270,7 @@ final class LauncherWindowTest {
     }
 
     private static @NotNull ChatEntryView createLine(@NotNull String channel, @NotNull FriendCode author, @NotNull String text) {
-        return new ChatEntryView(ChatEntryKind.SAY, "Kerrigan#a1b2c3: ", text, channel, author, "Kerrigan#a1b2c3");
+        return new ChatEntryView(ChatEntryKind.SAY, "Kristina#a1b2c3: ", text, channel, author, "Kristina#a1b2c3");
     }
 
     private static void requestClose(@NotNull Stage stage) {
@@ -430,7 +430,7 @@ final class LauncherWindowTest {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory.resolve("install"));
         AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
-        Account raynor = store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
+        Account rachel = store.create(rachelKey, rachelStamp, PlayerStamp.DEFAULT_DIFFICULTY, RACHEL_USE_MILLIS);
         List<LauncherSession> sessions = new ArrayList<>();
         AtomicReference<Stage> shown = new AtomicReference<>();
 
@@ -459,7 +459,7 @@ final class LauncherWindowTest {
                 Assertions.assertTrue(listVisibleNavigation(root).isEmpty());
                 Assertions.assertFalse(LauncherFxScenario.isShown(root.lookup(ACCOUNT_SELECTOR)));
                 Assertions.assertNull(root.lookup(DIALOG_SELECTOR), "with an account no dialog opens");
-                Assertions.assertEquals(raynor.getId(), list.getSelectionModel().getSelectedItem().getId());
+                Assertions.assertEquals(rachel.getId(), list.getSelectionModel().getSelectedItem().getId());
                 LauncherFxScenario.findButton(root, texts.get("accounts.log.in")).fire();
 
                 return null;
@@ -470,7 +470,7 @@ final class LauncherWindowTest {
                                            layRoot(shown.get()).lookup(ACCOUNT_SELECTOR).lookup("." + SUCCESS_MARKER) != null,
                                      "the account's session connects");
 
-            Assertions.assertTrue(store.isInUse(raynor), "the logged-in launcher uses the account");
+            Assertions.assertTrue(store.isInUse(rachel), "the logged-in launcher uses the account");
 
             // The chat runs from the login on: the session joins the shared channel while the Mods screen is shown.
             LauncherFxScenario.await(() -> sessions.getFirst().getChannels().stream()
@@ -484,7 +484,7 @@ final class LauncherWindowTest {
                 Assertions.assertEquals(List.of(texts.get("nav.mods"), texts.get("nav.run"), texts.get("nav.chat"), texts.get("nav.settings")),
                                         listVisibleNavigation(root), "no Accounts tab");
                 Assertions.assertTrue(LauncherFxScenario.isShown(account));
-                Assertions.assertEquals(raynor.getTaggedName(), account.getText());
+                Assertions.assertEquals(rachel.getTaggedName(), account.getText());
 
                 account.fire();
                 root = layRoot(shown.get());
@@ -503,7 +503,7 @@ final class LauncherWindowTest {
                 return null;
             });
 
-            Assertions.assertFalse(store.isInUse(raynor), "log out closes the session and frees the account");
+            Assertions.assertFalse(store.isInUse(rachel), "log out closes the session and frees the account");
             Assertions.assertEquals(1, sessions.size());
         }
     }
@@ -517,7 +517,7 @@ final class LauncherWindowTest {
         List<Path> folders = new ArrayList<>();
         List<LauncherSession> sessions = new ArrayList<>();
 
-        store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
+        store.create(rachelKey, rachelStamp, PlayerStamp.DEFAULT_DIFFICULTY, RACHEL_USE_MILLIS);
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve(MOD_JAR_NAME),
                            Map.of(TestJarUtils.MANIFEST_ENTRY, MOD_MANIFEST.formatted(EngineVersion.CURRENT, MOD_WEBSITE).getBytes(StandardCharsets.UTF_8)));
@@ -578,9 +578,9 @@ final class LauncherWindowTest {
         AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         RecordingLauncherSession session = createConnectedSession();
 
-        store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
-        session.setFriends(List.of(new FriendView(createCode(2), "Kerrigan#a1b2c3", FriendState.IN_LAUNCHER, null, "", 1, false),
-                                   new FriendView(createCode(3), "Zeratul#d4e5f6", FriendState.IN_LAUNCHER, null, "", 1, false)));
+        store.create(rachelKey, rachelStamp, PlayerStamp.DEFAULT_DIFFICULTY, RACHEL_USE_MILLIS);
+        session.setFriends(List.of(new FriendView(createCode(2), "Kristina#a1b2c3", FriendState.IN_LAUNCHER, null, "", 1, false),
+                                   new FriendView(createCode(3), "Zachary#d4e5f6", FriendState.IN_LAUNCHER, null, "", 1, false)));
         new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
 
         LauncherFxScenario.run(() -> {
@@ -592,11 +592,11 @@ final class LauncherWindowTest {
 
             // From the Mods screen: the Chat screen opens on the first friend's conversation.
             whisperFromFriends(stage, texts, 0);
-            assertChatShowsWhispers(stage, texts, "Kerrigan#a1b2c3");
+            assertChatShowsWhispers(stage, texts, "Kristina#a1b2c3");
 
             // From the Chat screen: the screen shows the second friend's conversation.
             whisperFromFriends(stage, texts, 1);
-            assertChatShowsWhispers(stage, texts, "Zeratul#d4e5f6");
+            assertChatShowsWhispers(stage, texts, "Zachary#d4e5f6");
 
             return null;
         });
@@ -610,10 +610,10 @@ final class LauncherWindowTest {
         InstallLayout install = InstallLayout.of(directory);
         AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         RecordingLauncherSession session = createConnectedSession();
-        FriendCode kerrigan = createCode(2);
+        FriendCode kristina = createCode(2);
         AtomicInteger sounds = new AtomicInteger();
 
-        store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
+        store.create(rachelKey, rachelStamp, PlayerStamp.DEFAULT_DIFFICULTY, RACHEL_USE_MILLIS);
         new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(language));
 
         LauncherFxScenario.run(() -> {
@@ -630,7 +630,7 @@ final class LauncherWindowTest {
             Assertions.assertFalse(isChatDotShown(stage, texts));
 
             // A line arrives while the Mods screen is shown: the dot shows and the sound plays.
-            entries.add(createLine(ChannelChat.SHARED_CHANNEL, kerrigan, "gg"));
+            entries.add(createLine(ChannelChat.SHARED_CHANNEL, kristina, "gg"));
             session.setChat(channels, List.of(), entries);
 
             Assertions.assertTrue(isChatDotShown(stage, texts));
@@ -642,7 +642,7 @@ final class LauncherWindowTest {
             Assertions.assertFalse(isChatDotShown(stage, texts), "reading the channel clears the dot");
 
             // A line in the other channel shows the dot until that channel is shown.
-            entries.add(createLine("Ladder", kerrigan, "1v1?"));
+            entries.add(createLine("Ladder", kristina, "1v1?"));
             session.setChat(channels, List.of(), entries);
 
             Assertions.assertTrue(isChatDotShown(stage, texts));
@@ -652,7 +652,7 @@ final class LauncherWindowTest {
             Assertions.assertFalse(isChatDotShown(stage, texts));
 
             // A whisper shows the dot until its conversation is shown.
-            session.setWhispers(List.of(new WhisperView(kerrigan, "Kerrigan#a1b2c3", "Ready?", RAYNOR_USE_MILLIS, WhisperState.RECEIVED)));
+            session.setWhispers(List.of(new WhisperView(kristina, "Kristina#a1b2c3", "Ready?", RACHEL_USE_MILLIS, WhisperState.RECEIVED)));
 
             Assertions.assertTrue(isChatDotShown(stage, texts));
 
@@ -672,7 +672,7 @@ final class LauncherWindowTest {
         AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         RecordingLauncherSession session = createConnectedSession();
 
-        store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
+        store.create(rachelKey, rachelStamp, PlayerStamp.DEFAULT_DIFFICULTY, RACHEL_USE_MILLIS);
         new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
 
         LauncherFxScenario.run(() -> {
@@ -719,7 +719,7 @@ final class LauncherWindowTest {
         AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         RecordingLauncherSession session = createConnectedSession();
 
-        store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
+        store.create(rachelKey, rachelStamp, PlayerStamp.DEFAULT_DIFFICULTY, RACHEL_USE_MILLIS);
         new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
 
         LauncherFxScenario.run(() -> {
@@ -772,7 +772,7 @@ final class LauncherWindowTest {
         RecordingLauncherSession session = createConnectedSession();
         AtomicInteger sounds = new AtomicInteger();
 
-        store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
+        store.create(rachelKey, rachelStamp, PlayerStamp.DEFAULT_DIFFICULTY, RACHEL_USE_MILLIS);
         settingsFile.write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
 
         LauncherFxScenario.run(() -> {
@@ -812,7 +812,7 @@ final class LauncherWindowTest {
         LauncherSettingsFile settingsFile = new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile());
         RecordingLauncherSession session = createConnectedSession();
 
-        store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
+        store.create(rachelKey, rachelStamp, PlayerStamp.DEFAULT_DIFFICULTY, RACHEL_USE_MILLIS);
         settingsFile.write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
 
         LauncherFxScenario.run(() -> {

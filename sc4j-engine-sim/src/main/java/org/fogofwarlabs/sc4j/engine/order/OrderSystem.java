@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.GroupOrder;
@@ -11,10 +12,10 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Issues, queues and finishes the orders of units and runs the current order of each unit every tick. What an order does is the
@@ -28,9 +29,9 @@ import org.jetbrains.annotations.Nullable;
  *     giving it.</li>
  * </ul>
  * The system keeps the order state of a unit: the current order type ({@link #getOrderType}), its target point, target unit and operand
- * ({@link #findOrderOperand}), and the queued orders ({@link #getQueuedOrderCount}). It keeps of a target what the order type's
- * {@link OrderProperties#TARGET_KIND} takes; positions are world units. The engine default is {@link StandardOrderSystem}; a game without order
- * system gets {@link NoOrders}.
+ * ({@link #findOrderOperand}), and the queued orders ({@link #getQueuedOrderCount}, {@link #getQueuedOrders}). It keeps of a target what the
+ * order type's {@link OrderProperties#TARGET_KIND} takes; positions are world units. A unit in the game off the map ({@link Unit#isInWorld()})
+ * runs no order behavior. The engine default is {@link StandardOrderSystem}; a game without order system gets {@link NoOrders}.
  * <p>
  * Determinism contract: the unit phase calls {@link #update} once per unit and running tick, in pool order. Issuing, assigning and queuing
  * change only the named unit's queue, in call order, draw no random value and allocate nothing. The group form may also change what an
@@ -38,18 +39,16 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * The engine default implementation is also a {@link TickPhase}; a game that runs this step inside its own sequence implements the interface
  * alone.
+ * <p>
+ * Events: an implementation that gives orders asks {@link OrderIssuingEvent} before it gives an issued order the validator allowed, announces
+ * every order a unit takes, issued or assigned, with {@link OrderIssuedEvent}, every order that became current with
+ * {@link OrderStartedEvent} before it starts, and every order it does not give with {@link OrderRefusedEvent}. A preview publishes no event.
  */
 public interface OrderSystem extends GameSystem {
     /**
      * The key of the order system.
      */
     @NotNull SystemKey<OrderSystem> KEY = SystemKey.of("orders", OrderSystem.class);
-
-    /**
-     * The hook point at which a following unit may use its target instead of following it, for example by entering it
-     * ({@link HookComposition#FIRST_ANSWER}; without an answer the unit follows). {@link FollowBehavior} asks it in each update.
-     */
-    @NotNull HookPoint<FollowTargetHook> FOLLOW_TARGET = HookPoint.of("order.follow-target", FollowTargetHook.class, HookComposition.FIRST_ANSWER);
 
     /**
      * Returns the current order type of a unit.
@@ -113,12 +112,35 @@ public interface OrderSystem extends GameSystem {
     void setOrderTargetUnit(@NotNull Unit unit, @Nullable Unit targetUnit);
 
     /**
+     * Sets the content operand of a unit's current order ({@link OrderTarget#getOperand()}).
+     * <p>
+     * The default throws {@link UnsupportedOperationException}: the system keeps no operand.
+     *
+     * @param unit    the unit
+     * @param operand the new operand, or {@code null} for none
+     * @throws IllegalArgumentException      if the operand is not registered in the game content
+     * @throws UnsupportedOperationException if the system keeps no operand
+     */
+    default void setOrderOperand(@NotNull Unit unit, @Nullable ContentType operand) {
+        throw Exceptions.newUnsupportedOperationException("The order system {0} keeps no order operand.", this.getClass().getName());
+    }
+
+    /**
      * Returns the number of orders queued after a unit's current order.
      *
      * @param unit the unit
      * @return the number of queued orders
      */
     int getQueuedOrderCount(@NotNull Unit unit);
+
+    /**
+     * Returns the orders queued after a unit's current order, first to last. The list is a new read-only list; its queued orders are valid until
+     * the unit's orders change.
+     *
+     * @param unit the unit
+     * @return the queued orders, empty if the unit has none
+     */
+    @NotNull List<@NotNull QueuedOrder> getQueuedOrders(@NotNull Unit unit);
 
 
     /**
@@ -214,7 +236,7 @@ public interface OrderSystem extends GameSystem {
     void finishOrder(@NotNull Unit unit);
 
     /**
-     * Runs the current order of one unit for one tick.
+     * Runs the current order of one unit for one tick; a unit in the game off the map ({@link Unit#isInWorld()}) runs nothing.
      *
      * @param unit the unit
      */

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.install.records;
 
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,7 +11,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Reads where programs are installed on Linux and macOS: the application folders of macOS ({@code /Applications},
@@ -43,8 +43,6 @@ final class UnixInstallationRecords implements InstallationRecords {
     private static final @NotNull String WINE_PREFIX_VARIABLE = "WINEPREFIX";
     private static final @NotNull String DATA_HOME_VARIABLE = "XDG_DATA_HOME";
     private static final @NotNull String HOME_PROPERTY = "user.home";
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String MAC_NAME_PREFIX = "mac";
 
     /**
      * A folder whose entries are Wine prefixes, or hold one at a fixed path.
@@ -74,7 +72,7 @@ final class UnixInstallationRecords implements InstallationRecords {
             return new UnixInstallationRecords(List.of(), List.of(), List.of());
         }
 
-        if (System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(MAC_NAME_PREFIX)) {
+        if (OperatingSystemUtils.isCurrentSystemMac()) {
             return ofMacOs(home, winePrefix);
         }
 

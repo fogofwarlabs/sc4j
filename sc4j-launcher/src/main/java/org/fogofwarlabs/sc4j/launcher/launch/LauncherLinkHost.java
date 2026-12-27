@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.launch;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkServer;
@@ -16,16 +17,16 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 /**
- * Owns the launcher's link to the started runtimes: the {@link LauncherLinkServer} on {@code <install>/userdata/run/launcher-<pid>.sock}
- * while the launcher runs. Opening removes the socket files of launchers that are not running.
+ * Owns the launcher's link to the started runtimes: the {@link LauncherLinkServer} on {@code <install>/userdata/run/<pid>.sock} while the
+ * launcher runs, served in the launcher's work scope. Opening removes the socket files of launchers that are not running.
  * <p>
- * A socket path longer than the platform allows, or a socket that cannot be opened, is logged and leaves the launcher without a link. The
- * launcher's features register their services here; without a link no request reaches them.
+ * A socket path longer than the platform allows, or a socket that cannot be opened, is logged and leaves the launcher without a link; a path
+ * that is too long is also reported ({@link #isSocketPathTooLong()}). The launcher's features register their services here; without a link no
+ * request reaches them.
  */
 public final class LauncherLinkHost implements Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherLinkHost.class);
 
-    private static final @NotNull String SOCKET_PREFIX = "launcher-";
     private static final @NotNull String SOCKET_EXTENSION = ".sock";
 
     /**
@@ -33,9 +34,10 @@ public final class LauncherLinkHost implements Closeable {
      *
      * @param install the install
      * @param version the SC4J version the runtimes must send when they connect
+     * @param work    the work scope that serves the link
      * @return the created {@link LauncherLinkHost} instance, with or without a link
      */
-    public static @NotNull LauncherLinkHost open(@NotNull InstallLayout install, @NotNull String version) {
+    public static @NotNull LauncherLinkHost open(@NotNull InstallLayout install, @NotNull String version, @NotNull WorkScope work) {
         Path runDirectory = install.getLauncherFiles().getRunDirectory();
         Path socket = getSocket(install, ProcessHandle.current().pid());
 
@@ -45,19 +47,19 @@ public final class LauncherLinkHost implements Closeable {
             LOGGER.warning("LAUNCHER LINK: none, the socket path is longer than {0} bytes: {1}", LauncherLinkAddress.MAXIMUM_SOCKET_PATH_LENGTH,
                            socket);
 
-            return new LauncherLinkHost(null);
+            return new LauncherLinkHost(null, true);
         }
 
         try {
-            LauncherLinkServer server = LauncherLinkServer.open(LauncherLinkAddress.create(socket), version);
+            LauncherLinkServer server = LauncherLinkServer.open(LauncherLinkAddress.create(socket), version, work);
 
             LOGGER.info("LAUNCHER LINK: {0}", socket);
 
-            return new LauncherLinkHost(server);
-        } catch (IOException exception) {
+            return new LauncherLinkHost(server, false);
+        } catch (IOException | IllegalStateException exception) {
             LOGGER.warning("LAUNCHER LINK: none, the socket {0} cannot be opened: {1}", socket, exception.getMessage());
 
-            return new LauncherLinkHost(null);
+            return new LauncherLinkHost(null, false);
         }
     }
 
@@ -66,15 +68,15 @@ public final class LauncherLinkHost implements Closeable {
      *
      * @param install the install
      * @param pid     the process id of the launcher
-     * @return the socket {@code <install>/userdata/run/launcher-<pid>.sock}
+     * @return the socket {@code <install>/userdata/run/<pid>.sock}
      */
     static @NotNull Path getSocket(@NotNull InstallLayout install, long pid) {
-        return install.getLauncherFiles().getRunDirectory().resolve(SOCKET_PREFIX + pid + SOCKET_EXTENSION);
+        return install.getLauncherFiles().getRunDirectory().resolve(pid + SOCKET_EXTENSION);
     }
 
     /**
-     * Deletes the socket files of launchers that are not running: the files {@code launcher-<pid>.sock} of the folder whose process is not
-     * alive. Other files stay. A folder that cannot be read or a file that cannot be deleted is left as it is.
+     * Deletes the socket files of launchers that are not running: the files {@code <pid>.sock} of the folder whose process is not alive.
+     * Other files stay. A folder that cannot be read or a file that cannot be deleted is left as it is.
      *
      * @param runDirectory the folder of the launchers' sockets
      */
@@ -83,13 +85,13 @@ public final class LauncherLinkHost implements Closeable {
             return;
         }
 
-        try (DirectoryStream<Path> files = Files.newDirectoryStream(runDirectory, SOCKET_PREFIX + "*" + SOCKET_EXTENSION)) {
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(runDirectory, "*" + SOCKET_EXTENSION)) {
             for (Path file : files) {
                 String name = file.getFileName().toString();
                 long pid;
 
                 try {
-                    pid = Long.parseLong(name.substring(SOCKET_PREFIX.length(), name.length() - SOCKET_EXTENSION.length()));
+                    pid = Long.parseLong(name.substring(0, name.length() - SOCKET_EXTENSION.length()));
                 } catch (NumberFormatException exception) {
                     continue;
                 }
@@ -107,14 +109,24 @@ public final class LauncherLinkHost implements Closeable {
 
 
     private final @Nullable LauncherLinkServer server;
+    private final boolean socketPathTooLong;
 
     /**
      * Creates a {@link LauncherLinkHost} instance.
      *
-     * @param server the open server, or {@code null} if the launcher has no link
+     * @param server            the open server, or {@code null} if the launcher has no link
+     * @param socketPathTooLong whether the launcher has no link because the socket path is too long
      */
-    private LauncherLinkHost(@Nullable LauncherLinkServer server) {
-        this.server = server;
+    private LauncherLinkHost(@Nullable LauncherLinkServer server, boolean socketPathTooLong) {
+        this.server            = server;
+        this.socketPathTooLong = socketPathTooLong;
+    }
+
+    /**
+     * @return {@code true} if the socket path of the install folder is too long for the platform, {@code false} otherwise
+     */
+    public boolean isSocketPathTooLong() {
+        return this.socketPathTooLong;
     }
 
     /**

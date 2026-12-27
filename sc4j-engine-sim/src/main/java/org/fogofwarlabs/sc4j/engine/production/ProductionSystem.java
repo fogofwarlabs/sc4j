@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -11,42 +13,42 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
+
 /**
- * Trains units in the queue of each producing unit: the unit types to make, one entry after the other. Commands and computer players add and
- * cancel entries through the player actions ({@link PlayerActions}), which pass the request of the
- * action ({@link #enqueueUnit(ActionRequest, Unit, UnitType)}, {@link #cancel(ActionRequest, Unit, int)}). The system's tick phase advances the
- * queues and spawns the units they make. Research is the {@link ResearchSystem}, construction by workers the {@link ConstructionSystem} and
- * rally points the {@link RallyPoints}.
+ * Trains units in the queue of each producing unit: the entries to make, one after the other. Each entry ({@link QueueEntry}) makes a unit type
+ * and carries what it is aimed at ({@link OrderTarget}). Commands and computer players add and cancel entries through the player actions
+ * ({@link PlayerActions}), which pass the request of the action ({@link #enqueue}, {@link #cancelTraining}). The system's tick phase advances
+ * the queues and spawns the units they make. Research is the {@link ResearchSystem}, construction by workers the {@link ConstructionSystem}
+ * and rally points the {@link RallyPoints}.
  * <p>
- * Queue slots count from {@code 0}, the entry in progress first. {@link #checkTraining} holds the rules that {@link #enqueueUnit(Unit, UnitType)}
- * applies. A game without a production system gets {@link NoProduction}.
+ * Queue slots count from {@code 0}, the entry in progress first. {@link #checkTraining} holds the rules that {@link #enqueue} applies. Moving an
+ * entry to another slot ({@link #moveQueueEntry}) is optional; an implementation that keeps the order of its entries throws
+ * {@link UnsupportedOperationException}. A game without a production system gets {@link NoProduction}.
  * <p>
- * Determinism contract: an enqueue checks the entry, then spends its cost, and changes nothing when the check fails; {@link #cancel(Unit, int)}
+ * Determinism contract: an enqueue checks the entry, then spends its cost, and changes nothing when the check fails; {@link #cancelTraining}
  * refunds the implementation's documented share; an operation with a preview request changes nothing; the operations draw no random value and
  * allocate nothing. The queries and checks change nothing.
  * <p>
  * The engine default ({@link StandardProductionSystem}) is also a {@link TickPhase} that the mod lists by the system's key. A game that runs
  * this step inside the sequence of another system implements the interface alone and calls its implementation from there.
+ * <p>
+ * Events: an implementation announces each added entry ({@link QueueEntryAddedEvent}), each emptied slot with its cause
+ * ({@link QueueEntryClearedEvent}: the unit was made and placed, the entry was cancelled), each entry that changes its slot
+ * ({@link QueueEntryMovedEvent}), each made unit after its entry left the queue ({@link UnitProducedEvent}) and each front entry that starts to
+ * wait before it starts, once per wait ({@link ProductionWaitStartedEvent}). An implementation that advances queues by ticks asks before each
+ * advance, also before the front entry starts ({@link ProductionAdvancingEvent}).
+ * <p>
+ * Units off the map ({@link Unit#isInWorld()}) do not advance their queue.
  */
 public interface ProductionSystem extends GameSystem {
     /**
      * The key of the production system.
      */
     @NotNull SystemKey<ProductionSystem> KEY = SystemKey.of("production", ProductionSystem.class);
-    /**
-     * The hook point called when a queue entry moves to an earlier slot after a cancel ({@link HookComposition#EVERY_IN_ORDER}).
-     */
-    @NotNull HookPoint<QueueSlotMovedHook> QUEUE_SLOT_MOVED = HookPoint.of("production.queue-slot-moved", QueueSlotMovedHook.class,
-                                                                           HookComposition.EVERY_IN_ORDER);
-    /**
-     * The hook point called when a queue slot becomes empty because its entry is made or cannot be placed ({@link HookComposition#EVERY_IN_ORDER}).
-     */
-    @NotNull HookPoint<QueueSlotClearedHook> QUEUE_SLOT_CLEARED = HookPoint.of("production.queue-slot-cleared", QueueSlotClearedHook.class,
-                                                                               HookComposition.EVERY_IN_ORDER);
 
     /**
      * Returns how many entries a producer's queue holds at most.
@@ -65,14 +67,13 @@ public interface ProductionSystem extends GameSystem {
     int getQueueLength(@NotNull Unit producer);
 
     /**
-     * Returns the unit type of one queue entry.
+     * Returns the entries of a producer's queue, front to back. The list is a new read-only list; its entries are valid until the producer's
+     * queue changes.
      *
      * @param producer the producing unit
-     * @param slot     the queue slot, below the queue length
-     * @return the unit type
-     * @throws IndexOutOfBoundsException if the slot is not below the queue length
+     * @return the entries, empty if the queue is
      */
-    @NotNull UnitType getQueuedType(@NotNull Unit producer, int slot);
+    @NotNull List<@NotNull QueueEntry> getQueueEntries(@NotNull Unit producer);
 
     /**
      * Checks whether the front entry of a producer's queue has started.
@@ -91,6 +92,17 @@ public interface ProductionSystem extends GameSystem {
     int getQueueRemainingTime(@NotNull Unit producer);
 
     /**
+     * Sets the ticks the started front entry of a producer's queue still needs. Changes nothing for a producer whose front entry has not started.
+     * An implementation that keeps no remaining time throws {@link UnsupportedOperationException}.
+     *
+     * @param producer the producing unit
+     * @param time     the remaining ticks, {@code 0} or more
+     * @throws IllegalArgumentException      if the ticks are negative
+     * @throws UnsupportedOperationException if the implementation keeps no remaining time
+     */
+    void setQueueRemainingTime(@NotNull Unit producer, int time);
+
+    /**
      * Returns the total ticks of the front entry of a producer's queue.
      *
      * @param producer the producing unit
@@ -105,17 +117,6 @@ public interface ProductionSystem extends GameSystem {
      * @return {@code true} if the front entry waits for capacity, {@code false} otherwise
      */
     boolean isWaitingForCapacity(@NotNull Unit producer);
-
-    /**
-     * Returns the producers whose front entry started to wait in the latest tick, for the presentation ({@link ProductionWaitListener}).
-     * <p>
-     * The default returns {@link ProductionWaits#NONE}, which holds no waits.
-     *
-     * @return the waits that started in the latest tick, dropped by the caller once taken
-     */
-    default @NotNull ProductionWaits getWaitStarts() {
-        return ProductionWaits.NONE;
-    }
 
     /**
      * Returns what training a unit type costs.
@@ -135,7 +136,17 @@ public interface ProductionSystem extends GameSystem {
 
 
     /**
-     * Checks whether a producer may queue a unit type for its owner, by the rules {@link #enqueueUnit} applies.
+     * Checks whether a producer offers the training of a unit type, now or once its requirement is met: it has an owner and a queue, its type
+     * lists the type ({@link UnitProperties#TRAINS}) and the requirement can be met. The command card shows the offered types.
+     *
+     * @param producer the producing unit
+     * @param type     the unit type to make
+     * @return {@code true} if the producer offers the type, {@code false} otherwise
+     */
+    boolean isOffered(@NotNull Unit producer, @NotNull UnitType type);
+
+    /**
+     * Checks whether a producer may queue a unit type for its owner, by the rules {@link #enqueue} applies.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -153,59 +164,45 @@ public interface ProductionSystem extends GameSystem {
     @NotNull ActionVerdict checkWaiting(@NotNull Unit producer, @NotNull UnitType type);
 
     /**
-     * Adds a unit type to make at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
-     *
-     * @param producer the producing unit
-     * @param type     the unit type to make
-     * @return {@link ActionVerdict#ALLOWED} if the entry was added at the end of the queue, else why not, and nothing changed
-     */
-    @NotNull ActionVerdict enqueueUnit(@NotNull Unit producer, @NotNull UnitType type);
-
-    /**
-     * Adds a unit type to make at the end of a producer's queue for the request of an action
-     * ({@link PlayerActions#train}), which has checked that the request's player owns the producer. A preview
+     * Adds an entry that makes a unit type at the end of a producer's queue for the request of an action after checking it
+     * ({@link #checkTraining}); its cost is spent at once. The player actions ({@link PlayerActions#train}) have checked that the request's
+     * player owns the producer; the game's own rules pass the player's request without command ({@link PlayerActions#getRequest}). A preview
      * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the command that
-     * carries the request overrides this method.
-     * <p>
-     * The default checks a preview ({@link #checkTraining}) and adds the entry of an executing request ({@link #enqueueUnit(Unit, UnitType)}).
+     * carries the request reads it from the request.
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param producer the producing unit
      * @param type     the unit type to make
+     * @param target   what the entry is aimed at, {@link OrderTarget#NONE} for nothing; the system copies it
      * @return {@link ActionVerdict#ALLOWED} if the entry was added (or would be, for a preview), else why not, and nothing changed
      */
-    default @NotNull ActionVerdict enqueueUnit(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
-        return request.isPreview() ? this.checkTraining(producer, type) : this.enqueueUnit(producer, type);
-    }
+    @NotNull ActionVerdict enqueue(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type, @NotNull OrderTarget target);
 
     /**
-     * Cancels one entry of a producer's queue; the later entries move up.
+     * Cancels an entry of a producer's queue for the request of an action; the slot is announced ({@link QueueEntryClearedEvent}) and the later
+     * entries move up, each announced ({@link QueueEntryMovedEvent}). The player actions ({@link PlayerActions#cancelTraining}) have checked
+     * that the request's player owns the producer. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      *
-     * @param producer the producing unit
-     * @param slot     the queue slot
-     * @return {@code true} if an entry was cancelled, {@code false} if the slot is empty
+     * @param request the request of the action: the issuing player, the command that carries it and whether it is a preview
+     * @param entry   the entry, read from this system
+     * @return {@link ActionVerdict#ALLOWED} if the entry was cancelled (or would be), {@link ActionVerdict#INVALID_TARGET} for an entry that is not in the queue, else why not
      */
-    boolean cancel(@NotNull Unit producer, int slot);
+    @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull QueueEntry entry);
 
     /**
-     * Cancels one entry of a producer's queue for the request of an action ({@link PlayerActions#cancel}
-     * for a producer that is not under construction), which has checked that the request's player owns the producer; the later entries move up.
-     * A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the
-     * command that carries the request overrides this method.
+     * Moves an entry of a producer's queue to another slot; the entries between move by one slot toward the old slot. Each entry that changes its
+     * slot is announced ({@link QueueEntryMovedEvent}).
      * <p>
-     * The default answers a preview by whether the slot holds an entry ({@link #getQueueLength}) and cancels the entry of an executing request
-     * ({@link #cancel(Unit, int)}).
+     * The default throws {@link UnsupportedOperationException}: the system keeps the order of its entries.
      *
-     * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
-     * @param producer the producing unit
-     * @param slot     the queue slot
-     * @return {@link ActionVerdict#ALLOWED} if the entry was cancelled (or would be), {@link ActionVerdict#INVALID_TARGET} for an empty slot, else why not
+     * @param entry the entry, read from this system
+     * @param slot  the new slot, below the queue length
+     * @throws IllegalArgumentException      if the entry is not in the queue
+     * @throws IndexOutOfBoundsException     if the slot is not below the queue length
+     * @throws UnsupportedOperationException if the system keeps the order of its entries
      */
-    default @NotNull ActionVerdict cancel(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
-        if (request.isPreview()) {
-            return slot >= 0 && slot < this.getQueueLength(producer) ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
-        }
-
-        return this.cancel(producer, slot) ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
+    default void moveQueueEntry(@NotNull QueueEntry entry, int slot) {
+        throw Exceptions.newUnsupportedOperationException("The production system {0} keeps the order of its queue entries.",
+                                                          this.getClass().getName());
     }
 }

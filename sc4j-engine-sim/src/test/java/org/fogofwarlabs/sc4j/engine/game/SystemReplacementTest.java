@@ -1,10 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
-import org.fogofwarlabs.sc4j.engine.collision.BlockingHook;
-import org.fogofwarlabs.sc4j.engine.collision.CollisionAnswer;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
@@ -16,22 +15,30 @@ import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
-import org.fogofwarlabs.sc4j.engine.economy.GatherBehavior;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.order.StopBehavior;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
+import org.fogofwarlabs.sc4j.engine.production.QueueEntry;
+import org.fogofwarlabs.sc4j.engine.production.UnitProducedEvent;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -39,6 +46,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Tests that the engine default parts work over a mod's own combat, production and harvest systems: the map placement fills the mod's
@@ -53,7 +61,6 @@ final class SystemReplacementTest {
     private static final int RALLY_Y = 300;
 
     private static final int LETHAL_DAMAGE = 1 << 20;
-    private static final int NO_MOUNT = -1;
     private static final int NO_RESOURCE_KIND = 0;
 
     private static final @NotNull ColumnKey<IntColumn> HIT_POINTS = ColumnKey.ofInt("test.hit-points", 0, ColumnReset.ON_ALLOCATE);
@@ -61,13 +68,17 @@ final class SystemReplacementTest {
     private static final @NotNull ColumnKey<IntColumn> RESOURCE_AMOUNT = ColumnKey.ofInt("test.resource-amount", 0, ColumnReset.ON_ALLOCATE);
 
     /**
-     * Keeps whole hit points per unit, attacks every enemy in reach with one point of damage and kills through the unit lifecycle.
+     * Keeps whole hit points per unit, gives units no weapon mounts and kills through the unit lifecycle.
      */
-    private static final class MinimalCombatSystem implements CombatSystem, UnitLifecycleListener {
+    private static final class MinimalCombatSystem implements CombatSystem {
+        private final @NotNull DamageCredit credit;
+
         private @Nullable Game game;
         private @Nullable IntColumn hitPoints;
 
         private MinimalCombatSystem() {
+            this.credit = new DamageCredit();
+
             this.game      = null;
             this.hitPoints = null;
         }
@@ -81,10 +92,13 @@ final class SystemReplacementTest {
         public void attach(@NotNull Game game) {
             this.game      = game;
             this.hitPoints = game.getPool(Unit.KIND).getColumn(HIT_POINTS);
+
+            game.getEvents().addListener(UnitSpawnedEvent.TYPE, this::onUnitSpawned);
         }
 
-        @Override
-        public void onSpawned(@NotNull Unit unit) {
+        private void onUnitSpawned(@NotNull UnitSpawnedEvent event) {
+            Unit unit = event.getUnit();
+
             this.setHitPoints(unit, this.getMaximumHitPoints(unit));
         }
 
@@ -124,8 +138,8 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public int getTargetMount(@NotNull Unit unit, @NotNull Unit targetUnit) {
-            return NO_MOUNT;
+        public @Nullable WeaponMount findTargetMount(@NotNull Unit unit, @NotNull Unit targetUnit) {
+            return null;
         }
 
         @Override
@@ -134,78 +148,64 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public int getMountCount(@NotNull Unit unit) {
-            return 0;
+        public @NotNull List<@NotNull WeaponMount> getMounts(@NotNull Unit unit) {
+            return List.of();
         }
 
         @Override
-        public @Nullable WeaponType getWeapon(@NotNull Unit unit, int mountIndex) {
-            return null;
+        public int getRemainingCooldown(@NotNull Unit unit, @NotNull WeaponMount mount) {
+            throw Exceptions.newIllegalArgumentException("The unit {0} has no weapon mounts.", unit);
         }
 
         @Override
-        public int getRemainingCooldown(@NotNull Unit unit, int mountIndex) {
-            return 0;
+        public void setRemainingCooldown(@NotNull Unit unit, @NotNull WeaponMount mount, int ticks) {
+            throw Exceptions.newIllegalArgumentException("The unit {0} has no weapon mounts.", unit);
         }
 
         @Override
-        public boolean fireWeapon(@NotNull Unit unit, @NotNull Unit targetUnit) {
-            if (!this.canAttack(unit, targetUnit)) {
-                return false;
-            }
-
-            this.dealDamage(targetUnit, 1, unit);
-
-            return true;
-        }
-
-        @Override
-        public boolean fireWeapon(@NotNull Unit unit, int mountIndex, @NotNull Unit targetUnit) {
-            return this.fireWeapon(unit, targetUnit);
-        }
-
-        @Override
-        public boolean pursueTarget(@NotNull Unit unit, @NotNull Unit targetUnit) {
+        public boolean fireWeapon(@NotNull Unit unit, @NotNull WeaponMount mount, @NotNull Unit targetUnit) {
             return false;
         }
 
         @Override
-        public void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable Unit attackerUnit) {
+        public void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable DamageCredit credit) {
             int left = this.getHitPoints(targetUnit) - amount;
 
             this.setHitPoints(targetUnit, Math.max(0, left));
 
             if (left <= 0) {
-                requireValue(this.game).getUnitLifecycle().remove(targetUnit, RemovalCause.DEATH);
+                requireValue(this.game).getUnitLifecycle().remove(targetUnit, RemovalCause.DEATH, credit);
             }
         }
 
         @Override
         public void dealWeaponDamage(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @NotNull Unit targetUnit) {
-            this.dealDamage(targetUnit, 1, attackerUnit);
+            this.credit.set(attackerUnit, attackerUnit != null ? attackerUnit.getOwner() : null, weapon);
+            this.dealDamage(targetUnit, 1, this.credit);
         }
     }
 
     /**
-     * Makes a unit at once at its producer when it is queued, free of cost, and sends it to the producer's rally point; it has no queue.
+     * Makes a unit at once at its producer when it is queued, free of cost, and announces it ({@link UnitProducedEvent}), on which the rally
+     * points send it to the producer's rally point; it has no queue.
      */
     private static final class InstantProductionSystem implements ProductionSystem, TickPhase {
         private @Nullable Game game;
-        private @Nullable RallyPoints rallyPoints;
+        private @Nullable EventChannel<UnitProducedEvent> produced;
 
         private int madeCount;
 
         private InstantProductionSystem() {
-            this.game        = null;
-            this.rallyPoints = null;
+            this.game     = null;
+            this.produced = null;
 
             this.madeCount = 0;
         }
 
         @Override
         public void attach(@NotNull Game game) {
-            this.game        = game;
-            this.rallyPoints = game.getSystem(RallyPoints.KEY);
+            this.game     = game;
+            this.produced = game.getEvents().getChannel(UnitProducedEvent.TYPE);
         }
 
         @Override
@@ -219,8 +219,8 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public @NotNull UnitType getQueuedType(@NotNull Unit producer, int slot) {
-            throw Exceptions.newIndexOutOfBoundsException("No queue entry {0}; the queue is empty.", slot);
+        public @NotNull List<@NotNull QueueEntry> getQueueEntries(@NotNull Unit producer) {
+            return List.of();
         }
 
         @Override
@@ -231,6 +231,10 @@ final class SystemReplacementTest {
         @Override
         public int getQueueRemainingTime(@NotNull Unit producer) {
             return 0;
+        }
+
+        @Override
+        public void setQueueRemainingTime(@NotNull Unit producer, int time) {
         }
 
         @Override
@@ -254,6 +258,11 @@ final class SystemReplacementTest {
         }
 
         @Override
+        public boolean isOffered(@NotNull Unit producer, @NotNull UnitType type) {
+            return producer.getOwner() != null;
+        }
+
+        @Override
         public @NotNull ActionVerdict checkTraining(@NotNull Unit producer, @NotNull UnitType type) {
             return producer.getOwner() != null && producer.isComplete() ? ActionVerdict.ALLOWED : ActionVerdict.NOT_OWNED;
         }
@@ -264,28 +273,37 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public @NotNull ActionVerdict enqueueUnit(@NotNull Unit producer, @NotNull UnitType type) {
+        public @NotNull ActionVerdict enqueue(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type,
+                                              @NotNull OrderTarget target) {
             Player owner = producer.getOwner();
             ActionVerdict verdict = this.checkTraining(producer, type);
 
-            if (!verdict.isAllowed() || owner == null) {
+            if (request.isPreview() || !verdict.isAllowed() || owner == null) {
                 return verdict;
             }
 
             Unit unit = requireValue(this.game).getUnitLifecycle().spawn(owner, type, producer.getPositionX(), producer.getPositionY());
 
             if (unit != null) {
+                EventChannel<UnitProducedEvent> channel = requireValue(this.produced);
+
                 requireValue(this.game).getUnitLifecycle().complete(unit);
-                requireValue(this.rallyPoints).sendToRallyPoint(producer, unit);
                 this.madeCount++;
+
+                if (channel.isListened()) {
+                    UnitProducedEvent event = channel.prepare();
+
+                    event.set(producer, unit);
+                    channel.publish(event);
+                }
             }
 
             return verdict;
         }
 
         @Override
-        public boolean cancel(@NotNull Unit producer, int slot) {
-            return false;
+        public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull QueueEntry entry) {
+            return ActionVerdict.INVALID_TARGET;
         }
 
         @Override
@@ -295,9 +313,9 @@ final class SystemReplacementTest {
 
     /**
      * Holds the resources of containers in two unit columns: a harvest view without gathering trips, so the engine default gather and return
-     * orders do nothing. Harvesting workers do not block each other.
+     * orders do nothing.
      */
-    private static final class MinimalHarvestSystem implements HarvestSystem, BlockingHook {
+    private static final class MinimalHarvestSystem implements HarvestSystem {
         private @Nullable Game game;
         private @Nullable IntColumn kinds;
         private @Nullable IntColumn amounts;
@@ -341,6 +359,11 @@ final class SystemReplacementTest {
         }
 
         @Override
+        public void setCarried(@NotNull Unit worker, @Nullable ResourceKind kind, int amount) {
+            throw Exceptions.newUnsupportedOperationException("The minimal harvest system has no workers.");
+        }
+
+        @Override
         public @Nullable ResourceKind getCarriedKind(@NotNull Unit worker) {
             return null;
         }
@@ -351,11 +374,11 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public @Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range) {
+        public @Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range, @NotNull UnitFilter filter) {
             EntityPool<Unit> pool = requireValue(this.game).getPool(Unit.KIND);
 
             for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
-                if (this.getResourceAmount(unit) > 0) {
+                if (this.getResourceAmount(unit) > 0 && filter.accepts(unit)) {
                     return unit;
                 }
             }
@@ -374,13 +397,23 @@ final class SystemReplacementTest {
         }
 
         @Override
+        public void setGatherTarget(@NotNull Unit worker, @Nullable Unit container) {
+            throw Exceptions.newUnsupportedOperationException("The minimal harvest system runs no gathering trips.");
+        }
+
+        @Override
         public boolean isInReach(@NotNull Unit worker, @NotNull Unit target) {
             return true;
         }
 
         @Override
-        public @NotNull CollisionAnswer answerBlocking(@NotNull Unit unit, @NotNull Unit otherUnit) {
-            return CollisionAnswer.NONE;
+        public boolean gather(@NotNull Unit worker, @NotNull Unit container) {
+            throw Exceptions.newUnsupportedOperationException("The minimal harvest system runs no gathering trips.");
+        }
+
+        @Override
+        public int deliver(@NotNull Unit worker, @NotNull Unit dropOff) {
+            throw Exceptions.newUnsupportedOperationException("The minimal harvest system runs no gathering trips.");
         }
     }
 
@@ -447,25 +480,38 @@ final class SystemReplacementTest {
     }
 
     @Test
-    void a_harvest_view_without_trips_refuses_the_trip_operations() throws IOException {
+    void a_harvest_view_without_trips_refuses_the_trip_steps_and_filters_its_search() throws IOException {
         Game game = this.createGame();
         HarvestSystem harvest = game.getSystem(HarvestSystem.KEY);
+        Unit mine = this.findUnit(game, game.getPlayer(2), this.scenario.getGoldMine());
+        Unit keep = this.findUnit(game, game.getPlayer(0), this.scenario.getKeep());
 
-        Assertions.assertNull(harvest.findTrips());
-        Assertions.assertThrows(IllegalStateException.class, harvest::requireTrips);
-        Assertions.assertThrows(IllegalStateException.class, () -> new GatherBehavior(harvest, this.scenario.getMove(), 0));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.setGatherTarget(keep, mine));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.gather(keep, mine));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.deliver(keep, keep));
+        Assertions.assertNotNull(harvest.findResourceContainer(null, 0, 0, Integer.MAX_VALUE, UnitFilter.ANY));
+        Assertions.assertNull(harvest.findResourceContainer(null, 0, 0, Integer.MAX_VALUE, unit -> false), "the filter rejects every container");
     }
 
     private @NotNull Game createGame() throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         MapModel map = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents.length, contents))
-                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
-                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.NONE, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, Team.NONE, 2, null))
                 .setSeed(SEED)
                 .build();
-        GameDefinition definition = this.scenario.createDefinition(map, StandardTriggerUtils.createAnnihilation())
+        StandardOrders orders = this.scenario.createSettings().build().getOrders();
+        StandardRulesetSettings settings = this.scenario.createSettings()
+                                                        .addTriggers(StandardTriggerUtils.createAnnihilation())
+                                                        .setMapTriggers(mapModel -> List.of())
+                                                        .addBehaviors((game, behaviors) -> {
+                                                            behaviors.register(orders.getGather(), new StopBehavior());
+                                                            behaviors.register(orders.getReturnResources(), new StopBehavior());
+                                                        })
+                                                        .build();
+        GameDefinition definition = this.scenario.createDefinition(map, settings)
                                                  .useSystem(CombatSystem.KEY, context -> new MinimalCombatSystem())
                                                  .useSystem(ProductionSystem.KEY, context -> new InstantProductionSystem())
                                                  .useSystem(HarvestSystem.KEY, context -> new MinimalHarvestSystem())

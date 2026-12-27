@@ -11,11 +11,14 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Shows the selected entry of a {@link ComboBoxModel} and opens a list below itself to select another. While the list is open it takes the next
- * press wherever it lands: a press on a row selects it, and the release closes the list. Up and Down move the selection, Enter opens or closes
- * the list, and losing the focus closes it. User changes of the selection are reported ({@link #reportChanged}).
+ * Shows the selected entry of a {@link ComboBoxModel} and opens a list to select another: below itself, or above itself when the list does not
+ * fit below on the layer's surface and there is more room above ({@link ComboBoxModel#isUpwardNeeded}). While the list is open it takes the
+ * next press wherever it lands: a press on a row selects it, and the release closes the list. The row under the pointer is the hovered entry
+ * ({@link #getHoveredEntry}). Up and Down move the selection, Enter opens or closes the list, and losing the focus closes it. User changes of
+ * the selection are reported ({@link #reportChanged}).
  * <p>
- * Its look is the theme's {@link #SKIN}, the open list its overlay.
+ * Its look is the theme's {@link #SKIN}, the open list its overlay. The skin and the presses read the same list area ({@link #getListTop},
+ * {@link #getListHeight}).
  */
 public class ComboBox extends TextWidget {
     /**
@@ -27,8 +30,10 @@ public class ComboBox extends TextWidget {
      * The look of combo boxes.
      */
     public static final @NotNull StyleKey<WidgetSkin<ComboBox>> SKIN = StyleKey.of("combo-box-skin", new PlainSkin());
-
-    private static final float TEXT_INSET = 3;
+    /**
+     * The least distance of a combo box's texts from its edges; a larger field padding wins.
+     */
+    public static final @NotNull StyleKey<Float> TEXT_INSET = StyleKey.of("combo-box-text-inset", 3f);
 
     /**
      * The half width of the drop-down arrow as a share of the box's height, the room the arrow takes in arrow half widths, and its line
@@ -40,7 +45,8 @@ public class ComboBox extends TextWidget {
     private static final float HALF = 2;
 
     /**
-     * Draws combo boxes in the engine's plain look: a field with the selected entry and an arrow, and the open list below it.
+     * Draws combo boxes in the engine's plain look: a field with the selected entry and an arrow, and the open list with the hovered entry, else
+     * the selected one, marked.
      */
     private static final class PlainSkin implements WidgetSkin<ComboBox> {
         /**
@@ -58,7 +64,7 @@ public class ComboBox extends TextWidget {
             String text = model.getSelection() == NO_SELECTION ? "" : model.getItem(model.getSelection());
             float width = box.getWidth();
             float height = box.getHeight();
-            float inset = FieldSkinUtils.getInset(theme, TEXT_INSET);
+            float inset = FieldSkinUtils.getInset(theme, theme.getSize(TEXT_INSET));
             float arrowSize = Math.max(height * ARROW_SHARE, 1);
             float arrowCenterX = x + width - inset - arrowSize;
             float arrowCenterY = y + height / HALF;
@@ -80,7 +86,7 @@ public class ComboBox extends TextWidget {
         }
 
         /**
-         * Draws the open list below the box.
+         * Draws the open list.
          *
          * @param canvas the canvas that draws, between its begin and end
          * @param theme  the theme the widget draws in
@@ -98,9 +104,10 @@ public class ComboBox extends TextWidget {
 
             Font font = theme.get(FONT);
             float rowHeight = FieldSkinUtils.getRowHeight(theme);
-            float listTop = y + box.getHeight();
-            float listHeight = model.getItemCount() * rowHeight;
-            float inset = FieldSkinUtils.getInset(theme, TEXT_INSET);
+            float listTop = y + box.getListTop();
+            float listHeight = box.getListHeight();
+            float inset = FieldSkinUtils.getInset(theme, theme.getSize(TEXT_INSET));
+            int marked = model.getHoveredItem() != NO_SELECTION ? model.getHoveredItem() : model.getSelection();
 
             canvas.fillRectangle(x, listTop, box.getWidth(), listHeight, theme.getColor(FILL_COLOR));
             FieldSkinUtils.drawBackground(canvas, theme, x, listTop, box.getWidth(), listHeight);
@@ -108,14 +115,14 @@ public class ComboBox extends TextWidget {
             for (int row = 0; row < model.getItemCount(); row++) {
                 float rowTop = listTop + row * rowHeight;
 
-                if (row == model.getSelection()) {
+                if (row == marked) {
                     FieldSkinUtils.drawSelection(canvas, theme, x, rowTop, box.getWidth(), rowHeight);
                 }
 
                 font.draw(canvas, model.getItem(row), x + inset, rowTop, theme.getColor(TEXT_COLOR));
             }
 
-            canvas.drawRectangle(x, listTop, box.getWidth(), listHeight, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
+            FieldSkinUtils.drawFrame(canvas, x, listTop, box.getWidth(), listHeight, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
         }
     }
 
@@ -177,6 +184,27 @@ public class ComboBox extends TextWidget {
     }
 
     /**
+     * @return the index of the entry under the pointer in the open list, or {@link #NO_SELECTION}
+     */
+    public final int getHoveredEntry() {
+        return this.model.getHoveredItem();
+    }
+
+    /**
+     * @return the top edge of the open list relative to the box's top: the box's height below the box, minus the list's height above it
+     */
+    public final float getListTop() {
+        return this.model.isUpward() ? -this.getListHeight() : this.getHeight();
+    }
+
+    /**
+     * @return the height of the list: one theme row per entry ({@link FieldSkinUtils#getRowHeight})
+     */
+    public final float getListHeight() {
+        return this.model.getItemCount() * FieldSkinUtils.getRowHeight(this.getTheme());
+    }
+
+    /**
      * @return {@code true} always: a combo box takes presses
      */
     @Override
@@ -227,18 +255,27 @@ public class ComboBox extends TextWidget {
         this.selectionChanged = false;
 
         if (this.listPressed) {
-            int item = this.model.findItem(x, y - this.getHeight(), this.getWidth(), FieldSkinUtils.getRowHeight(this.getTheme()));
-
-            this.selectionChanged = this.model.chooseItem(item);
+            this.selectionChanged = this.model.chooseItem(this.findEntry(x, y));
 
             if (this.selectionChanged) {
                 this.reportChanged();
             }
         } else {
-            this.model.setOpen(true);
+            this.openList();
         }
 
         return false;
+    }
+
+    /**
+     * Called when the pointer moves over the widget: the row under the pointer becomes the hovered entry of the open list.
+     *
+     * @param x the x relative to the widget
+     * @param y the y relative to the widget
+     */
+    @Override
+    protected void onPointerMoved(float x, float y) {
+        this.model.setHoveredItem(this.findEntry(x, y));
     }
 
     /**
@@ -283,13 +320,18 @@ public class ComboBox extends TextWidget {
      */
     @Override
     public boolean activate() {
-        this.model.setOpen(!this.model.isOpen());
+        if (this.model.isOpen()) {
+            this.model.setOpen(false);
+        } else {
+            this.openList();
+        }
 
         return false;
     }
 
     /**
-     * Takes a key while the widget has the focus: Up and Down move the selection by one, from the first entry without a selection.
+     * Takes a key while the widget has the focus: Up and Down clear the hovered entry and move the selection by one, from the
+     * first entry without a selection.
      *
      * @param key the key
      * @return {@code true} if the widget used the key, {@code false} to let the layer handle it
@@ -302,6 +344,7 @@ public class ComboBox extends TextWidget {
 
         int selection = this.model.getSelection();
 
+        this.model.setHoveredItem(NO_SELECTION);
         this.model.step(key == UiKey.DOWN);
 
         if (this.model.getSelection() != selection) {
@@ -309,6 +352,29 @@ public class ComboBox extends TextWidget {
         }
 
         return true;
+    }
+
+    /**
+     * Opens the list above the box if it does not fit below on the layer's surface and there is more room above, below the box otherwise.
+     */
+    private void openList() {
+        UiLayer layer = this.getLayer();
+
+        if (layer == null || layer.getSurfaceHeight() <= 0) {
+            this.model.setOpen(true);
+
+            return;
+        }
+
+        float listHeight = this.getListHeight();
+        float roomAbove = layer.getY() + this.getTop();
+        float roomBelow = layer.getSurfaceHeight() - roomAbove;
+
+        this.model.setOpen(true, ComboBoxModel.isUpwardNeeded(this.getHeight(), listHeight, roomAbove, roomBelow));
+    }
+
+    private int findEntry(float x, float y) {
+        return this.model.findItem(x, y - this.getListTop(), this.getWidth(), FieldSkinUtils.getRowHeight(this.getTheme()));
     }
 
     /**

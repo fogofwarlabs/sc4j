@@ -6,10 +6,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby;
 import org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
@@ -29,10 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
@@ -55,6 +49,9 @@ import java.util.function.BooleanSupplier;
  * at the game's pace through the game's pacer ({@link #runDueTicks}, {@link NetworkGameFactory#createPacer}): the pacer follows the game's tick
  * rate and runs only new ticks, and a tick the session holds back uses its time. A headless task may run the ticks unpaced by
  * {@link #runTick()}.
+ * <p>
+ * The network game's listeners hear the desyncs the session detects ({@link #addDesyncListener}) and the departures it takes
+ * ({@link #addDepartureListener}), in the order they were added; listeners may be added at any time, also before the game is created.
  * <p>
  * A participant the session dropped is removed from the messages. A participant that left departs from the messages by its own leave, after
  * its last messages, or is removed {@value #DEPARTURE_MILLIS} ms after the session took its departure.
@@ -84,6 +81,9 @@ public final class NetworkGame<A> implements Closeable {
     private final @NotNull NetworkClock clock;
     private final @NotNull GameSource games;
     private final @NotNull NetworkGameFactory<A> factory;
+
+    private final @NotNull List<@NotNull DesyncListener> desyncListeners;
+    private final @NotNull List<@NotNull PeerDepartureListener> departureListeners;
 
     private @Nullable NetworkGameStart<A> start;
     private @Nullable Game game;
@@ -132,6 +132,9 @@ public final class NetworkGame<A> implements Closeable {
         this.clock   = clock;
         this.games   = games;
         this.factory = factory;
+
+        this.desyncListeners    = new ArrayList<>();
+        this.departureListeners = new ArrayList<>();
 
         this.start          = null;
         this.game           = null;
@@ -251,6 +254,43 @@ public final class NetworkGame<A> implements Closeable {
      */
     public boolean isLeft() {
         return this.left;
+    }
+
+    /**
+     * Adds a listener of the desyncs the game's session detects. Listeners are called in the order they were added.
+     *
+     * @param listener the listener
+     */
+    public void addDesyncListener(@NotNull DesyncListener listener) {
+        this.desyncListeners.add(listener);
+    }
+
+    /**
+     * Removes a listener that {@link #addDesyncListener} added.
+     *
+     * @param listener the listener
+     */
+    public void removeDesyncListener(@NotNull DesyncListener listener) {
+        this.desyncListeners.remove(listener);
+    }
+
+    /**
+     * Adds a listener of the departures the game's session takes from its transport, this machine's included. Listeners are called in the order
+     * they were added.
+     *
+     * @param listener the listener
+     */
+    public void addDepartureListener(@NotNull PeerDepartureListener listener) {
+        this.departureListeners.add(listener);
+    }
+
+    /**
+     * Removes a listener that {@link #addDepartureListener} added.
+     *
+     * @param listener the listener
+     */
+    public void removeDepartureListener(@NotNull PeerDepartureListener listener) {
+        this.departureListeners.remove(listener);
     }
 
 
@@ -422,7 +462,8 @@ public final class NetworkGame<A> implements Closeable {
             return;
         }
 
-        NetworkSession createdSession = this.factory.createSession(this.factory.createSimulation(created), started, current, this.games.getCommands());
+        NetworkSession createdSession = this.factory.createSession(this.factory.createSimulation(created), started, current, this.games.getCommands(),
+                                                                   this::notifyDesync, this::notifyDeparture);
         TickRecorder createdRecorder = this.factory.createRecorder(started.createRecordingStart(created));
 
         createdSession.getSimulation().setRecorder(createdRecorder);
@@ -600,6 +641,18 @@ public final class NetworkGame<A> implements Closeable {
         while (this.left && !this.isDepartureComplete() && this.clock.getMillis() < deadline) {
             this.pollUnchecked();
             LockSupport.parkNanos(POLL_WAIT_NANOS);
+        }
+    }
+
+    private void notifyDesync(@NotNull SyncMismatch mismatch, int currentTick, int mismatchCount) {
+        for (DesyncListener listener : List.copyOf(this.desyncListeners)) {
+            listener.onDesync(mismatch, currentTick, mismatchCount);
+        }
+    }
+
+    private void notifyDeparture(@NotNull PeerDeparture departure, int tick) {
+        for (PeerDepartureListener listener : List.copyOf(this.departureListeners)) {
+            listener.onDeparture(departure, tick);
         }
     }
 

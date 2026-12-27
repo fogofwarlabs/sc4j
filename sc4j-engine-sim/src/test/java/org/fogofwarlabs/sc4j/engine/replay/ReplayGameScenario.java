@@ -143,10 +143,10 @@ public final class ReplayGameScenario {
         String name = this.map.getName();
 
         return new GameSetup.Builder(new MapReference(name, this.mapContents.length, this.mapContents))
-                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
-                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
-                .addPlayer(new PlayerSlot(SCOUT_SLOT, ControllerKind.HUMAN, 0, SCOUT_SLOT, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.of(0), 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.of(1), 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, Team.of(2), 2, null))
+                .addPlayer(new PlayerSlot(SCOUT_SLOT, ControllerKind.HUMAN, Team.of(0), SCOUT_SLOT, null))
                 .setSeed(seed)
                 .build();
     }

@@ -36,7 +36,7 @@ jobs:
       - name: Set up the JDK
         uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version: 25
 
       - name: Set up Gradle
@@ -80,13 +80,19 @@ jobs:
           echo "SC4J_WASMTIME_DIR=$RUNNER_TEMP/$folder" >> "$GITHUB_ENV"
 
       # The runners have no GPU, so the OpenGL checks are off. The launcher tests lay out JavaFX scenes, which need a display: on Linux a
-      # virtual one (Xvfb). precompiledTest runs the script host on the precompiled QuickJS build.
+      # virtual one (Xvfb). precompiledTest runs the script host on the precompiled QuickJS build. The root determinismCheck plays the example
+      # mod in runtime JVMs on 127.0.0.1; checkOtherGameNames checks the files of every mod. The Linux runner also checks what does not
+      # depend on the system: the API listings of the main classes and the published test fixtures, their Javadoc, the simulation
+      # determinism check of the engine sources, and the tests and Javadoc of the mod plugin.
       - name: Test the engine
         run: |
+          tasks="test :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :determinismCheck checkOtherGameNames"
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run --auto-servernum ./gradlew test :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
+            tasks="$tasks apiCheck testFixturesApiCheck javadoc testFixturesJavadoc checkSimulationDeterminism"
+            tasks="$tasks :build-logic:sc4j-mod-plugin:test :build-logic:sc4j-mod-plugin:javadoc"
+            xvfb-run --auto-servernum ./gradlew $tasks -Psc4j.render.smoke=false
           else
-            ./gradlew test :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
+            ./gradlew $tasks -Psc4j.render.smoke=false
           fi
 
       - name: Upload the reports
@@ -97,13 +103,19 @@ jobs:
           path: |
             **/build/reports/
             **/build/test-results/
+            build/determinism/
           if-no-files-found: ignore
           retention-days: 14
 
-  # The checked-in QuickJS build is the build of its sources: wasi-sdk 34 for Windows, checked against its pinned SHA-256, builds it twice.
+  # The checked-in QuickJS build is the build of its sources: wasi-sdk 34 of the runner's system, checked against its pinned SHA-256, builds it
+  # twice, on Windows and on Linux.
   quickjs:
-    name: QuickJS build
-    runs-on: windows-latest
+    name: QuickJS build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
       run:
@@ -118,7 +130,7 @@ jobs:
       - name: Set up the JDK
         uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version: 25
 
       - name: Set up Gradle
@@ -128,8 +140,18 @@ jobs:
 
       - name: Fetch wasi-sdk
         run: |
-          folder=wasi-sdk-34.0-x86_64-windows; archive=$folder.tar.gz
-          sha256=cccb5c323a9b34f0349a9b09e8804a0a7632c68c3310f4b5f437ed57d7e71d8f
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Windows-X64)
+              folder=wasi-sdk-34.0-x86_64-windows
+              sha256=cccb5c323a9b34f0349a9b09e8804a0a7632c68c3310f4b5f437ed57d7e71d8f ;;
+            Linux-X64)
+              folder=wasi-sdk-34.0-x86_64-linux
+              sha256=b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4 ;;
+            *)
+              echo "::error::No pinned wasi-sdk archive for $RUNNER_OS-$RUNNER_ARCH."
+              exit 1 ;;
+          esac
+          archive=$folder.tar.gz
           cd "$RUNNER_TEMP"
           url=https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/$archive
           curl --fail --location --silent --show-error --output "$archive" "$url"
@@ -144,7 +166,8 @@ jobs:
       - name: Check the QuickJS build
         run: ./gradlew :sc4j-engine-script:checkQuickJsWasm
 
-  # The required status check: it passes only when the tests passed on every system and the QuickJS build is the build of its sources.
+  # The required status check: it passes only when the tests passed on every system and the QuickJS build is the build of its sources on
+  # every system.
   test:
     name: test
     needs: [tests, quickjs]

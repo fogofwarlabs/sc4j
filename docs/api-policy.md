@@ -76,7 +76,7 @@ An internal element is public for the engine's modules and the runtime but is no
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.gl` | OpenGL graphics device | `engine.client.render`: `HostWindow.getGraphicsDevice()` creates canvases, textures, render targets, shader programs, vertex buffers and passes |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.openal` | OpenAL audio device | `engine.client.audio`: `ClientPlatform.openAudio()` |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw` | GLFW host, windows, input, cursors, gamma control, Windows input method | the `engine.client.host` interfaces (`ClientPlatform.createHost()`, `HostWindow`, `WindowInput`) and value types |
-| `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis decoder | `ClientPlatform.getSoundDecoder()` |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis codec | `ClientPlatform.getSoundCodecs()` |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows extras | `PlatformExtras.findTickClock()`, `PlatformExtras.findPointerSpeed()` |
 | `org.fogofwarlabs.sc4j.engine.script.wasmtime` | wasmtime binding over the Java FFM API | the script host of `engine.script` |
 

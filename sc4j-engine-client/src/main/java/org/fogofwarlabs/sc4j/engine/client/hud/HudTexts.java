@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.MissingUnitResult;
 import org.jetbrains.annotations.NotNull;
 
@@ -14,15 +13,28 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 
 /**
- * Holds the engine HUD texts ({@link HudText}) of one locale, read from the HUD catalog at creation. A language the catalog does not have reads
- * the English texts.
+ * Holds the engine HUD texts ({@link HudText}) of one locale, read from the HUD catalog when the locale is set. The locale may change
+ * ({@link #setLocale}); the parts that hold the texts read the new locale's texts from then on. A language the catalog does not have reads the
+ * English texts.
  */
 public final class HudTexts {
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.client.hud.hud",
                                                                         HudTexts.class.getClassLoader());
 
-    private final @NotNull Locale locale;
-    private final @NotNull String @NotNull [] texts;
+    private static @NotNull String @NotNull [] readTexts(@NotNull Locale locale) {
+        HudText[] keys = HudText.values();
+        String[] texts = new String[keys.length];
+
+        for (HudText key : keys) {
+            texts[key.ordinal()] = CATALOG.get(key, locale);
+        }
+
+        return texts;
+    }
+
+
+    private @NotNull Locale locale;
+    private @NotNull String @NotNull [] texts;
 
     /**
      * Creates a {@link HudTexts} instance with the texts of a locale.
@@ -31,14 +43,8 @@ public final class HudTexts {
      * @throws MissingResourceException if the catalog lacks a text
      */
     public HudTexts(@NotNull Locale locale) {
-        HudText[] keys = HudText.values();
-
         this.locale = locale;
-        this.texts  = new String[keys.length];
-
-        for (HudText key : keys) {
-            this.texts[key.ordinal()] = CATALOG.get(key, locale);
-        }
+        this.texts  = readTexts(locale);
     }
 
     /**
@@ -46,6 +52,21 @@ public final class HudTexts {
      */
     public @NotNull Locale getLocale() {
         return this.locale;
+    }
+
+    /**
+     * Sets the locale of the texts and reads its texts from the catalog. A locale equal to the current one changes nothing.
+     *
+     * @param locale the locale of the texts
+     * @throws MissingResourceException if the catalog lacks a text
+     */
+    public void setLocale(@NotNull Locale locale) {
+        if (locale.equals(this.locale)) {
+            return;
+        }
+
+        this.texts  = readTexts(locale);
+        this.locale = locale;
     }
 
 
@@ -74,8 +95,8 @@ public final class HudTexts {
      * Describes a refused verdict of the game's rules in a short line without a final period, for example {@code Not enough Gold}.
      * <p>
      * A missing completed unit names its type, a missing resource or capacity its kind and a site refusal the game names
-     * ({@link ContentNames#findSiteRefusalText}) its text. A full queue, a busy unit and an invalid site have their own texts; every other refusal
-     * reads as not available.
+     * ({@link ContentNames#findSiteRefusalText}) its text. A full queue, a busy unit, an invalid site, a container without room, missing energy
+     * and a running cooldown have their own texts; every other refusal reads as not available.
      *
      * @param verdict the refused verdict
      * @param names   the shown names of the content and of the game's site refusals
@@ -84,7 +105,6 @@ public final class HudTexts {
     public @NotNull String describe(@NotNull ActionVerdict verdict, @NotNull ContentNames names) {
         ResourceKind resourceKind = verdict.getResourceKind();
         CapacityKind capacityKind = verdict.getCapacityKind();
-        PlacementVerdict placement = verdict.getPlacement();
 
         if (verdict.getRequirement() instanceof MissingUnitResult missing) {
             return this.format(HudText.REFUSAL_NEEDS, names.getName(missing.getUnitType()));
@@ -98,7 +118,7 @@ public final class HudTexts {
             return this.format(HudText.REFUSAL_NOT_ENOUGH, names.getName(capacityKind));
         }
 
-        String siteRefusal = placement != null ? names.findSiteRefusalText(placement) : null;
+        String siteRefusal = verdict.getReason() == ActionVerdict.Reason.INVALID_SITE ? names.findSiteRefusalText(verdict) : null;
 
         if (siteRefusal != null) {
             return siteRefusal;
@@ -108,6 +128,9 @@ public final class HudTexts {
             case QUEUE_FULL -> HudText.REFUSAL_QUEUE_FULL;
             case BUSY -> HudText.REFUSAL_BUSY;
             case INVALID_SITE -> HudText.REFUSAL_INVALID_SITE;
+            case NO_ROOM -> HudText.REFUSAL_NO_ROOM;
+            case NOT_ENOUGH_ENERGY -> HudText.REFUSAL_NOT_ENOUGH_ENERGY;
+            case COOLING_DOWN -> HudText.REFUSAL_COOLING_DOWN;
             default -> HudText.REFUSAL_NOT_AVAILABLE;
         };
 

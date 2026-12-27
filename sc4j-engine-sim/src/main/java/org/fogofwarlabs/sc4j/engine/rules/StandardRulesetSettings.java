@@ -14,9 +14,7 @@ import org.fogofwarlabs.sc4j.engine.order.OrderContext;
 import org.fogofwarlabs.sc4j.engine.order.OrderRegistry;
 import org.fogofwarlabs.sc4j.engine.production.BuildBehavior;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils;
-import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -28,7 +26,7 @@ import java.util.function.Function;
 /**
  * Holds the settings of a {@link StandardRuleset} that more than one part of it shares or that it composes: the order types and commands, the
  * pool capacities, the motion model of the units, projectiles and animations, the requirements, the numbers of the engine order behaviors, the
- * computer players, the triggers and the start resources. Every setting has a neutral default ({@link Builder}).
+ * computer players, the triggers with their variables and the start resources. Every setting has a neutral default ({@link Builder}).
  * <p>
  * The numbers of a single engine default system, such as the minimum damage of the combat system, are not settings; they are set by registering the
  * system again under its key ({@link StandardRuleset}).
@@ -75,7 +73,8 @@ public final class StandardRulesetSettings {
      * group arrival; resource search within {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units; no declared requirements; the default computer
      * settings of the gather and attack-move orders, deciding every {@value #DEFAULT_DECISION_INTERVAL} ticks; triggers every tick with
      * {@link StandardTriggerSystem#DEFAULT_TIMER_COUNT} timers, the map's triggers of the engine map format ({@link StandardMapData#getTriggers()})
-     * and no others, which move the map's locations ({@link StandardMapData#getLocations()}); no start resources and no further behaviors.
+     * and no others, which move the map's locations ({@link StandardMapData#getLocations()}) and keep the map's variables
+     * ({@link StandardMapData#getVariables()}); no start resources and no further behaviors.
      */
     public static final class Builder {
         private final @NotNull StandardOrders orders;
@@ -104,6 +103,8 @@ public final class StandardRulesetSettings {
         private final @NotNull List<@NotNull Trigger> triggers;
         private @NotNull Function<@NotNull MapModel, @NotNull List<@NotNull Trigger>> mapTriggers;
         private @NotNull Function<@NotNull MapModel, @NotNull List<? extends @NotNull WorldRegion>> mapRegions;
+        private final @NotNull List<@NotNull TriggerVariable> variables;
+        private @NotNull Function<@NotNull MapModel, @NotNull List<@NotNull TriggerVariable>> mapVariables;
 
         private @NotNull ResourceCost startResources;
 
@@ -139,6 +140,8 @@ public final class StandardRulesetSettings {
             this.triggers        = new ArrayList<>();
             this.mapTriggers     = StandardRulesetSettings::findMapTriggers;
             this.mapRegions      = StandardRulesetSettings::findMapRegions;
+            this.variables       = new ArrayList<>();
+            this.mapVariables    = StandardRulesetSettings::findMapVariables;
 
             this.startResources = ResourceCost.NONE;
         }
@@ -342,6 +345,30 @@ public final class StandardRulesetSettings {
         }
 
         /**
+         * Appends variables that every game keeps before the variables of its map ({@link TriggerVariables}).
+         *
+         * @param variables the variables, in a fixed order, each name once
+         * @return this instance for chaining
+         */
+        public @NotNull Builder addVariables(@NotNull List<@NotNull TriggerVariable> variables) {
+            this.variables.addAll(variables);
+
+            return this;
+        }
+
+        /**
+         * Sets how the variables of a game's map are found, for a map format of the mod's own.
+         *
+         * @param mapVariables returns the variables of a map, in a fixed order, each name once and none of {@link #addVariables}
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setMapVariables(@NotNull Function<@NotNull MapModel, @NotNull List<@NotNull TriggerVariable>> mapVariables) {
+            this.mapVariables = mapVariables;
+
+            return this;
+        }
+
+        /**
          * Sets the resources every player starts with, set before the map is put into the game.
          *
          * @param startResources the amount of each resource kind
@@ -373,6 +400,12 @@ public final class StandardRulesetSettings {
         StandardMapData data = map.find(StandardMapData.KEY);
 
         return data != null ? data.getLocations() : List.of();
+    }
+
+    private static @NotNull List<@NotNull TriggerVariable> findMapVariables(@NotNull MapModel map) {
+        StandardMapData data = map.find(StandardMapData.KEY);
+
+        return data != null ? data.getVariables() : List.of();
     }
 
     private static int requireNotNegative(int value) {
@@ -417,6 +450,8 @@ public final class StandardRulesetSettings {
     private final @NotNull List<@NotNull Trigger> triggers;
     private final @NotNull Function<@NotNull MapModel, @NotNull List<@NotNull Trigger>> mapTriggers;
     private final @NotNull Function<@NotNull MapModel, @NotNull List<? extends @NotNull WorldRegion>> mapRegions;
+    private final @NotNull List<@NotNull TriggerVariable> variables;
+    private final @NotNull Function<@NotNull MapModel, @NotNull List<@NotNull TriggerVariable>> mapVariables;
 
     private final @NotNull ResourceCost startResources;
 
@@ -452,6 +487,8 @@ public final class StandardRulesetSettings {
         this.triggers        = List.copyOf(builder.triggers);
         this.mapTriggers     = builder.mapTriggers;
         this.mapRegions      = builder.mapRegions;
+        this.variables       = List.copyOf(builder.variables);
+        this.mapVariables    = builder.mapVariables;
 
         this.startResources = builder.startResources;
     }
@@ -594,6 +631,20 @@ public final class StandardRulesetSettings {
      */
     public @NotNull Function<@NotNull MapModel, @NotNull List<? extends @NotNull WorldRegion>> getMapRegions() {
         return this.mapRegions;
+    }
+
+    /**
+     * @return the variables every game keeps before the variables of its map
+     */
+    public @NotNull List<@NotNull TriggerVariable> getVariables() {
+        return this.variables;
+    }
+
+    /**
+     * @return how the variables of a game's map are found
+     */
+    public @NotNull Function<@NotNull MapModel, @NotNull List<@NotNull TriggerVariable>> getMapVariables() {
+        return this.mapVariables;
     }
 
     /**

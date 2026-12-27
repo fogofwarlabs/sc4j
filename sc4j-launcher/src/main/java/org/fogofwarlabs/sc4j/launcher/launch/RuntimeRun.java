@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.launch;
 
+import org.fogofwarlabs.sc4j.install.runtime.RuntimeProcess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

@@ -31,8 +31,8 @@ final class GameSetupCodecTest {
         GameSetupCodec codec = new GameSetupCodec(List.of(scenario.getWardens(), scenario.getRaiders()), List.of(START_RESOURCES, SCENARIO),
                                                   List.of(StandardOrderSystem.QUEUED_ORDERS, Unit.KIND.getPoolCapacityKey()));
         GameSetup setup = new GameSetup.Builder(new MapReference("Twin Rocks", MAP_SIZE, new byte[]{1, 2, 3}))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, scenario.getRaiders()))
-                .addPlayer(new PlayerSlot(2, ControllerKind.OBSERVER, 1, 4, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.of(0), 0, scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(2, ControllerKind.OBSERVER, Team.NONE, 4, null))
                 .setPlayerCount(PLAYER_COUNT)
                 .setSeed(SEED)
                 .setOptions(new GameOptions.Builder().set(SCENARIO, "duel").set(START_RESOURCES, 75).build())
@@ -51,6 +51,7 @@ final class GameSetupCodecTest {
         Assertions.assertArrayEquals(new byte[]{1, 2, 3}, read.getMap().getDigest());
         Assertions.assertEquals(setup.getPlayers(), read.getPlayers());
         Assertions.assertSame(scenario.getRaiders(), read.getPlayers().getFirst().getFaction());
+        Assertions.assertSame(Team.NONE, read.getPlayers().getLast().getTeam());
         Assertions.assertEquals(PLAYER_COUNT, read.getPlayerCount());
         Assertions.assertEquals(SEED, read.getSeed());
         Assertions.assertEquals("duel", read.getOptions().get(SCENARIO));
@@ -63,7 +64,7 @@ final class GameSetupCodecTest {
     @Test
     void player_count_should_come_from_the_highest_slot_or_the_fixed_count_of_the_setup() {
         GameSetup.Builder builder = new GameSetup.Builder(new MapReference("map", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(3, ControllerKind.HUMAN, 0, 0, null));
+                .addPlayer(new PlayerSlot(3, ControllerKind.HUMAN, Team.of(0), 0, null));
 
         Assertions.assertEquals(4, builder.build().getPlayerCount());
         Assertions.assertEquals(PLAYER_COUNT, builder.setPlayerCount(PLAYER_COUNT).build().getPlayerCount());
@@ -76,7 +77,7 @@ final class GameSetupCodecTest {
         SkirmishScenario scenario = new SkirmishScenario();
         GameSetupCodec codec = new GameSetupCodec(List.of(scenario.getWardens()), List.of(SPEED));
         GameSetup otherFaction = new GameSetup.Builder(new MapReference("map", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.of(0), 0, scenario.getRaiders()))
                 .build();
         GameSetup doubleValue = new GameSetup.Builder(new MapReference("map", 0L, new byte[0]))
                 .setOptions(new GameOptions.Builder().set(SPEED, 2.0).build())

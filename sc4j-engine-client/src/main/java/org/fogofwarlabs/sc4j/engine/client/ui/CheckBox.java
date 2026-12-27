@@ -23,8 +23,11 @@ public class CheckBox extends TextWidget {
      * The look of check boxes and option buttons.
      */
     public static final @NotNull StyleKey<WidgetSkin<CheckBox>> SKIN = StyleKey.of("check-box-skin", CheckBox::drawPlain);
+    /**
+     * The distance of the plain skin's check mark from the box's edges.
+     */
+    public static final @NotNull StyleKey<Float> MARK_INSET = StyleKey.of("check-box-mark-inset", 3f);
 
-    private static final float MARK_INSET = 3;
     private static final float TEXT_GAP = 4;
     private static final float TWICE = 2;
 
@@ -33,12 +36,13 @@ public class CheckBox extends TextWidget {
         int frame = theme.getColor(box.isFocused() ? FOCUS_COLOR : FRAME_COLOR);
 
         canvas.fillRectangle(x, y, size, size, theme.getColor(FILL_COLOR));
-        canvas.drawRectangle(x, y, size, size, theme.getSize(FRAME_THICKNESS), frame);
+        FieldSkinUtils.drawFrame(canvas, x, y, size, size, theme.getSize(FRAME_THICKNESS), frame);
 
         if (box.isChecked()) {
-            float mark = size - TWICE * MARK_INSET;
+            float inset = theme.getSize(MARK_INSET);
+            float mark = size - TWICE * inset;
 
-            canvas.fillRectangle(x + MARK_INSET, y + MARK_INSET, mark, mark, theme.getColor(SELECTION_COLOR));
+            canvas.fillRectangle(x + inset, y + inset, mark, mark, theme.getColor(SELECTION_COLOR));
         }
 
         box.drawText(canvas, theme, box.getText(), x + size + TEXT_GAP, y, box.getWidth() - size - TEXT_GAP, size, box.getTextColor(theme));

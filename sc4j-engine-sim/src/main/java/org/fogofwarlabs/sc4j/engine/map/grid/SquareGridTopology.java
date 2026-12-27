@@ -111,6 +111,7 @@ public final class SquareGridTopology implements GridTopology {
      * @return the created {@link SquareGridTopology} instance
      * @throws IllegalArgumentException if the divisions are not positive or do not divide the cell size
      */
+    @Override
     public @NotNull SquareGridTopology subdivide(int divisions) {
         if (divisions <= 0 || this.cellSize % divisions != 0) {
             throw Exceptions.newIllegalArgumentException("The cell size {0} cannot be divided into {1} cells.", this.cellSize, divisions);

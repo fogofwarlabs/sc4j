@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.map.grid;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Describes how a grid of cells lies over the world plane of a map: cell counts, the cell that holds a world position, cell centers and
  * corners, and neighbours. World positions are integer world units with the origin at the top-left corner of the map, x to the right and y
@@ -40,6 +42,16 @@ public interface GridTopology {
      * @return the height of the world plane the grid covers in world units
      */
     int getWorldHeight();
+
+    /**
+     * Creates the grid of the same shape that divides every cell of this grid into equal cells over the same world plane: cell
+     * {@code (column, row)} of the created grid lies in cell {@code (column / divisions, row / divisions)} of this one.
+     *
+     * @param divisions the number of cells of the created grid along each side of a cell of this one
+     * @return the created grid
+     * @throws IllegalArgumentException if the divisions are not positive or the cells of this grid cannot be divided into them
+     */
+    @NotNull GridTopology subdivide(int divisions);
 
     /**
      * Checks whether a cell belongs to the grid.

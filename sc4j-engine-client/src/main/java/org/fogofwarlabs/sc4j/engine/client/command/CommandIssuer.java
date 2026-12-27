@@ -9,15 +9,38 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.function.Consumer;
-
 /**
  * Turns the local player's input into commands for the selected units and submits the commands of the {@link CommandAction}s it runs
  * ({@link #submit}). The engine default is {@link StandardCommandIssuer}.
  * <p>
- * An issuer without a player (an observer or a replay viewer) issues nothing.
+ * An issuer without a player (an observer or a replay viewer) issues nothing. Its listeners ({@link #addListener}) hear the submitted commands and
+ * the refused actions.
  */
 public interface CommandIssuer {
+    /**
+     * Receives the commands an issuer submits and the actions it refuses, for feedback such as order marks, sounds and messages.
+     */
+    interface Listener {
+        /**
+         * Called when the issuer submitted a command of its player to the command receiver.
+         *
+         * @param <C>     the command class
+         * @param type    the command type
+         * @param command the command
+         */
+        default <C> void onCommandSubmitted(@NotNull CommandType<C> type, @NotNull C command) {
+        }
+
+        /**
+         * Called when an action the player tries to run is refused.
+         *
+         * @param refusal the refused verdict
+         */
+        default void onCommandRefused(@NotNull ActionVerdict refusal) {
+        }
+    }
+
+
     /**
      * @return the local player who issues the commands, or {@code null} for an observer
      */
@@ -62,25 +85,29 @@ public interface CommandIssuer {
     void setDefaultAction(@Nullable CommandAction defaultAction);
 
     /**
-     * @return the receiver of the refusals of the actions the player tries to run, or {@code null} for none
-     */
-    @Nullable Consumer<@NotNull ActionVerdict> getRefusalListener();
-
-    /**
-     * Sets the receiver of the refusals of the actions the player tries to run.
-     *
-     * @param refusalListener the receiver, or {@code null} for none
-     */
-    void setRefusalListener(@Nullable Consumer<@NotNull ActionVerdict> refusalListener);
-
-    /**
      * @return the targeted action waiting for its target, or {@code null} if none
      */
     @Nullable CommandAction getPendingAction();
 
 
     /**
-     * Submits one command of the local player to the command receiver. An issuer without a player submits nothing.
+     * Adds a listener of the submitted commands and the refused actions, called after the listeners added before it.
+     *
+     * @param listener the listener
+     */
+    void addListener(@NotNull Listener listener);
+
+    /**
+     * Removes a listener of the submitted commands and the refused actions.
+     *
+     * @param listener the listener
+     * @return {@code true} if the issuer held the listener, {@code false} otherwise
+     */
+    boolean removeListener(@NotNull Listener listener);
+
+
+    /**
+     * Submits one command of the local player to the command receiver and tells the listeners. An issuer without a player submits nothing.
      *
      * @param <C>     the command class
      * @param type    the command type
@@ -90,7 +117,7 @@ public interface CommandIssuer {
 
     /**
      * Runs an action for the selected units. An action without a target issues its commands at once and a targeted one becomes the pending
-     * action; a refused action does neither and its verdict goes to the refusal listener.
+     * action; a refused action does neither and its verdict goes to the listeners.
      *
      * @param action the action
      * @param queued whether the commands queue after the units' current orders

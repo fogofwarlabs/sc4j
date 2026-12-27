@@ -21,6 +21,8 @@ import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadService;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
@@ -53,12 +55,12 @@ import java.util.function.LongSupplier;
  * the fade factor the scenes set ({@link #setAudioFade}), the music follows the music volume, and a mixer bus the mod binds to a volume of its own
  * follows that volume ({@link #bindVolume}), for example a volume setting of the run's settings or of its in-game options with an on/off switch
  * ({@link SettingVolume}). Each frame ({@link #runFrame}) applies the requested scene switch, takes the current scene's frame context for the
- * display's frame limit, updates the music and the scene, lets the scene's {@link FrameRenderer} render its own passes into the frame, draws the
- * scene and then the layers on the canvas, over a black background for a scene without a renderer, and saves the run's settings and options that
- * changed. Input events go to the client-wide input handlers first ({@link #addInputHandler}), then to the layers, then to the current scene
- * ({@link #handleInput}). A scene that works for longer than a frame, for example a blocking load, presents frames in between
- * with {@link #presentFrame}; a scene with a draw throttle of its own skips the drawing and the present of a frame with {@link #skipFrame}. A scene
- * asks the client to end with {@link #requestQuit}; the frame that follows is the last.
+ * display's frame limit, updates the mixer ({@link AudioMixer#update}), the music and the scene, lets the scene's {@link FrameRenderer} render
+ * its own passes into the frame, draws the scene and then the layers on the canvas, over a black background for a scene without a renderer, and
+ * saves the run's settings and options that changed. Input events go to the client-wide input handlers first ({@link #addInputHandler}), then
+ * to the layers, then to the current scene ({@link #handleInput}). A scene that works for longer than a frame, for example a blocking load,
+ * presents frames in between with {@link #presentFrame}; a scene with a draw throttle of its own skips the drawing and the present of a frame
+ * with {@link #skipFrame}. A scene asks the client to end with {@link #requestQuit}; the frame that follows is the last.
  * <p>
  * The window input stamps button presses with the client's input clock ({@link #readInputTime}, the Java virtual machine's monotonic clock
  * unless a scene sets another, {@link #setInputClock}) and pairs them into double presses with the client's detector
@@ -79,12 +81,16 @@ import java.util.function.LongSupplier;
  * positions of the input events are converted from framebuffer pixels to logical units before a scene sees them. The cursor surface shows the
  * pointer pictures at the whole number nearest the scale.
  * <p>
+ * While a drag that keeps the pointer in a rectangle runs ({@link PointerCapture#findClip}: the engine's selection box and minimap drags), the
+ * client sets the rectangle as the window's pointer clip ({@link HostWindow#setPointerClip}), cut to a clip that was set on the window before or
+ * during the drag; that clip holds alone where the two do not overlap and comes back when the drag ends.
+ * <p>
  * The client owns a work scope under the run's ({@link #getWork()}): the tasks and threads of its scenes, which end after the last scene closes,
  * before the window and its shared graphics contexts are destroyed.
  * <p>
  * The client's frame profile ({@link #getProfile()}, loop {@value #PROFILE_LOOP_NAME}) holds the engine sections in this order:
- * {@value ClientHost#EVENTS_SECTION}, {@value #UPDATE_SECTION} (the input script, the scene switch and the updates of the music and the
- * scenes), {@value #DRAW_SECTION} (the renderer's passes, the scene and the layers), {@value ClientShell#PRESENT_SECTION} and
+ * {@value ClientHost#EVENTS_SECTION}, {@value #UPDATE_SECTION} (the input script, the scene switch and the updates of the mixer, the
+ * music and the scenes), {@value #DRAW_SECTION} (the renderer's passes, the scene and the layers), {@value ClientShell#PRESENT_SECTION} and
  * {@value ClientHost#PACE_SECTION}. A mod adds its own sections under them once at its start, for example its world drawing under
  * {@link #getDrawSection()}. A scene that shows a game starts a session of the profile and ends it when the game ends
  * ({@link Profile#startSession()}, {@link Profile#endSession()}); the client's close ends a session still running.
@@ -386,6 +392,16 @@ public final class SceneClient implements AutoCloseable {
         }
 
         /**
+         * Returns whether the frame a {@link #captureNext} call asked for is not saved yet.
+         *
+         * @return {@code true} if the asked frame is not saved yet, {@code false} otherwise
+         */
+        @Override
+        public boolean isCapturePending() {
+            return this.pendingShot != null;
+        }
+
+        /**
          * Closes the client as the window's close button does.
          */
         @Override
@@ -439,6 +455,26 @@ public final class SceneClient implements AutoCloseable {
         }
     }
 
+    /**
+     * Cuts the clip of a drag to the window's own clip.
+     *
+     * @param dragClip   the clip of the drag in framebuffer pixels
+     * @param windowClip the window's own clip, or {@code null} for none
+     * @return the area both clips hold, the drag's clip without own clip, or the own clip if the two do not overlap
+     */
+    private static @NotNull PointerClip cutClip(@NotNull PointerClip dragClip, @Nullable PointerClip windowClip) {
+        if (windowClip == null) {
+            return dragClip;
+        }
+
+        float left = Math.max(dragClip.getLeft(), windowClip.getLeft());
+        float top = Math.max(dragClip.getTop(), windowClip.getTop());
+        float right = Math.min(dragClip.getRight(), windowClip.getRight());
+        float bottom = Math.min(dragClip.getBottom(), windowClip.getBottom());
+
+        return left < right && top < bottom ? PointerClip.of(left, top, right, bottom) : windowClip;
+    }
+
 
     private final @NotNull ClientPlatform platform;
     private final @NotNull ModRun run;
@@ -449,6 +485,7 @@ public final class SceneClient implements AutoCloseable {
     private final boolean ownsDisplay;
 
     private final @NotNull GraphicsDevice device;
+    private final @NotNull UploadService uploads;
     private final @NotNull Canvas canvas;
     private final @NotNull AudioMixer audio;
     private final @NotNull CursorSurface cursor;
@@ -460,6 +497,8 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull DoublePressDetector doublePresses;
     private final @NotNull List<@NotNull InputHandler> inputHandlers;
     private final @NotNull ScriptRoute scriptRoute;
+
+    private final @NotNull List<@NotNull FrameListener> frameListeners;
 
     private final @NotNull Profile profile;
     private final @NotNull ProfileSection updateSection;
@@ -484,6 +523,15 @@ public final class SceneClient implements AutoCloseable {
     private @Nullable UiSurface surface;
     private int width;
     private int height;
+
+    /**
+     * The clip the client set on the window for the running drag, or {@code null} while no drag clips the pointer.
+     */
+    private @Nullable PointerClip dragClip;
+    /**
+     * The window's own clip that comes back after the drag's clip, or {@code null} for none.
+     */
+    private @Nullable PointerClip windowClip;
 
     private boolean frameSkipped;
     private boolean quitRequested;
@@ -540,6 +588,7 @@ public final class SceneClient implements AutoCloseable {
         this.ownsDisplay = ownsDisplay;
 
         this.device      = device;
+        this.uploads     = UploadService.open(device, this.work, UploadSettings.createDefault());
         this.canvas      = canvas;
         this.audio       = audio;
         this.cursor      = cursor;
@@ -552,6 +601,8 @@ public final class SceneClient implements AutoCloseable {
         this.inputHandlers = new CopyOnWriteArrayList<>();
         this.scriptRoute   = new ScriptRoute();
 
+        this.frameListeners = new CopyOnWriteArrayList<>();
+
         // The engine's sections in the order of a frame.
         Profile frames = new Profile(PROFILE_LOOP_NAME, Profile.DEFAULT_REPORT_INTERVAL);
         ProfileSection eventsSection = frames.addSection(ClientHost.EVENTS_SECTION);
@@ -562,7 +613,7 @@ public final class SceneClient implements AutoCloseable {
         this.presentSection = frames.addSection(ClientShell.PRESENT_SECTION);
         this.hostProfile    = new HostProfile(frames, eventsSection, frames.addSection(ClientHost.PACE_SECTION));
 
-        this.music       = new MusicPlaylist(audio);
+        this.music       = new MusicPlaylist(audio, platform.getSoundCodecs(), this.work.getBackground());
         this.soundVolume = new SettingVolume(run.getContext().getSettings(), EngineSettings.SOUND_VOLUME);
         this.musicVolume = new SettingVolume(run.getContext().getSettings(), EngineSettings.MUSIC_VOLUME);
         this.volumes     = new LinkedHashMap<>();
@@ -579,6 +630,9 @@ public final class SceneClient implements AutoCloseable {
         this.surface      = null;
         this.width        = canvas.getWidth();
         this.height       = canvas.getHeight();
+
+        this.dragClip   = null;
+        this.windowClip = null;
 
         this.frameSkipped  = false;
         this.quitRequested = false;
@@ -640,6 +694,13 @@ public final class SceneClient implements AutoCloseable {
      */
     public @NotNull GraphicsDevice getGraphicsDevice() {
         return this.device;
+    }
+
+    /**
+     * @return the upload service of the graphics device, whose uploads the client commits at the start of each frame's update
+     */
+    public @NotNull UploadService getUploads() {
+        return this.uploads;
     }
 
     /**
@@ -710,7 +771,10 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * @return the detector that pairs the window's button presses into double presses, at the interval {@link EngineSettings#DOUBLE_PRESS_INTERVAL}
+     * Returns the detector that pairs the window's button presses into double presses, at the interval
+     * {@link EngineSettings#DOUBLE_PRESS_INTERVAL} and the detector's own distance ({@link DoublePressDetector#setDistanceLimit}).
+     *
+     * @return the double-press detector
      */
     public @NotNull DoublePressDetector getDoublePresses() {
         return this.doublePresses;
@@ -875,10 +939,11 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Runs an input script from the next frame on, in place of one the client ran before: each frame ({@link #runFrame}) first runs the steps due
-     * at the count of frames since this call and hands their events to {@link #handleInput} as window input. Pointer steps place the script's
-     * pointer, where its button and wheel events happen; button presses are paired into double presses by the client's detector at the input
-     * clock ({@link #getDoublePresses}, {@link #readInputTime}); a {@code shot} step saves the next drawn frame as a PNG file, and {@code exit}
-     * asks the client to end ({@link #requestQuit}).
+     * and hands their events to {@link #handleInput} as window input. A {@code wait} step counts the frames the client draws; a skipped frame
+     * ({@link #skipFrame}) does not count. Pointer steps place the script's pointer, where its button and wheel events happen; button presses are
+     * paired into double presses by the client's detector at the input clock ({@link #getDoublePresses}, {@link #readInputTime}); a {@code shot}
+     * step saves the next drawn frame as a PNG file and holds the following steps until the file is written, and {@code exit} asks the client to
+     * end ({@link #requestQuit}).
      *
      * @param inputScript the script, not run yet
      */
@@ -909,6 +974,27 @@ public final class SceneClient implements AutoCloseable {
      */
     public boolean removeInputHandler(@NotNull InputHandler handler) {
         return this.inputHandlers.remove(handler);
+    }
+
+    /**
+     * Adds a frame listener after the others. Each frame calls the listeners in the order they were added, after the requested scene switch and
+     * the mixer and music updates and before the scenes update ({@link #runFrame}). A listener added or removed while they are called takes part
+     * from the next frame on. The client holds its listeners until they are removed, across scene switches.
+     *
+     * @param listener the listener
+     */
+    public void addFrameListener(@NotNull FrameListener listener) {
+        this.frameListeners.add(listener);
+    }
+
+    /**
+     * Removes a frame listener.
+     *
+     * @param listener the listener
+     * @return {@code true} if the client held the listener, {@code false} otherwise
+     */
+    public boolean removeFrameListener(@NotNull FrameListener listener) {
+        return this.frameListeners.remove(listener);
     }
 
     /**
@@ -1012,17 +1098,19 @@ public final class SceneClient implements AutoCloseable {
         boolean used = this.routeClientInput(handed) || (handed.isCompositionEvent() ? this.routeComposition(handed) : this.routeEvent(handed));
 
         this.updateTextInput();
+        this.updateDragClip();
 
         return used;
     }
 
     /**
      * Runs one frame: runs the steps of the input script that are due ({@link #runInputScript}), applies the requested scene switch, takes the
-     * current scene's frame context for the display's frame limit, updates the scenes and draws them, in the logical units of the framebuffer at
-     * the client's display scale, lowered where the scenes or the engine minimum need a larger logical area. The current scene's renderer
-     * renders its passes first; without one the canvas draws a black background under the scene. A frame whose update skipped it
-     * ({@link #skipFrame}) draws nothing; a drawn frame is saved to the file of a pending {@code shot} step of the input script. At the end of
-     * each frame the run's settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is logged.
+     * current scene's frame context for the display's frame limit, calls the frame listeners ({@link #addFrameListener}), updates the scenes and
+     * draws them, in the logical units of the framebuffer at the client's display scale, lowered where the scenes or the engine minimum need a larger
+     * logical area. The current scene's renderer renders its passes first; without one the canvas draws a black background under the scene. A frame
+     * whose update skipped it ({@link #skipFrame}) draws nothing; a drawn frame is saved to the file of a pending {@code shot} step of the input
+     * script. At the end of each frame the run's settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is
+     * logged. The uploads due are committed after the steps of the input script ({@link UploadService#commitOnRenderThread}).
      *
      * @param time              the client time in milliseconds
      * @param framebufferWidth  the framebuffer width in pixels
@@ -1040,6 +1128,7 @@ public final class SceneClient implements AutoCloseable {
 
         try {
             this.advanceInputScript(framebufferWidth, framebufferHeight);
+            this.uploads.commitOnRenderThread(this.uploads.getSettings().getFrameCommitBudget().toNanos());
 
             this.cursor.setScale(this.displayScale.getWholeScale());
             this.scenes.applyPendingScene(time);
@@ -1050,9 +1139,16 @@ public final class SceneClient implements AutoCloseable {
 
             this.display.setFrameContext(scene != null ? scene.getFrameContext() : FrameContext.MENU);
 
+            this.audio.update(time);
             this.music.update(time);
+
+            for (FrameListener listener : this.frameListeners) {
+                listener.onFrame(time);
+            }
+
             this.scenes.update(time);
             this.updateTextInput();
+            this.updateDragClip();
         } finally {
             this.updateSection.end();
         }
@@ -1064,6 +1160,7 @@ public final class SceneClient implements AutoCloseable {
         }
 
         this.drawFrame(current);
+        this.inputScriptFrame++;
         this.scriptRoute.saveShot(framebufferWidth, framebufferHeight);
         this.saveChangedSettings();
 
@@ -1073,8 +1170,9 @@ public final class SceneClient implements AutoCloseable {
     /**
      * Draws the current frame again and presents it on the window at once, for a scene that works for longer than a frame, for example one that
      * loads a game in one blocking call: each call shows the scene's progress. The current scene's renderer, the scene and the layers draw as
-     * they are, at the surface of the last frame (before the first frame, of the window's framebuffer), without an update, a scene switch or
-     * input. A scene calls it only inside its own long work; the shell presents the frames of its main loop by itself.
+     * they are, at the surface of the last frame (before the first frame, of the window's framebuffer), without a scene update, a scene switch or
+     * input. The mixer is updated at the time of the last frame ({@link AudioMixer#update}), so streamed sounds such as the music keep playing
+     * while gain fades hold still. A scene calls it only inside its own long work; the shell presents the frames of its main loop by itself.
      *
      * @throws IOException if a scene cannot read a resource it draws
      */
@@ -1086,6 +1184,8 @@ public final class SceneClient implements AutoCloseable {
             current = this.placeSurface(window.getFramebufferWidth(), window.getFramebufferHeight());
         }
 
+        this.updateDragClip();
+        this.audio.update(this.time);
         this.drawFrame(current);
         window.present();
     }
@@ -1098,7 +1198,7 @@ public final class SceneClient implements AutoCloseable {
         }
 
         this.scriptRoute.setFramebufferSize(framebufferWidth, framebufferHeight);
-        script.advance(this.inputScriptFrame++, this.scriptRoute);
+        script.advance(this.inputScriptFrame, this.scriptRoute);
     }
 
     private boolean routeClientInput(@NotNull InputEvent event) {
@@ -1135,6 +1235,53 @@ public final class SceneClient implements AutoCloseable {
         if (takingText != this.inputMethod.isEnabled()) {
             this.inputMethod.setEnabled(takingText);
         }
+    }
+
+    /**
+     * Sets the window's pointer clip to the clip of the running drag within the window's own clip ({@link #cutClip}), and gives the window its
+     * own clip back once no drag clips the pointer. A clip set on the window during the drag becomes its own clip.
+     */
+    private void updateDragClip() {
+        PointerClip applied = this.dragClip;
+        PointerClip wanted = this.findDragClip();
+
+        if (applied == null && wanted == null) {
+            return;
+        }
+
+        HostWindow window = this.display.getWindow();
+        PointerClip current = window.getPointerClip();
+
+        if (applied == null || !applied.equals(current)) {
+            this.windowClip = current;
+        }
+
+        PointerClip clip = wanted != null ? cutClip(wanted, this.windowClip) : this.windowClip;
+
+        if (!Objects.equals(clip, current)) {
+            window.setPointerClip(clip);
+        }
+
+        this.dragClip = wanted != null ? clip : null;
+
+        if (wanted == null) {
+            this.windowClip = null;
+        }
+    }
+
+    /**
+     * Finds the clip of the running drag, converted from the logical units of the current frame's surface to framebuffer pixels.
+     */
+    private @Nullable PointerClip findDragClip() {
+        PointerClip clip = this.layers.getPointerCapture().findClip();
+        UiSurface current = this.surface;
+
+        if (clip == null || current == null || current.isPixelExact()) {
+            return clip;
+        }
+
+        return PointerClip.of(current.toFramebufferX(clip.getLeft()), current.toFramebufferY(clip.getTop()),
+                              current.toFramebufferX(clip.getRight()), current.toFramebufferY(clip.getBottom()));
     }
 
     private void dropFiles(@NotNull List<Path> files) {
@@ -1242,8 +1389,9 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
-     * every scene, then ends a session of the profile still running, then closes the client's work scope, then stops the music and closes its
-     * player, stops following the bound volumes and the run's settings, and closes an offscreen display the client made.
+     * every scene, then gives the window back its own pointer clip if a drag ran, then ends a session of the profile still running, then closes
+     * the upload service, then stops the music and closes its tracks, then closes the client's work scope, stops following the bound volumes and
+     * the run's settings, and closes an offscreen display the client made.
      */
     @Override
     public void close() {
@@ -1255,9 +1403,11 @@ public final class SceneClient implements AutoCloseable {
                 () -> this.inputMethod.setEnabled(false),
                 this.layers::close,
                 this.scenes::close,
+                this::updateDragClip,
                 this.profile::endSession,
-                this.work::close,
+                this.uploads::close,
                 this.music::close,
+                this.work::close,
                 this::unbindVolumes,
                 () -> this.run.getContext().getSettings().removeListener(this.settingsListener)
         );

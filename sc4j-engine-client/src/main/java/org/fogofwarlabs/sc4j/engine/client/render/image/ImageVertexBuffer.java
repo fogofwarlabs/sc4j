@@ -11,6 +11,7 @@ import java.nio.FloatBuffer;
  * Holds the capacity of a {@link VertexBuffer} of an {@link ImageGraphicsDevice}; its vertices are not kept.
  */
 final class ImageVertexBuffer implements VertexBuffer {
+    private final @NotNull ImageGraphicsDevice device;
     private final @NotNull VertexLayout layout;
 
     private int capacity;
@@ -18,9 +19,11 @@ final class ImageVertexBuffer implements VertexBuffer {
     /**
      * Creates an {@link ImageVertexBuffer} instance without storage.
      *
+     * @param device the device that created it
      * @param layout the layout of the vertices
      */
-    ImageVertexBuffer(@NotNull VertexLayout layout) {
+    ImageVertexBuffer(@NotNull ImageGraphicsDevice device, @NotNull VertexLayout layout) {
+        this.device = device;
         this.layout = layout;
 
         this.capacity = 0;
@@ -55,7 +58,7 @@ final class ImageVertexBuffer implements VertexBuffer {
             throw Exceptions.newIllegalArgumentException("A vertex buffer holds no negative count: {0}", vertexCount);
         }
 
-        this.capacity = vertexCount;
+        this.setCapacity(vertexCount);
     }
 
     /**
@@ -83,7 +86,14 @@ final class ImageVertexBuffer implements VertexBuffer {
      */
     @Override
     public void replace(@NotNull FloatBuffer vertices) {
-        this.capacity = this.countVertices(vertices);
+        this.setCapacity(this.countVertices(vertices));
+    }
+
+    private void setCapacity(int capacity) {
+        int vertexBytes = this.layout.getStride() * Float.BYTES;
+
+        this.device.resizeBuffer((long) this.capacity * vertexBytes, (long) capacity * vertexBytes);
+        this.capacity = capacity;
     }
 
     private int countVertices(@NotNull FloatBuffer vertices) {
@@ -96,9 +106,10 @@ final class ImageVertexBuffer implements VertexBuffer {
 
 
     /**
-     * Disposes resources: a software buffer holds no storage. Closing again does nothing.
+     * Disposes resources: stops counting the storage in the device's memory; a software buffer holds no storage. Closing again does nothing.
      */
     @Override
     public void close() {
+        this.setCapacity(0);
     }
 }

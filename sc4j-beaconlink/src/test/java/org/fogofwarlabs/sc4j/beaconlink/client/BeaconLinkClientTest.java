@@ -52,7 +52,8 @@ import java.util.SplittableRandom;
 final class BeaconLinkClientTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
     private static final @NotNull ParticipantIdentity OTHER_IDENTITY = ClientScenario.createParticipant("1.0.1");
-    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Rowan#1a2b3c", "Crossing", 1, 4, false, false,
+                                                                                 new byte[0]);
 
     private static final long REGISTRATION_REFRESH_MILLIS = 61_000L;
     private static final long NODE_DEATH_MILLIS = 70_000L;
@@ -65,10 +66,13 @@ final class BeaconLinkClientTest {
     private static final long REFUSED_RETRY_MILLIS = 40_000L;
 
     /**
-     * The signals of the flood: more than the client remembers nonces of in a replay window.
+     * The signals of the flood: a quarter more than the client remembers nonces of node replies in a replay window.
      */
-    private static final int FLOOD_SIGNALS = 5000;
-    private static final int FLOODED_MINIMUM = 4200;
+    private static final int FLOOD_SIGNALS = NodeRequests.REPLY_REPLAY_CAPACITY * 5 / 4;
+    /**
+     * The flood signals the host must drop: a thirty-second more than it remembers nonces of node replies.
+     */
+    private static final int FLOODED_MINIMUM = NodeRequests.REPLY_REPLAY_CAPACITY * 33 / 32;
     private static final int FLOOD_BATCH = 25;
     private static final int FLOOD_LIMIT = 65_536;
     private static final byte @NotNull [] FLOOD_PAYLOAD = {1, 2, 3};
@@ -265,19 +269,28 @@ final class BeaconLinkClientTest {
     }
 
     @Test
-    void session_checks_the_firewall_for_its_executable_and_requests_the_allow() throws IOException {
+    void session_checks_the_firewall_for_its_executable_requests_the_allow_and_tells_the_listeners() throws IOException {
         Path program = InboundFirewall.findCurrentProgram();
         RecordingFirewall firewall = new RecordingFirewall(FirewallState.BLOCKED, FirewallState.ALLOWED);
         UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new InetSocketAddress(ClientScenario.LOOPBACK, 0));
         BeaconLinkClient client = this.openConfiguredClient(new ClientConfiguration.Builder().setFirewall(firewall), List.of(), endpoint);
+        List<FirewallState> heard = new ArrayList<>();
 
         Assertions.assertNotNull(program);
 
-        this.scenario.await(() -> client.getFirewallState() == FirewallState.BLOCKED, "the firewall check ends");
+        client.addListener(new LinkSessionListener() {
+            @Override
+            public void onFirewallStateChanged(@NotNull FirewallState previous, @NotNull FirewallState current) {
+                heard.add(current);
+            }
+        });
+        this.scenario.await(() -> heard.contains(FirewallState.BLOCKED), "the listener hears the end of the firewall check");
         client.requestFirewallAllow();
-        this.scenario.await(() -> client.getFirewallState() == FirewallState.ALLOWED, "the allow request ends");
+        this.scenario.await(() -> heard.contains(FirewallState.ALLOWED), "the listener hears the end of the allow request");
         client.requestFirewallAllow();
 
+        Assertions.assertEquals(FirewallState.ALLOWED, client.getFirewallState());
+        Assertions.assertEquals(FirewallState.ALLOWED, heard.getLast());
         Assertions.assertEquals(List.of(program, program), firewall.getChecked());
         Assertions.assertEquals(List.of(List.of(program)), firewall.getRequests(), "an allowed executable is not requested again");
         Assertions.assertEquals(FirewallState.NOT_NEEDED, this.scenario.openClient(IDENTITY, List.of()).getFirewallState(),
@@ -347,6 +360,7 @@ final class BeaconLinkClientTest {
         Assertions.assertEquals(1, found.size());
         Assertions.assertEquals(host.getParticipant(), found.getFirst().getHost());
         Assertions.assertEquals(SETTINGS.toString(), found.getFirst().getDescription().toString());
+        Assertions.assertEquals("Rowan#1a2b3c", found.getFirst().getDescription().getHostName(), "the advertisement carries the host name");
         Assertions.assertEquals(List.of(), this.search(stranger));
 
         room.update(new RoomDescription(SETTINGS.getRoomName(), SETTINGS.getMapName(), 2, SETTINGS.getCapacity()));

@@ -10,20 +10,21 @@ import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitConstructionRestartedEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
@@ -49,36 +50,34 @@ import java.util.function.Function;
  * <p>
  * A worker may construct a type ({@link #checkConstruction(Unit, UnitType)}) when it has an owner and is complete, the type is a structure
  * ({@link UnitTag#STRUCTURE}), the requirement system allows {@link RequirementAction#BUILD_UNIT} with the worker as actor, and the owner can pay
- * the cost and has the capacity; the checks and the payment use the game's {@link ProductionRules}. {@link #orderConstruction} gives the worker
- * the requested build order, or the default build order without one, with the site as target and the type as operand, and sets its
- * construction type; it checks the site only with {@link Builder#setSiteCheckedOnOrder}.
+ * the cost and has the capacity; the checks and the payment use the game's {@link ProductionRules}. {@link #orderConstruction} checks the site
+ * as the worker's owner knows it and gives the worker the requested build order, or the default build order without one, with the site as target
+ * and the type as operand ({@link #findConstructionType}).
  * <p>
- * The system carries out the build-order steps itself ({@link ConstructionSteps}). {@link #placeBuilding} checks the site, spends the cost and
- * spawns the building under construction ({@link UnitLifecycle#beginConstruction}) with the start share of its hit points
- * ({@link CombatSystem#getMaximumHitPoints}, {@link Builder#setConstructionStartPercent}). Each tick the hit points grow toward the full hit
- * points; after the build time the building is completed ({@link UnitLifecycle#complete}). Cancelling ({@link #cancelConstruction}) refunds the
- * refund share of the cost ({@link Builder#setConstructionRefundPercent}) and removes the building ({@link RemovalCause#CANCELLED}). A complete
- * unit that returns to construction ({@link UnitLifecycle#restartConstruction}) stands under construction for its type's build time with the
- * hit points it has and is completed again.
+ * The system carries out the build-order steps itself. {@link #placeBuilding} checks the site, spends the cost, spawns the building under
+ * construction ({@link UnitLifecycle#beginConstruction}) with the start share of its hit points ({@link CombatSystem#getMaximumHitPoints},
+ * {@link Builder#setConstructionStartPercent}) and announces it ({@link ConstructionStartedEvent}). Each tick a construction asks before it
+ * advances ({@link ConstructionAdvancingEvent}, one tick without an answer) and its hit points grow toward the full hit points for each advanced
+ * tick; after the build time the building is completed ({@link UnitLifecycle#complete}) and announced ({@link ConstructionCompletedEvent}). A
+ * held construction keeps its time and hit points. Cancelling ({@link #cancelConstruction}) refunds the refund share of the cost
+ * ({@link Builder#setConstructionRefundPercent}), announces the construction ({@link ConstructionCancelledEvent}) and removes the building
+ * ({@link RemovalCause#CANCELLED}). A complete unit that returns to construction ({@link UnitLifecycle#restartConstruction}) stands under
+ * construction for its type's build time with the hit points it has and is completed again.
  * <p>
  * Determinism contract: the phase visits the units under construction in pool order; the system draws no random value and allocates nothing
  * after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardConstructionSystem implements ConstructionSystem, ConstructionSteps, UnitLifecycleListener, TickPhase {
+public class StandardConstructionSystem implements ConstructionSystem, TickPhase {
     /**
      * The unit column holding the ticks a building under construction still needs, {@code 0} for a complete unit.
      */
-    public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_REMAINING_TIME = ColumnKey.ofInt("production.construction-remaining-time", 0,
-                                                                                                    ColumnReset.ON_ALLOCATE);
-    /**
-     * The unit column holding the unit type index plus one of the building a worker is ordered to construct, {@code 0} for none.
-     */
-    public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_TYPE = ColumnKey.ofInt("production.construction-type", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_REMAINING_TIME = ColumnKey.ofInt("production.construction-remaining-time", 0,
+                                                                                                     ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the reference to the building a worker constructs.
      */
-    public static final @NotNull ColumnKey<EntityRefColumn<Unit>> CONSTRUCTED_BUILDING = EntityRefColumn.key("production.constructed-building",
-                                                                                                             Unit.KIND, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<EntityRefColumn<Unit>> CONSTRUCTED_BUILDING = EntityRefColumn.key("production.constructed-building",
+                                                                                                              Unit.KIND, ColumnReset.ON_ALLOCATE);
 
     /**
      * The smallest number of ticks a construction takes.
@@ -92,10 +91,6 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      * The divisor that gives the half of a footprint.
      */
     private static final int HALF = 2;
-    /**
-     * The column value of no unit type.
-     */
-    private static final int NONE = 0;
 
     /**
      * Builds {@link StandardConstructionSystem} instances.
@@ -103,7 +98,6 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     public static final class Builder {
         private @Nullable OrderType buildOrder;
         private final @NotNull List<@NotNull OrderType> otherBuildOrders;
-        private boolean siteCheckedOnOrder;
 
         private int constructionRefundPercent;
         private int constructionStartPercent;
@@ -111,13 +105,12 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         private @NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory;
 
         /**
-         * Creates a {@link Builder} instance without build order and without site check on order, with the whole cost refunded for a cancelled
-         * construction, the full hit points at the construction start and {@link StandardPlacementRules}.
+         * Creates a {@link Builder} instance without build order, with the whole cost refunded for a cancelled construction, the full hit points
+         * at the construction start and {@link StandardPlacementRules}.
          */
         public Builder() {
-            this.buildOrder         = null;
-            this.otherBuildOrders   = new ArrayList<>();
-            this.siteCheckedOnOrder = false;
+            this.buildOrder       = null;
+            this.otherBuildOrders = new ArrayList<>();
 
             this.constructionRefundPercent = PERCENT;
             this.constructionStartPercent  = PERCENT;
@@ -140,7 +133,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
 
         /**
          * Adds another build order a construction may ask for
-         * ({@link StandardConstructionSystem#orderConstruction(ActionRequest, Unit, UnitType, int, int, OrderType)}); the mod registers a
+         * ({@link StandardConstructionSystem#orderConstruction(ActionRequest, Unit, UnitType, int, int, OrderType, boolean)}); the mod registers a
          * {@link BuildBehavior} for it. A construction that asks for an order neither set nor added is refused.
          *
          * @param buildOrder the order type
@@ -148,20 +141,6 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
          */
         public @NotNull Builder addBuildOrder(@NotNull OrderType buildOrder) {
             this.otherBuildOrders.add(buildOrder);
-
-            return this;
-        }
-
-        /**
-         * Sets whether an order to construct checks the site ({@link StandardConstructionSystem#isSiteCheckedOnOrder()}): with {@code true} the
-         * order is refused at a site the building cannot stand on; with {@code false} the site is checked only when the worker places the
-         * building.
-         *
-         * @param siteCheckedOnOrder whether the order checks the site
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setSiteCheckedOnOrder(boolean siteCheckedOnOrder) {
-            this.siteCheckedOnOrder = siteCheckedOnOrder;
 
             return this;
         }
@@ -194,8 +173,8 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
 
         /**
          * Sets the factory of the placement rules the system creates when it is attached, in place of {@link StandardPlacementRules}, such as
-         * rules with refusals of the game's own ({@link PlacementVerdict#ofRefusal}) or attached footprints
-         * ({@link PlacementRules#findAttachedFootprint}). The system's checks and {@link #getPlacementRules()} use the created rules.
+         * rules with footprints of the game's own. Refusals of the game's own rules ({@link ActionVerdict#ofSiteRefusal}) need no own rules: they
+         * are listeners of {@link SiteCheckingEvent}. The system's checks and {@link #getPlacementRules()} use the created rules.
          *
          * @param placementRulesFactory creates the placement rules of the game, with every system of the game created
          * @return this instance for chaining
@@ -226,7 +205,6 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
 
     private final @Nullable OrderType buildOrder;
     private final @NotNull List<@NotNull OrderType> otherBuildOrders;
-    private final boolean siteCheckedOnOrder;
 
     private final int constructionRefundPercent;
     private final int constructionStartPercent;
@@ -240,21 +218,28 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     private @Nullable PlacementRules placementRules;
 
     private @Nullable TypeTable<UnitType> unitTypes;
-    private @Nullable TypeRegistry<UnitType> unitRegistry;
 
     private @Nullable EntityPool<Unit> units;
 
+    private @Nullable EventChannel<ConstructionAdvancingEvent> advancing;
+    private @Nullable EventChannel<ConstructionStartedEvent> started;
+    private @Nullable EventChannel<ConstructionCompletedEvent> completed;
+    private @Nullable EventChannel<ConstructionCancelledEvent> cancelled;
+
     private @Nullable IntColumn remainingTimes;
-    private @Nullable IntColumn constructionTypes;
     private @Nullable EntityRefColumn<Unit> constructedBuildings;
 
     private @Nullable OrderSystem orders;
     private @Nullable CombatSystem combat;
 
-    private StandardConstructionSystem(@NotNull Builder builder) {
-        this.buildOrder         = builder.buildOrder;
-        this.otherBuildOrders   = List.copyOf(builder.otherBuildOrders);
-        this.siteCheckedOnOrder = builder.siteCheckedOnOrder;
+    /**
+     * Creates a {@link StandardConstructionSystem} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     */
+    protected StandardConstructionSystem(@NotNull Builder builder) {
+        this.buildOrder       = builder.buildOrder;
+        this.otherBuildOrders = List.copyOf(builder.otherBuildOrders);
 
         this.constructionRefundPercent = builder.constructionRefundPercent;
         this.constructionStartPercent  = builder.constructionStartPercent;
@@ -267,13 +252,16 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         this.rules          = null;
         this.placementRules = null;
 
-        this.unitTypes    = null;
-        this.unitRegistry = null;
+        this.unitTypes = null;
 
         this.units = null;
 
+        this.advancing = null;
+        this.started   = null;
+        this.completed = null;
+        this.cancelled = null;
+
         this.remainingTimes       = null;
-        this.constructionTypes    = null;
         this.constructedBuildings = null;
 
         this.orders = null;
@@ -293,17 +281,42 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Returns the building type a worker is ordered to construct.
+     * Finds the building type of a worker's current construction order: the operand of its build order.
+     * <p>
+     * The current order constructs when its type is a build order of the settings ({@link Builder#setBuildOrder}, {@link Builder#addBuildOrder})
+     * and its operand a unit type.
      *
      * @param worker the worker
-     * @return the building type, or {@code null} for none
+     * @return the building type, or {@code null} if the worker's current order constructs nothing
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @Nullable UnitType getConstructionType(@NotNull Unit worker) {
-        int value = requireAttached(this.constructionTypes).get(worker.getIndex());
+    public @Nullable UnitType findConstructionType(@NotNull Unit worker) {
+        OrderSystem attachedOrders = requireAttached(this.orders);
+        OrderType orderType = attachedOrders.getOrderType(worker);
 
-        return value != NONE ? requireAttached(this.unitRegistry).get(value - 1) : null;
+        if (orderType == null || !this.isBuildOrder(orderType)) {
+            return null;
+        }
+
+        ContentType operand = attachedOrders.findOrderOperand(worker);
+
+        return operand instanceof UnitType type ? type : null;
+    }
+
+    /**
+     * Changes the building type of a worker's current construction order: the operand of its build order ({@link OrderSystem#setOrderOperand}).
+     * Changes nothing for a worker whose current order constructs nothing.
+     *
+     * @param worker the worker
+     * @param type   the building type
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void setConstructionType(@NotNull Unit worker, @NotNull UnitType type) {
+        if (this.findConstructionType(worker) != null) {
+            requireAttached(this.orders).setOrderOperand(worker, type);
+        }
     }
 
     /**
@@ -328,6 +341,26 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     @Override
     public int getConstructionRemainingTime(@NotNull Unit building) {
         return requireAttached(this.remainingTimes).get(building.getIndex());
+    }
+
+    /**
+     * Sets the ticks a building under construction still needs; the building is completed in the run of the phase in which they run out.
+     * Changes nothing for a unit that is not under construction.
+     *
+     * @param building the building
+     * @param time     the remaining ticks, {@code 1} or more
+     * @throws IllegalArgumentException if the ticks are below {@code 1}
+     * @throws IllegalStateException    if the system is not attached
+     */
+    @Override
+    public void setConstructionRemainingTime(@NotNull Unit building, int time) {
+        if (time < 1) {
+            throw Exceptions.newIllegalArgumentException("Invalid remaining time of a construction: {0}", time);
+        }
+
+        if (building.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
+            requireAttached(this.remainingTimes).set(building.getIndex(), time);
+        }
     }
 
     /**
@@ -362,46 +395,18 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         return requireAttached(this.rules).getCost(type);
     }
 
-    /**
-     * Checks whether an order to construct checks the site ({@link #orderConstruction}). If so, the order applies
-     * {@link #checkConstruction(Unit, UnitType, int, int)}; otherwise it checks the worker and the type, and the site is checked when the building
-     * is placed.
-     * <p>
-     * Set by {@link Builder#setSiteCheckedOnOrder}.
-     *
-     * @return {@code true} if an order checks the site, {@code false} otherwise
-     */
-    @Override
-    public boolean isSiteCheckedOnOrder() {
-        return this.siteCheckedOnOrder;
-    }
-
-    /**
-     * Finds the steps of a worker's build order this system carries out.
-     * <p>
-     * The system carries out every step itself.
-     *
-     * @return this system
-     */
-    @Override
-    public @NotNull ConstructionSteps findSteps() {
-        return this;
-    }
-
 
     /**
      * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
      * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
-     * Declares the unit columns of this system: the remaining construction time of a building, and the construction type and constructed
-     * building of a worker.
+     * Declares the unit columns of this system: the remaining construction time of a building and the constructed building of a worker.
      *
      * @param registrar receives the columns
      */
     @Override
     public void declareColumns(@NotNull ColumnRegistrar registrar) {
         registrar.addColumn(Unit.KIND, CONSTRUCTION_REMAINING_TIME);
-        registrar.addColumn(Unit.KIND, CONSTRUCTION_TYPE);
         registrar.addColumn(Unit.KIND, CONSTRUCTED_BUILDING);
     }
 
@@ -409,7 +414,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the placement rules from the builder's factory, the
-     * unit pool with this system's columns, the order system and the combat system.
+     * channels of the construction events, the unit pool with this system's columns, the order system and the combat system.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system
@@ -423,17 +428,22 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         this.rules          = new ProductionRules(game);
         this.placementRules = this.placementRulesFactory.apply(game);
 
-        this.unitTypes    = game.getContent().getTable(UnitType.KIND);
-        this.unitRegistry = game.getContent().getDefinition().getTypes(UnitType.KIND);
+        this.unitTypes = game.getContent().getTable(UnitType.KIND);
 
         this.units = pool;
 
+        this.advancing = game.getEvents().getChannel(ConstructionAdvancingEvent.TYPE);
+        this.started   = game.getEvents().getChannel(ConstructionStartedEvent.TYPE);
+        this.completed = game.getEvents().getChannel(ConstructionCompletedEvent.TYPE);
+        this.cancelled = game.getEvents().getChannel(ConstructionCancelledEvent.TYPE);
+
         this.remainingTimes       = pool.getColumn(CONSTRUCTION_REMAINING_TIME);
-        this.constructionTypes    = pool.getColumn(CONSTRUCTION_TYPE);
         this.constructedBuildings = pool.getColumn(CONSTRUCTED_BUILDING);
 
         this.orders = game.getSystem(OrderSystem.KEY);
         this.combat = game.getSystem(CombatSystem.KEY);
+
+        game.getEvents().addListener(UnitConstructionRestartedEvent.TYPE, this::onUnitConstructionRestarted);
     }
 
     /**
@@ -478,7 +488,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
 
     /**
      * Checks whether a worker may construct a building type at a site: {@link #checkConstruction(Unit, UnitType)}, then the site by the placement
-     * rules with the worker as builder, as the placement of the building checks it ({@link ConstructionSteps}).
+     * rules with the worker as builder, as the placement of the building checks it ({@link #placeBuilding}).
      * <p>
      * The worker does not block its own site unless it is an obstacle.
      *
@@ -493,7 +503,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     public @NotNull ActionVerdict checkConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
         ActionVerdict verdict = this.checkConstruction(worker, type);
 
-        return verdict.isAllowed() ? ActionVerdict.ofSite(this.getPlacementRules().checkSite(worker, type, x, y, null)) : verdict;
+        return verdict.isAllowed() ? this.getPlacementRules().checkSite(worker, type, x, y, null) : verdict;
     }
 
     /**
@@ -524,18 +534,19 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site if
-     * {@link #isSiteCheckedOnOrder()}). The worker goes there and places the building; the cost is spent at the placement. The build order is
-     * issued with the request and the building type as target operand. A preview request ({@link ActionRequest#isPreview()}) is only checked and
-     * changes nothing.
+     * Orders a worker to construct a building at a site after checking the type ({@link #checkConstruction(Unit, UnitType)}) and the site as the
+     * worker's owner knows it ({@link PlacementRules#checkSite(Unit, UnitType, int, int, Player)}). The worker goes there and places the building,
+     * which checks every unit on the site; the cost is spent at the placement. The build order is issued with the request and the building type as
+     * target operand, in place of the worker's orders or queued after them. A queued construction checks its site again when it starts. A preview
+     * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
      * The build order is the order the request asks for or, without one, the order the system chooses. The system gives the worker that order
      * or refuses it.
      * <p>
      * The requested order must be a build order of the settings ({@link Builder#setBuildOrder}, {@link Builder#addBuildOrder}); without one the
      * build order of the settings is used. Any other order, or no order at all, returns {@link ActionVerdict#UNSUPPORTED}. The order system
-     * issues the order on the site ({@link OrderSystem#issue(ActionRequest, Unit, OrderType, OrderTarget, boolean)}) and its refusal is returned
-     * as is; on success the type becomes the worker's construction type.
+     * issues the order on the site ({@link OrderSystem#issue(ActionRequest, Unit, OrderType, OrderTarget, boolean)}) and its verdict is returned
+     * as is.
      *
      * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param worker    the worker
@@ -543,40 +554,39 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      * @param x         the x coordinate of the site's center
      * @param y         the y coordinate of the site's center
      * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the system chooses
+     * @param queued    whether the order is appended after the worker's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not, and nothing changed
      * @throws IllegalStateException if the system is not attached
      */
     @Override
     public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request,
                                                     @NotNull Unit worker, @NotNull UnitType type, int x, int y,
-                                                    @Nullable OrderType orderType) {
+                                                    @Nullable OrderType orderType, boolean queued) {
         OrderType order = orderType != null ? orderType : this.buildOrder;
 
-        if (order == null || (order != this.buildOrder && !this.otherBuildOrders.contains(order))) {
+        if (order == null || !this.isBuildOrder(order)) {
             return ActionVerdict.UNSUPPORTED;
         }
 
-        ActionVerdict verdict = this.siteCheckedOnOrder ? this.checkConstruction(worker, type, x, y) : this.checkConstruction(worker, type);
+        ActionVerdict verdict = this.checkConstruction(worker, type);
 
         if (!verdict.isAllowed()) {
             return verdict;
         }
 
-        ActionVerdict ordered = requireAttached(this.orders).issue(request, worker, order, this.siteTarget.setPoint(x, y).setOperand(type), false);
+        ActionVerdict site = this.getPlacementRules().checkSite(worker, type, x, y, worker.getOwner());
 
-        if (!ordered.isAllowed() || request.isPreview()) {
-            return ordered;
+        if (!site.isAllowed()) {
+            return site;
         }
 
-        requireAttached(this.constructionTypes).set(worker.getIndex(), requireAttached(this.unitTypes).indexOf(type) + 1);
-        requireAttached(this.constructedBuildings).set(worker.getIndex(), null);
-
-        return verdict;
+        return requireAttached(this.orders).issue(request, worker, order, this.siteTarget.setPoint(x, y).setOperand(type), queued);
     }
 
     /**
      * Places a building under construction for a worker's owner at a site after checking it
-     * ({@link ConstructionSystem#checkConstruction(Unit, UnitType, int, int)}) and spending its cost.
+     * ({@link ConstructionSystem#checkConstruction(Unit, UnitType, int, int)}) and spending its cost; the placed building is announced
+     * ({@link ConstructionStartedEvent}).
      * <p>
      * The building stands under construction with the start share of its hit points. If the unit pool has no free pool slot, the cost is refunded.
      *
@@ -615,38 +625,46 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         requireAttached(this.remainingTimes).set(building.getIndex(), this.getBuildTime(type));
         attachedCombat.setHitPoints(building, attachedCombat.getMaximumHitPoints(building) * this.constructionStartPercent / PERCENT);
 
+        EventChannel<ConstructionStartedEvent> channel = requireAttached(this.started);
+
+        if (channel.isListened()) {
+            ConstructionStartedEvent event = channel.prepare();
+
+            event.set(worker, building);
+            channel.publish(event);
+        }
+
         return building;
     }
 
     /**
-     * Sets the building a worker constructs.
+     * Makes a worker the builder of a building it placed ({@link #getConstructedBuilding}).
      *
      * @param worker   the worker
      * @param building the building
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void setConstructedBuilding(@NotNull Unit worker, @NotNull Unit building) {
+    public void attachBuilder(@NotNull Unit worker, @NotNull Unit building) {
         requireAttached(this.constructedBuildings).set(worker.getIndex(), building);
     }
 
     /**
-     * Clears the construction type and the constructed building of a worker.
+     * Ends a worker's part in the building it constructs: the worker constructs no building ({@link #getConstructedBuilding}).
      *
      * @param worker the worker
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void clearConstruction(@NotNull Unit worker) {
-        requireAttached(this.constructionTypes).set(worker.getIndex(), NONE);
+    public void detachBuilder(@NotNull Unit worker) {
         requireAttached(this.constructedBuildings).set(worker.getIndex(), null);
     }
 
     /**
      * Cancels the construction of a building under construction: the owner gets a share of its cost back and the building leaves the game.
      * <p>
-     * Refunds the construction refund share of the cost ({@link Builder#setConstructionRefundPercent}) and removes the building
-     * ({@link UnitLifecycle#remove} with {@link RemovalCause#CANCELLED}).
+     * Refunds the construction refund share of the cost ({@link Builder#setConstructionRefundPercent}), announces the construction
+     * ({@link ConstructionCancelledEvent}) and removes the building ({@link UnitLifecycle#remove} with {@link RemovalCause#CANCELLED}).
      *
      * @param building the building
      * @return {@code true} if the construction was cancelled, {@code false} if the unit is not under construction
@@ -667,22 +685,28 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
             attachedRules.refund(owner, attachedRules.getCost(type), this.constructionRefundPercent);
         }
 
+        EventChannel<ConstructionCancelledEvent> channel = requireAttached(this.cancelled);
+
+        if (channel.isListened()) {
+            ConstructionCancelledEvent event = channel.prepare();
+
+            event.set(building);
+            channel.publish(event);
+        }
+
         requireAttached(this.lifecycle).remove(building, RemovalCause.CANCELLED);
 
         return true;
     }
 
     /**
-     * Called when a complete unit is under construction again ({@link UnitLifecycleState#UNDER_CONSTRUCTION}), for example one that morphs into a
-     * building: it no longer counts as completed nor provides its capacity.
-     * <p>
      * Gives the unit the build time of its type; its hit points stay and grow from there.
      *
-     * @param unit the unit under construction again
+     * @param event the event of the unit under construction again
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onConstructionRestarted(@NotNull Unit unit) {
+    protected void onUnitConstructionRestarted(@NotNull UnitConstructionRestartedEvent event) {
+        Unit unit = event.getUnit();
         UnitType type = unit.getType();
 
         if (type != null) {
@@ -715,8 +739,9 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Advances the construction of a building under construction by one tick: its hit points grow by an equal share of what the start share
-     * left out, at least one fixed-point unit, up to its full hit points, and it is complete when the time has passed.
+     * Advances the construction of a building under construction by the ticks the listeners allow, one without an answer: for each tick its hit
+     * points grow by an equal share of what the start share left out, at least one fixed-point unit, up to its full hit points, and it is
+     * complete when the time has passed.
      */
     private void updateConstruction(@NotNull Unit building) {
         IntColumn remainingTimes = requireAttached(this.remainingTimes);
@@ -728,16 +753,61 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
             return;
         }
 
+        int amount = this.askAdvance(building);
+
+        if (amount <= 0) {
+            return;
+        }
+
         CombatSystem attachedCombat = requireAttached(this.combat);
         int fullHitPoints = attachedCombat.getMaximumHitPoints(building);
         int step = Math.max(1, (fullHitPoints - fullHitPoints * this.constructionStartPercent / PERCENT) / this.getBuildTime(type));
+        long grown = attachedCombat.getHitPoints(building) + (long) step * Math.min(amount, remaining);
 
-        attachedCombat.setHitPoints(building, Math.min(fullHitPoints, attachedCombat.getHitPoints(building) + step));
-        remainingTimes.set(index, remaining - 1);
+        attachedCombat.setHitPoints(building, (int) Math.min(fullHitPoints, grown));
+        remainingTimes.set(index, Math.max(0, remaining - amount));
 
-        if (remaining == 1) {
-            requireAttached(this.lifecycle).complete(building);
+        if (remaining > amount) {
+            return;
         }
+
+        requireAttached(this.lifecycle).complete(building);
+
+        EventChannel<ConstructionCompletedEvent> channel = requireAttached(this.completed);
+
+        if (channel.isListened()) {
+            ConstructionCompletedEvent event = channel.prepare();
+
+            event.set(building);
+            channel.publish(event);
+        }
+    }
+
+    /**
+     * Asks the listeners how many ticks the construction of a building advances by; one tick without an enabled listener.
+     *
+     * @return the ticks, or {@code -1} if a listener holds the construction
+     */
+    private int askAdvance(@NotNull Unit building) {
+        EventChannel<ConstructionAdvancingEvent> channel = requireAttached(this.advancing);
+
+        if (!channel.isListened()) {
+            return 1;
+        }
+
+        ConstructionAdvancingEvent event = channel.prepare();
+
+        event.reset(building, 1);
+        channel.publish(event);
+
+        return event.isCancelled() ? -1 : event.getAmount();
+    }
+
+    /**
+     * Checks whether an order type is a build order of the settings.
+     */
+    private boolean isBuildOrder(@NotNull OrderType orderType) {
+        return orderType == this.buildOrder || this.otherBuildOrders.contains(orderType);
     }
 
     /**

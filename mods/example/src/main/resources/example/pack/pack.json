@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "namespace": "example",
+  "content": "content.json",
+  "sounds": {"menu-theme": "sound/menu-theme.ogg"}
+}

@@ -1,5 +1,7 @@
 plugins {
     id 'java-library'
+    // The TrueType font of the font tests (org.fogofwarlabs.sc4j.engine.resource.test.TestFontUtils).
+    id 'java-test-fixtures'
     id 'org.fogofwarlabs.sc4j.java'
 }
 

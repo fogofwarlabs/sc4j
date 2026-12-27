@@ -18,9 +18,19 @@ import org.jetbrains.annotations.NotNull;
 @FunctionalInterface
 public interface PoolGrowth {
     /**
-     * A pool that never grows: the engine default.
+     * A pool that never grows: the engine default. It accepts no requests ({@link #acceptsRequests()}).
      */
-    @NotNull PoolGrowth FIXED = capacity -> capacity;
+    @NotNull PoolGrowth FIXED = new PoolGrowth() {
+        @Override
+        public int getGrownCapacity(int capacity) {
+            return capacity;
+        }
+
+        @Override
+        public boolean acceptsRequests() {
+            return false;
+        }
+    };
 
     /**
      * A pool that grows only to the capacities its owner asks for ({@link EntityAllocator#grow(int)}), not on an allocation without a free slot.
@@ -55,4 +65,17 @@ public interface PoolGrowth {
      * @return the grown capacity, at most {@link EntityPool#MAXIMUM_CAPACITY}, or at most the current one if the pool does not grow by itself
      */
     int getGrownCapacity(int capacity);
+
+    /**
+     * Checks whether the pool grows to the capacities its owner asks for ({@link EntityAllocator#grow(int)}) and takes the capacity of a snapshot
+     * it reads. A growth that accepts no requests keeps the pool's capacity fixed: the pool does not grow by itself either, whatever
+     * {@link #getGrownCapacity} returns.
+     * <p>
+     * The default returns {@code true}.
+     *
+     * @return {@code true} if the pool accepts requests for a capacity, {@code false} if its capacity is fixed
+     */
+    default boolean acceptsRequests() {
+        return true;
+    }
 }

@@ -15,18 +15,13 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.*;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -36,10 +31,12 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
- * Tests an engine-only game without a mod: hash stability over many ticks, random state restore, snapshot refusal, the shared and full state
- * hashes with machine-scope parts and their breakdowns, slot reuse, and the close of attached systems when the creation fails.
+ * Tests an engine-only game without a mod: hash stability over many ticks, random state restore, snapshot refusal, the registration of state
+ * parts, the shared and full state hashes with machine-scope parts and their breakdowns, slot reuse, and the close of attached systems when the
+ * creation fails.
  */
 final class GameTest {
     private static final int FRAME_COUNT = 1000;
@@ -58,10 +55,12 @@ final class GameTest {
     private static final @NotNull SystemKey<GameSystem> PLAIN = SystemKey.of("plain", GameSystem.class);
     private static final @NotNull SystemKey<ClosingSystem> FIRST_CLOSING = SystemKey.of("first closing", ClosingSystem.class);
     private static final @NotNull SystemKey<ClosingSystem> SECOND_CLOSING = SystemKey.of("second closing", ClosingSystem.class);
-    private static final @NotNull SystemKey<AttachCountingSystem> ATTACH_COUNTING = SystemKey.of("attach counting", AttachCountingSystem.class);
     private static final @NotNull SystemKey<ClosingSystem> THIRD_CLOSING = SystemKey.of("third closing", ClosingSystem.class);
+    private static final @NotNull SystemKey<RegisteringSystem> FIRST_REGISTERING = SystemKey.of("first registering", RegisteringSystem.class);
+    private static final @NotNull SystemKey<RegisteringSystem> SECOND_REGISTERING = SystemKey.of("second registering", RegisteringSystem.class);
 
-    private static final @NotNull HookPoint<ProbeHook> PROBE = HookPoint.of("test.probe", ProbeHook.class, HookComposition.EVERY_IN_ORDER);
+    private static final @NotNull Consumer<@NotNull Game> NO_REGISTRATION = game -> {
+    };
 
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
     private static final int MARKER_CAPACITY = 4;
@@ -118,6 +117,8 @@ final class GameTest {
             this.energy = game.getPool(Unit.KIND).getColumn(ENERGY);
             this.lives  = game.getPool(Unit.KIND).getColumn(LIVES);
             this.random = game.getRandom();
+
+            game.addStateContributor(WANDER.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -170,14 +171,18 @@ final class GameTest {
     }
 
     /**
-     * Counts the ticks and writes the count in the snapshot while its state has a snapshot form in the game.
+     * Counts the ticks and writes the count in the snapshot while its state has a snapshot form in the game; registers its count with a scope.
      */
     private static final class CountingSystem implements GameSystem, TickPhase, StateHashContributor, SnapshotContributor {
+        private final @NotNull StateScope scope;
+
         private int count;
 
         private boolean snapshotForm;
 
-        private CountingSystem() {
+        private CountingSystem(@NotNull StateScope scope) {
+            this.scope = scope;
+
             this.count = 0;
 
             this.snapshotForm = true;
@@ -185,6 +190,7 @@ final class GameTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(COUNTING.getName(), this, this.scope);
         }
 
         @Override
@@ -214,19 +220,24 @@ final class GameTest {
     }
 
     /**
-     * Holds two values and names each as a part of its hash.
+     * Holds two values and names each as a part of its hash; registers them with a scope.
      */
     private static final class PairSystem implements GameSystem, StateHashPartContributor {
+        private final @NotNull StateScope scope;
+
         private int first;
         private int second;
 
-        private PairSystem() {
+        private PairSystem(@NotNull StateScope scope) {
+            this.scope = scope;
+
             this.first  = 0;
             this.second = 0;
         }
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(PAIR.getName(), this, this.scope);
         }
 
         @Override
@@ -260,6 +271,7 @@ final class GameTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(SPLIT.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -292,15 +304,25 @@ final class GameTest {
     }
 
     /**
-     * Marks a hook of the probe point.
+     * Registers parts of the state of its game when it attaches.
      */
-    private interface ProbeHook {
+    private static final class RegisteringSystem implements GameSystem {
+        private final @NotNull Consumer<@NotNull Game> registration;
+
+        private RegisteringSystem(@NotNull Consumer<@NotNull Game> registration) {
+            this.registration = registration;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+            this.registration.accept(game);
+        }
     }
 
     /**
      * Records its close in a shared list; its attach or its close fails on request.
      */
-    private static final class ClosingSystem implements GameSystem, ProbeHook, AutoCloseable {
+    private static final class ClosingSystem implements GameSystem, AutoCloseable {
         private final @NotNull String name;
         private final @NotNull List<@NotNull String> closes;
 
@@ -332,18 +354,6 @@ final class GameTest {
         }
     }
 
-    /**
-     * Counts its attaches.
-     */
-    private static final class AttachCountingSystem implements GameSystem, ProbeHook {
-        private int attaches;
-
-        @Override
-        public void attach(@NotNull Game game) {
-            this.attaches++;
-        }
-    }
-
     private static @NotNull Game createGame(long seed) {
         GameDefinition.Builder builder = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                                                                      .addColumn(Unit.KIND, ENERGY)
@@ -365,8 +375,7 @@ final class GameTest {
         GameDefinition.Builder builder = new GameDefinition.Builder().addEntityKind(MARKER_KIND)
                                                                      .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
                                                                      .setPoolScope(MARKER_KIND, StateScope.MACHINE)
-                                                                     .useSystem(PAIR, context -> new PairSystem())
-                                                                     .setSystemScope(PAIR, StateScope.MACHINE);
+                                                                     .useSystem(PAIR, context -> new PairSystem(StateScope.MACHINE));
 
         builder.getContent().addPlayerProperty(UnitType.KIND, LOOKUP);
 
@@ -377,8 +386,20 @@ final class GameTest {
         return Game.create(builder.build(), createSetup(SEED));
     }
 
+    /**
+     * Creates a game of two systems that register parts of the game's state when they attach, in system registration order.
+     */
+    private static @NotNull Game createRegisteringGame(@NotNull Consumer<@NotNull Game> firstRegistration,
+                                                       @NotNull Consumer<@NotNull Game> secondRegistration) {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(FIRST_REGISTERING, context -> new RegisteringSystem(firstRegistration))
+                                                                .useSystem(SECOND_REGISTERING, context -> new RegisteringSystem(secondRegistration))
+                                                                .build();
+
+        return Game.create(definition, createSetup(SEED));
+    }
+
     private static @NotNull Game createCountingGame() {
-        GameDefinition definition = new GameDefinition.Builder().useSystem(COUNTING, context -> new CountingSystem())
+        GameDefinition definition = new GameDefinition.Builder().useSystem(COUNTING, context -> new CountingSystem(StateScope.SHARED))
                                                                 .addTickPhase(COUNTING)
                                                                 .build();
 
@@ -392,8 +413,7 @@ final class GameTest {
         return new GameDefinition.Builder().addEntityKind(MARKER_KIND)
                                            .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
                                            .setPoolScope(MARKER_KIND, machine ? StateScope.MACHINE : StateScope.SHARED)
-                                           .useSystem(COUNTING, context -> new CountingSystem())
-                                           .setSystemScope(COUNTING, machine ? StateScope.MACHINE : StateScope.SHARED)
+                                           .useSystem(COUNTING, context -> new CountingSystem(machine ? StateScope.MACHINE : StateScope.SHARED))
                                            .addTickPhase(COUNTING)
                                            .build();
     }
@@ -418,9 +438,9 @@ final class GameTest {
 
     private static @NotNull GameSetup createSetup(long seed) {
         return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
-                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, Team.NONE, 2, null))
                 .setSeed(seed)
                 .build();
     }
@@ -534,7 +554,6 @@ final class GameTest {
         runTicks(other, 3);
 
         Assertions.assertSame(StateScope.MACHINE, definition.getPoolScope(MARKER_KIND));
-        Assertions.assertSame(StateScope.MACHINE, definition.getSystemScope(COUNTING));
         Assertions.assertSame(StateScope.SHARED, definition.getPoolScope(Unit.KIND), "a pool is shared unless another scope is set");
         Assertions.assertSame(StateScope.MACHINE, game.getPoolScope(MARKER_KIND));
         Assertions.assertTrue(game.hasMachineState());
@@ -586,7 +605,7 @@ final class GameTest {
 
         game.getSystem(COUNTING).count = LOCAL_COUNT;
 
-        Assertions.assertEquals(List.of("system counting"),
+        Assertions.assertEquals(List.of("counting"),
                                 findDifferentParts(game.computeSharedStateHashBreakdown(), other.computeSharedStateHashBreakdown()));
 
         Assertions.assertNotNull(game.claimAllocator(MARKER_KIND).allocate());
@@ -649,7 +668,7 @@ final class GameTest {
 
         other.getSystem(SPLIT).sharedValue = LOCAL_COUNT;
 
-        Assertions.assertEquals(List.of("system split"),
+        Assertions.assertEquals(List.of("split"),
                                 findDifferentParts(game.computeSharedStateHashBreakdown(), other.computeSharedStateHashBreakdown()));
 
         StateSnapshot.capture(game).restore(other);
@@ -660,7 +679,7 @@ final class GameTest {
 
     @Test
     void compute_detailed_shared_state_hash_breakdown_should_name_the_system_part_that_differs() {
-        GameDefinition definition = new GameDefinition.Builder().useSystem(PAIR, context -> new PairSystem()).build();
+        GameDefinition definition = new GameDefinition.Builder().useSystem(PAIR, context -> new PairSystem(StateScope.SHARED)).build();
         Game game = Game.create(definition, createSetup(SEED));
         Game other = Game.create(definition, createSetup(SEED));
 
@@ -670,10 +689,10 @@ final class GameTest {
         List<String> names = breakdown.getNames();
 
         Assertions.assertEquals(game.computeSharedStateHash(), breakdown.getStateHash());
-        Assertions.assertEquals(List.of("system pair", "system pair first", "system pair second"), names.subList(names.size() - 3, names.size()));
-        Assertions.assertEquals(List.of("system pair", "system pair second"),
+        Assertions.assertEquals(List.of("pair", "pair first", "pair second"), names.subList(names.size() - 3, names.size()));
+        Assertions.assertEquals(List.of("pair", "pair second"),
                                 findDifferentParts(breakdown, other.computeDetailedSharedStateHashBreakdown()));
-        Assertions.assertEquals(List.of("system pair"),
+        Assertions.assertEquals(List.of("pair"),
                                 findDifferentParts(game.computeSharedStateHashBreakdown(), other.computeSharedStateHashBreakdown()));
     }
 
@@ -698,7 +717,7 @@ final class GameTest {
         Assertions.assertEquals(hashAlone(game.getRelations()), findPart(breakdown, "relations"));
         Assertions.assertEquals(hashAlone(game.getOutcome()), findPart(breakdown, "outcome"));
         Assertions.assertEquals(hashAlone(game.getPool(MARKER_KIND)), findPart(breakdown, "pool markers"));
-        Assertions.assertEquals(hashAlone(game.getSystem(COUNTING)), findPart(breakdown, "system counting"));
+        Assertions.assertEquals(hashAlone(game.getSystem(COUNTING)), findPart(breakdown, "counting"));
     }
 
     @Test
@@ -726,7 +745,7 @@ final class GameTest {
 
         Assertions.assertEquals(game.computeSharedStateHash(), breakdown.getStateHash());
         Assertions.assertFalse(breakdown.getNames().contains("pool markers"));
-        Assertions.assertFalse(breakdown.getNames().contains("system counting"));
+        Assertions.assertFalse(breakdown.getNames().contains("counting"));
     }
 
     @Test
@@ -744,43 +763,153 @@ final class GameTest {
 
         Assertions.assertEquals(game.computeStateHash(), breakdown.getStateHash());
         Assertions.assertEquals(List.of("clock", "random", "content"), names.subList(0, 3));
-        Assertions.assertEquals(List.of("system pair", "system pair first", "system pair second"), names.subList(names.size() - 3, names.size()));
+        Assertions.assertEquals(List.of("pair", "pair first", "pair second"), names.subList(names.size() - 3, names.size()));
         Assertions.assertEquals(List.of("content", "content player units", "content player units lookup", "content player units lookup player 1",
-                                        "pool markers", "system pair", "system pair second"),
+                                        "pool markers", "pair", "pair second"),
                                 findDifferentParts(breakdown, other.computeDetailedStateHashBreakdown()));
         Assertions.assertEquals(List.of(),
                                 findDifferentParts(game.computeDetailedSharedStateHashBreakdown(), other.computeDetailedSharedStateHashBreakdown()));
     }
 
     @Test
-    void set_system_scope_should_refuse_a_system_that_is_not_registered() {
-        GameDefinition.Builder builder = new GameDefinition.Builder();
+    void state_hash_mixes_the_registered_parts_in_registration_order() {
+        StateHashContributor first = (hash, scope) -> hash.mix(1);
+        StateHashContributor second = (hash, scope) -> hash.mix(2);
+        StateHashContributor third = (hash, scope) -> hash.mix(3);
+        StateHashContributor joinedParts = (hash, scope) -> hash.mix(2).mix(1).mix(3);
+        Consumer<Game> secondThenFirst = attached -> {
+            attached.addStateContributor("second", second, StateScope.SHARED);
+            attached.addStateContributor("first", first, StateScope.SHARED);
+        };
+        Consumer<Game> firstThenSecond = attached -> {
+            attached.addStateContributor("first", first, StateScope.SHARED);
+            attached.addStateContributor("second", second, StateScope.SHARED);
+        };
+        Consumer<Game> thirdOnly = attached -> attached.addStateContributor("third", third, StateScope.SHARED);
+        Consumer<Game> joinedOnly = attached -> attached.addStateContributor("joined", joinedParts, StateScope.SHARED);
+        Game game = createRegisteringGame(secondThenFirst, thirdOnly);
+        Game joined = createRegisteringGame(joinedOnly, NO_REGISTRATION);
+        Game swapped = createRegisteringGame(firstThenSecond, thirdOnly);
+        List<String> names = game.computeDetailedStateHashBreakdown().getNames();
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setSystemScope(COUNTING, StateScope.MACHINE));
-
-        GameDefinition definition = builder.useSystem(COUNTING, context -> new CountingSystem()).build();
-
-        Assertions.assertSame(StateScope.SHARED, definition.getSystemScope(COUNTING));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> definition.getSystemScope(PLAIN));
+        Assertions.assertEquals(List.of("second", "first", "third"), names.subList(names.size() - 3, names.size()));
+        Assertions.assertEquals(joined.computeStateHash(), game.computeStateHash(), "the parts are mixed one after another in registration order");
+        Assertions.assertNotEquals(swapped.computeStateHash(), game.computeStateHash());
     }
 
     @Test
-    void set_system_scope_should_refuse_the_local_scope() {
-        GameDefinition.Builder builder = new GameDefinition.Builder().useSystem(COUNTING, context -> new CountingSystem());
+    void a_system_replaced_under_its_key_keeps_the_place_of_its_state_parts() {
+        StateHashContributor first = (hash, scope) -> hash.mix(1);
+        StateHashContributor second = (hash, scope) -> hash.mix(2);
+        Consumer<Game> replaced = game -> game.addStateContributor("replaced", first, StateScope.SHARED);
+        Consumer<Game> secondOnly = game -> game.addStateContributor("second", second, StateScope.SHARED);
+        Consumer<Game> firstOnly = game -> game.addStateContributor("first", first, StateScope.SHARED);
+        GameDefinition definition = new GameDefinition.Builder().useSystem(FIRST_REGISTERING, context -> new RegisteringSystem(replaced))
+                                                                .useSystem(SECOND_REGISTERING, context -> new RegisteringSystem(secondOnly))
+                                                                .useSystem(FIRST_REGISTERING, context -> new RegisteringSystem(firstOnly))
+                                                                .build();
+        List<String> names = Game.create(definition, createSetup(SEED)).computeSharedStateHashBreakdown().getNames();
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setSystemScope(COUNTING, StateScope.LOCAL));
-        Assertions.assertSame(StateScope.SHARED, builder.build().getSystemScope(COUNTING), "the refused scope changes nothing");
+        Assertions.assertEquals(List.of("first", "second"), names.subList(names.size() - 2, names.size()));
     }
 
     @Test
-    void create_should_refuse_the_machine_scope_of_a_system_that_contributes_to_no_state_hash() {
-        GameDefinition definition = new GameDefinition.Builder()
-                .useSystem(PLAIN, context -> game -> {
-                })
-                .setSystemScope(PLAIN, StateScope.MACHINE)
-                .build();
+    void add_state_contributor_should_place_a_part_by_its_state_contracts() throws IOException {
+        CountingSystem counting = new CountingSystem(StateScope.SHARED);
+        StateHashContributor unsaved = (hash, scope) -> hash.mix(1);
+        List<String> rebuilds = new ArrayList<>();
+        LocalStateRebuilder rebuilder = () -> rebuilds.add("rebuilt");
+        Consumer<Game> countingAndRebuilder = attached -> {
+            attached.addStateContributor("counting", counting, StateScope.SHARED);
+            attached.addStateContributor("rebuilder", rebuilder, StateScope.LOCAL);
+        };
+        Game game = createRegisteringGame(countingAndRebuilder, NO_REGISTRATION);
+        Game unsavedGame = createRegisteringGame(attached -> attached.addStateContributor("unsaved", unsaved, StateScope.SHARED), NO_REGISTRATION);
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> Game.create(definition, createSetup(SEED)));
+        counting.count = LOCAL_COUNT;
+
+        StateSnapshot snapshot = StateSnapshot.capture(game);
+
+        counting.count = 0;
+        snapshot.restore(game);
+
+        Assertions.assertEquals(LOCAL_COUNT, counting.count, "a snapshot contributor is a part of the snapshot");
+        Assertions.assertEquals(hashAlone(counting), findPart(game.computeSharedStateHashBreakdown(), "counting"));
+        Assertions.assertEquals(List.of("rebuilt"), rebuilds, "a local state rebuilder runs after a restore");
+        Assertions.assertFalse(unsavedGame.canSnapshot(), "a part of the state hashes that is no snapshot contributor keeps the game from snapshots");
+        Assertions.assertThrows(IllegalStateException.class, () -> StateSnapshot.capture(unsavedGame));
+    }
+
+    @Test
+    void add_state_contributor_should_refuse_a_part_or_a_name_registered_twice() {
+        StateHashContributor part = (hash, scope) -> hash.mix(1);
+        StateHashContributor other = (hash, scope) -> hash.mix(2);
+        Consumer<Game> first = game -> game.addStateContributor("part", part, StateScope.SHARED);
+        Consumer<Game> samePart = game -> game.addStateContributor("again", part, StateScope.MACHINE);
+        Consumer<Game> sameName = game -> game.addStateContributor("part", other, StateScope.SHARED);
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createRegisteringGame(first, samePart));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createRegisteringGame(first, sameName));
+    }
+
+    @Test
+    void add_state_contributor_should_refuse_the_name_of_a_part_of_the_game() {
+        StateHashContributor part = (hash, scope) -> hash.mix(1);
+
+        for (String name : List.of("clock", "random", "content", "relations", "outcome", "terrain", "pool markers", "content units")) {
+            Consumer<Game> reserved = game -> game.addStateContributor(name, part, StateScope.SHARED);
+
+            Assertions.assertThrows(IllegalArgumentException.class, () -> createRegisteringGame(reserved, NO_REGISTRATION), name);
+        }
+    }
+
+    @Test
+    void add_state_contributor_should_leave_a_local_part_out_of_the_state_hashes_and_the_snapshot() throws IOException {
+        StateHashContributor hashed = (hash, scope) -> hash.mix(1);
+        CountingSystem counting = new CountingSystem(StateScope.SHARED);
+        Consumer<Game> localParts = attached -> {
+            attached.addStateContributor("hashed", hashed, StateScope.LOCAL);
+            attached.addStateContributor("counting", counting, StateScope.LOCAL);
+        };
+        Game game = createRegisteringGame(localParts, NO_REGISTRATION);
+        Game empty = createRegisteringGame(NO_REGISTRATION, NO_REGISTRATION);
+
+        counting.count = LOCAL_COUNT;
+
+        StateSnapshot snapshot = StateSnapshot.capture(game);
+
+        counting.count = 0;
+        snapshot.restore(game);
+
+        Assertions.assertEquals(empty.computeStateHash(), game.computeStateHash());
+        Assertions.assertEquals(empty.computeSharedStateHashBreakdown().getNames(), game.computeSharedStateHashBreakdown().getNames());
+        Assertions.assertEquals(0, counting.count, "a restore keeps a local part");
+    }
+
+    @Test
+    void add_state_contributor_should_refuse_a_part_without_a_state_contract() {
+        Consumer<Game> plain = game -> game.addStateContributor("plain", new Object(), StateScope.SHARED);
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createRegisteringGame(plain, NO_REGISTRATION));
+    }
+
+    @Test
+    void add_state_contributor_should_refuse_a_part_after_the_systems_attached() {
+        Game game = createCountingGame();
+        CountingSystem counting = new CountingSystem(StateScope.SHARED);
+
+        Assertions.assertThrows(IllegalStateException.class, () -> game.addStateContributor("late", counting, StateScope.SHARED));
+    }
+
+    @Test
+    void state_hashes_should_refuse_a_computation_while_the_systems_attach() {
+        Consumer<Game> hashing = game -> game.computeStateHash();
+        Consumer<Game> sharedHashing = game -> game.computeSharedStateHash();
+        Consumer<Game> machineStateCheck = game -> game.hasMachineState();
+
+        Assertions.assertThrows(IllegalStateException.class, () -> createRegisteringGame(hashing, NO_REGISTRATION));
+        Assertions.assertThrows(IllegalStateException.class, () -> createRegisteringGame(sharedHashing, NO_REGISTRATION));
+        Assertions.assertThrows(IllegalStateException.class, () -> createRegisteringGame(machineStateCheck, NO_REGISTRATION));
     }
 
     @Test
@@ -806,8 +935,6 @@ final class GameTest {
         GameDefinition definition = new GameDefinition.Builder()
                 .useSystem(FIRST_CLOSING, context -> new ClosingSystem("first", closes, false, true))
                 .useSystem(SECOND_CLOSING, context -> new ClosingSystem("second", closes, false, false))
-                .addHook(PROBE, context -> new ClosingSystem("hook", closes, false, false))
-                .addHook(PROBE, SECOND_CLOSING)
                 .addInitializer(game -> {
                     throw Exceptions.newIllegalArgumentException("initializer");
                 })
@@ -815,22 +942,10 @@ final class GameTest {
         IllegalArgumentException failure = Assertions.assertThrows(IllegalArgumentException.class, () -> Game.create(definition, createSetup(SEED)));
 
         Assertions.assertEquals("initializer", failure.getMessage());
-        Assertions.assertEquals(List.of("hook", "second", "first"), closes, "the hooks before the systems, a system that is a hook as a system");
+        Assertions.assertEquals(List.of("second", "first"), closes);
         Assertions.assertEquals(1, failure.getSuppressed().length);
         Assertions.assertInstanceOf(IOException.class, failure.getSuppressed()[0]);
         Assertions.assertEquals("first", failure.getSuppressed()[0].getMessage());
-    }
-
-    @Test
-    void a_system_registered_as_a_hook_should_attach_once() {
-        GameDefinition definition = new GameDefinition.Builder()
-                .useSystem(ATTACH_COUNTING, context -> new AttachCountingSystem())
-                .addHook(PROBE, ATTACH_COUNTING)
-                .build();
-        Game game = Game.create(definition, createSetup(SEED));
-
-        Assertions.assertEquals(1, game.getSystem(ATTACH_COUNTING).attaches);
-        Assertions.assertSame(game.getSystem(ATTACH_COUNTING), game.getHooks(PROBE).get(0));
     }
 
     @Test

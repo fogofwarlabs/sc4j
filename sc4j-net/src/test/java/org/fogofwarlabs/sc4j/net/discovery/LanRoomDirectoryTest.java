@@ -12,15 +12,20 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
+import java.net.SocketException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
  * Tests {@link LanRoomDirectory} on in-memory local networks with a manual clock: a search queries its targets until its answer time passed and
  * finds the published rooms with the addresses of their hosts, the rooms of another mod version apart with their refusal, the latest
  * published description and the privacy of a room with a password; a withdrawn room is not found, a join is the host's address, a
- * description longer than a discovery datagram is refused, and the broadcast targets start with the loopback address.
+ * description longer than a discovery datagram is refused, the broadcast targets start with the loopback address, and the answers of one port
+ * at two addresses of this machine come from one host.
  */
 final class LanRoomDirectoryTest {
     private static final int DIGEST_LENGTH = 32;
@@ -31,6 +36,9 @@ final class LanRoomDirectoryTest {
     private static final byte @NotNull [] MOD_DATA = {12};
 
     private static final long ROUND_MILLIS = 10L;
+
+    private static final @NotNull String OTHER_LOOPBACK = "127.0.0.2";
+    private static final @NotNull String OTHER_MACHINE = "192.0.2.1";
 
     private static @NotNull SessionIdentity createIdentity(@NotNull String version) {
         byte[] digest = new byte[DIGEST_LENGTH];
@@ -70,9 +78,9 @@ final class LanRoomDirectoryTest {
         LanRoomDirectory host = this.open(identity, List.of());
         LanRoomDirectory otherHost = this.open(createIdentity("1.1.0"), List.of());
         LanRoomDirectory client = this.open(identity, List.of(this.networks.get(0).getLocalAddress(), this.networks.get(1).getLocalAddress()));
-        PublishedRoom published = host.publish(new RoomDescription("Duel at noon", "host", "Ashen Ford", 1, CAPACITY, false, false, MOD_DATA), "");
+        PublishedRoom published = host.publish(new RoomDescription("Duel at noon", "host", "Crossing", 1, CAPACITY, false, false, MOD_DATA), "");
 
-        otherHost.publish(new RoomDescription("Newer duel", "Ashen Ford", 1, CAPACITY), "secret");
+        otherHost.publish(new RoomDescription("Newer duel", "Crossing", 1, CAPACITY), "secret");
 
         RoomSearch<InetSocketAddress> search = client.search();
 
@@ -102,7 +110,7 @@ final class LanRoomDirectoryTest {
         Assertions.assertNull(join.getRefusal());
         Assertions.assertThrows(IllegalArgumentException.class, () -> host.join(found, ""), "a host does not join its own room");
 
-        published.update(new RoomDescription("Duel at noon", "host", "Ashen Ford", 2, CAPACITY, true, false, MOD_DATA));
+        published.update(new RoomDescription("Duel at noon", "host", "Crossing", 2, CAPACITY, true, false, MOD_DATA));
 
         RoomSearch<InetSocketAddress> again = client.search();
 
@@ -118,7 +126,7 @@ final class LanRoomDirectoryTest {
         this.pollUntilComplete(withdrawn);
 
         Assertions.assertEquals(List.of(), withdrawn.getRooms());
-        Assertions.assertThrows(IllegalStateException.class, () -> published.update(new RoomDescription("Duel", "Ashen Ford", 1, CAPACITY)));
+        Assertions.assertThrows(IllegalStateException.class, () -> published.update(new RoomDescription("Duel", "Crossing", 1, CAPACITY)));
     }
 
     @Test
@@ -133,14 +141,33 @@ final class LanRoomDirectoryTest {
     }
 
     @Test
+    void is_same_host_should_match_one_port_at_two_addresses_of_this_machine_only() throws SocketException {
+        InetSocketAddress loopback = new InetSocketAddress(LanRoomDirectory.LOOPBACK, LanNetwork.DEFAULT_PORT);
+
+        Assertions.assertTrue(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(LanRoomDirectory.LOOPBACK, LanNetwork.DEFAULT_PORT)));
+        Assertions.assertTrue(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(OTHER_LOOPBACK, LanNetwork.DEFAULT_PORT)));
+        Assertions.assertFalse(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(LanRoomDirectory.LOOPBACK, LanNetwork.DEFAULT_PORT + 1)),
+                               "another port of this machine is another host");
+        Assertions.assertFalse(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(OTHER_MACHINE, LanNetwork.DEFAULT_PORT)),
+                               "another machine is another host");
+
+        for (NetworkInterface networkInterface : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+            for (InetAddress address : Collections.list(networkInterface.getInetAddresses())) {
+                Assertions.assertTrue(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(address, LanNetwork.DEFAULT_PORT)),
+                                      "an interface address of this machine is the loopback address's host");
+            }
+        }
+    }
+
+    @Test
     void a_directory_publishes_one_room_at_a_time_and_does_nothing_after_its_close() throws IOException {
         LanRoomDirectory host = this.open(createIdentity("1.0.0"), List.of());
-        PublishedRoom first = host.publish(new RoomDescription("First", "Ashen Ford", 1, CAPACITY), "");
+        PublishedRoom first = host.publish(new RoomDescription("First", "Crossing", 1, CAPACITY), "");
 
-        Assertions.assertThrows(IllegalStateException.class, () -> host.publish(new RoomDescription("Second", "Ashen Ford", 1, CAPACITY), ""));
+        Assertions.assertThrows(IllegalStateException.class, () -> host.publish(new RoomDescription("Second", "Crossing", 1, CAPACITY), ""));
 
         first.withdraw();
-        host.publish(new RoomDescription("Second", "Ashen Ford", 1, CAPACITY), "");
+        host.publish(new RoomDescription("Second", "Crossing", 1, CAPACITY), "");
         host.close();
         host.poll();
 
@@ -152,9 +179,9 @@ final class LanRoomDirectoryTest {
         LanRoomDirectory host = this.open(createIdentity("1.0.0"), List.of());
         String longName = "x".repeat(UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH);
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> host.publish(new RoomDescription(longName, "Ashen Ford", 1, CAPACITY), ""));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> host.publish(new RoomDescription(longName, "Crossing", 1, CAPACITY), ""));
 
-        PublishedRoom published = host.publish(new RoomDescription("Duel", "Ashen Ford", 1, CAPACITY), "");
+        PublishedRoom published = host.publish(new RoomDescription("Duel", "Crossing", 1, CAPACITY), "");
 
         Assertions.assertFalse(published.isWithdrawn(), "a refused description leaves the directory free to publish");
     }
@@ -164,7 +191,7 @@ final class LanRoomDirectoryTest {
         SessionIdentity identity = createIdentity("1.0.0");
         LanRoomDirectory host = this.open(identity, List.of());
         LanRoomDirectory client = this.open(identity, List.of(this.networks.get(0).getLocalAddress()));
-        PublishedRoom published = host.publish(new RoomDescription("Duel", "Ashen Ford", 1, CAPACITY), "");
+        PublishedRoom published = host.publish(new RoomDescription("Duel", "Crossing", 1, CAPACITY), "");
         RoomDescription listed = published.getDescription();
         String longMapName = "x".repeat(UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH);
 

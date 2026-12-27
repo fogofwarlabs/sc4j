@@ -198,7 +198,7 @@ final class TriggerSystemTest {
         Game game = createGame(List.of());
         RunningTrigger running = new StandardRunningTrigger(new Trigger.Builder().addPlayer(0).build(), game.getPlayer(0));
         TimerCondition timerCondition = new TimerCondition(0, Comparison.EXACTLY, 0);
-        SetTimerAction setTimer = new SetTimerAction(0, 1);
+        SetTimerAction setTimer = new SetTimerAction(0, ValueOperation.SET, 1);
         DisplayTextAction displayText = new DisplayTextAction(PlayerSelector.CURRENT, "text");
 
         context.game          = game;
@@ -299,8 +299,9 @@ final class TriggerSystemTest {
     }
 
     private static @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
-                                                                                .build();
+        return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null))
+                .build();
     }
 }

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
@@ -7,13 +8,14 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
+import org.fogofwarlabs.sc4j.engine.event.EventType;
+import org.fogofwarlabs.sc4j.engine.event.PostEvent;
+import org.fogofwarlabs.sc4j.engine.event.PreEvent;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
@@ -38,7 +40,7 @@ import java.util.function.Consumer;
 
 /**
  * Tests an engine-only game without a mod whose engine systems are registered under their keys, one engine default
- * replaced by a test implementation, with hooks called in registration order inside running tick phases.
+ * replaced by a test implementation, with event listeners called in registration order inside running tick phases.
  */
 final class ReplaceableSystemsTest {
     private static final int FRAME_COUNT = 400;
@@ -51,26 +53,64 @@ final class ReplaceableSystemsTest {
     private static final @NotNull ResourceKind GOLD = new ResourceKind(ContentId.of("test", "gold"));
     private static final @NotNull UnitType WANDERER = new UnitType(ContentId.of("test", "wanderer"));
     private static final @NotNull SystemKey<WorldSystem> WORLD = SystemKey.of("world", WorldSystem.class);
-    private static final @NotNull HookPoint<ArrivalHook> ARRIVAL = HookPoint.of("test.arrival", ArrivalHook.class, HookComposition.EVERY_IN_ORDER);
-    private static final @NotNull HookPoint<StepHook> STEP = HookPoint.of("test.step", StepHook.class, HookComposition.CHAINED);
 
     /**
-     * Called when a unit reaches its destination.
+     * Announces that a unit reached its destination.
      */
-    private interface ArrivalHook {
-        void onArrived(@NotNull Unit unit);
+    private static final class UnitArrivedEvent extends PostEvent {
+        private static final @NotNull EventType<UnitArrivedEvent> TYPE = EventType.post("test.unit-arrived", UnitArrivedEvent.class,
+                                                                                        UnitArrivedEvent::new);
+
+        private @Nullable Unit unit;
+
+        private UnitArrivedEvent() {
+            this.unit = null;
+        }
+
+        private @NotNull Unit getUnit() {
+            return requireValue(this.unit);
+        }
+
+        private void set(@NotNull Unit unit) {
+            this.checkFilling();
+
+            this.unit = unit;
+        }
     }
 
     /**
-     * Adjusts the step length of a unit; each hook receives the result of the one before.
+     * Asks for the step length of a unit; each listener sees the step the one before left.
      */
-    private interface StepHook {
-        int adjustStep(@NotNull Unit unit, int step);
+    private static final class UnitSteppingEvent extends PreEvent {
+        private static final @NotNull EventType<UnitSteppingEvent> TYPE = EventType.pre("test.unit-stepping", UnitSteppingEvent.class,
+                                                                                        UnitSteppingEvent::new);
+
+        private int step;
+
+        private UnitSteppingEvent() {
+            this.step = 0;
+        }
+
+        private int getStep() {
+            return this.step;
+        }
+
+        private void setStep(int step) {
+            this.checkDispatching();
+
+            this.step = step;
+        }
+
+        private void reset(int step) {
+            this.checkFilling();
+
+            this.step = step;
+        }
     }
 
     /**
-     * Moves the engine units one step per tick straight towards their destination in its own tick phase; calls the
-     * step hooks for the step length and the arrival hooks when a unit arrives.
+     * Moves the engine units one step per tick straight towards their destination in its own tick phase; asks the listeners for the step
+     * length and announces a unit that arrives.
      */
     private static final class GridMovementSystem implements MovementSystem, TickPhase, StateHashContributor {
         private static final int BASE_STEP = 1;
@@ -79,8 +119,8 @@ final class ReplaceableSystemsTest {
         private @Nullable EntityPool<Unit> units;
         private @Nullable MotionState motion;
 
-        private @Nullable HookList<ArrivalHook> arrivalHooks;
-        private @Nullable HookList<StepHook> stepHooks;
+        private @Nullable EventChannel<UnitArrivedEvent> arrived;
+        private @Nullable EventChannel<UnitSteppingEvent> stepping;
 
         private int @NotNull [] destinationX;
         private int @NotNull [] destinationY;
@@ -89,8 +129,8 @@ final class ReplaceableSystemsTest {
             this.units  = null;
             this.motion = null;
 
-            this.arrivalHooks = null;
-            this.stepHooks    = null;
+            this.arrived  = null;
+            this.stepping = null;
 
             this.destinationX = new int[0];
             this.destinationY = new int[0];
@@ -107,11 +147,13 @@ final class ReplaceableSystemsTest {
             this.motion = new MotionState(game.getPool(Unit.KIND), game.getContent().getDefinition().getTypes(MotionProfile.KIND),
                                           new DirectionResolution(DIRECTION_COUNT));
 
-            this.arrivalHooks = game.getHooks(ARRIVAL);
-            this.stepHooks    = game.getHooks(STEP);
+            this.arrived  = game.getEvents().getChannel(UnitArrivedEvent.TYPE);
+            this.stepping = game.getEvents().getChannel(UnitSteppingEvent.TYPE);
 
             this.destinationX = new int[game.getPool(Unit.KIND).getCapacity() + 1];
             this.destinationY = new int[game.getPool(Unit.KIND).getCapacity() + 1];
+
+            game.addStateContributor(MovementSystem.KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -167,21 +209,17 @@ final class ReplaceableSystemsTest {
                 return;
             }
 
-            HookList<StepHook> steps = requireValue(this.stepHooks);
-            HookList<ArrivalHook> arrivals = requireValue(this.arrivalHooks);
-            int step = BASE_STEP;
-
-            for (int index = 0; index < steps.size(); index++) {
-                step = steps.get(index).adjustStep(unit, step);
-            }
+            EventChannel<UnitArrivedEvent> arrivals = requireValue(this.arrived);
+            int step = askStep(requireValue(this.stepping), BASE_STEP);
 
             unit.setPosition(approach(unit.getPositionX(), this.destinationX[unit.getIndex()], step),
                              approach(unit.getPositionY(), this.destinationY[unit.getIndex()], step));
 
-            if (this.isAtDestination(unit)) {
-                for (int index = 0; index < arrivals.size(); index++) {
-                    arrivals.get(index).onArrived(unit);
-                }
+            if (this.isAtDestination(unit) && arrivals.isListened()) {
+                UnitArrivedEvent event = arrivals.prepare();
+
+                event.set(unit);
+                arrivals.publish(event);
             }
         }
 
@@ -215,6 +253,8 @@ final class ReplaceableSystemsTest {
             this.resourceKinds     = game.getContent().getDefinition().getTypes(ResourceKind.KIND);
             this.resourceKindCount = this.resourceKinds.getCount();
             this.amounts           = new int[game.getPlayerCount() * this.resourceKindCount];
+
+            game.addStateContributor(EconomySystem.KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -276,6 +316,16 @@ final class ReplaceableSystemsTest {
         @Override
         public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
             return 0;
+        }
+
+        @Override
+        public int getCapacityLimit(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
+            return NO_CAPACITY_LIMIT;
+        }
+
+        @Override
+        public void setCapacityLimit(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int limit) {
+            throw Exceptions.newUnsupportedOperationException("The ledger economy has no capacity limit.");
         }
 
         @Override
@@ -373,29 +423,6 @@ final class ReplaceableSystemsTest {
         }
     }
 
-    /**
-     * Records the arrivals it sees under its name; it is also a system and records when it is attached.
-     */
-    private static final class RecordingArrivalHook implements ArrivalHook, GameSystem {
-        private final @NotNull String name;
-        private final @NotNull List<@NotNull String> log;
-
-        private RecordingArrivalHook(@NotNull String name, @NotNull List<@NotNull String> log) {
-            this.name = name;
-            this.log  = log;
-        }
-
-        @Override
-        public void attach(@NotNull Game game) {
-            this.log.add(this.name + ":attach:" + game.getSystems().isAttached());
-        }
-
-        @Override
-        public void onArrived(@NotNull Unit unit) {
-            this.log.add(this.name + ":" + unit.getIndex());
-        }
-    }
-
     private static <T> @NotNull T requireValue(@Nullable T value) {
         Assertions.assertNotNull(value, "The system is not attached.");
 
@@ -415,62 +442,66 @@ final class ReplaceableSystemsTest {
         Assertions.assertInstanceOf(StraightLinePathfinding.class, game.getSystem(PathfindingSystem.KEY), "the default of a left-out system");
         Assertions.assertFalse(game.hasSystem(CombatSystem.KEY));
         Assertions.assertThrows(IllegalStateException.class, () -> game.getSystem(CombatSystem.KEY));
-        Assertions.assertTrue(game.getHooks(ARRIVAL).isEmpty());
+        Assertions.assertFalse(game.getEvents().getChannel(UnitArrivedEvent.TYPE).isListened());
     }
 
     @Test
-    void hooks_run_in_registration_order_after_the_systems_attach() {
+    void listeners_run_in_registration_order() {
         List<String> log = new ArrayList<>();
-        Game game = createGame(builder -> builder.addHook(ARRIVAL, context -> new RecordingArrivalHook("first", log))
-                                                 .addHook(STEP, context -> (unit, step) -> step + 1)
-                                                 .addHook(ARRIVAL, context -> new RecordingArrivalHook("second", log))
-                                                 .addHook(STEP, context -> (unit, step) -> step * 2));
+        Game game = createGame(builder -> builder.addEventListeners((context, events) -> {
+            events.addListener(UnitArrivedEvent.TYPE, event -> log.add("first:" + event.getUnit().getIndex()));
+            events.addListener(UnitSteppingEvent.TYPE, event -> event.setStep(event.getStep() + 1));
+            events.addListener(UnitArrivedEvent.TYPE, event -> log.add("second:" + event.getUnit().getIndex()));
+            events.addListener(UnitSteppingEvent.TYPE, event -> event.setStep(event.getStep() * 2));
+        }));
 
-        Assertions.assertEquals(List.of("first:attach:true", "second:attach:true"), log);
-        Assertions.assertEquals(2, game.getHooks(ARRIVAL).size());
-        Assertions.assertEquals(4, applySteps(game.getHooks(STEP)), "(1 + 1) * 2 in registration order");
+        Assertions.assertEquals(4, askStep(game.getEvents().getChannel(UnitSteppingEvent.TYPE), 1), "(1 + 1) * 2 in registration order");
 
         runTicks(game, FRAME_COUNT);
 
-        List<String> arrivals = log.subList(2, log.size());
+        Assertions.assertFalse(log.isEmpty(), "no unit arrived");
+        Assertions.assertEquals(0, log.size() % 2);
 
-        Assertions.assertFalse(arrivals.isEmpty(), "no unit arrived");
-        Assertions.assertEquals(0, arrivals.size() % 2);
+        for (int index = 0; index < log.size(); index += 2) {
+            String unit = log.get(index).substring("first:".length());
 
-        for (int index = 0; index < arrivals.size(); index += 2) {
-            String unit = arrivals.get(index).substring("first:".length());
-
-            Assertions.assertEquals("first:" + unit, arrivals.get(index));
-            Assertions.assertEquals("second:" + unit, arrivals.get(index + 1));
+            Assertions.assertEquals("first:" + unit, log.get(index));
+            Assertions.assertEquals("second:" + unit, log.get(index + 1));
         }
     }
 
     @Test
-    void hooks_that_do_nothing_leave_the_state_hash_unchanged() {
-        long[] withoutHooks = runTicks(createGame(builder -> {
+    void listeners_that_do_nothing_leave_the_state_hash_unchanged() {
+        long[] withoutListeners = runTicks(createGame(builder -> {
         }), FRAME_COUNT);
-        long[] withIdleHooks = runTicks(createGame(builder -> builder.addHook(ARRIVAL, context -> unit -> {
-                                                                     })
-                                                                     .addHook(STEP, context -> (unit, step) -> step)), FRAME_COUNT);
-        long[] withLongerSteps = runTicks(createGame(builder -> builder.addHook(STEP, context -> (unit, step) -> step + 1)), FRAME_COUNT);
+        long[] withIdleListeners = runTicks(createGame(builder -> builder.addEventListeners((context, events) -> {
+            events.addListener(UnitArrivedEvent.TYPE, event -> {
+            });
+            events.addListener(UnitSteppingEvent.TYPE, event -> event.setStep(event.getStep()));
+        })), FRAME_COUNT);
+        long[] withLongerSteps = runTicks(createGame(builder -> builder.addEventListeners((context, events) -> {
+            events.addListener(UnitSteppingEvent.TYPE, event -> event.setStep(event.getStep() + 1));
+        })), FRAME_COUNT);
 
-        Assertions.assertArrayEquals(withoutHooks, withIdleHooks);
-        Assertions.assertNotEquals(withoutHooks[FRAME_COUNT - 1], withLongerSteps[FRAME_COUNT - 1]);
-        Assertions.assertTrue(Arrays.stream(withoutHooks).distinct().count() > FRAME_COUNT / 2, "the hash hardly changes");
+        Assertions.assertArrayEquals(withoutListeners, withIdleListeners);
+        Assertions.assertNotEquals(withoutListeners[FRAME_COUNT - 1], withLongerSteps[FRAME_COUNT - 1]);
+        Assertions.assertTrue(Arrays.stream(withoutListeners).distinct().count() > FRAME_COUNT / 2, "the hash hardly changes");
     }
 
-    private static int applySteps(@NotNull HookList<StepHook> hooks) {
-        Unit unit = new Unit(1);
-        int step = 1;
-
-        for (int index = 0; index < hooks.size(); index++) {
-            step = hooks.get(index).adjustStep(unit, step);
+    private static int askStep(@NotNull EventChannel<UnitSteppingEvent> channel, int step) {
+        if (!channel.isListened()) {
+            return step;
         }
 
-        return step;
+        UnitSteppingEvent event = channel.prepare();
+
+        event.reset(step);
+        channel.publish(event);
+
+        return event.getStep();
     }
 
-    private static @NotNull Game createGame(@NotNull Consumer<GameDefinition.@NotNull Builder> hooks) {
+    private static @NotNull Game createGame(@NotNull Consumer<GameDefinition.@NotNull Builder> registrations) {
         GameDefinition.Builder builder = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                                                                      .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                                                                      .useSystem(MovementSystem.KEY, context -> new GridMovementSystem())
@@ -481,11 +512,11 @@ final class ReplaceableSystemsTest {
 
         builder.getContent().register(GOLD);
         builder.getContent().register(WANDERER);
-        hooks.accept(builder);
+        registrations.accept(builder);
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null))
                 .setSeed(SEED)
                 .build();
 

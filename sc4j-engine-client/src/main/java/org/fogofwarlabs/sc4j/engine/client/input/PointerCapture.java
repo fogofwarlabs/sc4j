@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.client.input;
 
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds the one running {@link PointerDrag} of a client. Pointer moves and button releases go to it before any other input target, so the drag
- * gets its release wherever the pointer is; {@link #cancel} drops it.
+ * gets its release wherever the pointer is; {@link #cancel} drops it. A drag may keep the pointer in a rectangle ({@link #findClip}).
  */
 public final class PointerCapture {
     private @Nullable PointerDrag drag;
@@ -29,6 +30,17 @@ public final class PointerCapture {
      */
     public @Nullable PointerDrag getDrag() {
         return this.drag;
+    }
+
+    /**
+     * Returns the rectangle the pointer stays in while the running drag holds the capture ({@link PointerDrag#findClip}).
+     *
+     * @return the rectangle in the coordinates of the drag's moves, or {@code null} without a drag or for a drag that leaves the pointer free
+     */
+    public @Nullable PointerClip findClip() {
+        PointerDrag current = this.drag;
+
+        return current != null ? current.findClip() : null;
     }
 
 

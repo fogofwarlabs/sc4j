@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -16,7 +16,7 @@ import java.io.IOException;
  */
 final class CursorSetTest {
     private static @NotNull DetailSet<Picture> createCursor(int hotSpot) {
-        return DetailSet.of(new Picture(2, 2, PixelLayer.ofRgba(new int[4]), null, hotSpot, hotSpot, 0, 0, 0, 0));
+        return DetailSet.of(new Picture(PixelStorage.ofRgba(2, 2, new int[4]), null, hotSpot, hotSpot, 0, 0, 0, 0));
     }
 
     @Test

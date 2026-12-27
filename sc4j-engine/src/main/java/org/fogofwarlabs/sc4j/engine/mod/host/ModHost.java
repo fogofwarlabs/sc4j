@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask;
@@ -125,7 +126,7 @@ public final class ModHost implements AutoCloseable {
 
         WorkScope work = openWork(options, shutdownSteps);
         ModContext context = new ModContext(manifest, settings, files, options.getLocale(), options.getArguments(),
-                                            Logger.of(mod.getClass()), options.getTranslator(), work);
+                                            Logger.of(mod.getClass()), options.getTranslator(), options.getRuntimeStarter(), work);
         HostModRegistration registration = loadMod(mod, context, manifest);
 
         shutdownSteps.push(mod::close);
@@ -278,14 +279,14 @@ public final class ModHost implements AutoCloseable {
     }
 
     /**
-     * Reads the mod's in-game options from its options file; a missing file, and a file whose values do not pass the options' checks, give the
-     * defaults (the problems are logged).
+     * Reads the mod's in-game options from its options file. A missing file and a file that is not a settings value file give the defaults; a
+     * value that does not pass its option's checks gives that option's default. The problems are logged.
      *
      * @param schema   the schema of the options, resolved for the run's locale
      * @param manifest the manifest of the mod
      * @param file     the options file
      * @return the values of the options
-     * @throws ModException if an option has the key of a setting, or an option has no default
+     * @throws ModException if an option has the key of a setting, or the file's values and the defaults both fail the options' checks
      * @throws IOException  if the file cannot be read
      */
     private static @NotNull SettingValues readOptions(@NotNull SettingsSchema schema, @NotNull ModManifest manifest,
@@ -296,18 +297,26 @@ public final class ModHost implements AutoCloseable {
             }
         }
 
+        Map<String, Object> savedValues;
+
         try {
-            return SettingValues.resolve(schema, file.read());
+            savedValues = file.read();
         } catch (SettingValuesException exception) {
             logProblems("OPTION", exception.getResult());
+
+            savedValues = Map.of();
         }
 
+        ValidationResult.Builder problems = new ValidationResult.Builder();
+
         try {
-            return SettingValues.ofDefaults(schema);
+            return SettingValues.resolve(schema, savedValues, problems);
         } catch (SettingValuesException exception) {
-            logProblems("OPTION", exception.getResult());
+            problems.addAll(exception.getResult());
 
             throw ModException.create("The options of the mod {0} need a default for each option.", manifest.getId());
+        } finally {
+            logProblems("OPTION", problems.build());
         }
     }
 
@@ -341,7 +350,7 @@ public final class ModHost implements AutoCloseable {
         List<HeadlessTask> defaults = List.of();
 
         if (run.findGames() != null) {
-            defaults = List.of(new SimulateTask(), new PlayReplayTask(), new NetworkTestTask());
+            defaults = List.of(new SimulateTask(), new PlayReplayTask(), new NetworkTestTask(), new NetworkGameTask());
         } else if (run.findPlaybackGames() != null) {
             defaults = List.of(new PlayReplayTask());
         }

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
@@ -20,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -43,12 +45,14 @@ import java.util.List;
  * Works on any walk {@link GridTopology}. Every movement layer with pathing ({@link UnitLayerRules#hasPathing}) has its own clearance, and a unit
  * paths over the clearance of its type's layer. A cell is blocked by terrain the layer does not pass ({@link GameTerrain#isPassable}) and by the
  * bounds of placed obstacles ({@link UnitLayerRules#isObstacle}). Terrain changes are read as they are heard ({@link TerrainChangeListener});
- * obstacles are read at the first path query of each tick. A unit on a layer without pathing has no path and reaches every point.
+ * obstacles are read at the first path query of each tick; a unit in the game off the map ({@link Unit#isInWorld()}) is no obstacle. A unit on a
+ * layer without pathing has no path, reaches every point, has room everywhere and walks straight anywhere.
  * <p>
  * A path is an A* search from the unit's cell to the destination's cell, where a cell narrower than the unit costs more, string pulled into
  * at most {@value #WAYPOINT_CAPACITY} waypoints. A unit on a blocked cell starts from the nearest free cell. A destination on a structure stays
  * the last waypoint, after the free cell nearest to it. A destination on unwalkable terrain ends the path at the nearest free cell, and the path
- * ends when the unit arrives there. A destination whose nearest free cell lies in another component is not reachable.
+ * ends when the unit arrives there. A destination whose nearest free cell lies in another component is not reachable. A path update that leaves
+ * the unit without a path publishes {@link PathFailedEvent}.
  * <p>
  * Within one tick, a unit whose search matches an earlier search (same destination, layer, component and size) reuses that path: straight to
  * its first waypoint if the unit can walk there, else after a search to that waypoint.
@@ -63,7 +67,7 @@ import java.util.List;
  * same tick; nothing draws a random value, and nothing allocates after attach except when the unit pool's capacity changes. The paths are unit
  * columns, part of the unit pool's hash and snapshot; the clearance is derived and read again after a snapshot is read.
  */
-public final class StandardPathfindingSystem implements PathfindingSystem, SnapshotContributor, TerrainChangeListener {
+public class StandardPathfindingSystem implements PathfindingSystem, SnapshotContributor, TerrainChangeListener {
     /**
      * The number of waypoints a unit's path holds at most.
      */
@@ -129,6 +133,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     private @Nullable EntityPool<Unit> units;
     private @Nullable UnitLayerRules layerRules;
     private @Nullable GameClock clock;
+    private @Nullable EventChannel<PathFailedEvent> failed;
 
     private @Nullable WalkClearance @NotNull [] clearances;
     private @Nullable GridPathSearch @NotNull [] searches;
@@ -180,6 +185,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
         this.units      = null;
         this.layerRules = null;
         this.clock      = null;
+        this.failed     = null;
 
         this.clearances = new WalkClearance[0];
         this.searches   = new GridPathSearch[0];
@@ -242,7 +248,10 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Computes the clearance of the terrain for every movement layer with pathing and creates its search.
+     * Computes the clearance of the terrain for every movement layer with pathing and creates its search, and binds the channel of
+     * {@link PathFailedEvent}.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no map
@@ -262,6 +271,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
         this.units      = game.getPool(Unit.KIND);
         this.layerRules = new UnitLayerRules(game.getContent());
         this.clock      = game.getClock();
+        this.failed     = game.getEvents().getChannel(PathFailedEvent.TYPE);
 
         this.clearances = new WalkClearance[layers.getCount()];
         this.searches   = new GridPathSearch[layers.getCount()];
@@ -295,6 +305,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
         this.waypointY       = pool.getColumn(WAYPOINTS_Y);
 
         pool.addCapacityListener(this::resizeStructures);
+
+        game.addStateContributor(PathfindingSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**
@@ -354,6 +366,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     /**
      * Updates the path of a unit to a destination: the unit keeps its current waypoint until it reaches it, then advances to the next one; a
      * unit without a usable path gets a new one. {@link #getWaypoint} reads the current waypoint.
+     * <p>
+     * An update that leaves the unit without a path publishes {@link PathFailedEvent}.
      *
      * @param unit    the unit
      * @param targetX the x coordinate of the destination
@@ -363,61 +377,77 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
      */
     @Override
     public boolean updatePath(@NotNull Unit unit, int targetX, int targetY) {
+        if (this.findPath(unit, targetX, targetY)) {
+            return true;
+        }
+
+        EventChannel<PathFailedEvent> channel = requireAttached(this.failed);
+
+        if (channel.isListened()) {
+            PathFailedEvent event = channel.prepare();
+
+            event.set(unit, targetX, targetY);
+            channel.publish(event);
+        }
+
+        return false;
+    }
+
+    /**
+     * Checks whether a unit of its size has room to stand at a position, as far as the terrain and the obstacles of its movement layer tell.
+     * <p>
+     * Tests the clearance of the position's walk cell against the clearance the unit's size needs. A unit on a layer without pathing has room
+     * everywhere.
+     *
+     * @param unit the unit
+     * @param x    the x coordinate of the position
+     * @param y    the y coordinate of the position
+     * @return {@code true} if the unit has room at the position, {@code false} otherwise
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public boolean hasRoom(@NotNull Unit unit, int x, int y) {
         requireAttached(this.units);
 
-        int slot = unit.getIndex();
-        int layer = requireAttached(this.layerRules).getLayerIndex(unit.getType());
-        WalkClearance attachedClearance = this.clearances[layer];
+        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.getType())];
 
         if (attachedClearance == null) {
-            this.hasPath.set(slot, false);
-
-            return false;
+            return true;
         }
 
         this.updateStructures();
 
-        if (this.hasPath.get(slot) && (this.destinationX.get(slot) != targetX || this.destinationY.get(slot) != targetY)) {
-            this.retarget(attachedClearance, unit, slot, targetX, targetY);
+        return attachedClearance.getClearance(attachedClearance.findCell(x, y)) >= this.findRequirement(attachedClearance, unit);
+    }
+
+    /**
+     * Checks whether a unit of its size can walk straight from one position to another, as far as the terrain and the obstacles of its movement
+     * layer tell.
+     * <p>
+     * Samples the walk half a cell apart against the clearance the unit's size needs; in the cells of the two end points a free cell is enough. A
+     * unit on a layer without pathing walks straight anywhere.
+     *
+     * @param unit  the unit
+     * @param fromX the x coordinate of the start
+     * @param fromY the y coordinate of the start
+     * @param toX   the x coordinate of the end
+     * @param toY   the y coordinate of the end
+     * @return {@code true} if the straight walk is clear for the unit, {@code false} otherwise
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public boolean isClear(@NotNull Unit unit, int fromX, int fromY, int toX, int toY) {
+        requireAttached(this.units);
+
+        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.getType())];
+
+        if (attachedClearance == null) {
+            return true;
         }
 
-        if (this.hasPath.get(slot) && this.destinationX.get(slot) == targetX && this.destinationY.get(slot) == targetY) {
-            int index = this.advance(attachedClearance, slot, unit.getPositionX(), unit.getPositionY());
-            int last = this.waypointCounts.get(slot) - 1;
-            int flags = this.pathFlags.get(slot);
-            boolean arrived = index == last &&
-                              IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(),
-                                                                this.waypointX.get(slot, index), this.waypointY.get(slot, index),
-                                                                this.arrivalDistance);
+        this.updateStructures();
 
-            if (arrived && (flags & SHORT_END) != 0) {
-                this.hasPath.set(slot, false);
-
-                return false;
-            }
-
-            boolean openLeg = index == last && (flags & OPEN_END) != 0;
-
-            if (!(arrived && (flags & TRUNCATED) != 0)) {
-                if (openLeg || attachedClearance.isSegmentClear(unit.getPositionX(), unit.getPositionY(),
-                                                                this.waypointX.get(slot, index), this.waypointY.get(slot, index), 1, false)) {
-                    return true;
-                }
-
-                int count = this.waypointCounts.get(slot);
-
-                for (int position = 0; position < count; position++) {
-                    this.pathX[position] = this.waypointX.get(slot, position);
-                    this.pathY[position] = this.waypointY.get(slot, position);
-                }
-
-                if (this.join(attachedClearance, unit, slot, targetX, targetY, flags, this.pathX, this.pathY, index, count)) {
-                    return true;
-                }
-            }
-        }
-
-        return this.plan(attachedClearance, unit, slot, layer, targetX, targetY);
+        return attachedClearance.isSegmentClear(fromX, fromY, toX, toY, this.findRequirement(attachedClearance, unit), false);
     }
 
     /**
@@ -526,6 +556,69 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.sharedTick    = NO_TICK;
         this.structureTick = NO_TICK;
+    }
+
+    /**
+     * Keeps, advances, joins or plans the path of a unit to a destination.
+     *
+     * @return {@code true} if the unit has a path afterwards, {@code false} otherwise
+     */
+    private boolean findPath(@NotNull Unit unit, int targetX, int targetY) {
+        requireAttached(this.units);
+
+        int slot = unit.getIndex();
+        int layer = requireAttached(this.layerRules).getLayerIndex(unit.getType());
+        WalkClearance attachedClearance = this.clearances[layer];
+
+        if (attachedClearance == null) {
+            this.hasPath.set(slot, false);
+
+            return false;
+        }
+
+        this.updateStructures();
+
+        if (this.hasPath.get(slot) && (this.destinationX.get(slot) != targetX || this.destinationY.get(slot) != targetY)) {
+            this.retarget(attachedClearance, unit, slot, targetX, targetY);
+        }
+
+        if (this.hasPath.get(slot) && this.destinationX.get(slot) == targetX && this.destinationY.get(slot) == targetY) {
+            int index = this.advance(attachedClearance, slot, unit.getPositionX(), unit.getPositionY());
+            int last = this.waypointCounts.get(slot) - 1;
+            int flags = this.pathFlags.get(slot);
+            boolean arrived = index == last &&
+                              IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(),
+                                                                this.waypointX.get(slot, index), this.waypointY.get(slot, index),
+                                                                this.arrivalDistance);
+
+            if (arrived && (flags & SHORT_END) != 0) {
+                this.hasPath.set(slot, false);
+
+                return false;
+            }
+
+            boolean openLeg = index == last && (flags & OPEN_END) != 0;
+
+            if (!(arrived && (flags & TRUNCATED) != 0)) {
+                if (openLeg || attachedClearance.isSegmentClear(unit.getPositionX(), unit.getPositionY(),
+                                                                this.waypointX.get(slot, index), this.waypointY.get(slot, index), 1, false)) {
+                    return true;
+                }
+
+                int count = this.waypointCounts.get(slot);
+
+                for (int position = 0; position < count; position++) {
+                    this.pathX[position] = this.waypointX.get(slot, position);
+                    this.pathY[position] = this.waypointY.get(slot, position);
+                }
+
+                if (this.join(attachedClearance, unit, slot, targetX, targetY, flags, this.pathX, this.pathY, index, count)) {
+                    return true;
+                }
+            }
+        }
+
+        return this.plan(attachedClearance, unit, slot, layer, targetX, targetY);
     }
 
     /**
@@ -823,6 +916,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     private boolean isStructure(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null && requireAttached(this.bounds).isPlaced(unit) && requireAttached(this.layerRules).isObstacle(type);
+        boolean offMap = unit.isInGame() && !unit.isInWorld();
+
+        return type != null && !offMap && requireAttached(this.bounds).isPlaced(unit) && requireAttached(this.layerRules).isObstacle(type);
     }
 }

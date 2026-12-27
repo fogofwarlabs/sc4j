@@ -41,7 +41,8 @@ import java.util.*;
  * <p>
  * An open channel pings the other side every keepalive interval (which keeps the NAT mappings open and measures the delay) and fails with
  * {@link ChannelFailure#CONNECTION_LOST} when nothing authenticated arrived for the idle time. A newer authenticated datagram from another
- * address moves the direct path there (a NAT that mapped the other side anew). Closing sends a close frame.
+ * address moves the direct path there (a NAT that mapped the other side anew). Closing sends a close frame; a room host's refusal of an open
+ * join channel sends it with the refusal's code, and the joining side fails with {@link ChannelFailure#JOIN_REFUSED} and the refusal.
  */
 final class PeerChannel implements ParticipantChannel {
     /**
@@ -97,6 +98,10 @@ final class PeerChannel implements ParticipantChannel {
      */
     private static final long NO_SIGNAL_MILLIS = Long.MIN_VALUE;
     private static final byte @NotNull [] EMPTY = new byte[0];
+    /**
+     * The length of a refusal code in a close frame.
+     */
+    private static final int REFUSAL_LENGTH = 1;
 
     /**
      * Lists the steps of a channel.
@@ -696,7 +701,7 @@ final class PeerChannel implements ParticipantChannel {
             case DATA -> this.queuePayload(frame);
             case PING -> this.sendFrame(new ChannelFrame(ChannelFrameType.PONG, frame.readBody().readBytes(TIME_LENGTH)), source, via);
             case PONG -> this.measureDelay(frame, nowMillis);
-            case CLOSE -> this.fail(ChannelFailure.CLOSED_BY_PEER);
+            case CLOSE -> this.takeClose(frame);
             case RELAY_QUERY, RELAY_STATUS, RELAY_FORWARD, RELAY_DELIVER -> {
                 return via == null && this.isDirectlyOpen() && this.client.getChannels().handleRelayFrame(this, frame, nowMillis);
             }
@@ -765,13 +770,29 @@ final class PeerChannel implements ParticipantChannel {
         this.nextProbeMillis = nowMillis;
     }
 
+    /**
+     * Takes the other participant's close frame: on this side's join channel, a close with a known refusal code fails the channel with
+     * {@link ChannelFailure#JOIN_REFUSED}; any other close fails it with {@link ChannelFailure#CLOSED_BY_PEER}.
+     */
+    private void takeClose(@NotNull ChannelFrame frame) {
+        boolean refused = frame.getBodyLength() == REFUSAL_LENGTH && this.handshake.isJoin();
+        JoinRefusal refusal = refused ? JoinRefusal.find(frame.readBody().readUnsigned8()) : null;
+
+        if (refusal == null) {
+            this.fail(ChannelFailure.CLOSED_BY_PEER);
+        } else {
+            this.joinRefusal = refusal;
+            this.fail(ChannelFailure.JOIN_REFUSED);
+        }
+    }
+
     private boolean isWellFormed(@NotNull ChannelFrame frame) {
         int length = frame.getBodyLength();
 
         return switch (frame.getType()) {
             case PROBE, PROBE_ACK, PING, PONG -> length == TIME_LENGTH;
             case DATA -> length <= MAXIMUM_PAYLOAD_LENGTH;
-            case CLOSE -> length == 0;
+            case CLOSE -> length <= REFUSAL_LENGTH;
             case RELAY_QUERY -> length == LinkParticipant.LENGTH;
             case RELAY_STATUS -> length == RELAY_STATUS_LENGTH;
             case RELAY_FORWARD, RELAY_DELIVER -> length > LinkParticipant.LENGTH && length <= LinkParticipant.LENGTH + MAXIMUM_RELAYED_LENGTH;
@@ -853,6 +874,26 @@ final class PeerChannel implements ParticipantChannel {
 
         this.client.getRequests().cancel(this.handshake);
         this.client.getChannels().onChannelClosed(this);
+    }
+
+    /**
+     * Closes the channel of a participant whose join the session's room refused: an open channel tells the other participant the refusal, and
+     * the other participant's channel fails with {@link ChannelFailure#JOIN_REFUSED} and the refusal ({@link #getJoinRefusal()}). Calling it on
+     * a closed channel does nothing.
+     *
+     * @param refusal why the join is refused
+     */
+    @Override
+    public void refuse(@NotNull JoinRefusal refusal) {
+        if (this.phase == Phase.CLOSED) {
+            return;
+        }
+
+        if (this.getState() == ChannelState.OPEN) {
+            this.sendOnPath(new ChannelFrame(ChannelFrameType.CLOSE, new byte[]{(byte) refusal.getCode()}));
+        }
+
+        this.finish();
     }
 
     /**

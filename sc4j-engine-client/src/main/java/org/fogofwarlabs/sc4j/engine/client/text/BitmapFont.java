@@ -4,18 +4,22 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.FontAtlasPreparation;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -23,13 +27,18 @@ import java.util.List;
 /**
  * Draws a {@link FontFace} of the resource model, the engine's default {@link Font}.
  * <p>
- * Each face is uploaded as one atlas texture, and each glyph draws its atlas rectangle tinted by the pen colour. {@link PixelFormat#ALPHA_8}
- * pixels give the coverage; {@link PixelFormat#INDEXED_8} pixels other than {@code 0} are fully covered. The kerning is a number of font units
- * added to the advance of every glyph with pixels while the style's kerning is on.
+ * Each face is uploaded as one {@link TexelFormat#R8} atlas texture of coverage bytes ({@link FontAtlasPreparation}), sampled as white with the
+ * coverage as alpha, and each glyph draws its atlas rectangle tinted by the pen colour. {@link PixelFormat#ALPHA_8} pixels give the coverage;
+ * {@link PixelFormat#INDEXED_8} pixels other than {@code 0} are fully covered. The kerning is a number of font units added to the advance of
+ * every glyph with pixels while the style's kerning is on.
  * <p>
  * Detail faces are the same font at a whole multiple of its line height. Measuring uses the font's own face. Drawing uses the font's own face
- * while the canvas's {@link Canvas#getPixelScale} times the style's scale is at most {@code 1}. Above that, it uses the smallest detail face
+ * while the canvas's {@link Canvas#getPixelScaleX} times the style's scale is at most {@code 1}. Above that, it uses the smallest detail face
  * whose multiple reaches that product, else the largest one, at the font's size. A glyph the detail face lacks draws from the font's own face.
+ * <p>
+ * A pixel snapped style ({@link TextStyle#isPixelSnapped}) rounds the left and top edge of each glyph to the nearest whole framebuffer pixel
+ * ({@link Canvas#getPixelScaleX}, {@link Canvas#getPixelScaleY}), so each atlas texel of a glyph drawn at one framebuffer pixel per font unit
+ * covers exactly one pixel. The pen keeps its exact position.
  */
 public final class BitmapFont implements Font, AutoCloseable {
     /**
@@ -37,16 +46,12 @@ public final class BitmapFont implements Font, AutoCloseable {
      */
     public static final int NO_KERNING = 0;
 
-    private static final int OPAQUE_WHITE = 0xFFFFFFFF;
-    private static final int WHITE_RGB = 0x00FFFFFF;
-    private static final int ALPHA_SHIFT = 24;
-
     /**
-     * Creates a {@link BitmapFont} instance without kerning from a font of a resource provider and uploads the glyph images to the canvas.
+     * Creates a {@link BitmapFont} instance without kerning from a font of a resource provider and uploads the glyph images to the device.
      * <p>
      * The detail faces are the provider's fonts {@code <key>-2x} up to {@code <key>-4x} ({@link DetailUtils#createKey}) that exist.
      *
-     * @param canvas   the canvas that draws the text, current
+     * @param device   the device of the canvases that draw the text, current
      * @param provider the resource provider
      * @param key      the key of the font
      * @param colors   the colour codes of the default style, or {@link TextColorHook#NONE}
@@ -54,7 +59,7 @@ public final class BitmapFont implements Font, AutoCloseable {
      * @throws IOException              if the font or a detail face cannot be read
      * @throws IllegalArgumentException if a detail face is not a whole multiple of the font
      */
-    public static @NotNull BitmapFont load(@NotNull Canvas canvas, @NotNull ResourceProvider provider, @NotNull ResourceKey key,
+    public static @NotNull BitmapFont load(@NotNull GraphicsDevice device, @NotNull ResourceProvider provider, @NotNull ResourceKey key,
                                            @NotNull TextColorHook colors) throws IOException {
         FontFace face = provider.load(ResourceTypes.FONT, key);
         List<FontFace> details = new ArrayList<>();
@@ -67,25 +72,23 @@ public final class BitmapFont implements Font, AutoCloseable {
             }
         }
 
-        return new BitmapFont(canvas, face, details, NO_KERNING, TextStyle.builder().setColors(colors).build());
+        return new BitmapFont(device, face, details, NO_KERNING, TextStyle.builder().setColors(colors).build());
     }
 
-    private static int @NotNull [] createAtlasColors(@NotNull FontFace face) {
-        PixelLayer pixels = face.getPixels();
-        boolean coverage = pixels.getFormat() == PixelFormat.ALPHA_8;
-        int[] colors = new int[pixels.getLength()];
-
-        for (int offset = 0; offset < colors.length; offset++) {
-            int value = pixels.getValue(offset);
-
-            if (coverage) {
-                colors[offset] = value << ALPHA_SHIFT | WHITE_RGB;
-            } else {
-                colors[offset] = value == 0 ? 0 : OPAQUE_WHITE;
-            }
+    /**
+     * Uploads the glyph image of a face as its coverage atlas ({@link FontAtlasPreparation#upload}).
+     *
+     * @param device the device
+     * @param face   the face
+     * @return the created {@link Texture} instance, closed by the caller
+     * @throws UncheckedIOException if the glyph image cannot be read
+     */
+    private static @NotNull Texture createAtlas(@NotNull GraphicsDevice device, @NotNull FontFace face) {
+        try {
+            return FontAtlasPreparation.upload(device, face, TextureSampling.PICTURE).getTexture();
+        } catch (IOException exception) {
+            throw Exceptions.newUncheckedIOException(exception);
         }
-
-        return colors;
     }
 
     private static boolean hasPixels(@NotNull FontGlyph glyph) {
@@ -105,39 +108,42 @@ public final class BitmapFont implements Font, AutoCloseable {
 
     /**
      * Creates a {@link BitmapFont} instance without kerning whose default style has the given colour codes, and uploads the
-     * glyph image to the canvas.
+     * glyph image to the device.
      *
-     * @param canvas the canvas that draws the text, current
+     * @param device the device of the canvases that draw the text, current
      * @param face   the font of the resource model
      * @param colors the colour codes of the default style, or {@link TextColorHook#NONE}
+     * @throws UncheckedIOException if the glyph image cannot be read
      */
-    public BitmapFont(@NotNull Canvas canvas, @NotNull FontFace face, @NotNull TextColorHook colors) {
-        this(canvas, face, NO_KERNING, TextStyle.builder().setColors(colors).build());
+    public BitmapFont(@NotNull GraphicsDevice device, @NotNull FontFace face, @NotNull TextColorHook colors) {
+        this(device, face, NO_KERNING, TextStyle.builder().setColors(colors).build());
     }
 
     /**
-     * Creates a {@link BitmapFont} instance and uploads the glyph image to the canvas.
+     * Creates a {@link BitmapFont} instance and uploads the glyph image to the device.
      *
-     * @param canvas       the canvas that draws the text, current
+     * @param device       the device of the canvases that draw the text, current
      * @param face         the font of the resource model
      * @param kerning      the font units added to the advance of every glyph with pixels when a style's kerning is on, or {@link #NO_KERNING}
      * @param defaultStyle the style of the forms without one
+     * @throws UncheckedIOException if the glyph image cannot be read
      */
-    public BitmapFont(@NotNull Canvas canvas, @NotNull FontFace face, int kerning, @NotNull TextStyle defaultStyle) {
-        this(canvas, face, List.of(), kerning, defaultStyle);
+    public BitmapFont(@NotNull GraphicsDevice device, @NotNull FontFace face, int kerning, @NotNull TextStyle defaultStyle) {
+        this(device, face, List.of(), kerning, defaultStyle);
     }
 
     /**
-     * Creates a {@link BitmapFont} instance with detail faces and uploads the glyph images to the canvas.
+     * Creates a {@link BitmapFont} instance with detail faces and uploads the glyph images to the device.
      *
-     * @param canvas       the canvas that draws the text, current
+     * @param device       the device of the canvases that draw the text, current
      * @param face         the font of the resource model
      * @param details      the detail faces, each with a line height of a whole multiple of the font's
      * @param kerning      the font units added to the advance of every glyph with pixels when a style's kerning is on, or {@link #NO_KERNING}
      * @param defaultStyle the style of the forms without one
      * @throws IllegalArgumentException if a detail face is not a whole multiple of the font of at least {@code 2}
+     * @throws UncheckedIOException     if a glyph image cannot be read
      */
-    public BitmapFont(@NotNull Canvas canvas, @NotNull FontFace face, @NotNull List<@NotNull FontFace> details, int kerning,
+    public BitmapFont(@NotNull GraphicsDevice device, @NotNull FontFace face, @NotNull List<@NotNull FontFace> details, int kerning,
                       @NotNull TextStyle defaultStyle) {
         List<FontFace> sorted = new ArrayList<>(details);
         int[] multiples = new int[sorted.size()];
@@ -162,13 +168,11 @@ public final class BitmapFont implements Font, AutoCloseable {
         this.kerning      = kerning;
         this.defaultStyle = defaultStyle;
 
-        this.atlas         = canvas.uploadTexture(face.getImageWidth(), face.getImageHeight(), createAtlasColors(face));
+        this.atlas         = createAtlas(device, face);
         this.detailAtlases = new Texture[this.detailFaces.length];
 
         for (int index = 0; index < this.detailFaces.length; index++) {
-            FontFace detail = this.detailFaces[index];
-
-            this.detailAtlases[index] = canvas.uploadTexture(detail.getImageWidth(), detail.getImageHeight(), createAtlasColors(detail));
+            this.detailAtlases[index] = createAtlas(device, this.detailFaces[index]);
         }
     }
 
@@ -218,7 +222,7 @@ public final class BitmapFont implements Font, AutoCloseable {
      * @return {@code 1} for the font's own face, or the multiple of the picked detail face
      */
     public int findDrawnMultiple(@NotNull Canvas canvas, @NotNull TextStyle style) {
-        int index = DetailUtils.findDetail(this.detailMultiples, canvas.getPixelScale() * style.getScale());
+        int index = DetailUtils.findDetail(this.detailMultiples, canvas.getPixelScaleX() * style.getScale());
 
         return index < 0 ? 1 : this.detailMultiples[index];
     }
@@ -258,7 +262,7 @@ public final class BitmapFont implements Font, AutoCloseable {
     /**
      * Draws a line in a style. The pen starts at {@code x} and moves by each advance times the style's scale, in canvas units.
      *
-     * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}; the one this font uploaded its glyph image to
+     * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}, of the device that holds the glyph image
      * @param text   the line, without line breaks
      * @param x      the left edge of the pen in canvas units
      * @param y      the line top in canvas units
@@ -272,7 +276,7 @@ public final class BitmapFont implements Font, AutoCloseable {
         int kerning = style.isKerning() ? this.kerning : NO_KERNING;
         float scale = style.getScale();
         boolean pixelSnapped = style.isPixelSnapped();
-        int detail = DetailUtils.findDetail(this.detailMultiples, canvas.getPixelScale() * scale);
+        int detail = DetailUtils.findDetail(this.detailMultiples, canvas.getPixelScaleX() * scale);
         FontFace detailFace = detail < 0 ? null : this.detailFaces[detail];
         float pen = x;
         int penColor = color;
@@ -326,8 +330,12 @@ public final class BitmapFont implements Font, AutoCloseable {
         float top = y + glyph.getOffsetY() * scale;
 
         if (pixelSnapped) {
-            left = Math.round(left);
-            top  = Math.round(top);
+            float pixelScaleX = canvas.getPixelScaleX();
+            float pixelScaleY = canvas.getPixelScaleY();
+
+            // Rounds in framebuffer pixels so the glyph's atlas texels start on whole pixels at any pixel scale.
+            left = Math.round(left * pixelScaleX) / pixelScaleX;
+            top  = Math.round(top * pixelScaleY) / pixelScaleY;
         }
 
         canvas.drawTexture(atlas,

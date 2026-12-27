@@ -18,7 +18,7 @@ import java.util.Set;
  * <p>
  * The close stops everything the scope started: it closes the children in reverse open order, cancels the tasks that have not started and the
  * scheduled tasks, interrupts the running tasks of the blocking lane (never those of the background and compute lanes), requests the stop of
- * the dedicated threads and interrupts them, and closes the executors. Then it waits up to the stop timeout for the running work, the durable
+ * the dedicated threads and interrupts them, and stops the executors. Then it waits up to the stop timeout for the running work, the durable
  * tasks included, which it never cancels; what still runs is logged. Closing a child never affects its parent. Objects that own resources
  * still close them themselves; the scope only makes sure that no thread outlives it.
  */
@@ -404,7 +404,7 @@ public final class WorkScope implements AutoCloseable {
         }
 
         for (DedicatedExecutor executor : openExecutors) {
-            executor.close();
+            executor.stop();
         }
 
         Duration timeout = this.service.getSettings().getStopTimeout();

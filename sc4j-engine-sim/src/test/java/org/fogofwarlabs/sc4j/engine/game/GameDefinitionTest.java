@@ -139,7 +139,6 @@ final class GameDefinitionTest {
         Assertions.assertInstanceOf(NoResearch.class, game.getSystem(ResearchSystem.KEY));
         Assertions.assertInstanceOf(NoConstruction.class, game.getSystem(ConstructionSystem.KEY));
         Assertions.assertInstanceOf(NoRallyPoints.class, game.getSystem(RallyPoints.KEY));
-        Assertions.assertEquals(0, definition.getHookCount());
         Assertions.assertEquals(0, definition.getTickPhaseCount());
     }
 
@@ -289,10 +288,10 @@ final class GameDefinitionTest {
     void setup_and_pool_capacities_should_reject_invalid_values() {
         GameSetup.Builder setup = createSetup();
         GameDefinition.Builder definition = new GameDefinition.Builder();
-        PlayerSlot first = new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null);
+        PlayerSlot first = new PlayerSlot(0, ControllerKind.HUMAN, Team.of(0), 0, null);
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> setup.addPlayer(first));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new PlayerSlot(-1, ControllerKind.HUMAN, 0, 0, null));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new PlayerSlot(-1, ControllerKind.HUMAN, Team.of(0), 0, null));
         Assertions.assertThrows(IllegalArgumentException.class, () -> definition.setPoolCapacity(Unit.KIND, -1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> definition.setPoolCapacity(Unit.KIND, EntityPool.MAXIMUM_CAPACITY + 1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> definition.setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, -1));
@@ -300,7 +299,8 @@ final class GameDefinitionTest {
     }
 
     private static GameSetup.@NotNull Builder createSetup() {
-        return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null));
+        return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.of(0), 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.of(1), 1, null));
     }
 }

@@ -12,4 +12,3 @@ Guides and references of SC4J. The repository [README](../README.md) gives the o
 | Beacon.Link operator guide | running a node for other players | [English](beaconlink/operator.md), [한국어](beaconlink/operator.ko.md) |
 | Branding | logos, banners, PNG export | [English](branding/README.md), [한국어](branding/README.ko.md) |
 | Contributing | setup, repository layout, tests, code style, commits, releases | [English](../CONTRIBUTING.md), [한국어](../CONTRIBUTING.ko.md) |
-| Third-party material of the demo | sources and licences of the demo's pictures | [English](../mods/demo/THIRD-PARTY.md) |

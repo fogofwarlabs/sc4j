@@ -140,8 +140,8 @@ final class ClientRooms {
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows or the capacity is too large
      */
     @NotNull AdvertisedRoomBody createDescription(@NotNull RoomDescription settings, byte @Nullable [] joinKey) {
-        return new AdvertisedRoomBody(this.client.getFingerprint(), settings.getRoomName(), settings.getMapName(), settings.getMemberCount(),
-                                      settings.getCapacity(), settings.isStarted(), joinKey, settings.getModData());
+        return new AdvertisedRoomBody(this.client.getFingerprint(), settings.getRoomName(), settings.getHostName(), settings.getMapName(),
+                                      settings.getMemberCount(), settings.getCapacity(), settings.isStarted(), joinKey, settings.getModData());
     }
 
 

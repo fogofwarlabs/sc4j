@@ -867,7 +867,7 @@ final class Swarm {
         this.seen.values().removeIf(expiryMillis -> expiryMillis <= nowMillis);
         this.wanted.values().removeIf(asked -> nowMillis - asked.askedMillis > intervalMillis * LAZY_TARGET_ROUNDS);
         this.lazyTargets.values().removeIf(namedMillis -> nowMillis - namedMillis > intervalMillis * LAZY_TARGET_ROUNDS);
-        this.mesh.values().removeIf(neighbour -> nowMillis - neighbour.heardMillis > this.configuration.getDeadNodeMillis());
+        this.mesh.values().removeIf(neighbour -> nowMillis - neighbour.heardMillis > this.configuration.getDeadPeerMillis());
         this.subscribers.values().removeIf(subscriber -> subscriber.expiryMillis <= nowMillis);
 
         if (this.mesh.size() > this.configuration.getMaximumMeshDegree()) {
@@ -1025,7 +1025,7 @@ final class Swarm {
             if (member.grafting) {
                 grafting++;
             } else if (!this.mesh.containsKey(key) &&
-                       (member.failedMillis == Long.MIN_VALUE || nowMillis - member.failedMillis > this.configuration.getDeadNodeMillis())) {
+                       (member.failedMillis == Long.MIN_VALUE || nowMillis - member.failedMillis > this.configuration.getDeadPeerMillis())) {
                 (member.entry.isReachable() ? reachable : leaves).add(member);
             }
         }

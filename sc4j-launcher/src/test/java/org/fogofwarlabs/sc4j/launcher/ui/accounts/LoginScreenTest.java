@@ -5,6 +5,8 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.StackPane;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
@@ -16,6 +18,7 @@ import org.fogofwarlabs.sc4j.launcher.ui.LauncherShell;
 import org.fogofwarlabs.sc4j.launcher.ui.ThemeUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -37,7 +40,7 @@ final class LoginScreenTest {
 
     private static final @NotNull String PASSWORD = "quiet harbor";
     private static final long ALICE_USE_MILLIS = Instant.parse("2026-11-10T18:30:00Z").toEpochMilli();
-    private static final long RAYNOR_USE_MILLIS = Instant.parse("2026-11-08T20:00:00Z").toEpochMilli();
+    private static final long RACHEL_USE_MILLIS = Instant.parse("2026-11-08T20:00:00Z").toEpochMilli();
 
     /**
      * The share of the stamp's work to wait for before Cancel.
@@ -46,10 +49,10 @@ final class LoginScreenTest {
 
     private static @NotNull IdentityKeyPair aliceKey;
     private static @NotNull PlayerStamp aliceStamp;
-    private static @NotNull IdentityKeyPair raynorKey;
-    private static @NotNull PlayerStamp raynorStamp;
-    private static @NotNull IdentityKeyPair kerriganKey;
-    private static @NotNull PlayerStamp kerriganStamp;
+    private static @NotNull IdentityKeyPair rachelKey;
+    private static @NotNull PlayerStamp rachelStamp;
+    private static @NotNull IdentityKeyPair kristinaKey;
+    private static @NotNull PlayerStamp kristinaStamp;
 
     /**
      * Records the accounts logged in to and returns the files set as the user's picks.
@@ -99,16 +102,24 @@ final class LoginScreenTest {
         }
     }
 
+    private static @NotNull WorkService service;
+
     @BeforeAll
     static void startToolkitAndSolveStamps() {
         LauncherFxScenario.startToolkit();
 
+        service       = WorkService.create(WorkSettings.createDefault());
         aliceKey      = IdentityKeyPair.generate(new SecureRandom());
         aliceStamp    = PlayerStamp.solve(aliceKey.getPublicKey(), "Alice", PlayerStamp.DEFAULT_DIFFICULTY);
-        raynorKey     = IdentityKeyPair.generate(new SecureRandom());
-        raynorStamp   = PlayerStamp.solve(raynorKey.getPublicKey(), "Raynor", PlayerStamp.DEFAULT_DIFFICULTY);
-        kerriganKey   = IdentityKeyPair.generate(new SecureRandom());
-        kerriganStamp = PlayerStamp.solve(kerriganKey.getPublicKey(), "Kerrigan", PlayerStamp.DEFAULT_DIFFICULTY);
+        rachelKey     = IdentityKeyPair.generate(new SecureRandom());
+        rachelStamp   = PlayerStamp.solve(rachelKey.getPublicKey(), "Rachel", PlayerStamp.DEFAULT_DIFFICULTY);
+        kristinaKey   = IdentityKeyPair.generate(new SecureRandom());
+        kristinaStamp = PlayerStamp.solve(kristinaKey.getPublicKey(), "Kristina", PlayerStamp.DEFAULT_DIFFICULTY);
+    }
+
+    @AfterAll
+    static void closeService() {
+        service.close();
     }
 
     private static @NotNull StackPane getTopDialog(@NotNull LoginScreen screen) {
@@ -155,26 +166,26 @@ final class LoginScreenTest {
         InstallLayout install = InstallLayout.of(directory.resolve("install"));
         AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         Account alice = store.create(aliceKey, aliceStamp, PlayerStamp.DEFAULT_DIFFICULTY, ALICE_USE_MILLIS);
-        Account raynor = store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
-        Account kerrigan = AccountStore.of(directory.resolve("other")).create(kerriganKey, kerriganStamp, PlayerStamp.DEFAULT_DIFFICULTY,
-                                                                              RAYNOR_USE_MILLIS);
-        Path kerriganBackup = directory.resolve("Kerrigan" + AccountBackup.FILE_EXTENSION);
+        Account rachel = store.create(rachelKey, rachelStamp, PlayerStamp.DEFAULT_DIFFICULTY, RACHEL_USE_MILLIS);
+        Account kristina = AccountStore.of(directory.resolve("other")).create(kristinaKey, kristinaStamp, PlayerStamp.DEFAULT_DIFFICULTY,
+                                                                              RACHEL_USE_MILLIS);
+        Path kristinaBackup = directory.resolve("Kristina" + AccountBackup.FILE_EXTENSION);
         Path aliceBackup = directory.resolve("Alice" + AccountBackup.FILE_EXTENSION);
         RecordingActions actions = new RecordingActions();
 
-        Files.write(kerriganBackup, AccountBackup.create(kerrigan, PASSWORD.toCharArray(), new SecureRandom()));
-        actions.importFile = kerriganBackup;
+        Files.write(kristinaBackup, AccountBackup.create(kristina, PASSWORD.toCharArray(), new SecureRandom()));
+        actions.importFile = kristinaBackup;
         actions.exportFile = aliceBackup;
 
-        try (AccountLock running = AccountLock.acquire(raynor)) {
-            Assertions.assertEquals(raynor.getId(), running.getAccount().getId());
+        try (AccountLock running = AccountLock.acquire(rachel)) {
+            Assertions.assertEquals(rachel.getId(), running.getAccount().getId());
 
             LauncherShell shell = LauncherFxScenario.run(() -> new LauncherShell(texts, install, 1, section -> {
             }, () -> {
             }, () -> {
             }));
             LoginScreen screen = LauncherFxScenario.run(() -> {
-                LoginScreen created = new LoginScreen(store, texts, actions);
+                LoginScreen created = new LoginScreen(store, texts, actions, service.getRoot().getBlocking());
                 Scene scene = new Scene(shell.getRoot(), SCENE_WIDTH, SCENE_HEIGHT);
 
                 ThemeUtils.apply(scene, texts.getLanguage());
@@ -188,7 +199,7 @@ final class LoginScreenTest {
             LauncherFxScenario.run(() -> {
                 ListView<Account> list = getList(screen);
 
-                Assertions.assertEquals(List.of(alice.getId(), raynor.getId()), list.getItems().stream().map(Account::getId).toList());
+                Assertions.assertEquals(List.of(alice.getId(), rachel.getId()), list.getItems().stream().map(Account::getId).toList());
                 Assertions.assertEquals(alice.getId(), list.getSelectionModel().getSelectedItem().getId(), "the last used account is preselected");
                 Assertions.assertEquals(List.of(texts.get("accounts.new"), texts.get("accounts.import"), texts.get("accounts.export"),
                                                 texts.get("accounts.delete"), texts.get("accounts.log.in")),
@@ -214,7 +225,7 @@ final class LoginScreenTest {
             LauncherFxScenario.run(() -> {
                 screen.openNewAccount();
                 lay(shell);
-                find(getTopDialog(screen), TextField.class).getFirst().setText("Zeratul");
+                find(getTopDialog(screen), TextField.class).getFirst().setText("Zachary");
 
                 Assertions.assertTrue(showsText(getTopDialog(screen), texts.get("accounts.name.fixed")), "the dialog says the name stays");
 
@@ -241,7 +252,7 @@ final class LoginScreenTest {
             });
 
             if (finishedEarly) {
-                Account made = store.list().stream().filter(account -> account.getName().equals("Zeratul")).findFirst().orElseThrow();
+                Account made = store.list().stream().filter(account -> account.getName().equals("Zachary")).findFirst().orElseThrow();
 
                 store.delete(made);
                 LauncherFxScenario.run(() -> {
@@ -300,11 +311,11 @@ final class LoginScreenTest {
             });
             LauncherFxScenario.await(() -> !hasDialog(screen), "the account is imported");
 
-            Account imported = store.find(kerrigan.getId());
+            Account imported = store.find(kristina.getId());
 
             Assertions.assertNotNull(imported);
-            Assertions.assertEquals("Kerrigan", imported.getName(), "the import keeps the name");
-            Assertions.assertEquals(kerrigan.getId(), LauncherFxScenario.run(() -> getList(screen).getSelectionModel().getSelectedItem().getId()),
+            Assertions.assertEquals("Kristina", imported.getName(), "the import keeps the name");
+            Assertions.assertEquals(kristina.getId(), LauncherFxScenario.run(() -> getList(screen).getSelectionModel().getSelectedItem().getId()),
                                     "the imported account is selected");
             Assertions.assertEquals(1, actions.loggedIn.size(), "an import does not log in");
 
@@ -314,7 +325,7 @@ final class LoginScreenTest {
                 LauncherFxScenario.findButton(screen.getRoot(), texts.get("accounts.delete")).fire();
                 lay(shell);
 
-                Assertions.assertTrue(showsText(getTopDialog(screen), kerrigan.getTaggedName()));
+                Assertions.assertTrue(showsText(getTopDialog(screen), kristina.getTaggedName()));
 
                 LauncherFxScenario.findButton(getTopDialog(screen), texts.get("accounts.delete")).fire();
 
@@ -324,7 +335,7 @@ final class LoginScreenTest {
                 return null;
             });
 
-            Assertions.assertEquals(List.of(alice.getId(), raynor.getId()), store.list().stream().map(Account::getId).toList());
+            Assertions.assertEquals(List.of(alice.getId(), rachel.getId()), store.list().stream().map(Account::getId).toList());
         }
     }
 
@@ -334,7 +345,7 @@ final class LoginScreenTest {
         AccountStore store = AccountStore.of(directory);
         RecordingActions actions = new RecordingActions();
         LoginScreen screen = LauncherFxScenario.run(() -> {
-            LoginScreen created = new LoginScreen(store, texts, actions);
+            LoginScreen created = new LoginScreen(store, texts, actions, service.getRoot().getBlocking());
 
             Assertions.assertTrue(LauncherFxScenario.findButton(created.getRoot(), texts.get("accounts.log.in")).isDisabled(), "no account to log in");
 
@@ -344,7 +355,7 @@ final class LoginScreenTest {
 
             Assertions.assertTrue(showsText(getTopDialog(created), texts.describeAccountProblem(AccountProblem.NAME_INVALID)));
 
-            find(getTopDialog(created), TextField.class).getFirst().setText("  Zeratul ");
+            find(getTopDialog(created), TextField.class).getFirst().setText("  Zachary ");
             LauncherFxScenario.findButton(getTopDialog(created), texts.get("accounts.create")).fire();
 
             return created;
@@ -355,8 +366,8 @@ final class LoginScreenTest {
         List<Account> accounts = store.list();
 
         Assertions.assertEquals(1, accounts.size());
-        Assertions.assertEquals("Zeratul", accounts.getFirst().getName());
-        Assertions.assertEquals("Zeratul", accounts.getFirst().getStamp().getName(), "the new account's stamp binds its name");
+        Assertions.assertEquals("Zachary", accounts.getFirst().getName());
+        Assertions.assertEquals("Zachary", accounts.getFirst().getStamp().getName(), "the new account's stamp binds its name");
         Assertions.assertTrue(accounts.getFirst().getStamp().isValid(PlayerStamp.DEFAULT_DIFFICULTY), "the new account has its player stamp");
         Assertions.assertTrue(actions.loggedIn.isEmpty(), "a new account does not log in by itself");
 

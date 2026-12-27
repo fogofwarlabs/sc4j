@@ -63,6 +63,7 @@ public interface UnitBounds {
 
     /**
      * Checks whether a unit is placed in the world. A search around a placed unit starts at its own edges, around a hidden one at its center point.
+     * A unit in the game off the map ({@link Unit#isInWorld()}) is hidden.
      *
      * @param unit the unit
      * @return {@code true} if the unit is placed in the world, {@code false} if it is hidden
