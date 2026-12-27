@@ -277,8 +277,7 @@ final class LinkSceneTest {
 
             search.setText("");
             joiner.runFrame();
-            table.setSelection(0);
-            joiner.click(joinerList.getLayer(), LinkScene.JOIN_ID);
+            joiner.doublePress(joinerList.getLayer(), LinkScene.ROOMS_ID, 0);
             Assertions.assertNotNull(joinerList.getPopup(), "a private room asks for its password");
 
             joiner.type(WRONG_PASSWORD);

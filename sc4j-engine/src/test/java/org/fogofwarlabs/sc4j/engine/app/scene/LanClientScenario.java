@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -448,6 +449,26 @@ final class LanClientScenario implements AutoCloseable {
         this.client.handleInput(InputEvent.createPointerMoved(x, y));
         this.client.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false));
         this.client.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y));
+    }
+
+    /**
+     * Presses a row of a table with a header twice with the left pointer button, the second time as a double press.
+     *
+     * @param layer the table's placed layer
+     * @param id    the table's id
+     * @param row   the shown row
+     */
+    void doublePress(@NotNull UiLayer layer, int id, int row) {
+        TableBox table = layer.getController().get(id, TableBox.class);
+        float x = layer.getX() + table.getLeft() + table.getWidth() * HALF;
+        float y = layer.getY() + table.getTop() + table.getRowHeight() * (row + 1 + HALF);
+
+        this.client.handleInput(InputEvent.createPointerMoved(x, y));
+
+        for (boolean doublePress : new boolean[]{false, true}) {
+            this.client.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, doublePress));
+            this.client.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y));
+        }
     }
 
     /**

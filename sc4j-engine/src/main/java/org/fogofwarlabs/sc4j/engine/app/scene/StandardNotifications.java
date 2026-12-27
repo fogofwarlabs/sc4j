@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.UnitCompletedEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionWaitStartedEvent;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerMessageSentEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,7 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tells a player of a game screen what happens to its units, from the predicted post-events of the screen's session
+ * Tells a player of a game screen what happens to its units and what the triggers tell it, from the predicted post-events of the screen's session
  * ({@link PresentationEventBus}, {@link Delivery#PREDICTED}):
  * <ul>
  *     <li>a spawned unit that completes ({@link UnitCompletedEvent}) or a complete unit that changes its type ({@link UnitTypeChangedEvent}) is
@@ -39,10 +40,11 @@ import java.util.List;
  *     {@value #ATTACK_INTERVAL_MILLISECONDS} milliseconds of game time, which also pings the minimap where the unit stands
  *     ({@link MinimapPingKind#ALERT});</li>
  *     <li>a producer of the player whose front queue entry starts to wait ({@link ProductionWaitStartedEvent}) shows the wait as a HUD message
- *     line ({@link HudText#MESSAGE}, {@link HudTexts#describe}) with {@link ClientSound#REFUSAL}, at most once per frame ({@link #update}).</li>
+ *     line ({@link HudText#MESSAGE}, {@link HudTexts#describe}) with {@link ClientSound#REFUSAL}, at most once per frame ({@link #update});</li>
+ *     <li>a message a trigger sends to the player ({@link TriggerMessageSentEvent}) shows its text as it is, without a sound.</li>
  * </ul>
- * Each notification plays the look's sound ({@link ClientLook#play}) and shows its message in a console, a unit's message with the unit type's
- * shown name. Subscribe the notifications to the presentation bus attached to the simulation of the screen's session ({@link #subscribe}),
+ * Each notification of a unit plays the look's sound ({@link ClientLook#play}); every message shows in a console, a unit's message with the unit
+ * type's shown name. Subscribe the notifications to the presentation bus attached to the simulation of the screen's session ({@link #subscribe}),
  * update them at the end of every frame ({@link #update}) and close them with the screen ({@link #close}).
  * <p>
  * The bus delivers an event once across the ticks that run again. A retracted notification ({@link PresentationListener#onRetracted}) stops its
@@ -245,6 +247,27 @@ public class StandardNotifications {
         }
     }
 
+    /**
+     * Shows the messages of triggers to the player.
+     */
+    private final class TriggerMessageListener implements PresentationListener<TriggerMessageSentEvent> {
+        /**
+         * Called when the bus delivers an event of the subscribed type.
+         * <p>
+         * Shows the text of a message to the player.
+         *
+         * @param event the event, read-only
+         */
+        @Override
+        public void onEvent(@NotNull TriggerMessageSentEvent event) {
+            StandardNotifications notifications = StandardNotifications.this;
+
+            if (event.getPlayer() == notifications.player) {
+                notifications.console.addLine(event.getText());
+            }
+        }
+    }
+
 
     private final @NotNull StandardClient standard;
     private final @NotNull GameScreen screen;
@@ -275,7 +298,7 @@ public class StandardNotifications {
      * @param standard the shared services of the default scenes, with the look that plays the sounds and the names of the content
      * @param screen   the screen whose view and minimap the notifications use
      * @param console  the console that shows the messages
-     * @param player   the player whose units the notifications tell of
+     * @param player   the player the notifications are for
      */
     public StandardNotifications(@NotNull StandardClient standard, @NotNull GameScreen screen, @NotNull Console console, @NotNull Player player) {
         Game shown = screen.getSession().getGame();
@@ -317,6 +340,7 @@ public class StandardNotifications {
         added.add(events.addListener(UnitTypeChangedEvent.TYPE, new TypeChangeListener(), Delivery.PREDICTED));
         added.add(events.addListener(UnitDamagedEvent.TYPE, new DamageListener(), Delivery.PREDICTED));
         added.add(events.addListener(ProductionWaitStartedEvent.TYPE, new WaitListener(), Delivery.PREDICTED));
+        added.add(events.addListener(TriggerMessageSentEvent.TYPE, new TriggerMessageListener(), Delivery.PREDICTED));
     }
 
     /**

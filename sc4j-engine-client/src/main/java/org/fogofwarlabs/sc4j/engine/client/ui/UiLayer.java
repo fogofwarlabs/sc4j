@@ -101,6 +101,7 @@ public class UiLayer extends Container {
     private @Nullable Widget hovered;
     private @Nullable Widget pressed;
     private int modifiers;
+    private boolean doublePress;
 
     /**
      * Creates an empty {@link UiLayer} instance at the origin with the fixed placement, a controller without bindings, the hover kept while a
@@ -128,9 +129,10 @@ public class UiLayer extends Container {
 
         this.theme = theme;
 
-        this.hovered   = null;
-        this.pressed   = null;
-        this.modifiers = 0;
+        this.hovered     = null;
+        this.pressed     = null;
+        this.modifiers   = 0;
+        this.doublePress = false;
 
         this.setName(name);
     }
@@ -353,6 +355,15 @@ public class UiLayer extends Container {
      */
     public final int getModifiers() {
         return this.modifiers;
+    }
+
+    /**
+     * Returns whether the input event the layer is handling is a button press that completes a double press ({@link InputEvent#isDoublePress}).
+     *
+     * @return {@code true} if the handled event completes a double press, {@code false} otherwise and outside input handling
+     */
+    public final boolean isDoublePress() {
+        return this.doublePress;
     }
 
 
@@ -778,7 +789,8 @@ public class UiLayer extends Container {
         float x = event.getX() - this.getX();
         float y = event.getY() - this.getY();
 
-        this.modifiers = event.getModifiers();
+        this.modifiers   = event.getModifiers();
+        this.doublePress = event.isDoublePress();
 
         try {
             return switch (event.getType()) {
@@ -836,7 +848,8 @@ public class UiLayer extends Container {
                 case KEY_RELEASED -> false;
             };
         } finally {
-            this.modifiers = 0;
+            this.modifiers   = 0;
+            this.doublePress = false;
         }
     }
 

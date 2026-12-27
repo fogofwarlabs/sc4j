@@ -7,11 +7,108 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the shared look of fields (text inputs, drop-down lists, lists and tables) from the field style keys of {@link Widget}: the ground, the
- * mark of a selected entry and the outline, and gives the row height and the text inset.
+ * Draws the frames and lines of skins, which stay visible when a logical unit is less than a pixel, and the shared look of fields (text inputs,
+ * drop-down lists, lists and tables) from the field style keys of {@link Widget}: the ground, the mark of a selected entry and the outline. It
+ * also gives the row height and the text inset of fields.
+ * <p>
+ * A frame or a line lies on whole pixels of the surface ({@link Canvas#getPixelScaleX}, {@link Canvas#getPixelScaleY}): the pixels whose centers
+ * its rectangle covers, at least one across and one down. The pixel scale does not follow a transform of the canvas, so under one only the least
+ * thickness of a pixel before the transform holds.
  */
 public final class FieldSkinUtils {
     private static final float DEFAULT_ROW_HEIGHT = 16;
+    private static final float HALF = 2;
+    /**
+     * The distance of a pixel's center from its edges in pixels.
+     */
+    private static final float PIXEL_CENTER = 0.5f;
+
+    /**
+     * Draws a rectangle outline inside the rectangle on whole pixels of the surface. The four sides are equally thick on each axis, at least one
+     * pixel.
+     *
+     * @param canvas    the canvas that draws
+     * @param x         the rectangle's left edge on the canvas
+     * @param y         the rectangle's top edge on the canvas
+     * @param width     the rectangle's width, {@code 0} for no outline
+     * @param height    the rectangle's height, {@code 0} for no outline
+     * @param thickness the thickness of the sides, {@code 0} for no outline
+     * @param color     the packed colour
+     */
+    public static void drawFrame(@NotNull Canvas canvas, float x, float y, float width, float height, float thickness, int color) {
+        if (width <= 0 || height <= 0 || thickness <= 0) {
+            return;
+        }
+
+        float scaleX = canvas.getPixelScaleX();
+        float scaleY = canvas.getPixelScaleY();
+        int left = findFirstPixel(x, width, scaleX);
+        int top = findFirstPixel(y, height, scaleY);
+        int right = findPixelEnd(left, x + width, scaleX);
+        int bottom = findPixelEnd(top, y + height, scaleY);
+        int sideWidth = Math.clamp(Math.round(thickness * scaleX), 1, right - left);
+        int sideHeight = Math.clamp(Math.round(thickness * scaleY), 1, bottom - top);
+        int innerLeft = left + sideWidth;
+        int innerTop = top + sideHeight;
+        int innerRight = Math.max(innerLeft, right - sideWidth);
+        int innerBottom = Math.max(innerTop, bottom - sideHeight);
+
+        fillPixels(canvas, left, top, right, innerTop, color);
+        fillPixels(canvas, left, innerBottom, right, bottom, color);
+        fillPixels(canvas, left, innerTop, innerLeft, innerBottom, color);
+        fillPixels(canvas, innerRight, innerTop, right, innerBottom, color);
+    }
+
+    /**
+     * Draws a horizontal or vertical line on whole pixels of the surface, at least one pixel thick.
+     *
+     * @param canvas the canvas that draws
+     * @param x      the line's left edge on the canvas
+     * @param y      the line's top edge on the canvas
+     * @param width  the line's width, {@code 0} for no line
+     * @param height the line's height, {@code 0} for no line
+     * @param color  the packed colour
+     */
+    public static void drawLine(@NotNull Canvas canvas, float x, float y, float width, float height, int color) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+
+        float scaleX = canvas.getPixelScaleX();
+        float scaleY = canvas.getPixelScaleY();
+        int left = findFirstPixel(x, width, scaleX);
+        int top = findFirstPixel(y, height, scaleY);
+
+        fillPixels(canvas, left, top, findPixelEnd(left, x + width, scaleX), findPixelEnd(top, y + height, scaleY), color);
+    }
+
+    /**
+     * Returns the first pixel whose center a length covers, or the pixel the length's center lies in if it covers none.
+     */
+    private static int findFirstPixel(float start, float length, float pixelScale) {
+        int first = (int) Math.ceil(start * pixelScale - PIXEL_CENTER);
+        int end = (int) Math.ceil((start + length) * pixelScale - PIXEL_CENTER);
+
+        return first < end ? first : (int) Math.floor((start + length / HALF) * pixelScale);
+    }
+
+    /**
+     * Returns the pixel after the last one whose center a length covers, at least the pixel after its first one.
+     */
+    private static int findPixelEnd(int first, float end, float pixelScale) {
+        return Math.max(first + 1, (int) Math.ceil(end * pixelScale - PIXEL_CENTER));
+    }
+
+    private static void fillPixels(@NotNull Canvas canvas, int left, int top, int right, int bottom, int color) {
+        if (left >= right || top >= bottom) {
+            return;
+        }
+
+        float scaleX = canvas.getPixelScaleX();
+        float scaleY = canvas.getPixelScaleY();
+
+        canvas.fillRectangle(left / scaleX, top / scaleY, (right - left) / scaleX, (bottom - top) / scaleY, color);
+    }
 
     /**
      * Draws the ground of a field: the theme's field box, or its fill colour without one.
@@ -67,9 +164,9 @@ public final class FieldSkinUtils {
      */
     public static void drawOutline(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y, float width, float height, boolean focused) {
         if (focused) {
-            canvas.drawRectangle(x, y, width, height, theme.getSize(Widget.FRAME_THICKNESS), theme.getColor(Widget.FOCUS_COLOR));
+            drawFrame(canvas, x, y, width, height, theme.getSize(Widget.FRAME_THICKNESS), theme.getColor(Widget.FOCUS_COLOR));
         } else if (theme.find(Widget.FIELD) == null) {
-            canvas.drawRectangle(x, y, width, height, theme.getSize(Widget.FRAME_THICKNESS), theme.getColor(Widget.FRAME_COLOR));
+            drawFrame(canvas, x, y, width, height, theme.getSize(Widget.FRAME_THICKNESS), theme.getColor(Widget.FRAME_COLOR));
         }
     }
 

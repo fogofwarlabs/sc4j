@@ -1003,6 +1003,7 @@ private static void copySeeds(ModContext context) throws IOException {
 - 모드의 로딩 씬은 `LoadingScene`을 상속해 화면을 그립니다. 그래픽이 바뀐 뒤처럼 열린 씬을 덮으면(`cover`) 그 씬을 준비하고 작업을 진행시키며, 씬이 아무것도 넣지 않을 때까지 다시 준비한 뒤 스스로 걷힙니다. 그래서 씬은 아직 읽어야 할 것만 넣습니다. `findLoadedScene`, `advanceLoading`, `finishLoading`, `cancelLoading`으로 어느 씬이 로딩하는지, 작업을 어떻게 돌리는지, 그 뒤에 무엇이 오는지, 다른 씬이 대신 로딩하거나 로딩 씬이 닫힐 때 작업을 끝내는지를 바꿉니다.
 - 자기 그리기 조절이 있는 씬은 갱신에서 `client.skipFrame()`을 부릅니다: 그 프레임은 그리지도, 내보내지도, 속도를 맞추지도 않으며, 다음 프레임은 창 이벤트를 받고 바로 돕니다(마지막 프레임은 항상 그림).
 - 창 입력은 `client.getDoublePresses()`로 누름을 짝짓고 `client.readInputTime()`으로 시각을 찍습니다(`setInputClock`으로 플랫폼의 틱 시계 같은 다른 시계를 정함).
+- 한 버튼을 `setTimeLimit` 밀리초 안에, 가로와 세로로 각각 `setDistanceLimit` 픽셀 안에서 두 번 누르면 두 번 누름(double press)입니다. `client.getDoublePresses().setDistanceLimit(0)`은 같은 픽셀을 요구합니다.
 - 클라이언트 전체 입력 처리기(`client.addInputHandler(handler)`, `removeInputHandler`, `InputHandler`)는 더한 순서대로 레이어와 씬보다 먼저 모든 입력 이벤트를 논리 단위의 포인터로 봅니다.
   - `true`를 돌려주는 처리기는 이벤트를 가져가 경로를 끝냅니다: 뒤의 처리기, 레이어, 레이어 드래그, 씬은 보지 못합니다.
   - `false`를 돌려주는 처리기는 입력을 따라가기만 합니다. 예를 들어 포인터와 버튼 상태, 클라이언트 전체 단축키, 게임이 기록하는 키 상태입니다.
@@ -1035,7 +1036,8 @@ private static void copySeeds(ModContext context) throws IOException {
 위젯:
 
 - 툴킷은 먼저 코드로 만듭니다. 위젯 기반은 하나입니다: `Widget`(id, 이름, 경계, 표시, 사용 가능, 호버, 누름, 포커스, 텍스트, 정렬, 단축키, 기본과 취소 표시)과 `Layout`(`GridLayout`, `LinearLayout`, 또는 자체 경계)을 가진 `Container`.
-- 컨트롤: `Panel`, `Label`, `Button`(누를 때 실행, 선택, 고정, 사용 불가, 아이콘), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`. `ui.model`의 모델 위에서 동작합니다.
+- 컨트롤: `Panel`, `Label`, `Button`(누를 때 실행, 선택, 고정, 사용 불가, 아이콘), `CheckBox`, `ListBox`, `TableBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`. `ui.model`의 모델 위에서 동작합니다.
+- `ListBox`(글)와 `TableBox`(열, 선택적 머리글)는 `ListWidget`이며 같은 규칙을 따릅니다: 누르기나 키가 선택한 행을 바꾸면 `onChanged`, 이미 선택된 행을 두 번 누르면 `onActivated`. 빈 곳과 머리글은 둘 다 일으키지 않고, Enter는 기본 위젯의 몫입니다. 위젯은 입력을 처리하는 동안 `getModifiers()`와 함께 `UiLayer.isDoublePress()`를 읽습니다.
 - `Slider`는 최솟값과 최댓값 사이의 정수를 간격 단위로 가집니다(`setRange`, `setStep`). `TabBar`는 탭 하나를 고르고, `TabPane`은 막대 아래에 고른 탭의 페이지를 보여 줍니다(`addTab`). `ScrollPane`은 내용을 스크롤하고(`getContent`, `setContentHeight`, `setStep`) 자식이 거는 클립을 자기 경계 안에 두며, 포커스를 받은 내용 위젯이 보이게 스크롤합니다. `KeyCaptureField`는 누르기나 Enter 뒤에 기다리다가 다음 키 누름을 수정 키와 함께 자기 키로 받습니다(`getCapturedKey`). Escape는 기다림을 멈추고 Backspace는 키를 지웁니다.
 - 모양은 다른 컨트롤처럼 스타일 키입니다: `Slider.SKIN`, `Slider.THUMB_WIDTH`, `Slider.TRACK_HEIGHT`, `TabBar.SKIN`, `TabBar.STYLE`, `TabPane.BAR_HEIGHT`, `ScrollPane.BAR_WIDTH`, `KeyCaptureField.SKIN`, `KeyCaptureField.TEXT_INSET`.
 - 위젯에는 이 코드 API만 있으며 대화상자 파일을 모릅니다.
@@ -1080,7 +1082,7 @@ private static void copySeeds(ModContext context) throws IOException {
 동작:
 
 - 레이어마다 `LayerController`(`layer.getController()`)가 있으며, 코드로 만든 레이어와 파일로 만든 레이어에서 같습니다.
-- `bind(widget)`, `bind(id)`, `bind(name)`(타입 지정: `bind(id, ComboBox.class)`), `bindAll()`은 `onActivated`, `onChanged`(사용자가 바꾼 값: 체크 상자, 목록, 콤보 상자, 스크롤 막대, 슬라이더, 탭 막대, 스크롤 창, 텍스트 입력, 키 입력 칸), `onHovered` 처리기를 가진 바인딩을 돌려줍니다. `onCancelled`는 취소 위젯이 없을 때의 Escape를 받습니다.
+- `bind(widget)`, `bind(id)`, `bind(name)`(타입 지정: `bind(id, ComboBox.class)`), `bindAll()`은 `onActivated`, `onChanged`(사용자가 바꾼 값: 체크 상자, 목록, 표, 콤보 상자, 스크롤 막대, 슬라이더, 탭 막대, 스크롤 창, 텍스트 입력, 키 입력 칸), `onHovered` 처리기를 가진 바인딩을 돌려줍니다. `onCancelled`는 취소 위젯이 없을 때의 Escape를 받습니다. 둘 다 없는 레이어는 모달이 아니면 Escape를 아래 레이어에 넘깁니다.
 - `get(id, Button.class)`와 `get(name, Button.class)`는 타입이 정해진 접근을 줍니다.
 - 위젯 바인딩은 위젯이 레이어를 떠나면 끝납니다.
 - `replaceWidget`은 바뀌는 트리가 떠나고 대신하는 트리가 들어오는 것입니다: 바뀌는 트리의 위젯 바인딩은 끝나고, id와 이름 바인딩은 대신하는 위젯에 남습니다.
@@ -1126,6 +1128,7 @@ private static void copySeeds(ModContext context) throws IOException {
 모습:
 
 - 모습은 데이터입니다: `Theme`은 `StyleKey`별 값(글꼴, 색, 크기, 상자, `ButtonStyle`, 위젯 클래스마다의 `WidgetSkin`)을 가지며, 테마가 정하지 않은 키는 엔진의 수수한 모습을 줍니다.
+- 스킨은 얇은 테두리와 선을 `FieldSkinUtils.drawFrame`과 `drawLine`으로 그립니다: 온전한 픽셀 위에 놓이고, 표면이 축소되어도 적어도 한 픽셀 두께를 유지합니다. `Canvas.drawRectangle`은 정확한 사각형을 그립니다.
 - 게임 자신의 모습은 위젯 하위 클래스가 아니라 테마와 스킨입니다.
 - `ThemeTable`은 진영마다 테마를 고릅니다.
 - 콘텐츠 그림은 `IconCatalog`(`IconKind`, `HudIcons`)에 있으며, 진영의 테마는 용량 아이콘 같은 그 진영의 아이콘을 가집니다.
@@ -1377,6 +1380,7 @@ HUD 위젯:
 - 로딩(`StandardLoadingScene`): 모습의 로딩 그림 위에 맵 이름과 플레이어를 텍스트로 보여 줍니다. 다음 씬을 준비하고(`prepare`) 그 작업의 진행을 막대로 보여 줍니다. 게임과 리플레이 씬은 여기서 게임을 만들거나 리플레이를 읽습니다. 네트워크 게임 씬은 방이 게임을 만들었으므로 그 뒤에 열리고 이 기계의 준비를 보고합니다.
 - 게임(`StandardGameScene`): 생산 대기열 패널을 가진, 컴퓨터 플레이어와의 로컬 게임. 게임 메뉴는 게임을 멈추고 저장 버튼을 가집니다. `/speed`, `/pause`, `/resume`, `/leave`가 커맨드입니다. 게임은 실행의 첫 리플레이 형식으로 리플레이를 기록합니다.
 - 결과(`StandardOutcomeScene`): 모습의 결과 그림 위에 승리, 패배, 무승부와 게임 시간, 저장된 리플레이 이름. 계속은 메인 메뉴로 돌아갑니다.
+- 저장, 리플레이, 방 목록의 행을 두 번 누르면 목록의 주 버튼처럼 열거나 참가합니다.
 - 저장: 불러오기는 저장 게임을 나열하고(`GameFileListScene.createSaveList`) 그 하나를 `StandardGameScene`에서 이어 합니다([2.8.1절](#281-리플레이와-저장-형식)).
 - 리플레이: 메인 메뉴가 저장된 리플레이를 최근 녹화부터 나열하고, `StandardReplayScene`이 로딩 씬 뒤에 하나를 재생합니다. 모든 유닛을 보여 주며 시작하고, 리플레이 패널의 플레이어 버튼이 플레이어들의 시야를 차례로 거쳐 다시 돌아오며, 뒤로 탐색한 새 게임도 같은 플레이어의 시야를 유지합니다.
   - 명령은 `SessionCommands`와 같은 모양의 `ReplayCommands`입니다: `/seek <time>`, `/view [all|next|<player>]`(`GameView.setViewedPlayer`), 첫 선택 유닛을 `CameraFollow`(프레임마다 `update()`)로 화면 가운데에 두다가 유닛이 게임을 떠나면 멈추는 `/follow [off]`.
@@ -1385,7 +1389,7 @@ HUD 위젯:
 - 옵션(`StandardOptionsPopup`): 모드의 게임 내 옵션, 그 뒤에 매니페스트가 `engineSettings`에 나열한 엔진 설정. 소리와 음악 음량, 인터페이스 크기, 화면 모드, 수직 동기화, 프레임 제한, 게임 속도, 스크롤 속도는 선택 목록으로 보입니다([2.11.4절](#2114-엔진-설정)).
 - 로컬 네트워크(`LanScene`, `RoomScene`): 맵을 골라 방을 열고, 목록의 방이나 입력한 주소에 참가하고, 진영 선택, 준비, 시작, 방 채팅. 게임은 채팅과 `/whisper`를 가진 `NetworkGameScene`에서 합니다([2.9.4절](#294-방과-로비)). `--join <host:port>`로 시작한 실행은 그 방을 엽니다.
 - Beacon.Link(`LinkScene`): 필터(검색, 지연 시간, 인원, 닫힌 방)가 있는 인터넷 방 목록, 비밀번호를 건 공개 또는 비공개 방 열기, 목록의 방 참가. 방 안은 같은 `RoomScene`입니다. `--join beaconlink:<방 id>`로 실행하면 노드에 닿은 검색이 그 방을 찾는 대로 참가합니다. 채팅, 친구, 접속 상태는 런처에 있습니다.
-- 알림(`StandardNotifications`): 유닛 준비, 건설 완료, 공격받음, 대기를 시작한 생산자를 모습의 소리와 함께 알립니다.
+- 알림(`StandardNotifications`): 유닛 준비, 건설 완료, 공격받음, 대기를 시작한 생산자를 모습의 소리와 함께 알리고, 트리거가 플레이어에게 보낸 메시지(`TriggerMessageSentEvent`)를 소리 없이 그대로 보여 줍니다.
 
 자체 클라이언트:
 

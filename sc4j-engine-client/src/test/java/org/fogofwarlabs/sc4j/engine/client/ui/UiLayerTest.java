@@ -396,6 +396,48 @@ final class UiLayerTest {
     }
 
     @Test
+    void handle_key_should_use_escape_only_when_a_cancel_widget_or_a_handler_takes_it() {
+        UiLayer dialog = createDialog(false);
+        int[] cancels = {0};
+
+        Assertions.assertTrue(dialog.handleKey(UiKey.ESCAPE), "the cancel widget takes it");
+
+        requireControl(dialog, CANCEL).setEnabled(false);
+        Assertions.assertFalse(dialog.handleKey(UiKey.ESCAPE), "nothing takes it");
+
+        dialog.getController().onCancelled(() -> cancels[0]++);
+        Assertions.assertTrue(dialog.handleKey(UiKey.ESCAPE), "the handler takes it");
+        Assertions.assertEquals(1, cancels[0]);
+    }
+
+    @Test
+    void is_double_press_should_hold_while_the_layer_handles_the_press() {
+        UiLayer layer = new UiLayer("presses", THEME, false);
+        List<Boolean> doublePresses = new ArrayList<>();
+        Widget widget = new Panel() {
+            @Override
+            public boolean isPressable() {
+                return true;
+            }
+
+            @Override
+            protected boolean onPressed(float x, float y) {
+                doublePresses.add(layer.isDoublePress());
+
+                return false;
+            }
+        };
+
+        layer.setBounds(0, 0, LAYER_SIZE, LAYER_SIZE);
+        layer.add(place(widget, RECORDER, 0, 0, RECORDER_SIZE, RECORDER_SIZE));
+        layer.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, 1, 1, false));
+        layer.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, 1, 1, true));
+
+        Assertions.assertEquals(List.of(false, true), doublePresses);
+        Assertions.assertFalse(layer.isDoublePress(), "no event is handled");
+    }
+
+    @Test
     void handle_input_should_route_pointer_key_character_and_wheel_events_to_the_controls() {
         UiLayer dialog = createDialog(true);
         Recorder listener = new Recorder(dialog);
@@ -492,7 +534,7 @@ final class UiLayerTest {
 
         list.setEntries(List.of("a", "b", "c"));
 
-        Assertions.assertEquals(LIST, click(dialog, 105, 45));
+        Assertions.assertNull(click(dialog, 105, 45), "a press selects a row and activates nothing");
         Assertions.assertEquals(1, list.getSelection());
 
         dialog.handleKey(UiKey.DOWN);

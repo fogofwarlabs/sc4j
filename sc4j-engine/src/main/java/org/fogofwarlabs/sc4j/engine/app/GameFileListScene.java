@@ -27,11 +27,12 @@ import java.util.function.Function;
  * the mod storage through the mod's registered formats when it opens ({@link ReplayLibrary}, {@link GameFileListUtils}), newest first, centered on
  * the screen in a layer of toolkit widgets built in code: a centered title, the table ({@link TableBox}) with one row per stored game (its map, its
  * players, its game time ({@link GameTimeUtils}), the date it was recorded ({@link ReplayLibrary#findRecordingTime}) and its file name), a line with
- * the number of entries, an open button (Enter) and a back button (Escape), in the engine texts of the run's locale ({@link AppTexts}). The players
- * column names the playing slots by the mod's names ({@link #setPlayerNames}, by default {@code Player 1}, {@code Player 2}), two of them as
- * {@code A vs B}, or shows their number when the format reads only that. A file of another version or content of the mod shows grey, its map marked
- * as another version; the scene does not open it and says so in the line under the table. Opening another selected entry or going back is the mod's
- * {@link Listener}'s choice; what shows behind the dialog, for example the mod's menu picture, is the mod's {@link Backdrop} ({@link #setBackdrop}).
+ * the number of entries, an open button (Enter, or a double press on an entry) and a back button (Escape), in the engine texts of the run's locale
+ * ({@link AppTexts}). The players column names the playing slots by the mod's names ({@link #setPlayerNames}, by default {@code Player 1},
+ * {@code Player 2}), two of them as {@code A vs B}, or shows their number when the format reads only that. A file of another version or content of
+ * the mod shows grey, its map marked as another version; the scene does not open it and says so in the line under the table. Opening another selected
+ * entry or going back is the mod's {@link Listener}'s choice; what shows behind the dialog, for example the mod's menu picture, is the mod's
+ * {@link Backdrop} ({@link #setBackdrop}).
  */
 public final class GameFileListScene implements ClientScene {
     /**
@@ -282,6 +283,7 @@ public final class GameFileListScene implements ClientScene {
 
         this.layer.setBounds(0, 0, WIDTH, HEIGHT);
         this.layer.add(panel);
+        this.layer.getController().bind(this.table).onActivated(shown -> this.openSelected());
         this.layer.getController().bind(open).onActivated(button -> this.openSelected());
         this.layer.getController().bind(back).onActivated(button -> listener.onCancelled());
     }

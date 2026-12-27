@@ -1880,10 +1880,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog extends
 
 public final class org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector {
   public boolean press(org.fogofwarlabs.sc4j.engine.client.input.PointerButton, long, int, int);
+  public int getDistanceLimit();
   public long getTimeLimit();
   public org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector();
-  public org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector(long);
+  public org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector(long, int);
+  public static final int DEFAULT_DISTANCE_LIMIT = 4;
   public static final long DEFAULT_TIME_LIMIT = 500l;
+  public void setDistanceLimit(int);
   public void setTimeLimit(long);
 }
 
@@ -3618,6 +3621,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.FieldSkinUtils {
   public static float getInset(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float);
   public static float getRowHeight(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
   public static void drawBackground(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float, float, float);
+  public static void drawFrame(org.fogofwarlabs.sc4j.engine.client.render.Canvas, float, float, float, float, float, int);
+  public static void drawLine(org.fogofwarlabs.sc4j.engine.client.render.Canvas, float, float, float, float, int);
   public static void drawOutline(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float, float, float, boolean);
   public static void drawSelection(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float, float, float);
 }
@@ -3693,26 +3698,33 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.LinearLayout$Direction
   public static org.fogofwarlabs.sc4j.engine.client.ui.LinearLayout$Direction[] values();
 }
 
-public class org.fogofwarlabs.sc4j.engine.client.ui.ListBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
+public class org.fogofwarlabs.sc4j.engine.client.ui.ListBox extends org.fogofwarlabs.sc4j.engine.client.ui.ListWidget<java.lang.String> {
+  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  public final float getRowHeight();
+  public final java.util.List<java.lang.String> getEntries();
+  public final void setEntries(java.util.List<java.lang.String>);
+  public org.fogofwarlabs.sc4j.engine.client.ui.ListBox();
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.ListBox>> SKIN;
+}
+
+public abstract class org.fogofwarlabs.sc4j.engine.client.ui.ListWidget<T> extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected boolean onPressed(float, float);
   protected boolean onReleased(float, float, boolean);
-  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  protected final org.fogofwarlabs.sc4j.engine.client.ui.model.ListModel<T> getModel();
+  protected float getRowsTop();
+  protected org.fogofwarlabs.sc4j.engine.client.ui.ListWidget();
+  public abstract float getRowHeight();
   public boolean activate();
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
   public boolean handleWheel(int);
   public boolean isFocusable();
   public boolean isPressable();
-  public final float getRowHeight();
   public final int getFirstVisibleRow();
   public final int getSelection();
   public final int getVisibleRowCount();
-  public final java.util.List<java.lang.String> getEntries();
-  public final void setEntries(java.util.List<java.lang.String>);
   public final void setSelection(int);
-  public org.fogofwarlabs.sc4j.engine.client.ui.ListBox();
   public static final int NO_SELECTION = -1;
-  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
-  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.ListBox>> SKIN;
 }
 
 public class org.fogofwarlabs.sc4j.engine.client.ui.Panel extends org.fogofwarlabs.sc4j.engine.client.ui.Container {
@@ -3840,23 +3852,14 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.TabPane extends org.fogofwar
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> BAR_HEIGHT;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.ui.TableBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
-  protected boolean onPressed(float, float);
-  protected boolean onReleased(float, float, boolean);
+public final class org.fogofwarlabs.sc4j.engine.client.ui.TableBox extends org.fogofwarlabs.sc4j.engine.client.ui.ListWidget<org.fogofwarlabs.sc4j.engine.client.ui.TableRow> {
+  protected float getRowsTop();
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
-  public boolean activate();
-  public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
-  public boolean handleWheel(int);
-  public boolean isFocusable();
-  public boolean isPressable();
-  public int getSelection();
-  public int getVisibleRowCount();
+  public float getRowHeight();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.TableRow> getRows();
   public org.fogofwarlabs.sc4j.engine.client.ui.TableBox(int, float[], java.util.List<java.lang.String>, boolean);
-  public static final int NO_SELECTION = -1;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
   public void setRows(java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.TableRow>);
-  public void setSelection(int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.TableRow {
@@ -3963,6 +3966,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public final <T extends org.fogofwarlabs.sc4j.engine.client.ui.Widget> T replaceWidget(org.fogofwarlabs.sc4j.engine.client.ui.Widget, T);
   public final boolean focusNext();
   public final boolean hasPressedWidget();
+  public final boolean isDoublePress();
   public final boolean isHoveringWhilePressed();
   public final boolean isModal();
   public final boolean takesPointerAt(float, float);

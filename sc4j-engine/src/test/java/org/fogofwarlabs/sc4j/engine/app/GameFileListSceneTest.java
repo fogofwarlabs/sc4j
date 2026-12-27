@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
@@ -35,10 +36,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Tests the engine scene of stored games: it lists the replays of a storage folder that the mod's replay format reads (newest first,
- * unreadable and foreign files left out) as table rows of map, players, game time, date and file name, gives its dialog a centered title and
- * buttons, opens the selected entry with Enter and goes back with Escape; a replay of another version does not open; two playing slots read
- * as {@code A vs B} in the mod's names.
+ * Tests the engine scene of stored games: it lists the replays of a storage folder that the mod's replay format reads (newest first, unreadable and
+ * foreign files left out) as table rows of map, players, game time, date and file name, gives its dialog a centered title and buttons, opens the
+ * selected entry with Enter or a double press and goes back with Escape; a replay of another version does not open; two playing slots read as
+ * {@code A vs B} in the mod's names.
  */
 final class GameFileListSceneTest {
     private static final @NotNull AppTexts TEXTS = new AppTexts(Locale.ENGLISH);
@@ -124,6 +125,15 @@ final class GameFileListSceneTest {
         client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, key, 0));
     }
 
+    private static void pressRow(@NotNull GameFileListScene scene, int row, boolean doublePress) {
+        TableBox table = scene.getTable();
+        float x = scene.getLayer().getX() + table.getLeft() + 1;
+        float y = scene.getLayer().getY() + table.getTop() + table.getRowHeight() * (row + 1) + 1;
+
+        scene.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, doublePress));
+        scene.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y));
+    }
+
     private static @NotNull String formatDate(long time) {
         return DATE_FORMAT.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()));
     }
@@ -165,10 +175,14 @@ final class GameFileListSceneTest {
             }
 
             press(client, Key.ENTER);
+            pressRow(scene, 1, false);
+            Assertions.assertEquals(List.of("a-first.sc4r Hollow"), listener.choices, "a press on a row only selects it");
+
+            pressRow(scene, 1, true);
             press(client, Key.ESCAPE);
         }
 
-        Assertions.assertEquals(List.of("a-first.sc4r Hollow", "back"), listener.choices);
+        Assertions.assertEquals(List.of("a-first.sc4r Hollow", "b-second.sc4r Ford", "back"), listener.choices);
     }
 
     @Test

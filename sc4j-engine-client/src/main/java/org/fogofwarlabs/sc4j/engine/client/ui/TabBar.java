@@ -51,7 +51,7 @@ public class TabBar extends Widget {
                 box.draw(canvas, left, y, tabWidth, height);
             } else {
                 canvas.fillRectangle(left, y, tabWidth, height, theme.getColor(selected ? SELECTION_COLOR : FILL_COLOR));
-                canvas.drawRectangle(left, y, tabWidth, height, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
+                FieldSkinUtils.drawFrame(canvas, left, y, tabWidth, height, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
             }
 
             if (!bar.isEnabled()) {
@@ -66,7 +66,7 @@ public class TabBar extends Widget {
         }
 
         if (bar.isFocused()) {
-            canvas.drawRectangle(x, y, bar.getWidth(), height, theme.getSize(FRAME_THICKNESS), theme.getColor(FOCUS_COLOR));
+            FieldSkinUtils.drawFrame(canvas, x, y, bar.getWidth(), height, theme.getSize(FRAME_THICKNESS), theme.getColor(FOCUS_COLOR));
         }
     }
 

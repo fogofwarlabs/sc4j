@@ -36,11 +36,12 @@ import java.util.List;
 /**
  * Shows the engine default scene of the games on a local network, built in code: the local player's name ({@link StandardClient#getMemberName()}),
  * the map of a hosted room among the mod's maps, the rooms of the network ({@link RoomList} over a {@link LanRoomDirectory}) with their maps and
- * members, an address to join and a status line. Join joins the typed address ({@link JoinTarget#parse}), or the selected room without one; Host,
- * turned off for a mod without maps, hosts a room of the chosen map ({@link ModGames#createRoomRules}, one member per room slot, the default turn
- * rate) and publishes it. Each shows the room in a {@link RoomScene}, which returns to this scene when it is left. Refresh searches the rooms again
- * at once, or opens the room list again after its network failed, and Back returns to the main menu. The list follows the network while the scene is
- * open; the status line shows why a join or a host failed, why the room list's network failed and when a search could ask no address.
+ * members, an address to join and a status line. Join joins the typed address ({@link JoinTarget#parse}), or the selected room without one, and a
+ * double press on a room joins that room; Host, turned off for a mod without maps, hosts a room of the chosen map ({@link ModGames#createRoomRules},
+ * one member per room slot, the default turn rate) and publishes it. Each shows the room in a {@link RoomScene}, which returns to this scene when it
+ * is left. Refresh searches the rooms again at once, or opens the room list again after its network failed, and Back returns to the main menu. The
+ * list follows the network while the scene is open; the status line shows why a join or a host failed, why the room list's network failed and when a
+ * search could ask no address.
  * <p>
  * A hosted room's network binds the host address, by default the engine setting {@link EngineSettings#LAN_BIND_ADDRESS} (every interface when it is
  * empty) at {@link LanNetwork#DEFAULT_PORT}; the room list and a joined room's network bind any free port of the host address's interface, a joined
@@ -81,6 +82,7 @@ public final class LanScene implements ClientScene {
 
     private static final int ANY_PORT = 0;
     private static final @NotNull String NO_PASSWORD = "";
+    private static final @NotNull String NO_ADDRESS = "";
 
     private static final int DIALOG_WIDTH = 520;
     private static final int DIALOG_MARGIN = 16;
@@ -196,7 +198,8 @@ public final class LanScene implements ClientScene {
 
         LayerController controller = this.layer.getController();
 
-        controller.bind(JOIN_ID).onActivated(button -> this.joinChosenRoom());
+        controller.bind(this.roomTable).onActivated(table -> this.joinChosenRoom(NO_ADDRESS));
+        controller.bind(JOIN_ID).onActivated(button -> this.joinChosenRoom(this.addressInput.getText().strip()));
         controller.bind(HOST_ID).onActivated(button -> this.hostChosenMap());
         controller.bind(REFRESH_ID).onActivated(button -> this.refresh());
         controller.bind(BACK_ID).onActivated(button -> this.standard.showMenu());
@@ -400,11 +403,10 @@ public final class LanScene implements ClientScene {
     }
 
     /**
-     * Joins the typed address, or the selected room without one.
+     * Joins a typed address, or the selected room if it is empty.
      */
-    private void joinChosenRoom() {
+    private void joinChosenRoom(@NotNull String typed) {
         AppTexts texts = this.standard.getTexts();
-        String typed = this.addressInput.getText().strip();
         int selection = this.roomTable.getSelection();
         RoomJoin<InetSocketAddress> join;
 

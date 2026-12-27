@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.ui.FieldSkinUtils;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
@@ -271,7 +272,7 @@ public class StandardLoadingScene extends LoadingScene {
             float barTop = top + titleHeight + LINE_GAP + font.getLineHeight() + LINE_GAP;
             int frameColor = look.getTheme().getColor(Widget.FRAME_COLOR);
 
-            surface.drawRectangle(barLeft, barTop, BAR_WIDTH, BAR_HEIGHT, BAR_FRAME, frameColor);
+            FieldSkinUtils.drawFrame(surface, barLeft, barTop, BAR_WIDTH, BAR_HEIGHT, BAR_FRAME, frameColor);
             surface.fillRectangle(barLeft, barTop, BAR_WIDTH * this.getLoading().getQueueProgress(), BAR_HEIGHT, frameColor);
             font.draw(surface, shownTitle, (width - font.measure(shownTitle)) * HALF, barTop + BAR_HEIGHT + LINE_GAP, color);
         }

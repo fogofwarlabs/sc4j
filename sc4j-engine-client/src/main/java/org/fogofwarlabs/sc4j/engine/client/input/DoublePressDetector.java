@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Pairs presses of the left, right and middle buttons at the same pixel within an interval into double presses. The three buttons share the
+ * Pairs presses of the left, right and middle buttons close to each other within an interval into double presses. The three buttons share the
  * last press position and keep their own press times. The press after a double press starts a new pair. Other buttons never double-press and
  * do not change the state.
  */
@@ -15,6 +15,10 @@ public final class DoublePressDetector {
      * The default double-press interval in milliseconds.
      */
     public static final long DEFAULT_TIME_LIMIT = 500;
+    /**
+     * The default double-press distance in pixels.
+     */
+    public static final int DEFAULT_DISTANCE_LIMIT = 4;
 
     /**
      * The buttons tracked separately: left, right, middle.
@@ -31,30 +35,41 @@ public final class DoublePressDetector {
         }
     }
 
+    private static void checkDistanceLimit(int distanceLimit) {
+        if (distanceLimit < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid double-press distance: {0}", distanceLimit);
+        }
+    }
+
 
     private long timeLimit;
+    private int distanceLimit;
 
     private final long @NotNull [] lastTimes;
     private int lastX;
     private int lastY;
 
     /**
-     * Creates a {@link DoublePressDetector} instance with the {@link #DEFAULT_TIME_LIMIT} interval and without earlier presses.
+     * Creates a {@link DoublePressDetector} instance with the {@link #DEFAULT_TIME_LIMIT} interval, the {@link #DEFAULT_DISTANCE_LIMIT}
+     * distance and without earlier presses.
      */
     public DoublePressDetector() {
-        this(DEFAULT_TIME_LIMIT);
+        this(DEFAULT_TIME_LIMIT, DEFAULT_DISTANCE_LIMIT);
     }
 
     /**
      * Creates a {@link DoublePressDetector} instance without earlier presses.
      *
-     * @param timeLimit the double-press interval in milliseconds; a second press must come sooner
-     * @throws IllegalArgumentException if the interval is not positive
+     * @param timeLimit     the double-press interval in milliseconds; a second press must come sooner
+     * @param distanceLimit the double-press distance in pixels; a second press must be no farther across or down, {@code 0} for the same pixel
+     * @throws IllegalArgumentException if the interval is not positive or the distance is negative
      */
-    public DoublePressDetector(long timeLimit) {
+    public DoublePressDetector(long timeLimit, int distanceLimit) {
         checkTimeLimit(timeLimit);
+        checkDistanceLimit(distanceLimit);
 
-        this.timeLimit = timeLimit;
+        this.timeLimit     = timeLimit;
+        this.distanceLimit = distanceLimit;
 
         this.lastTimes = new long[TRACKED_BUTTON_COUNT];
         Arrays.fill(this.lastTimes, NO_PRESS_TIME);
@@ -81,10 +96,29 @@ public final class DoublePressDetector {
         this.timeLimit = timeLimit;
     }
 
+    /**
+     * @return the double-press distance in pixels
+     */
+    public int getDistanceLimit() {
+        return this.distanceLimit;
+    }
 
     /**
-     * Registers a button press and checks whether it is a double press: a press of the left, right or middle button at the pixel of the last
-     * press, sooner than the interval after this button's last press.
+     * Sets the double-press distance; the next press compares with it.
+     *
+     * @param distanceLimit the double-press distance in pixels; a second press must be no farther across or down, {@code 0} for the same pixel
+     * @throws IllegalArgumentException if the distance is negative
+     */
+    public void setDistanceLimit(int distanceLimit) {
+        checkDistanceLimit(distanceLimit);
+
+        this.distanceLimit = distanceLimit;
+    }
+
+
+    /**
+     * Registers a button press and checks whether it is a double press: a press of the left, right or middle button no farther than
+     * the distance from the last press, sooner than the interval after this button's last press.
      *
      * @param button the button
      * @param time   the press time in milliseconds
@@ -99,8 +133,8 @@ public final class DoublePressDetector {
             return false;
         }
 
-        boolean samePixel = x == this.lastX && y == this.lastY;
-        boolean doubled = samePixel && time - this.lastTimes[index] < this.timeLimit;
+        boolean near = Math.abs((long) x - this.lastX) <= this.distanceLimit && Math.abs((long) y - this.lastY) <= this.distanceLimit;
+        boolean doubled = near && time - this.lastTimes[index] < this.timeLimit;
 
         this.lastX            = x;
         this.lastY            = y;

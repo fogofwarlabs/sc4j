@@ -42,11 +42,11 @@ public class Slider extends Widget {
         int thumbColor = theme.getColor(slider.isEnabled() ? SELECTION_COLOR : DISABLED_TEXT_COLOR);
 
         canvas.fillRectangle(x, trackTop, width, trackHeight, theme.getColor(FILL_COLOR));
-        canvas.drawRectangle(x, trackTop, width, trackHeight, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
+        FieldSkinUtils.drawFrame(canvas, x, trackTop, width, trackHeight, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
         canvas.fillRectangle(x + slider.getThumbOffset(), y, thumbWidth, height, thumbColor);
 
         if (slider.isFocused()) {
-            canvas.drawRectangle(x, y, width, height, theme.getSize(FRAME_THICKNESS), theme.getColor(FOCUS_COLOR));
+            FieldSkinUtils.drawFrame(canvas, x, y, width, height, theme.getSize(FRAME_THICKNESS), theme.getColor(FOCUS_COLOR));
         }
     }
 

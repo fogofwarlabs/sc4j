@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
@@ -20,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerMessageSentEvent;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -33,11 +35,13 @@ import java.util.List;
 /**
  * Tests the notifications of the local player's units in a default session scene: ready, built, under attack and a producer that starts to
  * wait, each once across a tick that runs again after a restore, the sound of a notification that the run again lacks stopped, the
- * under-attack throttle with its minimap ping and the wait throttle per frame.
+ * under-attack throttle with its minimap ping, the wait throttle per frame and the messages of triggers to the player.
  */
 final class StandardNotificationsTest {
     private static final long MICROSECONDS_PER_MILLISECOND = 1000;
     private static final int GOLD = 500;
+    private static final @NotNull String TRIGGER_TEXT = "Defend the keep.";
+    private static final @NotNull String OTHER_TRIGGER_TEXT = "Destroy the keep.";
 
     /**
      * Runs the ticks of an unconfirmed game scene, each followed by a frame of the scene that plays their effects.
@@ -101,6 +105,14 @@ final class StandardNotificationsTest {
             CombatSystem combat = this.game.getSystem(CombatSystem.KEY);
 
             combat.dealDamage(unit, FixedPointUtils.ONE, null);
+        }
+
+        private void sendTriggerMessage(int slot, @NotNull String text) {
+            EventChannel<TriggerMessageSentEvent> channel = this.game.getEvents().getChannel(TriggerMessageSentEvent.TYPE);
+            TriggerMessageSentEvent event = channel.prepare();
+
+            event.set(this.game.getPlayer(slot), text);
+            channel.publish(event);
         }
     }
 
@@ -243,6 +255,20 @@ final class StandardNotificationsTest {
 
             Assertions.assertEquals(List.of(ClientSound.UNDER_ATTACK, ClientSound.UNDER_ATTACK), look.getSounds(),
                                     "an attack after the forgotten one notifies at once");
+        }
+    }
+
+    @Test
+    void trigger_messages_show_their_text_to_their_player_alone(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            TickDriver driver = new TickDriver(scenario.startUnconfirmedGame());
+
+            driver.sendTriggerMessage(GameSceneScenario.PERSON_SLOT, TRIGGER_TEXT);
+            driver.sendTriggerMessage(GameSceneScenario.RAIDER_SLOT, OTHER_TRIGGER_TEXT);
+            driver.runTick();
+
+            Assertions.assertTrue(scenario.getMessages(driver.scene).contains(TRIGGER_TEXT), "the message of the player shows as it is");
+            Assertions.assertFalse(scenario.getMessages(driver.scene).contains(OTHER_TRIGGER_TEXT), "the message of another player does not");
         }
     }
 

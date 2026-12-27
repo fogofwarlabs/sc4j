@@ -44,10 +44,10 @@ import java.util.Locale;
  * session reached its nodes, or why not. The room list follows the network once a node registered the session ({@link RoomList}, a search every
  * {@value #SEARCH_INTERVAL_MILLIS} ms), and Refresh searches again at once or opens a new session after the last one failed.
  * <p>
- * Join joins the selected room and asks for the password of a private room ({@link StandardPrompt#openInput}); Host opens a popup of the room
- * name, the map (the recently hosted maps first, {@link RecentMaps}), the turn rate and public or private with a password, and hosts that
- * room. Both hand the session over to the room's {@link RoomScene}, which returns to this scene when it is left; the scene opens a new session
- * then. Back returns to the main menu. The status line shows why a join or a host failed, why the room list failed, and when a launch's room
+ * Join, or a double press on a room, joins the selected room and asks for the password of a private room ({@link StandardPrompt#openInput}); Host
+ * opens a popup of the room name, the map (the recently hosted maps first, {@link RecentMaps}), the turn rate and public or private with a password,
+ * and hosts that room. Both hand the session over to the room's {@link RoomScene}, which returns to this scene when it is left; the scene opens a new
+ * session then. Back returns to the main menu. The status line shows why a join or a host failed, why the room list failed, and when a launch's room
  * was not found.
  */
 public final class LinkScene implements ClientScene {
@@ -253,6 +253,7 @@ public final class LinkScene implements ClientScene {
 
         LayerController controller = this.layer.getController();
 
+        controller.bind(this.roomTable).onActivated(table -> this.joinChosenRoom());
         controller.bind(JOIN_ID).onActivated(button -> this.joinChosenRoom());
         controller.bind(HOST_ID).onActivated(button -> this.openHostPopup());
         controller.bind(REFRESH_ID).onActivated(button -> this.refresh());
@@ -597,10 +598,14 @@ public final class LinkScene implements ClientScene {
     }
 
     /**
-     * Joins the selected room.
+     * Joins the selected room while the join button is enabled.
      */
     private void joinChosenRoom() {
         int selection = this.roomTable.getSelection();
+
+        if (!this.layer.getController().get(JOIN_ID, Widget.class).isEnabled()) {
+            return;
+        }
 
         if (selection < 0 || selection >= this.shownRooms.size()) {
             this.status.setText(this.standard.getTexts().get(AppText.LAN_NO_ROOM));

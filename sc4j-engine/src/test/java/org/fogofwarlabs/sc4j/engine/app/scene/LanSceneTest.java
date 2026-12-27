@@ -21,10 +21,10 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests the engine default room list of a local network with two clients on 127.0.0.1: a hosted room shows in the other client's list with its
- * map and members and joins from there, a typed address joins its room, an address that names no room shows why it cannot be joined, a mod
- * without maps hosts nothing, a taken port shows why it cannot be hosted, Refresh finds a room hosted after the list opened, and the bind
- * address setting picks the host address.
+ * Tests the engine default room list of a local network with two clients on 127.0.0.1: a hosted room shows in the other client's list with its map
+ * and members and joins from there by a double press, whatever address is typed, a typed address joins its room, an address that names no room shows
+ * why it cannot be joined, a mod without maps hosts nothing, a taken port shows why it cannot be hosted, Refresh finds a room hosted after the list
+ * opened, and the bind address setting picks the host address.
  */
 final class LanSceneTest {
     private static final int ANY_PORT = 0;
@@ -78,8 +78,8 @@ final class LanSceneTest {
             Assertions.assertTrue(found.isJoinable(), "the room runs the same mod");
             Assertions.assertEquals(List.of(BeaconLink.GUEST_NAME, host.getMap().getName(), "1/" + PLAYER_COUNT), row.getCells());
 
-            table.setSelection(0);
-            joiner.press(Key.ENTER);
+            list.getLayer().getController().get(LanScene.ADDRESS_ID, TextInput.class).setText(BAD_ADDRESS);
+            joiner.doublePress(list.getLayer(), LanScene.ROOMS_ID, 0);
             joiner.runFrame();
 
             RoomScene joinerRoom = joiner.requireScene(RoomScene.class);

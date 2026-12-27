@@ -290,7 +290,7 @@ public final class LayerController {
     }
 
     /**
-     * Adds a handler of Escape reaching the layer without a cancel widget.
+     * Adds a handler of Escape reaching the layer without a cancel widget. The layer uses that Escape only if it has a handler.
      *
      * @param handler the handler
      */
@@ -316,10 +316,19 @@ public final class LayerController {
         }
     }
 
-    void reportCancelled() {
-        for (Runnable handler : List.copyOf(this.cancelHandlers)) {
+    /**
+     * Runs the cancel handlers.
+     *
+     * @return {@code true} if a handler ran, {@code false} if there is none
+     */
+    boolean reportCancelled() {
+        List<Runnable> handlers = List.copyOf(this.cancelHandlers);
+
+        for (Runnable handler : handlers) {
             handler.run();
         }
+
+        return !handlers.isEmpty();
     }
 
     /**

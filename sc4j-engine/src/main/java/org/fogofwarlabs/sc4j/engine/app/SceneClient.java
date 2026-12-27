@@ -771,7 +771,10 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * @return the detector that pairs the window's button presses into double presses, at the interval {@link EngineSettings#DOUBLE_PRESS_INTERVAL}
+     * Returns the detector that pairs the window's button presses into double presses, at the interval
+     * {@link EngineSettings#DOUBLE_PRESS_INTERVAL} and the detector's own distance ({@link DoublePressDetector#setDistanceLimit}).
+     *
+     * @return the double-press detector
      */
     public @NotNull DoublePressDetector getDoublePresses() {
         return this.doublePresses;

@@ -159,7 +159,7 @@ public final class EngineSettings {
      */
     public static final @NotNull SettingKey<Integer> MENU_FRAME_LIMIT = MENU_FRAME_LIMIT_SETTING.getKey();
     /**
-     * The key of the interval in milliseconds within which a second press of a pointer button at the same pixel is a double press.
+     * The key of the interval in milliseconds within which a second press of a pointer button close to the first is a double press.
      */
     public static final @NotNull SettingKey<Integer> DOUBLE_PRESS_INTERVAL = DOUBLE_PRESS_INTERVAL_SETTING.getKey();
     /**

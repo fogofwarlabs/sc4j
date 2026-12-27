@@ -63,10 +63,10 @@ import java.util.Locale;
  * scene without start player, or else on the middle of the map. Its scroll speed follows the scroll speed of the run's engine settings
  * ({@link EngineSettings#SCROLL_SPEED}, {@link ScrollSpeedBinding}) while the screen is open, so a change in the options applies at once. The
  * HUD's feedback plays the look's sounds ({@link ClientLook#play}): a click for a HUD button, a selection sound for the units the player selects,
- * and a refusal sound with the message line of a refused action. A session with a local player notifies it of its units and of its producers
- * that start waiting ({@link StandardNotifications}), and each opened screen plays the game music ({@link ClientLook#playMusic},
- * {@link ClientMusic#GAME}). The screen follows the run's current locale ({@link ModContext#setLocale}): a change sets the locale of its HUD
- * texts ({@link GameScreen#setLocale}) and shows the command card of the new locale again ({@link #showCommandCard}).
+ * and a refusal sound with the message line of a refused action. A session with a local player notifies it of its units, of its producers that
+ * start waiting and of the messages triggers send to it ({@link StandardNotifications}), and each opened screen plays the game music
+ * ({@link ClientLook#playMusic}, {@link ClientMusic#GAME}). The screen follows the run's current locale ({@link ModContext#setLocale}): a change
+ * sets the locale of its HUD texts ({@link GameScreen#setLocale}) and shows the command card of the new locale again ({@link #showCommandCard}).
  * <p>
  * The console and its command registry live as long as the scene: their message lines and {@code /perf} stay when the scene shows another
  * session, for example the new game of a restarted replay. The commands of each screen, of its session and of the scene ({@link #registerCommands})

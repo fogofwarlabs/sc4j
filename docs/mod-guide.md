@@ -1003,6 +1003,7 @@ Example: an own client in the [example client package](../mods/example-client/sr
 - A mod's own loading scene extends `LoadingScene` and draws it. Covering an open scene (`cover`), for example after its graphics changed, it prepares that scene, advances its tasks, prepares it again until it queues none, and takes itself off; a scene therefore queues only what it still has to load. `findLoadedScene`, `advanceLoading`, `finishLoading` and `cancelLoading` change which scene loads, how its tasks run, what follows and whether its tasks end when another scene loads in its place or the loading scene closes.
 - A scene with a draw throttle of its own calls `client.skipFrame()` in its update: that frame is neither drawn nor presented nor paced, and the next frame polls the window events and runs at once (the last frame is always drawn).
 - The window input pairs presses with `client.getDoublePresses()` and stamps them with `client.readInputTime()` (`setInputClock` sets another clock, for example the platform's tick clock).
+- Two presses of a button within `setTimeLimit` milliseconds and `setDistanceLimit` pixels of each other across and down are a double press; `client.getDoublePresses().setDistanceLimit(0)` needs the same pixel.
 - Client-wide input handlers (`client.addInputHandler(handler)`, `removeInputHandler`, an `InputHandler`) see every input event before the layers and the scene, in the order they were added, the pointer in logical units.
   - A handler that returns `true` takes the event and ends its route: no later handler, layer, layer drag or scene sees it.
   - One that returns `false` only follows the input, for example the pointer and button state, client-wide hotkeys or the key states a game records.
@@ -1035,7 +1036,8 @@ Example: an own client in the [example client package](../mods/example-client/sr
 Widgets:
 
 - The toolkit is built in code first. One widget base: `Widget` (id, name, bounds, shown, enabled, hover, press, focus, text, alignment, hotkey, default and cancel flags) and `Container` with a `Layout` (`GridLayout`, `LinearLayout`, or own bounds).
-- Controls: `Panel`, `Label`, `Button` (press-activated, selected, latched, unavailable, icon), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`, over the models of `ui.model`.
+- Controls: `Panel`, `Label`, `Button` (press-activated, selected, latched, unavailable, icon), `CheckBox`, `ListBox`, `TableBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`, over the models of `ui.model`.
+- `ListBox` (texts) and `TableBox` (columns, optional header) are `ListWidget`s and share one contract: `onChanged` when a press or a key changes the selected row, `onActivated` when a double press hits the row that is already selected. Empty space and the header do neither, and Enter stays with the default widget. A widget reads `UiLayer.isDoublePress()` beside `getModifiers()` while it handles input.
 - `Slider` holds a whole number between a minimum and a maximum in steps (`setRange`, `setStep`). `TabBar` selects one of its tabs, and `TabPane` shows the page of the selected tab under its bar (`addTab`). `ScrollPane` scrolls its content (`getContent`, `setContentHeight`, `setStep`), keeps the clips its children set within its bounds, and scrolls a focused widget of its content into view. `KeyCaptureField` waits after a press or Enter and takes the next key press with its modifiers as its key (`getCapturedKey`); Escape stops the wait, Backspace clears the key.
 - Their looks are style keys like those of the other controls: `Slider.SKIN`, `Slider.THUMB_WIDTH`, `Slider.TRACK_HEIGHT`, `TabBar.SKIN`, `TabBar.STYLE`, `TabPane.BAR_HEIGHT`, `ScrollPane.BAR_WIDTH`, `KeyCaptureField.SKIN`, `KeyCaptureField.TEXT_INSET`.
 - Widgets have only this code API; they know no dialog file.
@@ -1080,7 +1082,7 @@ Presses and hover:
 Behavior:
 
 - Each layer has a `LayerController` (`layer.getController()`), the same for layers built in code and from files.
-- `bind(widget)`, `bind(id)`, `bind(name)` (typed: `bind(id, ComboBox.class)`) or `bindAll()` return a binding with `onActivated`, `onChanged` (a value the user changed: check box, list, combo box, scroll bar, slider, tab bar, scroll pane, text input, key capture field) and `onHovered` handlers; `onCancelled` hears Escape without a cancel widget.
+- `bind(widget)`, `bind(id)`, `bind(name)` (typed: `bind(id, ComboBox.class)`) or `bindAll()` return a binding with `onActivated`, `onChanged` (a value the user changed: check box, list, table, combo box, scroll bar, slider, tab bar, scroll pane, text input, key capture field) and `onHovered` handlers; `onCancelled` hears Escape without a cancel widget. A layer without either leaves Escape to the layers below, unless it is modal.
 - `get(id, Button.class)` and `get(name, Button.class)` give typed access.
 - A widget binding ends when the widget leaves the layer.
 - `replaceWidget` is the replaced tree leaving and the replacement's tree joining: the widget bindings of the replaced tree end, while id and name bindings hold for the replacement.
@@ -1126,6 +1128,7 @@ Control kinds of a game:
 Look:
 
 - Look is data: a `Theme` holds values by `StyleKey` (font, colours, sizes, boxes, `ButtonStyle`s and the `WidgetSkin` of each widget class); keys a theme does not set give the plain engine look.
+- A skin draws thin frames and lines with `FieldSkinUtils.drawFrame` and `drawLine`: they lie on whole pixels and stay at least one pixel thick when the surface is scaled down. `Canvas.drawRectangle` draws the exact rectangle.
 - A game's own look is its theme and skins, never a widget subclass.
 - `ThemeTable` chooses a theme per faction.
 - Content pictures live in an `IconCatalog` (`IconKind`, `HudIcons`); a faction's theme holds its faction's icons, for example its capacity icons.
@@ -1377,6 +1380,7 @@ Scenes:
 - Loading (`StandardLoadingScene`): the map name and the players as text over the look's loading picture. It prepares the next scene (`prepare`) and shows the progress of its tasks as a bar; the game and replay scenes create their game or read their replay there; the network game scene, whose game the room created, opens after it and then reports this machine ready.
 - Game (`StandardGameScene`): a local game against the computer players with the production queue panel. The game menu pauses the game and has Save; `/speed`, `/pause`, `/resume` and `/leave` are its commands. The game records its replay in the run's first replay format.
 - Outcome (`StandardOutcomeScene`): victory, defeat or draw, the game time and the stored replay's name over the look's outcome picture; Continue returns to the main menu.
+- A double press on a row of the save, replay and room lists opens or joins it, as the list's main button does.
 - Saves: Load lists the saved games (`GameFileListScene.createSaveList`) and goes on with one in a `StandardGameScene` ([section 2.8.1](#281-replay-and-save-formats)).
 - Replays: the main menu lists the stored replays, newest recording first, and `StandardReplayScene` plays one back after the loading scene. It starts with every unit shown; the replay panel's player button steps through the players' sights and back, and the new game of a seek back keeps the same player's sight.
   - Its commands are `ReplayCommands`, shaped like `SessionCommands`: `/seek <time>`, `/view [all|next|<player>]` (`GameView.setViewedPlayer`) and `/follow [off]`, which keeps the first selected unit in the center through a `CameraFollow` (`update()` each frame) until the unit leaves the game.
@@ -1385,7 +1389,7 @@ Scenes:
 - Options (`StandardOptionsPopup`): the mod's in-game options, then the engine settings its manifest lists in `engineSettings`; sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed show as lists of choices ([section 2.11.4](#2114-engine-settings)).
 - Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
 - Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.
-- Notifications (`StandardNotifications`): unit ready, construction done, under attack and a producer that starts waiting, with the look's sounds.
+- Notifications (`StandardNotifications`): unit ready, construction done, under attack and a producer that starts waiting, with the look's sounds, and the messages triggers send to the player (`TriggerMessageSentEvent`), as they are and without a sound.
 
 Own client:
 

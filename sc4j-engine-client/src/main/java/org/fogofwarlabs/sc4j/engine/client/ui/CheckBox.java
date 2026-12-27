@@ -36,7 +36,7 @@ public class CheckBox extends TextWidget {
         int frame = theme.getColor(box.isFocused() ? FOCUS_COLOR : FRAME_COLOR);
 
         canvas.fillRectangle(x, y, size, size, theme.getColor(FILL_COLOR));
-        canvas.drawRectangle(x, y, size, size, theme.getSize(FRAME_THICKNESS), frame);
+        FieldSkinUtils.drawFrame(canvas, x, y, size, size, theme.getSize(FRAME_THICKNESS), frame);
 
         if (box.isChecked()) {
             float inset = theme.getSize(MARK_INSET);

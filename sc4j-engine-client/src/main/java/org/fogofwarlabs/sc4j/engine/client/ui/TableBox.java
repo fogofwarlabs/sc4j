@@ -12,18 +12,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Lists rows of columns to select one from: an optional header row, then one {@link TableRow} per row of a fixed height, each column clipped to
+ * Lists rows of columns to select one from ({@link ListWidget}): an optional header row, then one {@link TableRow} per row, each column clipped to
  * its share of the width. A table that shows latencies draws five bars at the right of each row with a latency: good lights five in green, fair
  * three in yellow and poor one in red; the other bars take the frame colour. An unknown latency draws no bars.
- * <p>
- * The rows are a {@link ListModel}: a press selects the row under it, the navigation keys move the selection as in a {@link ListBox} and the
- * wheel scrolls. A moved selection is scrolled into view.
  */
-public final class TableBox extends Widget {
-    /**
-     * The selection of a table without a selected row.
-     */
-    public static final int NO_SELECTION = ListModel.NO_SELECTION;
+public final class TableBox extends ListWidget<TableRow> {
     /**
      * The least distance of a table's texts from its edges, and the distance of a column's text from the column's left edge; a larger field
      * padding wins at the edges.
@@ -53,8 +46,6 @@ public final class TableBox extends Widget {
     private final @NotNull List<@NotNull String> headers;
     private final boolean latencyShown;
 
-    private final @NotNull ListModel<TableRow> rows;
-
     private final @NotNull StringBuilder shownCell;
 
     /**
@@ -71,16 +62,30 @@ public final class TableBox extends Widget {
         this.headers      = List.copyOf(headers);
         this.latencyShown = latencyShown;
 
-        this.rows = new ListModel<>();
-
         this.shownCell = new StringBuilder();
+    }
+
+    /**
+     * @return the height of one row
+     */
+    @Override
+    public float getRowHeight() {
+        return this.rowHeight;
+    }
+
+    /**
+     * @return the height of the header row, {@code 0} without one
+     */
+    @Override
+    protected float getRowsTop() {
+        return this.headers.isEmpty() ? 0 : this.rowHeight;
     }
 
     /**
      * @return the rows in order, a copy
      */
     public @NotNull List<@NotNull TableRow> getRows() {
-        return List.copyOf(this.rows.getItems());
+        return List.copyOf(this.getModel().getItems());
     }
 
     /**
@@ -89,128 +94,16 @@ public final class TableBox extends Widget {
      * @param rows the rows in order, copied
      */
     public void setRows(@NotNull List<@NotNull TableRow> rows) {
-        int selection = this.rows.getSelection();
-        int firstRow = this.rows.getFirstRow();
+        ListModel<TableRow> model = this.getModel();
+        int selection = model.getSelection();
+        int firstRow = model.getFirstRow();
         int visibleRows = this.getVisibleRowCount();
 
-        this.rows.setItems(rows);
-        this.rows.scrollTo(firstRow, visibleRows);
-        this.rows.select(selection == NO_SELECTION ? NO_SELECTION : Math.min(selection, rows.size() - 1), visibleRows);
+        model.setItems(rows);
+        model.scrollTo(firstRow, visibleRows);
+        model.select(selection == NO_SELECTION ? NO_SELECTION : Math.min(selection, rows.size() - 1), visibleRows);
     }
 
-    /**
-     * @return the index of the selected row, or {@link #NO_SELECTION}
-     */
-    public int getSelection() {
-        return this.rows.getSelection();
-    }
-
-    /**
-     * Sets the selected row and scrolls it into view.
-     *
-     * @param selection the row index, or {@link #NO_SELECTION}; an index that is not a row's clears the selection
-     */
-    public void setSelection(int selection) {
-        this.rows.select(selection, this.getVisibleRowCount());
-    }
-
-    /**
-     * @return the number of whole rows the table shows below its header, at least {@code 1}
-     */
-    public int getVisibleRowCount() {
-        return Math.max(1, (int) (this.getHeight() - this.getHeaderHeight()) / this.rowHeight);
-    }
-
-    /**
-     * @return {@code true} always: a table takes presses
-     */
-    @Override
-    public boolean isPressable() {
-        return true;
-    }
-
-    /**
-     * @return {@code true} always: a table takes the focus
-     */
-    @Override
-    public boolean isFocusable() {
-        return true;
-    }
-
-    private int getHeaderHeight() {
-        return this.headers.isEmpty() ? 0 : this.rowHeight;
-    }
-
-
-    /**
-     * Called when a left press goes to the widget: selects the row under the pointer.
-     *
-     * @param x the x relative to the widget
-     * @param y the y relative to the widget
-     * @return {@code false} always: the release reports what the press changed
-     */
-    @Override
-    protected boolean onPressed(float x, float y) {
-        this.rows.selectAt(y - this.getHeaderHeight(), this.rowHeight, this.getVisibleRowCount());
-
-        return false;
-    }
-
-    /**
-     * Called when the press of the widget is released, on the widget or elsewhere: the press selected already.
-     *
-     * @param x      the x relative to the widget
-     * @param y      the y relative to the widget
-     * @param inside {@code true} if the release lies on the widget (a press there would go to it), {@code false} if it lies elsewhere
-     * @return {@code true} if a row is selected, {@code false} otherwise
-     */
-    @Override
-    protected boolean onReleased(float x, float y, boolean inside) {
-        return this.rows.getSelection() != NO_SELECTION;
-    }
-
-    /**
-     * Activates the widget: a table reports no activation.
-     *
-     * @return {@code false} always
-     */
-    @Override
-    public boolean activate() {
-        return false;
-    }
-
-    /**
-     * Takes a key while the widget has the focus: Up and Down move the selection by one, from the first row without a selection;
-     * Page Up, Page Down, Home and End move it as {@link ListModel#moveSelection} does.
-     *
-     * @param key the key
-     * @return {@code true} if the widget used the key, {@code false} to let the layer handle it
-     */
-    @Override
-    public boolean handleKey(@NotNull UiKey key) {
-        switch (key) {
-            case UP, DOWN -> this.rows.step(key == UiKey.DOWN, this.getVisibleRowCount());
-            case HOME, END, PAGE_UP, PAGE_DOWN -> this.rows.moveSelection(key, this.getVisibleRowCount());
-            default -> {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Takes wheel steps while the widget is hovered or focused: scrolls the rows.
-     *
-     * @param steps the steps, positive toward the end
-     * @return {@code true} always
-     */
-    @Override
-    public boolean handleWheel(int steps) {
-        this.rows.scrollTo(this.rows.getFirstRow() + steps, this.getVisibleRowCount());
-
-        return true;
-    }
 
     /**
      * Draws the widget itself, without its children.
@@ -222,27 +115,27 @@ public final class TableBox extends Widget {
      */
     @Override
     protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        ListModel<TableRow> model = this.getModel();
         float width = this.getWidth();
         float height = this.getHeight();
         float columnsWidth = this.latencyShown ? width - BARS_MARGIN * HALF - BAR_COUNT * (BAR_WIDTH + BAR_GAP) : width;
-        float rowsTop = y + this.getHeaderHeight();
-        int firstRow = this.rows.getFirstRow();
-        int lastRow = Math.min(this.rows.getCount(), firstRow + this.getVisibleRowCount());
+        float rowsTop = y + this.getRowsTop();
+        int firstRow = model.getFirstRow();
+        int lastRow = Math.min(model.getCount(), firstRow + this.getVisibleRowCount());
 
         FieldSkinUtils.drawBackground(canvas, theme, x, y, width, height);
 
         if (!this.headers.isEmpty()) {
             this.drawCells(canvas, theme, this.headers, theme.getColor(HIGHLIGHT_TEXT_COLOR), x, y, columnsWidth);
-            canvas.fillRectangle(x, rowsTop - theme.getSize(FRAME_THICKNESS), width, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
         }
 
         for (int row = firstRow; row < lastRow; row++) {
-            TableRow shown = this.rows.getItem(row);
+            TableRow shown = model.getItem(row);
             float rowTop = rowsTop + (row - firstRow) * this.rowHeight;
             int color = this.isEnabled() ? shown.getColor() : theme.getColor(DISABLED_TEXT_COLOR);
             LatencyClass latency = shown.getLatency();
 
-            if (row == this.rows.getSelection()) {
+            if (row == model.getSelection()) {
                 FieldSkinUtils.drawSelection(canvas, theme, x, rowTop, width, this.rowHeight);
             }
 
@@ -251,6 +144,12 @@ public final class TableBox extends Widget {
             if (this.latencyShown && latency != null) {
                 this.drawBars(canvas, theme, latency, x + columnsWidth + BARS_MARGIN, rowTop);
             }
+        }
+
+        if (!this.headers.isEmpty()) {
+            float thickness = theme.getSize(FRAME_THICKNESS);
+
+            FieldSkinUtils.drawLine(canvas, x, rowsTop - thickness, width, thickness, theme.getColor(FRAME_COLOR));
         }
 
         FieldSkinUtils.drawOutline(canvas, theme, x, y, width, height, this.isFocused());

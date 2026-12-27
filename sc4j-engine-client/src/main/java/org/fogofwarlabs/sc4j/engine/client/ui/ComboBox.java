@@ -122,7 +122,7 @@ public class ComboBox extends TextWidget {
                 font.draw(canvas, model.getItem(row), x + inset, rowTop, theme.getColor(TEXT_COLOR));
             }
 
-            canvas.drawRectangle(x, listTop, box.getWidth(), listHeight, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
+            FieldSkinUtils.drawFrame(canvas, x, listTop, box.getWidth(), listHeight, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
         }
     }
 

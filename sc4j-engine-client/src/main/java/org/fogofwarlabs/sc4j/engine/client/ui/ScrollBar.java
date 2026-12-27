@@ -31,7 +31,7 @@ public class ScrollBar extends Widget {
         int thumbColor = theme.getColor(SELECTION_COLOR);
 
         canvas.fillRectangle(x, y, width, height, theme.getColor(FILL_COLOR));
-        canvas.drawRectangle(x, y, width, height, theme.getSize(FRAME_THICKNESS), frame);
+        FieldSkinUtils.drawFrame(canvas, x, y, width, height, theme.getSize(FRAME_THICKNESS), frame);
 
         if (bar.isHorizontal()) {
             canvas.fillRectangle(x + thumbOffset, y, thickness, thickness, thumbColor);

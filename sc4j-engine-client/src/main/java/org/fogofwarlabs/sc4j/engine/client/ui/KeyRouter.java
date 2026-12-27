@@ -210,9 +210,7 @@ final class KeyRouter {
             }
         }
 
-        this.layer.getController().reportCancelled();
-
-        return true;
+        return this.layer.getController().reportCancelled();
     }
 
     private boolean activate(@NotNull Widget widget) {

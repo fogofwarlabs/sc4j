@@ -445,6 +445,30 @@ final class UiLayerStackTest {
     }
 
     @Test
+    void escape_that_no_widget_or_handler_takes_reaches_the_layers_below() {
+        List<String> activated = new ArrayList<>();
+        UiLayerStack stack = new UiLayerStack();
+        UiLayer screen = createLayer("screen", 0, 0, false, activated);
+        UiLayer panel = createLayer("panel", 100, 0, false, activated);
+        InputEvent escape = InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0);
+
+        stack.push(screen);
+        stack.push(panel);
+
+        Assertions.assertFalse(stack.handleInput(escape), "no layer uses it");
+
+        screen.getController().onCancelled(() -> activated.add("cancelled"));
+
+        Assertions.assertTrue(stack.handleInput(escape));
+        Assertions.assertEquals(List.of("cancelled"), activated, "the layer below takes it");
+
+        stack.push(createLayer("popup", 200, 200, true, activated));
+
+        Assertions.assertTrue(stack.handleInput(escape), "a modal layer takes every key");
+        Assertions.assertEquals(List.of("cancelled"), activated, "a modal layer keeps it from the layers below");
+    }
+
+    @Test
     void a_left_press_cancels_the_press_a_layer_still_holds_after_a_lost_release() {
         List<String> activated = new ArrayList<>();
         UiLayerStack stack = new UiLayerStack();
