@@ -12,8 +12,9 @@ import java.util.function.Predicate;
 
 /**
  * Holds a client's part in one community topic: the presences (the newest of every connection of a player, at most
- * {@value #MAXIMUM_CONNECTIONS} per player) and chat lines the client got for it, its own presence there, and the state of its subscription,
- * of its presence and of its sign-out at each home node. {@link ClientCommunity} owns it.
+ * {@value #MAXIMUM_CONNECTIONS} per player) and chat lines the client got for it, whether the records the home nodes held before are in, its
+ * own presence there, and the state of its subscription, of its presence and of its sign-out at each home node. {@link ClientCommunity} owns
+ * it.
  */
 final class CommunityTopic {
     /**
@@ -264,6 +265,7 @@ final class CommunityTopic {
 
     private final @NotNull Map<@NotNull IdentityKey, @NotNull Map<@NotNull Long, @NotNull PresenceRecord>> presences;
     private final @NotNull List<@NotNull ChatLineRecord> lines;
+    private boolean loaded;
 
     private final @NotNull Map<@NotNull NodeSession, @NotNull NodeState> nodes;
 
@@ -283,6 +285,7 @@ final class CommunityTopic {
 
         this.presences = new LinkedHashMap<>();
         this.lines     = new ArrayList<>();
+        this.loaded    = false;
 
         this.nodes = new LinkedHashMap<>();
 
@@ -384,6 +387,15 @@ final class CommunityTopic {
     }
 
     /**
+     * Checks whether the records the home nodes held of the topic are in: a home node pushes them before it answers the first subscription.
+     *
+     * @return {@code true} if a home node took the subscription, {@code false} otherwise
+     */
+    boolean isLoaded() {
+        return this.loaded;
+    }
+
+    /**
      * Returns the state of the topic at a home node, created at the first use.
      *
      * @param node the home node
@@ -393,6 +405,13 @@ final class CommunityTopic {
         return this.nodes.computeIfAbsent(node, ignored -> new NodeState());
     }
 
+
+    /**
+     * Records that a home node took the subscription: the records that come in from now on are new.
+     */
+    void markLoaded() {
+        this.loaded = true;
+    }
 
     /**
      * Takes a presence: it replaces an older presence of the same connection of the player. A presence of a further connection of a player

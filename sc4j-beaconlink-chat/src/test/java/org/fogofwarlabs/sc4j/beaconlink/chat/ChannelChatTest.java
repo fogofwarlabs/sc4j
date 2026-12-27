@@ -199,6 +199,58 @@ final class ChannelChatTest {
     }
 
     @Test
+    void first_content_of_a_joined_channel_is_backlog_without_member_notices() {
+        this.community.setChannelSetup(channel -> channel.setLoaded(false));
+        this.openChat(ENGLISH);
+
+        RecordingCommunitySession.Channel channel = this.requireChannel(FIRST_CHANNEL);
+
+        channel.addMember(this.kira);
+        channel.addMember(this.zane);
+        channel.receiveLine(this.kira, ChatLineKind.SAY, "gg");
+        channel.removeMember(this.zane);
+        channel.setLoaded(true);
+        channel.addMember(this.tamsin);
+        channel.receiveLine(this.tamsin, ChatLineKind.SAY, "hi");
+        channel.removeMember(this.kira);
+
+        Assertions.assertEquals(List.of("SAY " + this.kira.getTaggedName() + ": gg", "INFO " + this.tamsin.getTaggedName() + " joined",
+                                        "SAY " + this.tamsin.getTaggedName() + ": hi", "INFO " + this.kira.getTaggedName() + " left"),
+                                this.describeEntries());
+        Assertions.assertEquals(List.of(true, false, false, false), this.entries.stream().map(ChatEntry::isBacklog).toList());
+    }
+
+    @Test
+    void line_typed_before_the_first_content_is_in_is_no_backlog() {
+        this.community.setChannelSetup(channel -> channel.setLoaded(false));
+
+        ChannelChat chat = this.openChat(ENGLISH);
+
+        chat.submit("hello");
+        this.requireChannel(FIRST_CHANNEL).receiveLine(this.self, ChatLineKind.SAY, "gg");
+
+        Assertions.assertEquals(List.of("SAY " + this.self.getTaggedName() + ": hello", "SAY " + this.self.getTaggedName() + ": gg"),
+                                this.describeEntries());
+        Assertions.assertEquals(List.of(false, true), this.entries.stream().map(ChatEntry::isBacklog).toList());
+    }
+
+    @Test
+    void own_player_is_never_announced() {
+        this.community.setAppearOffline(true);
+        this.openChat(ENGLISH);
+
+        RecordingCommunitySession.Channel channel = this.requireChannel(FIRST_CHANNEL);
+
+        this.community.setAppearOffline(false);
+        channel.addMember(this.kira);
+        this.community.setAppearOffline(true);
+        channel.addMember(this.tamsin);
+
+        Assertions.assertEquals(List.of("INFO " + this.kira.getTaggedName() + " joined", "INFO " + this.tamsin.getTaggedName() + " joined"),
+                                this.describeEntries());
+    }
+
+    @Test
     void whisper_reaches_a_known_user_and_shows_once_delivered() {
         this.community.setChannelSetup(channel -> channel.addMember(this.kira));
 

@@ -422,12 +422,25 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
-     * Stops taking part in a topic, without a leaving presence.
+     * Stops taking part in a topic, without a leaving presence, and forgets that it saw the topic's records: a home node hands them out again
+     * when the session takes part in the topic anew.
      *
      * @param key the topic's key
      */
     void removeTopic(@NotNull TopicKey key) {
-        this.topics.remove(key);
+        CommunityTopic topic = this.topics.remove(key);
+
+        if (topic == null) {
+            return;
+        }
+
+        for (PresenceRecord presenceRecord : topic.getPresences(this.client.getEpochMillis())) {
+            this.seen.remove(presenceRecord.getRecordId());
+        }
+
+        for (ChatLineRecord line : topic.getLines()) {
+            this.seen.remove(line.getRecordId());
+        }
     }
 
     /**
@@ -475,7 +488,7 @@ final class ClientCommunity implements CommunitySession {
         this.channels.remove(channel);
         this.queuedLines.removeIf(queued -> queued.channel == channel);
         this.presence.leave(topic);
-        this.topics.remove(topic.getTopic());
+        this.removeTopic(topic.getTopic());
         this.presence.markChanged();
         LOGGER.info("BEACON.LINK: left the channel {0}", channel.getName());
     }

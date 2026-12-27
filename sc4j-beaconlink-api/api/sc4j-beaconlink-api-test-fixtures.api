@@ -41,6 +41,7 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommu
 public final class org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession$Channel implements org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel {
   public boolean emote(java.lang.String);
   public boolean isJoined();
+  public boolean isLoaded();
   public boolean say(java.lang.String);
   public java.lang.String getName();
   public java.util.List<java.lang.String> getSaid();
@@ -50,4 +51,5 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommu
   public void leave();
   public void receiveLine(org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence, org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind, java.lang.String);
   public void removeMember(org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence);
+  public void setLoaded(boolean);
 }

@@ -46,7 +46,7 @@ public final class ChatEntryView {
      * @param channel    the name of the channel the entry belongs to, as the chat joined it, or {@code null} for none
      * @param player     the friend code of the player the entry names, or {@code null} for none
      * @param playerName the tagged name of the player the entry names, or {@code null} for none
-     * @param backlog    whether the entry is a line said before the chat entered the channel, logged as the chat entered it
+     * @param backlog    whether the entry is a line said before the chat entered the channel
      */
     public ChatEntryView(@NotNull ChatEntryKind kind, @NotNull String prefix, @NotNull String text, @Nullable String channel,
                          @Nullable FriendCode player, @Nullable String playerName, boolean backlog) {

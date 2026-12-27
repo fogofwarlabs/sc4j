@@ -247,6 +247,7 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.community.ChannelSummary
 public interface org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel {
   public abstract boolean emote(java.lang.String);
   public abstract boolean isJoined();
+  public abstract boolean isLoaded();
   public abstract boolean say(java.lang.String);
   public abstract java.lang.String getName();
   public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLine> getLines();

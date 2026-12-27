@@ -167,6 +167,10 @@ final class TopicRequests implements RequestOwner {
                 state.finishSubscription(accepted ? node.getRegistrationCount() : -1,
                                          nowMillis + (accepted && lifetimeMillis > 0L ? lifetimeMillis / RENEW_DIVISOR
                                                                                       : this.client.getConfiguration().getRetryMillis()));
+
+                if (accepted) {
+                    topic.markLoaded();
+                }
             }
             case PRESENCE -> state.finishPresence(accepted ? request.sequence : CommunityTopic.NOT_PUBLISHED, node.getRegistrationCount());
             case SIGN_OUT -> state.finishSignOut(accepted ? request.sequence : CommunityTopic.NOT_PUBLISHED);

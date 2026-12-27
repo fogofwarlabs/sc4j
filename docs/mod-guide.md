@@ -1970,6 +1970,7 @@ The default client leaves community channels, whispers and friends to the launch
 - Presence: `getSelf()`, `setStatus(PlayerStatus)` (`AVAILABLE`, `AWAY`, `IN_ROOM`, `IN_GAME`), `setAwayText` (at most 32 UTF-8 bytes), `setAppearOffline`.
   - `getPresence(player)` gives a `PlayerPresence` merged over the player's connections: name and tag, status, mod id and version, `canPlayTogether()`, channels (`getChannels()`, empty for none), away text, latency estimate, device count.
 - Chat: `joinChannel(name)` (at most 4 at once, shared by all mods) returns a `ChatChannel`: `say`, `emote` (at most 255 UTF-8 bytes; one line per second after a burst of five), `getLines()`, `getMembers()`, `leave()`; `listChannels()`.
+  - A joined channel starts without content; `isLoaded()` turns `true` once a home node answered with the members and recent lines it held. What comes in before belongs to that first content, what comes in later is new.
 - Whispers: `whisper(player, text)`; the outcome (`DELIVERED`, `NOT_ONLINE`) goes to the listeners.
 - Friends and ignored players: `addFriend`, `removeFriend` (at most 16 friends), `ignore`, `unignore`, `isIgnored`.
   - The account owns the list; ignored players' lines and whispers are dropped, and the mod hides their rooms.
@@ -1978,7 +1979,7 @@ The default client leaves community channels, whispers and friends to the launch
 Other parts:
 
 - `BeaconLinkSession.signOutOtherDevices()` ends the account's other connections.
-- `ChannelChat` (`beaconlink.chat`, `sc4j-beaconlink-chat`) runs the channel chat.
+- `ChannelChat` (`beaconlink.chat`, `sc4j-beaconlink-chat`) runs the channel chat. Its log takes a channel's first content without join notices and with its lines as backlog (`ChatEntry.isBacklog()`), and never announces the session's own player.
 - `CommunityText` names the community texts by text key (`community.*`, `getTranslationKey()`) and reads them from its catalog (`community.properties`, `_ko`, `_zh`; English for other languages).
 - Community screens use the room filter `RoomFilter` (`engine.app.lobby`, `sc4j-engine`), the widgets `ChatLogBox` and `TableBox` (`engine.client.ui`, `sc4j-engine-client`) and the hosted map list `RecentMaps` (`engine.map.storage`, `sc4j-engine-sim`).
 - Wire: [protocol reference](beaconlink/protocol.md); running a node: [operator guide](beaconlink/operator.md).

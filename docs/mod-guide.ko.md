@@ -1970,6 +1970,7 @@ community.joinChannel("my-mod").say("Hello");
 - 접속 상태: `getSelf()`, `setStatus(PlayerStatus)`(`AVAILABLE`, `AWAY`, `IN_ROOM`, `IN_GAME`), `setAwayText`(최대 32 UTF-8 바이트), `setAppearOffline`.
   - `getPresence(player)`는 플레이어의 연결들을 합친 `PlayerPresence`를 줍니다: 이름과 태그, 상태, 모드 id와 버전, `canPlayTogether()`, 채널들(`getChannels()`, 없으면 빈 목록), 자리 비움 문구, 지연 추정, 기기 수.
 - 채팅: `joinChannel(name)`(동시에 최대 4개, 모든 모드가 함께 씀)은 `ChatChannel`을 돌려줍니다: `say`, `emote`(최대 255 UTF-8 바이트. 다섯 줄 연속 뒤에는 초당 한 줄), `getLines()`, `getMembers()`, `leave()`. `listChannels()`.
+  - 참가한 채널은 내용 없이 시작합니다. 홈 노드가 자신이 가진 구성원과 최근 줄로 답하면 `isLoaded()`가 `true`가 됩니다. 그 전에 들어온 것은 이 첫 내용이고, 그 뒤에 들어온 것은 새것입니다.
 - 귓속말: `whisper(player, text)`. 결과(`DELIVERED`, `NOT_ONLINE`)는 리스너에게 갑니다.
 - 친구와 무시한 플레이어: `addFriend`, `removeFriend`(친구 최대 16명), `ignore`, `unignore`, `isIgnored`.
   - 목록은 계정이 가집니다. 무시한 플레이어의 줄과 귓속말은 버려지며, 모드는 그들의 방을 숨깁니다.
@@ -1978,7 +1979,7 @@ community.joinChannel("my-mod").say("Hello");
 그 밖의 부분:
 
 - `BeaconLinkSession.signOutOtherDevices()`는 계정의 다른 연결을 끝냅니다.
-- `ChannelChat`(`beaconlink.chat`, `sc4j-beaconlink-chat`)이 채널 채팅을 돌립니다.
+- `ChannelChat`(`beaconlink.chat`, `sc4j-beaconlink-chat`)이 채널 채팅을 돌립니다. 로그는 채널의 첫 내용을 참가 알림 없이 받고 그 줄들을 지난 줄(`ChatEntry.isBacklog()`)로 표시하며, 세션 자신의 플레이어는 알리지 않습니다.
 - `CommunityText`는 커뮤니티 텍스트를 텍스트 키(`community.*`, `getTranslationKey()`)로 정하고 자기 카탈로그(`community.properties`, `_ko`, `_zh`. 다른 언어는 영어)에서 읽습니다.
 - 커뮤니티 화면은 방 필터 `RoomFilter`(`engine.app.lobby`, `sc4j-engine`), 위젯 `ChatLogBox`와 `TableBox`(`engine.client.ui`, `sc4j-engine-client`), 연 맵 목록 `RecentMaps`(`engine.map.storage`, `sc4j-engine-sim`)를 씁니다.
 - 전송 형식: [프로토콜 참조](beaconlink/protocol.ko.md). 노드 실행: [운영자 가이드](beaconlink/operator.ko.md).

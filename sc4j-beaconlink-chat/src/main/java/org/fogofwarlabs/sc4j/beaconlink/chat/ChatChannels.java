@@ -9,7 +9,7 @@ import java.util.*;
 
 /**
  * Holds the channels a {@link ChannelChat} is in, in the order it entered them, the current one among them, and the tagged names of each
- * channel's members by player for the join and leave notices.
+ * channel's other members by player for the join and leave notices.
  */
 final class ChatChannels {
     private @Nullable ChatChannel current;
@@ -51,7 +51,7 @@ final class ChatChannels {
     }
 
     /**
-     * Returns the tagged names of a channel's members by player, as the chat last saw them.
+     * Returns the tagged names of a channel's other members by player, as the chat last saw them.
      *
      * @param chatChannel the channel
      * @return the names, which the caller may change, or {@code null} if the chat is not in the channel
@@ -88,20 +88,15 @@ final class ChatChannels {
      * Enters a channel and makes it the current one; its member names start empty.
      *
      * @param joined the joined channel
-     * @return the channel's member names, for the caller to fill
      */
-    @NotNull Map<@NotNull LinkPlayer, @NotNull String> enter(@NotNull ChatChannel joined) {
-        Map<LinkPlayer, String> names = new LinkedHashMap<>();
-
+    void enter(@NotNull ChatChannel joined) {
         this.current = joined;
 
         if (!this.entered.contains(joined)) {
             this.entered.add(joined);
         }
 
-        this.memberNames.put(joined, names);
-
-        return names;
+        this.memberNames.put(joined, new LinkedHashMap<>());
     }
 
     /**

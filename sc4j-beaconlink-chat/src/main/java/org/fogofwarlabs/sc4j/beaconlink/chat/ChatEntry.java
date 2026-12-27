@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Holds one channel chat log entry: its kind, the sender's prefix (empty for an entry without a sender), the text, the channel it belongs to,
  * the player it names with that player's tagged name, for a whisper whether this player sent it, and whether it is backlog: a line said
- * before the chat entered the channel, logged as the chat entered it.
+ * before the chat entered the channel.
  */
 public final class ChatEntry {
     /**

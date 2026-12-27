@@ -56,6 +56,18 @@ final class ClientChatChannel implements ChatChannel {
     }
 
     /**
+     * Checks whether the session has the channel's first content: the members and recent lines a home node held when the session joined the
+     * channel. The members and lines that come in before belong to that content; the ones that come in later are new, and so are the ones a
+     * home node gets later because it held none.
+     *
+     * @return {@code true} if a home node of the session handed out the first content, {@code false} otherwise
+     */
+    @Override
+    public boolean isLoaded() {
+        return this.topic.isLoaded();
+    }
+
+    /**
      * @return the players in the channel whose presence the session holds, this session's player first, then by name
      */
     @Override

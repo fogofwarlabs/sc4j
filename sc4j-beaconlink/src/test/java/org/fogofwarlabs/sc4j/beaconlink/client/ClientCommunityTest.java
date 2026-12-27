@@ -45,10 +45,11 @@ import java.util.*;
  * home nodes, members show their mod, a late member gets a bounded backlog, a forged line and lines over their author's rate are dropped by
  * the relays, a whisper reaches its target sealed from the home nodes that carry it, a guest registered at other nodes
  * than a room's host joins through the host's home nodes, a friend of another mod is followed in its player topic, and a player who appears
- * offline leaves the member lists while its rooms still work. Over real nodes on 127.0.0.1: a friend sees a player on several connections
- * merged and never offline while the player moves from the launcher to a game and back, a whisper reaches every connection of its target and
- * is delivered while one is reachable, signing out everywhere else ends the older connections, which the node then refuses, while later
- * ones work, and a friend and the kept connection drop a signed-out connection at once, not when its presence expires.
+ * offline leaves the member lists while its rooms still work. Over real nodes on 127.0.0.1: a joined channel is loaded once the members and
+ * lines it had are in, also when it is joined again, a friend sees a player on several connections merged and never offline while the player
+ * moves from the launcher to a game and back, a whisper reaches every connection of its target and is delivered while one is reachable,
+ * signing out everywhere else ends the older connections, which the node then refuses, while later ones work, and a friend and the kept
+ * connection drop a signed-out connection at once, not when its presence expires.
  */
 final class ClientCommunityTest {
     private static final @NotNull Logger LOGGER = Logger.of(ClientCommunityTest.class);
@@ -409,6 +410,81 @@ final class ClientCommunityTest {
                                   SETTLE_MILLIS, "the friend sees the player back in the launcher");
 
             Assertions.assertFalse(seenOffline[0], "the friend never sees the player offline");
+        }
+    }
+
+    @Test
+    void a_joined_channel_is_loaded_once_its_members_and_lines_are_in() throws IOException {
+        try (ClientScenario scenario = new ClientScenario()) {
+            PeerSocket node = scenario.openNode(ClientScenario.createNodeConfiguration());
+            List<ConfiguredNode> listed = List.of(ClientScenario.listed(node));
+            ChatChannel speaker = scenario.openClient(GAME, listed).getCommunity().joinChannel(CHANNEL);
+
+            scenario.advanceUntil(speaker::isLoaded, SETTLE_MILLIS, "the node takes the speaker's subscription");
+
+            for (int line = 0; line < LINES_PER_MEMBER; line++) {
+                Assertions.assertTrue(speaker.say("old line " + line));
+            }
+
+            CommunitySession late = scenario.openClient(GAME, listed).getCommunity();
+            Map<String, Boolean> loadedAtLine = new LinkedHashMap<>();
+            Map<Integer, Boolean> loadedAtMemberCount = new LinkedHashMap<>();
+
+            late.addListener(new CommunityListener() {
+                @Override
+                public void onChatLine(@NotNull ChatChannel channel, @NotNull ChatLine line) {
+                    loadedAtLine.put(line.getText(), channel.isLoaded());
+                }
+
+                @Override
+                public void onMembersChanged(@NotNull ChatChannel channel) {
+                    loadedAtMemberCount.putIfAbsent(channel.getMembers().size(), channel.isLoaded());
+                }
+            });
+
+            ChatChannel channel = late.joinChannel(CHANNEL);
+
+            Assertions.assertFalse(channel.isLoaded(), "no node took the subscription yet");
+
+            scenario.advanceUntil(channel::isLoaded, SETTLE_MILLIS, "the node takes the late member's subscription");
+
+            Assertions.assertEquals(LINES_PER_MEMBER, channel.getLines().size());
+            Assertions.assertEquals(2, channel.getMembers().size());
+
+            scenario.openClient(GAME, listed).getCommunity().joinChannel(CHANNEL);
+            scenario.advanceUntil(() -> channel.getMembers().size() == 3, SETTLE_MILLIS, "a third member joins");
+            Assertions.assertTrue(speaker.say("new line"));
+            scenario.advanceUntil(() -> channel.getLines().size() > LINES_PER_MEMBER, SETTLE_MILLIS, "the late member gets the new line");
+
+            Assertions.assertEquals(Map.of("old line 0", false, "old line 1", false, "new line", true), loadedAtLine);
+            Assertions.assertEquals(Map.of(2, false, 3, true), loadedAtMemberCount);
+        }
+    }
+
+    @Test
+    void a_channel_joined_again_is_loaded_with_its_members_and_lines() throws IOException {
+        try (ClientScenario scenario = new ClientScenario()) {
+            PeerSocket node = scenario.openNode(ClientScenario.createNodeConfiguration());
+            List<ConfiguredNode> listed = List.of(ClientScenario.listed(node));
+            ChatChannel speaker = scenario.openClient(GAME, listed).getCommunity().joinChannel(CHANNEL);
+            CommunitySession returning = scenario.openClient(GAME, listed).getCommunity();
+            ChatChannel first = returning.joinChannel(CHANNEL);
+
+            scenario.advanceUntil(() -> speaker.isLoaded() && first.getMembers().size() == 2, SETTLE_MILLIS, "both players are in the channel");
+            Assertions.assertTrue(speaker.say("old line"));
+            Assertions.assertTrue(first.say("own old line"));
+            scenario.advanceUntil(() -> speaker.getLines().size() == 2 && first.getLines().size() == 2, SETTLE_MILLIS, "both players get the lines");
+
+            first.leave();
+
+            ChatChannel second = returning.joinChannel(CHANNEL);
+
+            Assertions.assertFalse(second.isLoaded(), "no node took the new subscription yet");
+
+            scenario.advanceUntil(second::isLoaded, SETTLE_MILLIS, "the node takes the new subscription");
+
+            Assertions.assertEquals(2, second.getMembers().size());
+            Assertions.assertEquals(2, second.getLines().size());
         }
     }
 

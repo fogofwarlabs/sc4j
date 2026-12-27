@@ -131,6 +131,8 @@ public final class ChannelChat implements CommunityListener {
     private final @NotNull FriendList friends;
     private final @NotNull BlockList blocks;
 
+    private boolean saying;
+
     /**
      * Creates a {@link ChannelChat} instance that keeps the player in one channel: joining another channel leaves the current one;
      * {@link #open()} joins its channel.
@@ -166,6 +168,8 @@ public final class ChannelChat implements CommunityListener {
 
         this.friends = new FriendList(community, this.language, this.players, this.history);
         this.blocks  = new BlockList(community, this.language, this.players, this.whispers, this.history);
+
+        this.saying = false;
     }
 
     /**
@@ -649,10 +653,16 @@ public final class ChannelChat implements CommunityListener {
         }
 
         // The channel hands the session's own line back to the listener, which logs it.
-        boolean sent = emote ? current.emote(text) : current.say(text);
+        this.saying = true;
 
-        if (!sent) {
-            this.history.addError(CommunityText.TOO_FAST.get(this.getLocale()));
+        try {
+            boolean sent = emote ? current.emote(text) : current.say(text);
+
+            if (!sent) {
+                this.history.addError(CommunityText.TOO_FAST.get(this.getLocale()));
+            }
+        } finally {
+            this.saying = false;
         }
     }
 
@@ -757,17 +767,56 @@ public final class ChannelChat implements CommunityListener {
      * @param joined the joined channel
      */
     private void enter(@NotNull ChatChannel joined) {
-        Map<LinkPlayer, String> names = this.channels.enter(joined);
-
+        this.channels.enter(joined);
         this.history.addChannelInfo(joined, CommunityText.CHANNEL.format(this.getLocale(), joined.getName()), null);
 
         for (ChatLine line : joined.getLines()) {
             this.addLine(joined, line, true);
         }
 
-        for (PlayerPresence member : joined.getMembers()) {
-            names.put(member.getPlayer(), member.getTaggedName());
-            this.players.rememberName(member.getPlayer(), member.getTaggedName());
+        this.takeMembers(joined, false);
+    }
+
+    /**
+     * Takes the members a channel has now as the ones the chat knows; does nothing for a channel the chat is not in.
+     *
+     * @param chatChannel the channel
+     * @param announced   whether the players who came or left since the last call are logged; this player never is
+     */
+    private void takeMembers(@NotNull ChatChannel chatChannel, boolean announced) {
+        Map<LinkPlayer, String> known = this.channels.getMemberNames(chatChannel);
+
+        if (known == null) {
+            return;
+        }
+
+        LinkPlayer self = this.community.getSelf().getPlayer();
+        Map<LinkPlayer, String> previous = new LinkedHashMap<>(known);
+
+        known.clear();
+
+        for (PlayerPresence member : chatChannel.getMembers()) {
+            LinkPlayer player = member.getPlayer();
+
+            this.players.rememberName(player, member.getTaggedName());
+
+            if (player.equals(self)) {
+                continue;
+            }
+
+            known.put(player, member.getTaggedName());
+
+            if (previous.remove(player) == null && announced) {
+                this.history.addChannelInfo(chatChannel, CommunityText.JOINED.format(this.getLocale(), member.getTaggedName()), player);
+            }
+        }
+
+        if (!announced) {
+            return;
+        }
+
+        for (Map.Entry<LinkPlayer, String> left : previous.entrySet()) {
+            this.history.addChannelInfo(chatChannel, CommunityText.LEFT.format(this.getLocale(), left.getValue()), left.getKey());
         }
     }
 
@@ -824,9 +873,11 @@ public final class ChannelChat implements CommunityListener {
 
 
     /**
-     * Called when a joined channel got a new line, the session's own lines included; lines of ignored players are not handed out.
+     * Called when a joined channel got a line, the session's own lines included; lines of ignored players are not handed out. The lines of
+     * the channel's first content come before the channel is loaded ({@link ChatChannel#isLoaded()}).
      * <p>
-     * Logs the lines of the channels the chat is in; a blocked player's lines are hidden.
+     * Logs the lines of the channels the chat is in, the ones of the first content as backlog, not a line this chat says meanwhile; a blocked
+     * player's lines are hidden.
      *
      * @param chatChannel the channel
      * @param line        the line
@@ -834,41 +885,21 @@ public final class ChannelChat implements CommunityListener {
     @Override
     public void onChatLine(@NotNull ChatChannel chatChannel, @NotNull ChatLine line) {
         if (this.channels.contains(chatChannel)) {
-            this.addLine(chatChannel, line, false);
+            this.addLine(chatChannel, line, !chatChannel.isLoaded() && !this.saying);
         }
     }
 
     /**
-     * Called when a player came into a joined channel, left it, or its presence changed (status, mod, name).
+     * Called when a player came into a joined channel, left it, or its presence changed (status, mod, name). The members of the channel's
+     * first content come before the channel is loaded ({@link ChatChannel#isLoaded()}).
      * <p>
-     * Logs the players who came into or left the channels the chat is in.
+     * Logs the other players who came into or left the channels the chat is in, and takes the members of the first content without notices.
      *
      * @param chatChannel the channel
      */
     @Override
     public void onMembersChanged(@NotNull ChatChannel chatChannel) {
-        Map<LinkPlayer, String> known = this.channels.getMemberNames(chatChannel);
-
-        if (known == null) {
-            return;
-        }
-
-        Map<LinkPlayer, String> previous = new LinkedHashMap<>(known);
-
-        known.clear();
-
-        for (PlayerPresence member : chatChannel.getMembers()) {
-            known.put(member.getPlayer(), member.getTaggedName());
-            this.players.rememberName(member.getPlayer(), member.getTaggedName());
-
-            if (previous.remove(member.getPlayer()) == null) {
-                this.history.addChannelInfo(chatChannel, CommunityText.JOINED.format(this.getLocale(), member.getTaggedName()), member.getPlayer());
-            }
-        }
-
-        for (Map.Entry<LinkPlayer, String> left : previous.entrySet()) {
-            this.history.addChannelInfo(chatChannel, CommunityText.LEFT.format(this.getLocale(), left.getValue()), left.getKey());
-        }
+        this.takeMembers(chatChannel, chatChannel.isLoaded());
     }
 
     /**
