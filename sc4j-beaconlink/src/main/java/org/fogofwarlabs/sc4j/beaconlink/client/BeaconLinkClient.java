@@ -236,6 +236,8 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         this.signedOut = false;
         this.closed    = false;
 
+        this.reachability.startFirewallCheck();
+
         LOGGER.info("BEACON.LINK: session {0} opened with {1} nodes at {2}", this.participant, this.nodes.getAll().size(), this.getLocalAddress());
     }
 
