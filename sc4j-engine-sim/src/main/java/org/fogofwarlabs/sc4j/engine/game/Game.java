@@ -57,9 +57,9 @@ import java.util.Map;
  * ({@link EventBus#closeRegistration()}). Each step over systems, event listener factories or entity kinds follows registration order.
  * A game that builds its own map attaches it during creation ({@link #attachMap}).
  * <p>
- * The player relations start from the setup: the players of non-neutral slots are allies with shared vision within a team and enemies across
- * teams and for a slot without team ({@link Team#NONE}); every other pair is neutral. The players of non-neutral slots are the participants of
- * the game outcome.
+ * The player relations start from the setup: the players of the slots a person or a computer plays ({@link ControllerKind#isPlaying()})
+ * are allies with shared vision within a team and enemies across teams and for a slot without team ({@link Team#NONE}); every other pair is
+ * neutral. The same players are the participants of the game outcome.
  * <p>
  * A system is reached by its key ({@link #getSystem}, {@link #findSystem}) in {@link GameSystem#attach}, not per tick. The definition registers
  * a default for every required engine system the mod leaves out ({@link GameDefinition.Builder#build()}).
@@ -564,7 +564,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Sets the relations of the players of the setup slots that are not neutral: allies sharing their vision within a team, enemies across
+     * Sets the relations of the players that take part in the game: allies sharing their vision within a team, enemies across
      * teams and for a slot without team ({@link Team#isAlliedWith}).
      */
     private void setRelations(@NotNull List<@NotNull PlayerSlot> slots) {
@@ -629,10 +629,10 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Checks whether a setup slot takes part in the game: it is not neutral and names a player of the game.
+     * Checks whether a setup slot takes part in the game: a person or a computer plays it and it names a player of the game.
      */
     private boolean isParticipant(@NotNull PlayerSlot slot) {
-        return slot.getControllerKind() != ControllerKind.NEUTRAL && slot.getSlotIndex() < this.players.size();
+        return slot.getControllerKind().isPlaying() && slot.getSlotIndex() < this.players.size();
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
@@ -10,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.map.RectangleRegion;
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -139,6 +141,16 @@ final class StandardTriggerSystemTest {
             this.memory[timer] = Math.max(0, time);
         }
 
+        @Override
+        public boolean isPaused(int timer) {
+            return false;
+        }
+
+        @Override
+        public void setPaused(int timer, boolean paused) {
+            throw Exceptions.newUnsupportedOperationException("These timers cannot be paused.");
+        }
+
 
         @Override
         public void countDown(int ticks) {
@@ -171,6 +183,16 @@ final class StandardTriggerSystemTest {
         @Override
         public void set(int timer, int time) {
             this.times[timer] = Math.max(0, time);
+        }
+
+        @Override
+        public boolean isPaused(int timer) {
+            return false;
+        }
+
+        @Override
+        public void setPaused(int timer, boolean paused) {
+            throw Exceptions.newUnsupportedOperationException("These timers cannot be paused.");
         }
 
 
@@ -219,6 +241,16 @@ final class StandardTriggerSystemTest {
         @Override
         public int getElapsedTime(@NotNull Game game) {
             return game.getClock().getGameTime() / TICKS_PER_SECOND;
+        }
+
+        @Override
+        public boolean isPaused(int timer) {
+            return false;
+        }
+
+        @Override
+        public void setPaused(int timer, boolean paused) {
+            throw Exceptions.newUnsupportedOperationException("These timers cannot be paused.");
         }
 
 
@@ -469,7 +501,7 @@ final class StandardTriggerSystemTest {
     void timers_waits_and_messages_run_in_order() {
         Trigger timed = new Trigger.Builder().addPlayer(0)
                                              .addCondition(new ElapsedTimeCondition(Comparison.AT_LEAST, 2))
-                                             .addAction(new SetTimerAction(1, 5))
+                                             .addAction(new SetTimerAction(1, ValueOperation.SET, 5))
                                              .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "started"))
                                              .addAction(new WaitAction(3))
                                              .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "waited"))
@@ -527,7 +559,7 @@ final class StandardTriggerSystemTest {
         Trigger create = new Trigger.Builder().addPlayer(0)
                                               .addAction(new CreateUnitsAction(PlayerSelector.CURRENT, this.soldier, area, 3))
                                               .addAction(new GiveUnitsAction(soldiers, PlayerSelector.ofSlot(1), 1))
-                                              .addAction(new RemoveUnitsAction(soldiers, RemoveUnitsAction.ALL_UNITS))
+                                              .addAction(new RemoveUnitsAction(soldiers, RemovalCause.REMOVED, UnitAction.ALL_UNITS))
                                               .build();
         Trigger count = new Trigger.Builder().addPlayer(1)
                                              .addCondition(new UnitCountCondition(soldiers, Comparison.EXACTLY, 1))
@@ -627,7 +659,7 @@ final class StandardTriggerSystemTest {
     @Test
     void a_game_supplies_its_own_timers() {
         MemoryTimers timers = new MemoryTimers(2);
-        Trigger timed = new Trigger.Builder().addPlayer(0).addAction(new SetTimerAction(1, 5)).build();
+        Trigger timed = new Trigger.Builder().addPlayer(0).addAction(new SetTimerAction(1, ValueOperation.SET, 5)).build();
         Game game = this.createGame(new StandardTriggerSystem.Builder().addTrigger(timed).setTimers(timers));
         StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
 
@@ -639,6 +671,29 @@ final class StandardTriggerSystemTest {
         this.runTicks(game, 2);
 
         Assertions.assertEquals(3, timers.get(1));
+    }
+
+    @Test
+    void a_paused_timer_is_hashed_and_snapshotted() throws IOException {
+        Game game = this.createGame(List.of());
+        TriggerTimers timers = ((StandardTriggerSystem) game.getSystem(TriggerSystem.KEY)).getTimers();
+        StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
+
+        timers.set(1, 5);
+
+        long hash = game.computeStateHash();
+
+        timers.setPaused(1, true);
+
+        Assertions.assertNotEquals(hash, game.computeStateHash());
+
+        snapshot.capture(game, true);
+        timers.setPaused(1, false);
+        snapshot.restore(game, false);
+        this.runTicks(game, 3);
+
+        Assertions.assertTrue(timers.isPaused(1));
+        Assertions.assertEquals(5, timers.get(1));
     }
 
     @Test
@@ -655,7 +710,7 @@ final class StandardTriggerSystemTest {
     @Test
     void timers_in_game_seconds_count_seconds_and_give_the_elapsed_time_in_seconds() {
         SecondTimers timers = new SecondTimers(1);
-        Trigger timed = new Trigger.Builder().addPlayer(0).addAction(new SetTimerAction(0, 2)).build();
+        Trigger timed = new Trigger.Builder().addPlayer(0).addAction(new SetTimerAction(0, ValueOperation.SET, 2)).build();
         Trigger late = new Trigger.Builder().addPlayer(0)
                                             .addCondition(new ElapsedTimeCondition(Comparison.AT_LEAST, 2))
                                             .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "two seconds"))

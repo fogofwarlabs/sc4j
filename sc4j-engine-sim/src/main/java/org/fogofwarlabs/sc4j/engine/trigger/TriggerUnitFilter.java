@@ -12,8 +12,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names the units a trigger condition counts or a trigger action acts on: the units of a player, optionally of one unit type, with one tag of
- * their type and with their position in a region. Each run reads the region's current bounds ({@link #findCurrentRegion}). A unit inside a
+ * Names the units a trigger condition counts or a trigger action acts on: the units of the selected players, optionally of one unit type, with
+ * one tag of their type and with their position in a region. Each run reads the region's current bounds ({@link #findCurrentRegion}). A unit inside a
  * container lies at the position of its outermost container ({@link Unit#findOutermostContainer()}).
  */
 public final class TriggerUnitFilter {
@@ -25,7 +25,7 @@ public final class TriggerUnitFilter {
     /**
      * Creates a {@link TriggerUnitFilter} instance.
      *
-     * @param player   the owner of the units
+     * @param player   the owners of the units
      * @param unitType the unit type, or {@code null} for any
      * @param unitTag  the tag the unit type has, or {@code null} for any
      * @param region   the region the unit position lies in, or {@code null} for the whole map
@@ -38,7 +38,7 @@ public final class TriggerUnitFilter {
     }
 
     /**
-     * @return the owner of the units
+     * @return the owners of the units
      */
     public @NotNull PlayerSelector getPlayer() {
         return this.player;
@@ -85,9 +85,7 @@ public final class TriggerUnitFilter {
      * @return the number of units, or {@code -1} if the player selector names no player of the game
      */
     public int count(@NotNull TriggerContext context) {
-        Player owner = this.player.resolve(context);
-
-        if (owner == null) {
+        if (this.player.findFirst(context) == null) {
             return -1;
         }
 
@@ -97,7 +95,7 @@ public final class TriggerUnitFilter {
         int count = 0;
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (this.matches(table, owner, area, unit)) {
+            if (this.matches(context, table, area, unit)) {
                 count++;
             }
         }
@@ -109,21 +107,15 @@ public final class TriggerUnitFilter {
      * Finds the first unit in pool order that the filter names.
      *
      * @param context the context of the evaluation
-     * @return the unit, or {@code null} if the filter names none or its player selector names no player of the game
+     * @return the unit, or {@code null} if the filter names none
      */
     public @Nullable Unit findFirst(@NotNull TriggerContext context) {
-        Player owner = this.player.resolve(context);
-
-        if (owner == null) {
-            return null;
-        }
-
         EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
         TypeTable<UnitType> table = context.getGame().getContent().getTable(UnitType.KIND);
         WorldRegion area = this.findCurrentRegion(context);
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (this.matches(table, owner, area, unit)) {
+            if (this.matches(context, table, area, unit)) {
                 return unit;
             }
         }
@@ -134,17 +126,18 @@ public final class TriggerUnitFilter {
     /**
      * Checks whether a unit is one the filter names.
      *
-     * @param table the unit type table of the game
-     * @param owner the player the filter's selector names
-     * @param area  the filter's region with its current bounds ({@link #findCurrentRegion}), or {@code null} for the whole map
-     * @param unit  the unit
-     * @return {@code true} if the unit has a type, is owned by the player and matches the type, tag and region, {@code false} otherwise
+     * @param context the context of the evaluation
+     * @param table   the unit type table of the game
+     * @param area    the filter's region with its current bounds ({@link #findCurrentRegion}), or {@code null} for the whole map
+     * @param unit    the unit
+     * @return {@code true} if the unit has a type, is owned by a selected player and matches the type, tag and region, {@code false} otherwise
      */
-    public boolean matches(@NotNull TypeTable<UnitType> table, @NotNull Player owner, @Nullable WorldRegion area, @NotNull Unit unit) {
+    public boolean matches(@NotNull TriggerContext context, @NotNull TypeTable<UnitType> table, @Nullable WorldRegion area, @NotNull Unit unit) {
         UnitType type = unit.getType();
+        Player owner = unit.getOwner();
 
-        if (type == null || unit.getOwner() != owner || this.unitType != null && type != this.unitType ||
-            this.unitTag != null && !table.has(UnitProperties.TAGS, type, this.unitTag)) {
+        if (type == null || owner == null || this.unitType != null && type != this.unitType ||
+            this.unitTag != null && !table.has(UnitProperties.TAGS, type, this.unitTag) || !this.player.selects(context, owner)) {
             return false;
         }
 

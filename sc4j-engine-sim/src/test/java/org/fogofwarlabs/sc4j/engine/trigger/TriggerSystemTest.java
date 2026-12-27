@@ -198,7 +198,7 @@ final class TriggerSystemTest {
         Game game = createGame(List.of());
         RunningTrigger running = new StandardRunningTrigger(new Trigger.Builder().addPlayer(0).build(), game.getPlayer(0));
         TimerCondition timerCondition = new TimerCondition(0, Comparison.EXACTLY, 0);
-        SetTimerAction setTimer = new SetTimerAction(0, 1);
+        SetTimerAction setTimer = new SetTimerAction(0, ValueOperation.SET, 1);
         DisplayTextAction displayText = new DisplayTextAction(PlayerSelector.CURRENT, "text");
 
         context.game          = game;

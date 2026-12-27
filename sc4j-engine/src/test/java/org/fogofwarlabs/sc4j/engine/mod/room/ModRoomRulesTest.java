@@ -1,14 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.mod.room;
 
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
-import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.game.Team;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
-import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
+import org.fogofwarlabs.sc4j.engine.mod.ModGames;
+import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomModData;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
@@ -27,6 +24,55 @@ import java.util.List;
  */
 final class ModRoomRulesTest {
     private static final long SEED = 20261217L;
+    private static final int OBSERVER_SLOT = 5;
+
+    /**
+     * The scenario's games with a slot that only watches in every setup.
+     */
+    private static final class WatchedGames implements ModGames {
+        private final @NotNull RoomGameScenario scenario;
+
+        private WatchedGames(@NotNull RoomGameScenario scenario) {
+            this.scenario = scenario;
+        }
+
+        @Override
+        public @NotNull List<@NotNull MapReference> getMaps() {
+            return this.scenario.getMaps();
+        }
+
+        @Override
+        public @NotNull LobbyMaps getLobbyMaps() {
+            return this.scenario.getLobbyMaps();
+        }
+
+        @Override
+        public @NotNull GameSetupCodec getSetupCodec() {
+            return this.scenario.getSetupCodec();
+        }
+
+        @Override
+        public @NotNull CommandRegistry<? extends CommandType<?>> getCommands() {
+            return this.scenario.getCommands();
+        }
+
+
+        @Override
+        public @NotNull Game createGame(@NotNull GameSetup setup) {
+            return this.scenario.createGame(setup);
+        }
+
+        @Override
+        public @NotNull GameSetup createSetup(@NotNull MapReference map, long seed) {
+            GameSetup.Builder builder = new GameSetup.Builder(map);
+
+            for (PlayerSlot player : this.scenario.createSetup(map, seed).getPlayers()) {
+                builder.addPlayer(player);
+            }
+
+            return builder.addPlayer(new PlayerSlot(OBSERVER_SLOT, ControllerKind.OBSERVER, Team.NONE, OBSERVER_SLOT, null)).setSeed(seed).build();
+        }
+    }
 
     private static @NotNull RoomSlot requireSlot(@NotNull RoomState room, int index) {
         RoomSlot slot = room.findSlot(index);
@@ -53,6 +99,17 @@ final class ModRoomRulesTest {
         }
 
         Assertions.assertEquals(List.of(RoomGameScenario.FIRST_SLOT, RoomGameScenario.SECOND_SLOT), slots.stream().map(RoomSlot::getIndex).toList());
+    }
+
+    @Test
+    void a_new_room_has_no_slot_for_a_setup_slot_that_watches() throws IOException {
+        RoomGameScenario scenario = new RoomGameScenario();
+        NetworkGameSettings settings = scenario.getSettings();
+        RoomState room = new ModRoomRules(new WatchedGames(scenario)).createRoom(scenario.getMap(),
+                                                                                 settings.createTurnBasedRules(settings.getDefaultTurnRate()));
+
+        Assertions.assertEquals(RoomGameScenario.PLAYER_COUNT, room.getCapacity());
+        Assertions.assertNull(room.findSlot(OBSERVER_SLOT));
     }
 
     @Test

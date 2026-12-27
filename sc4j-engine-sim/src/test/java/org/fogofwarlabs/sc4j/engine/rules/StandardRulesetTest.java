@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerVariables;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -70,7 +71,8 @@ final class StandardRulesetTest {
     @Test
     void the_standard_systems_register_their_state_hash_parts_in_system_order() {
         GameDefinition definition = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES)).build();
-        List<SystemKey<?>> hashed = List.of(VisibilitySystem.KEY, EconomySystem.KEY, OrderSystem.KEY, TriggerSystem.KEY, ComputerPlayerSystem.KEY);
+        List<SystemKey<?>> hashed = List.of(VisibilitySystem.KEY, EconomySystem.KEY, OrderSystem.KEY, TriggerVariables.KEY, TriggerSystem.KEY,
+                                            ComputerPlayerSystem.KEY);
         List<String> expected = new ArrayList<>();
 
         for (int index = 0; index < definition.getSystemCount(); index++) {

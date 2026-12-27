@@ -13,17 +13,18 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Holds a fixed number of timers in ticks in an array of its own: the engine default {@link TriggerTimers}. The elapsed time is the game time in
+ * Holds a fixed number of timers in ticks in arrays of its own: the engine default {@link TriggerTimers}. The elapsed time is the game time in
  * ticks. A timer at {@code 0} has run out or was never set.
  * <p>
- * Determinism contract: the timers change only through {@link #set} and {@link #countDown}, allocate nothing and are part of the state hash and
- * the snapshot of their trigger system.
+ * Determinism contract: the timers change only through {@link #set}, {@link #setPaused} and {@link #countDown}, allocate nothing and are part of
+ * the state hash and the snapshot of their trigger system.
  */
 public class StandardTriggerTimers implements TriggerTimers, StateHashContributor, SnapshotContributor {
     private final int @NotNull [] remaining;
+    private final boolean @NotNull [] paused;
 
     /**
-     * Creates a {@link StandardTriggerTimers} instance with every timer at {@code 0}.
+     * Creates a {@link StandardTriggerTimers} instance with every timer at {@code 0}, none paused.
      *
      * @param count the number of timers, at least {@code 0}
      * @throws IllegalArgumentException if the count is negative
@@ -34,6 +35,7 @@ public class StandardTriggerTimers implements TriggerTimers, StateHashContributo
         }
 
         this.remaining = new int[count];
+        this.paused    = new boolean[count];
     }
 
     /**
@@ -59,7 +61,7 @@ public class StandardTriggerTimers implements TriggerTimers, StateHashContributo
     }
 
     /**
-     * Sets a timer.
+     * Sets a timer. A paused timer stays paused.
      *
      * @param timer the timer index, {@code 0} up to the count minus one
      * @param time  the time the timer counts down from, in the time unit of the timers; a negative value counts as {@code 0}
@@ -70,21 +72,47 @@ public class StandardTriggerTimers implements TriggerTimers, StateHashContributo
         this.remaining[this.checkTimer(timer)] = Math.max(0, time);
     }
 
+    /**
+     * Checks whether a timer is paused.
+     *
+     * @param timer the timer index, {@code 0} up to the count minus one
+     * @return {@code true} if the timer keeps its time, {@code false} if it counts down
+     * @throws IndexOutOfBoundsException if the timer index is out of range
+     */
+    @Override
+    public boolean isPaused(int timer) {
+        return this.paused[this.checkTimer(timer)];
+    }
 
     /**
-     * Counts every timer down by the time of a number of ticks, to {@code 0} at the least.
+     * Sets whether a timer is paused. A paused timer keeps its time; every timer starts unpaused.
+     *
+     * @param timer  the timer index, {@code 0} up to the count minus one
+     * @param paused whether the timer is paused
+     * @throws IndexOutOfBoundsException if the timer index is out of range
+     */
+    @Override
+    public void setPaused(int timer, boolean paused) {
+        this.paused[this.checkTimer(timer)] = paused;
+    }
+
+
+    /**
+     * Counts every timer that is not paused down by the time of a number of ticks, to {@code 0} at the least.
      *
      * @param ticks the ticks that passed
      */
     @Override
     public void countDown(int ticks) {
         for (int timer = 0; timer < this.remaining.length; timer++) {
-            this.remaining[timer] = Math.max(0, this.remaining[timer] - ticks);
+            if (!this.paused[timer]) {
+                this.remaining[timer] = Math.max(0, this.remaining[timer] - ticks);
+            }
         }
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: every timer in index order.
+     * Mixes this part of the simulation state into the hash: the time of every timer in index order, then which timers are paused.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -92,6 +120,7 @@ public class StandardTriggerTimers implements TriggerTimers, StateHashContributo
     @Override
     public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mixArray(this.remaining);
+        hash.mixBooleans(this.paused, 0, this.paused.length);
     }
 
     /**
@@ -112,13 +141,14 @@ public class StandardTriggerTimers implements TriggerTimers, StateHashContributo
     }
 
     /**
-     * Writes this part of the simulation state: every timer in index order.
+     * Writes this part of the simulation state: the time of every timer in index order, then which timers are paused.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeInts(this.remaining);
+        writer.writeBooleans(this.paused);
     }
 
     /**
@@ -130,6 +160,7 @@ public class StandardTriggerTimers implements TriggerTimers, StateHashContributo
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readInts(this.remaining);
+        reader.readBooleans(this.paused);
     }
 
     private int checkTimer(int timer) {

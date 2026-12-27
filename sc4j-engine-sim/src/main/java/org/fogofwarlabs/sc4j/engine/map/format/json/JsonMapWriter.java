@@ -12,10 +12,7 @@ import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
-import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerRecords;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,29 +31,24 @@ import java.util.Map;
  * new JsonMapWriter(triggerTypes, sections).write(map, file);
  *}
  * <p>
- * The writer writes every field {@link JsonMapLoader} reads except {@code victory}, {@code content} and {@code playerContent}: the triggers of
- * a victory rule are written as triggers of the map. The legend is the map's legend ({@link StandardMapData#getLegend()}), the terrain before the
+ * The writer writes every field {@link JsonMapLoader} reads except {@code victory}, {@code content} and {@code playerContent}: the triggers of a
+ * victory rule are written as triggers of the map. The legend is the map's legend ({@link StandardMapData#getLegend()}), the terrain before the
  * mod sections changed it, and the rows are the codes of the terrain's tile layer; a map without a legend takes the legend of a tile code from
- * the passability, buildability and elevation of the first tile of the code in row order. The final tiles are written where the terrain has
- * their layer ({@link TerrainLayerKey#FINAL_TILE}), with the columns aligned. The rows take one line each unless all fit one line. A condition
- * or action is written with the first type of the writer's {@link JsonTriggerTypes} that writes it; the mod sections of its
- * {@link JsonMapSections} follow the engine fields in registration order.
+ * the passability, buildability and elevation of the first tile of the code in row order. The final tiles are written where the terrain has their
+ * layer ({@link TerrainLayerKey#FINAL_TILE}), with the columns aligned. The rows take one line each unless all fit one line. A condition or
+ * action is written with the first type of the writer's {@link JsonTriggerTypes} that writes it, and so are its player selectors; the mod
+ * sections of its {@link JsonMapSections} follow the engine fields in registration order.
  * <p>
  * A map the format cannot hold is an {@link IOException} whose message names the field path: a map without {@link StandardMapData}, a tile
  * layer or exactly one neutral slot, content settings, a tile code that is not in the map's legend, tiles of one code or walk cells of one tile
  * that differ in a map without a legend, a resource container of another slot than the neutral slot or after a unit that is not one, or a
- * condition, action or region the types or locations cannot name.
+ * condition, action, player selector, region or variable the types, locations or variables of the map cannot name.
  */
 public final class JsonMapWriter implements MapWriter {
     /**
-     * The value of {@code players} that names every player that is not neutral.
+     * The value of {@code players} that names every participant of the game.
      */
     private static final @NotNull String ALL_PLAYERS = "all";
-
-    /**
-     * The field of a condition or action object that names its type.
-     */
-    private static final @NotNull String TYPE_FIELD = "type";
 
     /**
      * The characters of a line up to which an array is written on one line; the terrain rows of a wider map take one line each.
@@ -315,21 +307,20 @@ public final class JsonMapWriter implements MapWriter {
         return elements;
     }
 
-    /**
-     * Creates a condition or action object: the type name, then the written fields.
-     */
-    private static @NotNull Map<@NotNull String, @Nullable Object> createTypedObject(@NotNull String name, @NotNull JsonTriggerFieldWriter fields,
-                                                                                     @NotNull String location) throws IOException {
-        Map<String, Object> object = new LinkedHashMap<>();
+    private static @NotNull List<@NotNull Object> writeVariables(@NotNull StandardMapData data) {
+        List<Object> elements = new ArrayList<>();
 
-        if (fields.getObject().containsKey(TYPE_FIELD)) {
-            throw Exceptions.newIOException("{0}.{1}: the field names the type and is not a field of the type {2}.", location, TYPE_FIELD, name);
+        for (TriggerVariable variable : data.getVariables()) {
+            Map<String, Object> element = new LinkedHashMap<>();
+
+            element.put("name", variable.getName());
+            element.put("scope", variable.getScope().getMapName());
+            element.put("value", variable.getStartValue());
+
+            elements.add(element);
         }
 
-        object.put(TYPE_FIELD, name);
-        object.putAll(fields.getObject());
-
-        return object;
+        return elements;
     }
 
 
@@ -346,7 +337,7 @@ public final class JsonMapWriter implements MapWriter {
     /**
      * Creates a {@link JsonMapWriter} instance with the trigger types and map sections of a mod.
      *
-     * @param triggerTypes the condition and action types the map's triggers are written with
+     * @param triggerTypes the condition, action and player selector types the map's triggers are written with
      * @param sections     the mod sections written after the engine fields
      */
     public JsonMapWriter(@NotNull JsonTriggerTypes triggerTypes, @NotNull JsonMapSections sections) {
@@ -404,7 +395,8 @@ public final class JsonMapWriter implements MapWriter {
         root.put("units", units);
         root.put("resources", resources);
         root.put("locations", writeLocations(data));
-        root.put("triggers", this.writeTriggers(data));
+        root.put("variables", writeVariables(data));
+        root.put("triggers", this.writeTriggers(map, data));
 
         for (String name : this.sections.getNames()) {
             JsonSectionWriter writer = this.sections.findWriter(name);
@@ -422,7 +414,7 @@ public final class JsonMapWriter implements MapWriter {
         }
     }
 
-    private @NotNull List<@NotNull Object> writeTriggers(@NotNull StandardMapData data) throws IOException {
+    private @NotNull List<@NotNull Object> writeTriggers(@NotNull MapModel map, @NotNull StandardMapData data) throws IOException {
         List<Object> elements = new ArrayList<>();
 
         for (Trigger trigger : data.getTriggers()) {
@@ -438,12 +430,11 @@ public final class JsonMapWriter implements MapWriter {
 
             for (int index = 0; index < records.getConditionCount(); index++) {
                 conditions.add(this.writeCondition(records.getCondition(index), JsonObjectReader.getElementLocation(location + ".conditions", index),
-                                                   data.getLocations()));
+                                                   map));
             }
 
             for (int index = 0; index < records.getActionCount(); index++) {
-                actions.add(this.writeAction(records.getAction(index), JsonObjectReader.getElementLocation(location + ".actions", index),
-                                             data.getLocations()));
+                actions.add(this.writeAction(records.getAction(index), JsonObjectReader.getElementLocation(location + ".actions", index), map));
             }
 
             element.put("players", trigger.isForAllPlayers() ? ALL_PLAYERS : trigger.getPlayerSlots());
@@ -458,13 +449,13 @@ public final class JsonMapWriter implements MapWriter {
     }
 
     private @NotNull Map<@NotNull String, @Nullable Object> writeCondition(@NotNull TriggerCondition condition, @NotNull String location,
-                                                                           @NotNull List<@NotNull RectangleRegion> locations) throws IOException {
+                                                                           @NotNull MapModel map) throws IOException {
         for (String name : this.triggerTypes.getConditionNames()) {
             JsonConditionWriter writer = this.triggerTypes.findConditionWriter(name);
-            JsonTriggerFieldWriter fields = new JsonTriggerFieldWriter(location, locations);
+            JsonTriggerFieldWriter fields = new JsonTriggerFieldWriter(location, this.triggerTypes, map);
 
             if (writer != null && writer.write(condition, fields)) {
-                return createTypedObject(name, fields, location);
+                return fields.toTypedObject(name);
             }
         }
 
@@ -472,13 +463,13 @@ public final class JsonMapWriter implements MapWriter {
     }
 
     private @NotNull Map<@NotNull String, @Nullable Object> writeAction(@NotNull TriggerAction action, @NotNull String location,
-                                                                        @NotNull List<@NotNull RectangleRegion> locations) throws IOException {
+                                                                        @NotNull MapModel map) throws IOException {
         for (String name : this.triggerTypes.getActionNames()) {
             JsonActionWriter writer = this.triggerTypes.findActionWriter(name);
-            JsonTriggerFieldWriter fields = new JsonTriggerFieldWriter(location, locations);
+            JsonTriggerFieldWriter fields = new JsonTriggerFieldWriter(location, this.triggerTypes, map);
 
             if (writer != null && writer.write(action, fields)) {
-                return createTypedObject(name, fields, location);
+                return fields.toTypedObject(name);
             }
         }
 

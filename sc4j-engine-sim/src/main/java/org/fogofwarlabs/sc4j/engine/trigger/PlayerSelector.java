@@ -1,77 +1,109 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names the player an engine trigger condition or action refers to: the player whose triggers run, or the player of one player slot
- * ({@link #resolve}).
+ * Names the players a trigger condition or action refers to. The engine selectors name the player whose triggers run ({@link #CURRENT}), the
+ * player of one slot ({@link #ofSlot}) or several players ({@link #ALL}, {@link #ALLIES}, {@link #ENEMIES}, {@link #NEUTRAL},
+ * {@link #ofTeam}); a mod names others by implementing the interface, such as the players that hold a control point.
+ * {@snippet :
+ * PlayerSelector leader = (context, player) -> player == ranking.findLeader(context.getGame());
+ *}
+ * <p>
+ * A condition or action works on every selected player in slot order. A condition does not hold and an action does nothing when the selector
+ * selects no player of the game.
+ * <p>
+ * Determinism contract: a selector is immutable, shared by every game of its map, allocates nothing per call and depends only on the context
+ * and the player.
  */
-public final class PlayerSelector {
+@FunctionalInterface
+public interface PlayerSelector {
     /**
-     * The slot index that marks the selector of the player whose triggers run.
+     * Selects the player whose triggers run.
      */
-    private static final int CURRENT_SLOT = -1;
+    @NotNull PlayerSelector CURRENT = (context, player) -> player == context.getCurrentPlayer();
     /**
-     * The selector of the player whose triggers run.
+     * Selects every participant of the game ({@link GameOutcome#getParticipants()}).
      */
-    public static final @NotNull PlayerSelector CURRENT = new PlayerSelector(CURRENT_SLOT);
+    @NotNull PlayerSelector ALL = (context, player) -> context.getGame().getOutcome().getParticipants().contains(player);
+    /**
+     * Selects the other participants that the player whose triggers run treats as allies ({@link PlayerRelations#isAlly}), nobody outside the
+     * triggers of a player.
+     */
+    @NotNull PlayerSelector ALLIES = (context, player) -> {
+        Player current = context.getCurrentPlayer();
+
+        return current != null && player != current && ALL.selects(context, player) && context.getGame().getRelations().isAlly(current, player);
+    };
+    /**
+     * Selects the participants that the player whose triggers run treats as enemies ({@link PlayerRelations#isEnemy}), nobody outside the
+     * triggers of a player.
+     */
+    @NotNull PlayerSelector ENEMIES = (context, player) -> {
+        Player current = context.getCurrentPlayer();
+
+        return current != null && ALL.selects(context, player) && context.getGame().getRelations().isEnemy(current, player);
+    };
+    /**
+     * Selects the players of the setup slots that are {@link ControllerKind#NEUTRAL}.
+     */
+    @NotNull PlayerSelector NEUTRAL = (context, player) -> {
+        PlayerSlot slot = context.getGame().findSlot(player);
+
+        return slot != null && slot.getControllerKind() == ControllerKind.NEUTRAL;
+    };
 
     /**
-     * Creates a {@link PlayerSelector} instance that names the player of a player slot.
+     * Creates a {@link PlayerSelector} instance that selects the player of a player slot.
      *
      * @param slotIndex the player slot index, at least {@code 0}
      * @return the created {@link PlayerSelector} instance
      * @throws IllegalArgumentException if the slot index is negative
      */
-    public static @NotNull PlayerSelector ofSlot(int slotIndex) {
-        if (slotIndex < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid player slot of a trigger: {0}", slotIndex);
-        }
-
-        return new PlayerSelector(slotIndex);
-    }
-
-    private final int slotIndex;
-
-    private PlayerSelector(int slotIndex) {
-        this.slotIndex = slotIndex;
+    static @NotNull PlayerSelector ofSlot(int slotIndex) {
+        return new SlotPlayerSelector(slotIndex);
     }
 
     /**
-     * @return {@code true} if the selector names the player whose triggers run, {@code false} if it names a slot
-     */
-    public boolean isCurrent() {
-        return this.slotIndex == CURRENT_SLOT;
-    }
-
-    /**
-     * Returns the player slot the selector names.
+     * Creates a {@link PlayerSelector} instance that selects every participant of a team of the setup.
      *
-     * @return the player slot index, at least {@code 0}
-     * @throws IllegalStateException if the selector names the player whose triggers run
+     * @param team the team
+     * @return the created {@link PlayerSelector} instance
+     * @throws IllegalArgumentException if the team is {@link Team#NONE}
      */
-    public int getSlotIndex() {
-        if (this.isCurrent()) {
-            throw Exceptions.newIllegalStateException("The selector names the player whose triggers run, not a slot.");
-        }
-
-        return this.slotIndex;
+    static @NotNull PlayerSelector ofTeam(@NotNull Team team) {
+        return new TeamPlayerSelector(team);
     }
 
     /**
-     * Returns the player the selector names in a running trigger.
+     * Checks whether the selector names a player.
      *
      * @param context the context of the evaluation
-     * @return the player, or {@code null} if there is no current player or the game does not have the slot
+     * @param player  the player of the game
+     * @return {@code true} if the selector names the player, {@code false} otherwise
      */
-    public @Nullable Player resolve(@NotNull TriggerContext context) {
-        if (this.isCurrent()) {
-            return context.getCurrentPlayer();
+    boolean selects(@NotNull TriggerContext context, @NotNull Player player);
+
+    /**
+     * Finds the first player in slot order that the selector names.
+     *
+     * @param context the context of the evaluation
+     * @return the player, or {@code null} if the selector names no player of the game
+     */
+    default @Nullable Player findFirst(@NotNull TriggerContext context) {
+        Game game = context.getGame();
+
+        for (int index = 0; index < game.getPlayerCount(); index++) {
+            Player player = game.getPlayer(index);
+
+            if (this.selects(context, player)) {
+                return player;
+            }
         }
 
-        return this.slotIndex < context.getGame().getPlayerCount() ? context.getGame().getPlayer(this.slotIndex) : null;
+        return null;
     }
 }

@@ -1,28 +1,29 @@
 package org.fogofwarlabs.sc4j.engine.trigger.action;
 
-import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Sets a timer to a time in the time unit of the timers ({@link TriggerContext#requireTimers}, {@link TriggerTimers#set}). It does nothing for
- * a timer the trigger system does not have, and always finishes.
+ * Changes the remaining time of a timer by a time in the time unit of the timers ({@link TriggerContext#requireTimers},
+ * {@link TriggerTimers#set}, {@link ValueOperation}), to {@code 0} at the least. It does nothing for a timer the trigger system does not have,
+ * and always finishes.
  */
 public final class SetTimerAction implements TriggerAction {
     private final int timer;
+    private final @NotNull ValueOperation operation;
     private final int time;
 
     /**
      * Creates a {@link SetTimerAction} instance.
      *
-     * @param timer the timer index, at least {@code 0}
-     * @param time  the time the timer counts down from, in the time unit of the timers
+     * @param timer     the timer index, at least {@code 0}
+     * @param operation how the time changes the remaining time
+     * @param time      the time, in the time unit of the timers
      */
-    public SetTimerAction(int timer, int time) {
-        this.timer = timer;
-        this.time  = time;
+    public SetTimerAction(int timer, @NotNull ValueOperation operation, int time) {
+        this.timer     = timer;
+        this.operation = operation;
+        this.time      = time;
     }
 
     /**
@@ -33,7 +34,14 @@ public final class SetTimerAction implements TriggerAction {
     }
 
     /**
-     * @return the time the timer counts down from, in the time unit of the timers
+     * @return how the time changes the remaining time
+     */
+    public @NotNull ValueOperation getOperation() {
+        return this.operation;
+    }
+
+    /**
+     * @return the time, in the time unit of the timers
      */
     public int getTime() {
         return this.time;
@@ -43,7 +51,7 @@ public final class SetTimerAction implements TriggerAction {
     /**
      * Runs the action for the player whose triggers run.
      * <p>
-     * Sets the timer.
+     * Changes the remaining time of the timer.
      *
      * @param context the context of the evaluation
      * @param trigger the running trigger
@@ -55,7 +63,7 @@ public final class SetTimerAction implements TriggerAction {
         TriggerTimers timers = context.requireTimers();
 
         if (this.timer >= 0 && this.timer < timers.getCount()) {
-            timers.set(this.timer, this.time);
+            timers.set(this.timer, this.operation.apply(timers.get(this.timer), this.time));
         }
 
         return true;

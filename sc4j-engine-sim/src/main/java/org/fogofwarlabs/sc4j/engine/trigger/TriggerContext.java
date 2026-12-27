@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.trigger;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
+import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -39,6 +40,17 @@ public interface TriggerContext {
      */
     default int getWaitCountdown() {
         return 1;
+    }
+
+    /**
+     * Returns a target the actions fill for an order.
+     * <p>
+     * The default returns a new target.
+     *
+     * @return a reusable target; the order system copies it
+     */
+    default @NotNull MutableOrderTarget getScratchTarget() {
+        return new MutableOrderTarget();
     }
 
     /**

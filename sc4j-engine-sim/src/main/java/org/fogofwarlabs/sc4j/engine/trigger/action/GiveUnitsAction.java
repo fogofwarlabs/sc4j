@@ -1,43 +1,32 @@
 package org.fogofwarlabs.sc4j.engine.trigger.action;
 
-import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.trigger.*;
+import org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerUnitFilter;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Gives the units a filter names to another player, in pool order, up to a limit ({@link UnitLifecycle#transfer}). It does nothing when a
- * player selector names no player of the game, and always finishes.
+ * Gives the units a filter names to another player, in pool order, up to a limit ({@link UnitLifecycle#transfer}). The receiver is the first
+ * player the target selector names ({@link PlayerSelector#findFirst}); a unit that is already the receiver's does not count towards the limit.
+ * It does nothing when a player selector names no player of the game, and always finishes.
  */
-public final class GiveUnitsAction implements TriggerAction {
-    private final @NotNull TriggerUnitFilter units;
+public final class GiveUnitsAction extends UnitAction {
     private final @NotNull PlayerSelector targetPlayer;
-    private final int limit;
 
     /**
      * Creates a {@link GiveUnitsAction} instance.
      *
      * @param units        the units given
      * @param targetPlayer the player the units are given to
-     * @param limit        the largest number of units given, {@link RemoveUnitsAction#ALL_UNITS} for all
+     * @param limit        the largest number of units given, {@link #ALL_UNITS} for all
      */
     public GiveUnitsAction(@NotNull TriggerUnitFilter units, @NotNull PlayerSelector targetPlayer, int limit) {
-        this.units        = units;
-        this.targetPlayer = targetPlayer;
-        this.limit        = limit;
-    }
+        super(units, limit);
 
-    /**
-     * @return the units given
-     */
-    public @NotNull TriggerUnitFilter getUnits() {
-        return this.units;
+        this.targetPlayer = targetPlayer;
     }
 
     /**
@@ -47,51 +36,25 @@ public final class GiveUnitsAction implements TriggerAction {
         return this.targetPlayer;
     }
 
-    /**
-     * @return the largest number of units given, {@link RemoveUnitsAction#ALL_UNITS} for all
-     */
-    public int getLimit() {
-        return this.limit;
-    }
-
 
     /**
-     * Runs the action for the player whose triggers run.
+     * Applies the action to one unit the filter names.
      * <p>
-     * Transfers the units the filter names to the target player, up to the limit.
+     * Transfers the unit to the receiver.
      *
      * @param context the context of the evaluation
-     * @param trigger the running trigger
-     * @return {@code true}: the action finishes
+     * @param unit    the unit, in the game
+     * @return {@code true} if the unit was given to another player, {@code false} otherwise
      */
     @Override
-    public boolean execute(@NotNull TriggerContext context, @NotNull RunningTrigger trigger) {
-        Player owner = this.units.getPlayer().resolve(context);
-        Player receiver = this.targetPlayer.resolve(context);
+    protected boolean apply(@NotNull TriggerContext context, @NotNull Unit unit) {
+        Player receiver = this.targetPlayer.findFirst(context);
 
-        if (owner == null || receiver == null) {
-            return true;
+        if (receiver == null || receiver == unit.getOwner()) {
+            return false;
         }
 
-        Game game = context.getGame();
-        EntityPool<Unit> pool = game.getPool(Unit.KIND);
-        TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
-        WorldRegion area = this.units.findCurrentRegion(context);
-
-        int given = 0;
-        Unit unit = pool.getFirstUsed();
-
-        while (unit != null && (this.limit == RemoveUnitsAction.ALL_UNITS || given < this.limit)) {
-            Unit next = pool.getNextUsed(unit);
-
-            if (this.units.matches(table, owner, area, unit)) {
-                game.getUnitLifecycle().transfer(unit, receiver);
-
-                given++;
-            }
-
-            unit = next;
-        }
+        context.getGame().getUnitLifecycle().transfer(unit, receiver);
 
         return true;
     }

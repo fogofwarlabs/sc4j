@@ -29,13 +29,13 @@ public class ModRoomRules extends StandardRoomRules {
     private static final long SLOT_SEED = 0L;
 
     /**
-     * Creates an open room slot of every player slot of a setup that is not neutral, with that slot's team and colour and no faction.
+     * Creates an open room slot of every player slot of a setup a person or a computer plays, with that slot's team and colour and no faction.
      */
     private static @NotNull List<@NotNull RoomSlot> createSlots(@NotNull GameSetup setup) {
         List<RoomSlot> slots = new ArrayList<>();
 
         for (PlayerSlot player : setup.getPlayers()) {
-            if (player.getControllerKind() != ControllerKind.NEUTRAL) {
+            if (player.getControllerKind().isPlaying()) {
                 slots.add(RoomSlot.open(player.getSlotIndex(), player.getTeam(), player.getColorIndex()));
             }
         }

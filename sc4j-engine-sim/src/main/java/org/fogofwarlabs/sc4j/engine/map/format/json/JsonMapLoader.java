@@ -15,8 +15,7 @@ import org.fogofwarlabs.sc4j.engine.pack.PackContentReader;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils;
-import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,7 +33,8 @@ import java.util.regex.Pattern;
  * MapModel map = new JsonMapLoader(definition.getContent()).load(file);
  *}
  * <p>
- * The file is one object (format {@value #FORMAT}, version {@value #VERSION}); every field name outside this list is an error:
+ * The file is one object (format {@value #FORMAT}, version {@value #VERSION}); a field that no part of the format reads is an error, in every
+ * object of the file:
  * <ul>
  *     <li>{@code format}, {@code version}: the format name and version.</li>
  *     <li>{@code name}, {@code tileset}: the map name and the name of its tileset graphics.</li>
@@ -58,6 +58,9 @@ import java.util.regex.Pattern;
  *     {@code y}; preplaced units of the neutral slot, placed before the {@code units}.</li>
  *     <li>{@code locations}: objects with {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom} (world units, inclusive), read as
  *     {@link RectangleRegion}s.</li>
+ *     <li>{@code variables}: optional numbers the triggers keep, objects with {@code name}, {@code scope} ({@code "game"}, the default, for one
+ *     value or {@code "player"} for one value of each player) and {@code value}, the start value (default {@code 0}), read as
+ *     {@link TriggerVariable}s.</li>
  *     <li>{@code victory}: {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default); the triggers of
  *     {@link StandardTriggerUtils} placed before the map's own.</li>
  *     <li>{@code content}: optional content settings, an object from kind names to objects from type ids to objects from property names to values,
@@ -65,12 +68,13 @@ import java.util.regex.Pattern;
  *     value.</li>
  *     <li>{@code playerContent}: optional per-player settings, objects with {@code slot} and, like {@code content}, kind names to type ids to
  *     per-player property names to values, such as {@code "units": {"example:north-archer": {"available": false}}}.</li>
- *     <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}),
- *     {@code conditions} and {@code actions}. A condition or action names its {@code type} among the loader's {@link JsonTriggerTypes}
- *     (default {@link JsonTriggerTypes#STANDARD}) and the fields its reader reads ({@link JsonTriggerFields}).</li>
  *     <li>The mod sections of the loader's {@link JsonMapSections} (default {@link JsonMapSections#STANDARD}, none), read after the fields
  *     above in registration order into the map being built ({@link JsonSectionReader}); a section that is missing or {@code null} is not
  *     read.</li>
+ *     <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}),
+ *     {@code conditions} and {@code actions}. A condition or action names its {@code type} among the loader's {@link JsonTriggerTypes}
+ *     (default {@link JsonTriggerTypes#STANDARD}) and the fields its reader reads ({@link JsonTriggerFields}). The triggers are read last, so
+ *     that they can name what the mod sections hold.</li>
  * </ul>
  * Positions are world units and must lie in a cell of the map.
  * <p>
@@ -87,19 +91,12 @@ public final class JsonMapLoader implements MapLoader {
     public static final int VERSION = 1;
 
     /**
-     * The field names a map object may have.
+     * The field names of the map object that are no mod sections.
      */
     private static final @NotNull Set<@NotNull String> MAP_FIELDS = Set.of("format", "version", "name", "tileset", "grid", "terrain",
                                                                            "neutralSlot", "startLocations", "units", "resources",
-                                                                           "locations", "victory", "triggers", "content", "playerContent");
-    /**
-     * The field names of the grid object.
-     */
-    private static final @NotNull Set<@NotNull String> GRID_FIELDS = Set.of("shape", "cellWidth", "cellHeight", "columns", "rows", "walkDivisions");
-    /**
-     * The field names of the terrain object.
-     */
-    private static final @NotNull Set<@NotNull String> TERRAIN_FIELDS = Set.of("legend", "rows", "tiles");
+                                                                           "locations", "variables", "victory", "triggers", "content",
+                                                                           "playerContent");
 
     /**
      * The pattern of a final tile, a number of at most the digits of {@link TerrainLayerKey#LARGEST_MAXIMUM_VALUE}.
@@ -125,7 +122,7 @@ public final class JsonMapLoader implements MapLoader {
     private static final int NO_SLOT = -1;
 
     /**
-     * The value of {@code players} that names every player that is not neutral.
+     * The value of {@code players} that names every participant of the game.
      */
     private static final @NotNull String ALL_PLAYERS = "all";
 
@@ -179,7 +176,7 @@ public final class JsonMapLoader implements MapLoader {
      * ({@link JsonTriggerTypes#createStandardBuilder()}), without mod sections.
      *
      * @param schema       the content schema, which also resolves the types
-     * @param triggerTypes the condition and action types the map's triggers may name
+     * @param triggerTypes the condition, action and player selector types the map's triggers may name
      */
     public JsonMapLoader(@NotNull ContentSchema schema, @NotNull JsonTriggerTypes triggerTypes) {
         this(schema, triggerTypes, JsonMapSections.STANDARD);
@@ -189,7 +186,7 @@ public final class JsonMapLoader implements MapLoader {
      * Creates a {@link JsonMapLoader} instance over a content schema and the trigger types and map sections of a mod.
      *
      * @param schema       the content schema, which also resolves the types
-     * @param triggerTypes the condition and action types the map's triggers may name
+     * @param triggerTypes the condition, action and player selector types the map's triggers may name
      * @param sections     the mod sections the map may have
      */
     public JsonMapLoader(@NotNull ContentSchema schema, @NotNull JsonTriggerTypes triggerTypes, @NotNull JsonMapSections sections) {
@@ -221,31 +218,17 @@ public final class JsonMapLoader implements MapLoader {
     public @NotNull MapModel read(byte @NotNull [] contents, @NotNull String location) throws IOException {
         JsonObjectReader map = JsonObjectReader.parse(contents, location);
 
-        for (Object name : map.getNames()) {
-            String field = String.valueOf(name);
-
-            if (!MAP_FIELDS.contains(field) && this.sections.findReader(field) == null) {
-                throw Exceptions.newIOException("{0}: unknown field.", map.getLocation(field));
-            }
-        }
-
         if (!FORMAT.equals(map.getText("format")) || map.getInt("version") != VERSION) {
             throw Exceptions.newIOException("{0}: not a map of format {1} version {2}.", location, FORMAT, VERSION);
         }
 
-        Map<Character, StandardMapTile> legend = this.readLegend(map.getObject("terrain").getObject("legend"));
-        TerrainGrid terrain = this.readTerrain(map, legend);
+        JsonObjectReader terrainObject = map.getObject("terrain");
+        Map<Character, StandardMapTile> legend = this.readLegend(terrainObject.getObject("legend"));
+        TerrainGrid terrain = this.readTerrain(map.getObject("grid"), terrainObject, legend);
         GridTopology topology = terrain.getTileGrid();
         int neutralSlot = requireSlot(map.getInt("neutralSlot"), map.getLocation("neutralSlot"));
-        List<RectangleRegion> locations = this.readLocations(map, topology);
-        List<Trigger> triggers = new ArrayList<>(this.readVictory(map));
-        List<?> elements = map.getArray("triggers");
-
-        for (int index = 0; index < elements.size(); index++) {
-            triggers.add(this.readTrigger(JsonObjectReader.of(elements.get(index), map.getLocation("triggers") + "[" + index + "]"), locations));
-        }
-
-        StandardMapData data = new StandardMapData(map.getText("tileset"), legend, locations, triggers);
+        StandardMapData data = new StandardMapData(map.getText("tileset"), legend, this.readLocations(map, topology), this.readVariables(map),
+                                                   List.of());
         MapModel.Builder builder = new MapModel.Builder(map.getText("name"), terrain).setContentSettings(this.readContentSettings(map))
                                                                                      .addNeutralSlot(neutralSlot)
                                                                                      .set(StandardMapData.KEY, data);
@@ -254,6 +237,10 @@ public final class JsonMapLoader implements MapLoader {
         this.readResources(map, topology, neutralSlot, builder);
         this.readUnits(map, topology, builder);
         this.readSections(map, terrain, builder);
+
+        builder.set(StandardMapData.KEY, builder.get(StandardMapData.KEY).withTriggers(this.readTriggers(map, builder)));
+
+        map.checkNoOtherFields();
 
         return builder.build();
     }
@@ -298,19 +285,15 @@ public final class JsonMapLoader implements MapLoader {
             }
         }
 
-        return new StandardMapTile(layers, tile.getBoolean("buildable", false), elevation);
+        StandardMapTile read = new StandardMapTile(layers, tile.getBoolean("buildable", false), elevation);
+
+        tile.checkNoOtherFields();
+
+        return read;
     }
 
-    private @NotNull TerrainGrid readTerrain(@NotNull JsonObjectReader map,
+    private @NotNull TerrainGrid readTerrain(@NotNull JsonObjectReader grid, @NotNull JsonObjectReader terrainObject,
                                              @NotNull Map<@NotNull Character, @NotNull StandardMapTile> legend) throws IOException {
-        JsonObjectReader grid = map.getObject("grid");
-
-        for (Object name : grid.getNames()) {
-            if (!GRID_FIELDS.contains(String.valueOf(name))) {
-                throw Exceptions.newIOException("{0}: unknown field.", grid.getLocation(String.valueOf(name)));
-            }
-        }
-
         int columns = grid.getInt("columns");
         int rows = grid.getInt("rows");
         int walkDivisions = grid.getInt("walkDivisions");
@@ -321,14 +304,6 @@ public final class JsonMapLoader implements MapLoader {
             walkGrid = tileGrid.subdivide(walkDivisions);
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "{0}: invalid walk divisions {1}.", grid.getLocation("walkDivisions"), walkDivisions);
-        }
-
-        JsonObjectReader terrainObject = map.getObject("terrain");
-
-        for (Object name : terrainObject.getNames()) {
-            if (!TERRAIN_FIELDS.contains(String.valueOf(name))) {
-                throw Exceptions.newIOException("{0}: unknown field.", terrainObject.getLocation(String.valueOf(name)));
-            }
         }
 
         List<String> codeRows = terrainObject.getTextList("rows");
@@ -363,6 +338,9 @@ public final class JsonMapLoader implements MapLoader {
         if (terrainObject.get("tiles") != null) {
             readFinalTiles(terrainObject, terrain.addLayer(TerrainLayerKey.FINAL_TILE));
         }
+
+        grid.checkNoOtherFields();
+        terrainObject.checkNoOtherFields();
 
         return terrain;
     }
@@ -453,6 +431,7 @@ public final class JsonMapLoader implements MapLoader {
             requireOnMap(element, topology);
 
             builder.addStartLocation(new StartLocation(slot, element.getInt("x"), element.getInt("y")));
+            element.checkNoOtherFields();
         }
     }
 
@@ -467,6 +446,7 @@ public final class JsonMapLoader implements MapLoader {
             requireOnMap(element, topology);
 
             builder.addPreplacedUnit(new PreplacedUnit(type, slot, element.getInt("x"), element.getInt("y")));
+            element.checkNoOtherFields();
         }
     }
 
@@ -486,6 +466,7 @@ public final class JsonMapLoader implements MapLoader {
             requireOnMap(element, topology);
 
             builder.addPreplacedUnit(new PreplacedUnit(type, neutralSlot, element.getInt("x"), element.getInt("y"), kind, amount));
+            element.checkNoOtherFields();
         }
     }
 
@@ -526,9 +507,51 @@ public final class JsonMapLoader implements MapLoader {
             }
 
             locations.add(new RectangleRegion(name, left, top, right, bottom));
+            element.checkNoOtherFields();
         }
 
         return locations;
+    }
+
+    private @NotNull List<@NotNull TriggerVariable> readVariables(@NotNull JsonObjectReader map) throws IOException {
+        List<?> elements = map.getArray("variables");
+        List<TriggerVariable> variables = new ArrayList<>();
+
+        for (int index = 0; index < elements.size(); index++) {
+            JsonObjectReader element = JsonObjectReader.of(elements.get(index), map.getLocation("variables") + "[" + index + "]");
+            String name = element.getText("name");
+            String scopeName = element.findText("scope");
+            TriggerVariableScope scope = scopeName == null ? TriggerVariableScope.GAME : TriggerVariableScope.find(scopeName);
+
+            if (scope == null) {
+                throw Exceptions.newIOException("{0}: unknown scope {1}.", element.getLocation("scope"), scopeName);
+            }
+
+            for (TriggerVariable variable : variables) {
+                if (variable.getName().equals(name)) {
+                    throw Exceptions.newIOException("{0}: the variable name {1} is used twice.", element.getLocation("name"), name);
+                }
+            }
+
+            variables.add(new TriggerVariable(name, scope, element.getInt("value", 0)));
+            element.checkNoOtherFields();
+        }
+
+        return variables;
+    }
+
+    /**
+     * Reads the triggers of the victory rule, then the map's own.
+     */
+    private @NotNull List<@NotNull Trigger> readTriggers(@NotNull JsonObjectReader map, @NotNull MapDataView data) throws IOException {
+        List<?> elements = map.getArray("triggers");
+        List<Trigger> triggers = new ArrayList<>(this.readVictory(map));
+
+        for (int index = 0; index < elements.size(); index++) {
+            triggers.add(this.readTrigger(JsonObjectReader.of(elements.get(index), map.getLocation("triggers") + "[" + index + "]"), data));
+        }
+
+        return triggers;
     }
 
     private @NotNull List<@NotNull Trigger> readVictory(@NotNull JsonObjectReader map) throws IOException {
@@ -545,7 +568,7 @@ public final class JsonMapLoader implements MapLoader {
         };
     }
 
-    private @NotNull Trigger readTrigger(@NotNull JsonObjectReader trigger, @NotNull List<@NotNull RectangleRegion> locations) throws IOException {
+    private @NotNull Trigger readTrigger(@NotNull JsonObjectReader trigger, @NotNull MapDataView data) throws IOException {
         Trigger.Builder builder = new Trigger.Builder().setRepeating(trigger.getBoolean("repeating", false));
         Object players = trigger.get("players");
 
@@ -569,30 +592,48 @@ public final class JsonMapLoader implements MapLoader {
         List<?> actions = trigger.getArray("actions");
 
         for (int index = 0; index < conditions.size(); index++) {
-            JsonObjectReader condition = JsonObjectReader.of(conditions.get(index),
-                                                             JsonObjectReader.getElementLocation(trigger.getLocation("conditions"), index));
-            JsonConditionReader reader = this.triggerTypes.findCondition(condition.getText("type"));
+            String location = JsonObjectReader.getElementLocation(trigger.getLocation("conditions"), index);
 
-            if (reader == null) {
-                throw Exceptions.newIOException("{0}: unknown condition type {1}.", condition.getLocation("type"), condition.getText("type"));
-            }
-
-            builder.addCondition(reader.read(new JsonTriggerFields(condition, this::findType, locations)));
+            builder.addCondition(this.readCondition(JsonObjectReader.of(conditions.get(index), location), data));
         }
 
         for (int index = 0; index < actions.size(); index++) {
-            JsonObjectReader action = JsonObjectReader.of(actions.get(index),
-                                                          JsonObjectReader.getElementLocation(trigger.getLocation("actions"), index));
-            JsonActionReader reader = this.triggerTypes.findAction(action.getText("type"));
+            String location = JsonObjectReader.getElementLocation(trigger.getLocation("actions"), index);
 
-            if (reader == null) {
-                throw Exceptions.newIOException("{0}: unknown action type {1}.", action.getLocation("type"), action.getText("type"));
-            }
-
-            builder.addAction(reader.read(new JsonTriggerFields(action, this::findType, locations)));
+            builder.addAction(this.readAction(JsonObjectReader.of(actions.get(index), location), data));
         }
 
+        trigger.checkNoOtherFields();
+
         return builder.build();
+    }
+
+    private @NotNull TriggerCondition readCondition(@NotNull JsonObjectReader object, @NotNull MapDataView data) throws IOException {
+        JsonConditionReader reader = this.triggerTypes.findCondition(object.getText("type"));
+
+        if (reader == null) {
+            throw Exceptions.newIOException("{0}: unknown condition type {1}.", object.getLocation("type"), object.getText("type"));
+        }
+
+        TriggerCondition condition = reader.read(new JsonTriggerFields(object, this::findType, this.triggerTypes, data));
+
+        object.checkNoOtherFields();
+
+        return condition;
+    }
+
+    private @NotNull TriggerAction readAction(@NotNull JsonObjectReader object, @NotNull MapDataView data) throws IOException {
+        JsonActionReader reader = this.triggerTypes.findAction(object.getText("type"));
+
+        if (reader == null) {
+            throw Exceptions.newIOException("{0}: unknown action type {1}.", object.getLocation("type"), object.getText("type"));
+        }
+
+        TriggerAction action = reader.read(new JsonTriggerFields(object, this::findType, this.triggerTypes, data));
+
+        object.checkNoOtherFields();
+
+        return action;
     }
 
     private <T extends ContentType> @NotNull T findType(@NotNull ContentKind<T> kind, @NotNull String name, @NotNull String location) throws IOException {

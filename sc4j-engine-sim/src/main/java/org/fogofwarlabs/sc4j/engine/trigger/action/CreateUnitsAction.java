@@ -15,7 +15,7 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates complete units of a unit type for a player, each at the free position nearest to the current center of a region
+ * Creates complete units of a unit type for each selected player, each at the free position nearest to the current center of a region
  * ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}, {@link TriggerContext#resolveRegion}). A unit without a free position or pool slot
  * is not created. It does nothing when the player selector names no player of the game, and always finishes.
  */
@@ -28,10 +28,10 @@ public final class CreateUnitsAction implements TriggerAction {
     /**
      * Creates a {@link CreateUnitsAction} instance.
      *
-     * @param player   the owner of the created units
+     * @param player   the owners of the created units
      * @param unitType the unit type
      * @param region   the region the units are created in
-     * @param count    the number of units
+     * @param count    the number of units of each owner
      */
     public CreateUnitsAction(@NotNull PlayerSelector player, @NotNull UnitType unitType, @NotNull WorldRegion region, int count) {
         this.player   = player;
@@ -41,7 +41,7 @@ public final class CreateUnitsAction implements TriggerAction {
     }
 
     /**
-     * @return the owner of the created units
+     * @return the owners of the created units
      */
     public @NotNull PlayerSelector getPlayer() {
         return this.player;
@@ -62,7 +62,7 @@ public final class CreateUnitsAction implements TriggerAction {
     }
 
     /**
-     * @return the number of units
+     * @return the number of units of each owner
      */
     public int getCount() {
         return this.count;
@@ -72,7 +72,7 @@ public final class CreateUnitsAction implements TriggerAction {
     /**
      * Runs the action for the player whose triggers run.
      * <p>
-     * Spawns and completes the units through the unit lifecycle.
+     * Spawns and completes the units through the unit lifecycle, player by player in slot order.
      *
      * @param context the context of the evaluation
      * @param trigger the running trigger
@@ -80,16 +80,23 @@ public final class CreateUnitsAction implements TriggerAction {
      */
     @Override
     public boolean execute(@NotNull TriggerContext context, @NotNull RunningTrigger trigger) {
-        Player owner = this.player.resolve(context);
+        Game game = context.getGame();
+        WorldRegion area = context.resolveRegion(this.region);
 
-        if (owner == null) {
-            return true;
+        for (int index = 0; index < game.getPlayerCount(); index++) {
+            Player owner = game.getPlayer(index);
+
+            if (this.player.selects(context, owner)) {
+                this.createUnits(game, owner, area);
+            }
         }
 
-        Game game = context.getGame();
+        return true;
+    }
+
+    private void createUnits(@NotNull Game game, @NotNull Player owner, @NotNull WorldRegion area) {
         UnitLifecycle lifecycle = game.getUnitLifecycle();
         UnitPlacement placement = game.getSystem(CollisionSystem.KEY);
-        WorldRegion area = context.resolveRegion(this.region);
 
         for (int created = 0; created < this.count; created++) {
             Unit unit = lifecycle.spawn(owner, this.unitType, area.getCenterX(), area.getCenterY(), placement);
@@ -98,7 +105,5 @@ public final class CreateUnitsAction implements TriggerAction {
                 lifecycle.complete(unit);
             }
         }
-
-        return true;
     }
 }

@@ -383,9 +383,9 @@ registration.getGameDefinition()
 
 #### 2.2.1 표준 규칙 세트에서 시작
 
-- `StandardRuleset.define(builder)`는 엔진의 표준 시스템을 정해진 순서로 등록합니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 요구 조건, 전투, 투사체, 집결 지점, 생산, 연구, 건설, 채집, 명령, 트리거, 컴퓨터 플레이어, 애니메이션.
+- `StandardRuleset.define(builder)`는 엔진의 표준 시스템을 정해진 순서로 등록합니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 요구 조건, 전투, 투사체, 집결 지점, 생산, 연구, 건설, 채집, 명령, 트리거 변수, 트리거, 컴퓨터 플레이어, 애니메이션.
 - 틱 단계(컴퓨터 플레이어, 명령, 건설, 생산, 연구, 이동, 충돌, 투사체, 시야, 트리거, 애니메이션), 풀 용량, `StandardOrders`의 엔진 행동, 시작 자원 초기화도 등록합니다.
-- `StandardRulesetSettings`는 여러 부분이 함께 쓰는 것을 줍니다: 풀, 이동 모델, 요구 조건, 건설 거리, 도착과 집단 도착, 자원 탐색 범위, 컴퓨터 설정과 결정 간격, 트리거 간격과 타이머, 추가 트리거, 맵의 트리거를 찾는 방법, 시작 자원.
+- `StandardRulesetSettings`는 여러 부분이 함께 쓰는 것을 줍니다: 풀, 이동 모델, 요구 조건, 건설 거리, 도착과 집단 도착, 자원 탐색 범위, 컴퓨터 설정과 결정 간격, 트리거 간격과 타이머, 추가 트리거와 트리거 변수, 맵의 트리거와 변수를 찾는 방법, 시작 자원.
 - 모드 자신의 행동(`addBehaviors`)과 커맨드(`StandardCommands.Builder.addCommand`, id는 `StandardCommands.FIRST_MOD_ID`부터)도 받습니다.
 - 모드는 호출 뒤에 어느 부분이든 키로 바꿉니다: `useSystem(CombatSystem.KEY, ...)`은 자리를 유지하고, 단계는 키를 가리킵니다.
 
@@ -398,7 +398,7 @@ registration.getGameDefinition()
   - 커맨드는 `setTickRate`로 이를 바꾸며, 바뀌는 틱은 모든 기계에서 같습니다. 상태 해시와 스냅샷에 들어갑니다.
   - 클라이언트는 명목 틱 속도로 게임 시간을 보여 줍니다.
 - 개체 종류와 그 풀 용량: `setPoolCapacity(Unit.KIND, 400)`, `setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 800)`([3.4절](#34-게임-모델-개체와-풀)).
-- `useSystem(KEY, factory)`로 자리마다 시스템 하나. 엔진의 것은 `Standard*` 클래스입니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 채집, 요구 조건, 전투, 투사체, 생산, 연구, 건설, 집결 지점, 명령, 트리거, 컴퓨터 플레이어, 애니메이션. 어느 것이든 같은 인터페이스의 클래스로 바꿀 수 있습니다.
+- `useSystem(KEY, factory)`로 자리마다 시스템 하나. 엔진의 것은 `Standard*` 클래스입니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 채집, 요구 조건, 전투, 투사체, 생산, 연구, 건설, 집결 지점, 명령, 트리거 변수, 트리거, 컴퓨터 플레이어, 애니메이션. 어느 것이든 같은 인터페이스의 클래스로 바꿀 수 있습니다.
 - 이벤트 리스너(`addEventListeners`)와 순서대로의 틱 단계(`addTickPhase`).
 - 게임을 하는 맵(`setMaps(MapSource)`, 예를 들어 `MapCatalog`).
 - 맵을 새 게임에 넣는 방법(`setMapPopulator`, 기본값 `StandardMapPopulator`).
@@ -584,10 +584,11 @@ registration.getGameDefinition()
 #### 2.2.7 플레이어와 결과
 
 - `game.getRelations()`(`PlayerRelations`)는 플레이어끼리의 관계입니다: `isAlly`, `isEnemy`, `sharesVision`, 그리고 `PlayerSet`인 `getAllies`/`getEnemies`/`getVisionRecipients`.
-- 게임은 설정에서 관계를 정하고(같은 팀: 시야를 나누는 동맹, 다른 팀과 팀 없는 슬롯: 적, 중립 슬롯: 중립), 트리거나 모드의 규칙이 `setRelation`과 `setSharedVision`으로 바꿉니다.
+- 게임은 설정에서 관계를 정하고(같은 팀: 시야를 나누는 동맹, 다른 팀과 팀 없는 슬롯: 적, 중립 슬롯과 관전 슬롯: 중립), 트리거나 모드의 규칙이 `setRelation`과 `setSharedVision`으로 바꿉니다.
 - 한 쌍의 변경마다 `PlayerRelationChangedEvent`(플레이어, 다른 플레이어, 변경 뒤의 관계와 시야 공유)로 알리며, 설정의 관계는 알리지 않습니다.
 - 전투, 시야, 트리거, 컴퓨터 플레이어가 관계를 읽으며, 사본을 가진 시스템은 없습니다.
 - `game.getOutcome()`(`GameOutcome`)은 플레이어마다 `PlayerOutcome`, `decide(player, outcome)`, `isGameOver()`를 가지며, 각 결정은 `PlayerOutcomeDecidedEvent`로 알립니다.
+  - 게임은 모든 참가자의 결과가 정해지면 끝납니다. 참가자는 사람이나 컴퓨터가 하는 슬롯(`ControllerKind.isPlaying()`)이며, 중립 슬롯과 관전 슬롯은 아닙니다.
 - 플레이어를 맡은 참가자가 네트워크 게임을 떠나면 게임은 모든 기계가 합의한 틱에 `PlayerDepartedEvent`를 듣고, 리플레이도 다시 듣습니다. 엔진은 아무것도 정하지 않으며 게임의 리스너가 정합니다(예: `decide(player, PlayerOutcome.DEFEAT)`).
   - 게임이 필요한 리스너는 초기화기에서 더합니다(`GameDefinition.Builder.addInitializer`, `game.getEvents().addListener(...)`). [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ExampleRules.java)가 이렇게 떠난 플레이어를 패배시킵니다.
 
@@ -681,9 +682,24 @@ registration.getGameDefinition()
 
 - 표준 규칙 세트의 트리거 시스템은 설정 자신의 트리거(`addTriggers`) 뒤에 게임 맵의 트리거(`StandardMapData`)를 돌립니다.
 - 게임의 결과에서 결정하며, `game.getOutcome().isGameOver()`와 `game.getOutcome().getOutcome(player)`(`VICTORY`, `DEFEAT`, `DRAW`)가 루프를 끝냅니다.
-- `Trigger`는 플레이어, 자기 타입 필드를 가진 `TriggerCondition`과 `TriggerAction` 객체, 반복 여부를 가집니다.
-- 엔진 조건(`engine.trigger.condition`): `ConstantCondition`, `ElapsedTimeCondition`, `UnitCountCondition`(플레이어, 유닛 타입, 태그, `WorldRegion`의 `TriggerUnitFilter`. 영역이 있으면 유닛이 그 안에 있는지 알려 줌), `OpponentsDefeatedCondition`, `TimerCondition`, `ResourceAmountCondition`.
-- 엔진 행동(`engine.trigger.action`): `OutcomeAction`(`GameOutcome`의 승리, 패배, 무승부. JSON `victory`, `defeat`, `draw`), `DisplayTextAction`, `SetTimerAction`, `WaitAction`, `RepeatTriggerAction`, `CreateUnitsAction`, `RemoveUnitsAction`, `GiveUnitsAction`(모두 `UnitLifecycle`을 거침), `MoveRegionAction`, `SetRelationAction`(`PlayerRelations`).
+- `Trigger`는 플레이어(몇 슬롯, 또는 `forAllPlayers`로 모든 참가자), 자기 타입 필드를 가진 `TriggerCondition`과 `TriggerAction` 객체, 반복 여부를 가집니다.
+- 엔진 조건(`engine.trigger.condition`): `ConstantCondition`, `ElapsedTimeCondition`, `UnitCountCondition`(플레이어, 유닛 타입, 태그, `WorldRegion`의 `TriggerUnitFilter`. 영역이 있으면 유닛이 그 안에 있는지 알려 줌), `OpponentsDefeatedCondition`, `TimerCondition`, `ResourceAmountCondition`, `VariableCondition`.
+- 엔진 행동(`engine.trigger.action`): `OutcomeAction`(`GameOutcome`의 승리, 패배, 무승부. JSON `victory`, `defeat`, `draw`), `DisplayTextAction`, `SetTimerAction`, `PauseTimerAction`, `WaitAction`, `RepeatTriggerAction`, `SetVariableAction`, `SetResourceAction`(`EconomySystem`), `CreateUnitsAction`, `RemoveUnitsAction`(`RemovalCause`를 가짐. JSON `remove-units`, `kill-units`), `GiveUnitsAction`(모두 `UnitLifecycle`을 거침), `OrderUnitsAction`(`OrderSystem.assignOrder`. 영역의 중심을 겨누거나 대상이 없음), `MoveRegionAction`, `SetRelationAction`(`PlayerRelations`).
+- 필터의 유닛에 하는 행동은 엔진의 것도 모드의 것도 `UnitAction`을 상속합니다: `apply(context, unit)`을 구현하면 `UnitAction`이 풀 순서로 제한까지 유닛마다 부르며, 그동안 유닛이 게임을 떠나도 이어집니다.
+- 조건에서는 `Comparison`이 값을 양과 비교하고, 행동에서는 `ValueOperation`(`SET`, `ADD`, `SUBTRACT`)이 값을 양만큼 바꿉니다.
+
+플레이어:
+
+- `PlayerSelector`는 조건이나 행동의 플레이어를 고릅니다: `CURRENT`(트리거가 도는 플레이어), `ALL`(참가자 전원), `ALLIES`와 `ENEMIES`(현재 관계에 따름), `NEUTRAL`, `ofSlot(index)`, `ofTeam(team)`.
+- 모드는 `selects(context, player)`를 구현해 다른 플레이어를 고릅니다: `PlayerSelector leader = (context, player) -> player == ranking.findLeader(context.getGame())`.
+- 모든 조건과 행동은 고른 플레이어마다 일합니다: 수와 양은 합치고, 결과, 메시지, 유닛, 자원 양은 각자에게 갑니다. `GiveUnitsAction`의 대상처럼 받는 쪽은 고른 첫 플레이어입니다.
+- 고른 플레이어가 게임에 없는 조건은 성립하지 않습니다.
+
+변수:
+
+- `TriggerVariable`은 웨이브 번호나 스위치처럼 트리거가 두는 `int`입니다: 이름, `TriggerVariableScope`(`GAME`: 값 하나, `PLAYER`: 플레이어마다 값 하나), 시작 값.
+- `game.getSystem(TriggerVariables.KEY)`가 값을 가지며 해시와 스냅샷에 들어갑니다. 시스템, 커맨드, 화면이 여기서 읽습니다: `get(variable)`, `get(player, variable)`, 시뮬레이션에서는 `set`.
+- 표준 규칙 세트는 `StandardRulesetSettings.Builder.addVariables`의 변수 다음에 맵의 변수(`setMapVariables`, 기본값은 `StandardMapData.getVariables()`)를 받습니다.
 
 컨텍스트와 타이머:
 
@@ -691,6 +707,7 @@ registration.getGameDefinition()
 - 게임 자신의 트리거 시스템은 `getGame`과 `getCurrentPlayer`만 구현합니다. 엔진 타이머와 메시지의 조건과 행동(`requireTimers`, `requireMessages`)은 그것이 없는 컨텍스트에서 실패합니다.
 - 표준 트리거 시스템은 `setTimerCount`개의 표준 타이머(`StandardTriggerTimers`, 틱 단위)나 게임 자신의 `TriggerTimers`(`setTimers`, 예를 들어 게임 자신의 메모리에 있어 함께 해시와 스냅샷에 들어가는 타이머)를 가지며, `setInterval`을 가집니다.
 - 타이머는 게임 초 같은 자기 시간 단위로 셉니다: `countDown(ticks)`의 틱을 변환하고, 지난 시간을 그 단위로 줍니다(`getElapsedTime(game)`, 기본값은 게임 틱). `ElapsedTimeCondition`이 이를 비교하고, `TimerCondition`과 `SetTimerAction`도 같은 단위를 씁니다.
+- 멈춘 타이머(`setPaused`, `PauseTimerAction`)는 다시 갈 때까지 시간을 유지하며, 시간을 정해도 다시 가지 않습니다.
 - 대기는 게임의 대기 단위로 셉니다(`setWaitUnit`, 간격의 틱을 변환하는 `TriggerWaitUnit`, 기본값은 틱).
   - 시스템은 갱신마다 모든 대기를 `TriggerContext.getWaitCountdown()`만큼 한 번 줄이고, `WaitAction`은 그 단위로 기다립니다.
   - `TriggerWait.WITHOUT_EXPIRY`의 대기는 게임이 끝낼 때까지 이어집니다.
@@ -705,7 +722,9 @@ registration.getGameDefinition()
 - 실행 중인 트리거의 대기는 `TriggerWait`입니다(`getWait()`): `StandardRunningTrigger`에서는 자기 것이고, 게임 자신의 실행 중인 트리거에서는 한 플레이어의 모든 트리거처럼 트리거보다 넓은 소유자가 함께 쓰는 것일 수 있습니다.
   - `canStartWait()`은 대기 행동이 지금 대기를 시작할 수 있는지 알려 주므로, 소유자의 대기는 다른 트리거의 대기 행동을 막습니다.
   - 시스템은 함께 쓰는 대기를 한 번만 줄입니다(`attach`에서 각 대기를 동일성으로 한 번 받음).
-- 게임 자신의 조건이나 행동은 인터페이스를 구현한 클래스이며, 맵 형식이 이름으로 읽고 씁니다: `JsonTriggerTypes.createStandardBuilder().addCondition("switch", fields -> new SwitchCondition(fields.getInt("switch", 0)), writer)`에서 writer는 `SwitchCondition`의 필드를 쓰고 다른 조건은 거절합니다. 그다음 `new JsonMapLoader(schema, types, sections)`입니다.
+- 게임 자신의 조건이나 행동은 인터페이스를 구현한 클래스이며, 맵 형식이 이름으로 읽고 씁니다: `JsonTriggerTypes.createStandardBuilder().addCondition("daytime", fields -> new DaytimeCondition(fields.getInt("hour", 0)), writer)`에서 writer는 `DaytimeCondition`의 필드를 쓰고 다른 조건은 거절합니다. 그다음 `new JsonMapLoader(schema, types, sections)`입니다.
+  - 게임 자신의 플레이어 선택자도 같은 방법으로 맵 형식에 넣으며(`addPlayerSelector`), 모든 조건과 행동이 받습니다.
+  - reader와 writer는 모드의 절 같은 맵의 데이터를 `fields.findMapData(key)`와 `requireMapData(key)`로 얻습니다.
 
 영역:
 
@@ -896,8 +915,9 @@ sink.submit(player, train, train.create(game, building, type));
 
 #### 2.4.3 맵 형식
 
-- JSON 파일 하나(`"format": "sc4j-map"`, 버전 1): 이름, 타일셋, `grid`(`shape` `square`나 `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), 범례(`passable` 이동 계층, `buildable`, `elevation`)를 가진 한 글자 코드의 지형 행, 중립 슬롯, 시작 위치, 유닛, 자원 용기, 위치, 승리 규칙, 트리거(이름으로 정한 조건과 행동 타입).
+- JSON 파일 하나(`"format": "sc4j-map"`, 버전 1): 이름, 타일셋, `grid`(`shape` `square`나 `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), 범례(`passable` 이동 계층, `buildable`, `elevation`)를 가진 한 글자 코드의 지형 행, 중립 슬롯, 시작 위치, 유닛, 자원 용기, 위치, 트리거 변수, 승리 규칙, 트리거(이름으로 정한 조건, 행동, 플레이어 선택자 타입).
 - 필드: [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/format/json/JsonMapLoader.java)의 Javadoc.
+- 아무도 읽지 않는 필드는 파일의 모든 객체에서 오류이므로, 잘못 쓴 이름은 그 위치와 함께 알려 줍니다.
 - `terrain.tiles`(선택)는 코드 옆에 셀마다의 최종 타일을 저장합니다: 격자 행마다 문자열 하나, 열마다 숫자 하나이고 사이에 공백을 둡니다.
   - 규칙은 코드와 범례만 읽고, 숫자는 그림만 고릅니다.
   - 숫자는 맵의 타일셋에서 그림의 번호이며, 팩 타일셋의 그림에서는 `행 * 열 수 + 열`입니다. 손으로 셀을 바꾸려면 그 숫자를 바꿉니다.
@@ -926,8 +946,26 @@ sink.submit(player, train, train.create(game, building, type));
   - `create-units` 행동은 `unitType`과 `location`을 정합니다.
   - `move-location` 행동은 `destination`과 중심을 둘 유닛의 유닛 필터를 정합니다.
   - `set-relation` 행동은 `otherPlayer`와 `relation`(`ally`, `neutral`, `enemy`)을 정합니다.
+  - `order-units` 행동은 `order`(명령 타입의 콘텐츠 id)를 정하고, 한 자리를 겨누는 명령이면 `destination`도 정합니다.
+  - `set-variable`, `set-resource`, `set-timer`는 `operation`을 받습니다: `set`(기본값), `add`, `subtract`.
+  - 플레이어(`player`, `otherPlayer`, `targetPlayer`)는 슬롯 번호, 이름(기본값인 `"current"`, `"all"`, `"allies"`, `"enemies"`, `"neutral"`), 또는 `type`과 그 필드를 가진 객체입니다(`{"type": "team", "team": 1}`).
+- `variables`는 트리거가 두는 수를 선언합니다: `name`, `scope`(기본값 `game` 또는 `player`), 시작 값인 `value`. 조건과 행동이 이름으로 가리킵니다.
+
+```json
+"variables": [{"name": "wave"}, {"name": "kills", "scope": "player"}],
+"triggers": [
+  {"players": [0], "repeating": true,
+   "conditions": [{"type": "timer", "timer": 1, "comparison": "exactly", "amount": 0}],
+   "actions": [
+     {"type": "set-variable", "variable": "wave", "operation": "add", "amount": 1},
+     {"type": "order-units", "player": "enemies", "order": "my-mod:attack-move", "destination": "gate"},
+     {"type": "set-timer", "timer": 1, "amount": 1200}
+   ]}
+]
+```
+
 - 모드는 자기 최상위 필드를 절로 더합니다: `new JsonMapSections.Builder().addSection("decorations", reader, writer).build()`를 `JsonMapLoader`와 `JsonMapWriter`에 넘깁니다.
-  - reader는 엔진 필드 뒤, 맵을 만들기 전에 돕니다: 데이터를 `MapModel.Builder.set(MapDataKey, value)`로 두고 지형을 바꿀 수 있습니다(장식 아래 통행 `TerrainGrid.setPassable`, `setBuildable`).
+  - reader는 엔진 필드 뒤, 트리거 전에 돌며 트리거의 reader가 그 데이터를 쓸 수 있습니다: 데이터를 `MapModel.Builder.set(MapDataKey, value)`로 두고 지형을 바꿀 수 있습니다(장식 아래 통행 `TerrainGrid.setPassable`, `setBuildable`).
   - writer는 맵에서 절의 JSON 값을 돌려주고, 뺄 때는 `null`입니다.
 - 맵은 `new JsonMapWriter(types, sections).write(map, file)`로 씁니다. `JsonMapLoader`가 같은 맵으로 다시 읽습니다. 승리 규칙은 트리거로 쓰고 콘텐츠 설정은 쓰지 않습니다.
   - 쓰는 범례는 맵을 읽은 범례입니다(`StandardMapData.getLegend()`). 절은 파일을 읽을 때 지형을 다시 바꿉니다.

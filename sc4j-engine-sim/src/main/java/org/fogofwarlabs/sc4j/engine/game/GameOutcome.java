@@ -19,7 +19,7 @@ import java.util.Arrays;
 /**
  * Holds where each player of a game stands ({@link PlayerOutcome}) and whether the game is over. Rules decide about players ({@link #decide});
  * a player's outcome changes once, from {@link PlayerOutcome#PLAYING}, and each decision is announced ({@link PlayerOutcomeDecidedEvent}). The
- * game is over when every participant, a player of a non-neutral setup slot, is decided.
+ * game is over when every participant, a player of a setup slot a person or a computer plays, is decided.
  * <p>
  * Determinism contract: a decision publishes its event after the outcome changed; the queries read the state only and allocate nothing. The
  * outcome of every player is mixed into the state hash and written to the snapshot in player order.
@@ -52,7 +52,7 @@ public final class GameOutcome implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * @return the players whose outcome decides whether the game is over: the players of the setup slots that are not neutral
+     * @return the players whose outcome decides whether the game is over: those of the slots a person or a computer plays
      */
     public @NotNull PlayerSet getParticipants() {
         return this.participants;

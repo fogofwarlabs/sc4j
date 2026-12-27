@@ -112,6 +112,7 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonFieldException extends ja
 public final class org.fogofwarlabs.sc4j.base.json.JsonFieldProblem extends java.lang.Enum<org.fogofwarlabs.sc4j.base.json.JsonFieldProblem> {
   public static final org.fogofwarlabs.sc4j.base.json.JsonFieldProblem MISSING;
   public static final org.fogofwarlabs.sc4j.base.json.JsonFieldProblem TYPE;
+  public static final org.fogofwarlabs.sc4j.base.json.JsonFieldProblem UNKNOWN;
   public static final org.fogofwarlabs.sc4j.base.json.JsonFieldProblem VALUE;
   public static org.fogofwarlabs.sc4j.base.json.JsonFieldProblem valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.base.json.JsonFieldProblem[] values();
@@ -135,6 +136,7 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonObjectReader {
   public java.util.List<?> findArray(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public java.util.List<?> getArray(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public java.util.List<java.lang.String> getTextList(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public java.util.List<java.lang.String> getUnreadNames();
   public java.util.Map<java.lang.String, java.lang.String> getTextMap(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public java.util.Set<?> getNames();
   public long getLong(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
@@ -151,6 +153,7 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonObjectReader {
   public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader of(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader parse(byte[], java.lang.String) throws java.io.IOException;
   public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader parse(java.nio.ByteBuffer, java.lang.String) throws java.io.IOException;
+  public void checkNoOtherFields() throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
 }
 
 public final class org.fogofwarlabs.sc4j.base.json.JsonReader {

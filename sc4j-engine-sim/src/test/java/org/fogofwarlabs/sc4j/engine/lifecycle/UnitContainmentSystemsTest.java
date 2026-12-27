@@ -22,7 +22,6 @@ import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.fogofwarlabs.sc4j.engine.trigger.action.RemoveUnitsAction;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -214,18 +213,9 @@ final class UnitContainmentSystemsTest {
         Unit cargo = spawn(game, owner, this.scenario.getSpearman(), CARGO_X, CARGO_Y);
         Unit first = spawn(game, owner, this.scenario.getSpearman(), CARGO_X + FAR, CARGO_Y);
         Unit second = spawn(game, owner, this.scenario.getSpearman(), CARGO_X, CARGO_Y + FAR);
-        RemoveUnitsAction action = new RemoveUnitsAction(new TriggerUnitFilter(PlayerSelector.CURRENT, null, null, null), REMOVAL_LIMIT);
-        TriggerContext context = new TriggerContext() {
-            @Override
-            public @NotNull Game getGame() {
-                return game;
-            }
-
-            @Override
-            public @Nullable Player getCurrentPlayer() {
-                return owner;
-            }
-        };
+        RemoveUnitsAction action = new RemoveUnitsAction(new TriggerUnitFilter(PlayerSelector.CURRENT, null, null, null),
+                                                         RemovalCause.REMOVED, REMOVAL_LIMIT);
+        TriggerContext context = new TriggerTestContext(game, owner);
 
         lifecycle.enterContainer(cargo, inner);
         lifecycle.enterContainer(inner, container);
@@ -293,14 +283,15 @@ final class UnitContainmentSystemsTest {
         WorldRegion atCargo = new RectangleRegion("cargo", CARGO_X - REGION_EXTENT, CARGO_Y - REGION_EXTENT, CARGO_X + REGION_EXTENT,
                                                   CARGO_Y + REGION_EXTENT);
         TriggerUnitFilter spearmen = new TriggerUnitFilter(PlayerSelector.CURRENT, this.scenario.getSpearman(), null, null);
+        TriggerContext context = new TriggerTestContext(game, owner);
 
-        Assertions.assertTrue(spearmen.matches(game.getContent().getTable(UnitType.KIND), owner, atCargo, cargo));
-        Assertions.assertFalse(spearmen.matches(game.getContent().getTable(UnitType.KIND), owner, atContainer, cargo));
+        Assertions.assertTrue(spearmen.matches(context, game.getContent().getTable(UnitType.KIND), atCargo, cargo));
+        Assertions.assertFalse(spearmen.matches(context, game.getContent().getTable(UnitType.KIND), atContainer, cargo));
 
         game.getUnitLifecycle().enterContainer(cargo, container);
 
-        Assertions.assertFalse(spearmen.matches(game.getContent().getTable(UnitType.KIND), owner, atCargo, cargo));
-        Assertions.assertTrue(spearmen.matches(game.getContent().getTable(UnitType.KIND), owner, atContainer, cargo));
+        Assertions.assertFalse(spearmen.matches(context, game.getContent().getTable(UnitType.KIND), atCargo, cargo));
+        Assertions.assertTrue(spearmen.matches(context, game.getContent().getTable(UnitType.KIND), atContainer, cargo));
     }
 
     private @NotNull Game createGame() {

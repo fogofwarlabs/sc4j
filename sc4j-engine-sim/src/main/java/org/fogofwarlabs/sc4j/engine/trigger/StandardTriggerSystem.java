@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
+import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -31,7 +32,7 @@ import java.util.List;
  *}
  * <p>
  * The attach creates one {@link RunningTrigger} per trigger and player it runs for: in ascending player slot order, the triggers of a slot in
- * definition order. A trigger for all players runs for every setup slot that is not {@link ControllerKind#NEUTRAL}.
+ * definition order. A trigger for all players runs for every setup slot a person or a computer plays ({@link ControllerKind#isPlaying()}).
  * <p>
  * The phase runs at the interval ({@link #getSchedule()}). It counts the {@link TriggerTimers} down by the interval and every distinct wait
  * once by {@link TriggerContext#getWaitCountdown()}, then runs each running trigger that is not done and whose player is
@@ -233,6 +234,8 @@ public class StandardTriggerSystem implements TriggerSystem, StateHashContributo
 
         private @Nullable Player currentPlayer;
 
+        private final @NotNull MutableOrderTarget scratchTarget;
+
         private Context(@NotNull Game game, int interval, @NotNull TriggerWaitUnit waitUnit, @NotNull TriggerTimers timers,
                         @NotNull TriggerRegions regions, @NotNull EventChannel<TriggerMessageSentEvent> messages) {
             this.game     = game;
@@ -244,6 +247,8 @@ public class StandardTriggerSystem implements TriggerSystem, StateHashContributo
             this.messages = messages;
 
             this.currentPlayer = null;
+
+            this.scratchTarget = new MutableOrderTarget();
         }
 
         /**
@@ -277,6 +282,18 @@ public class StandardTriggerSystem implements TriggerSystem, StateHashContributo
         @Override
         public int getWaitCountdown() {
             return this.waitUnit.convertTicks(this.game, this.interval);
+        }
+
+        /**
+         * Returns a target the actions fill for an order.
+         * <p>
+         * Returns the target of this context.
+         *
+         * @return a reusable target; the order system copies it
+         */
+        @Override
+        public @NotNull MutableOrderTarget getScratchTarget() {
+            return this.scratchTarget;
         }
 
 
@@ -431,7 +448,7 @@ public class StandardTriggerSystem implements TriggerSystem, StateHashContributo
         for (Player player : game.getPlayers()) {
             PlayerSlot slot = game.findSlot(player);
 
-            if (slot == null || slot.getControllerKind() == ControllerKind.NEUTRAL) {
+            if (slot == null || !slot.getControllerKind().isPlaying()) {
                 continue;
             }
 

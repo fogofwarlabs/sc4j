@@ -79,6 +79,23 @@ final class JsonObjectReaderTest {
     }
 
     @Test
+    void a_field_no_read_asked_for_should_be_refused_by_its_path() throws IOException {
+        JsonObjectReader weapon = JsonObjectReader.parse("{\"range\": 4, \"dmage\": 6, \"cooldown\": null}".getBytes(StandardCharsets.UTF_8), LOCATION);
+
+        weapon.getInt("range");
+        weapon.getInt("damage", 0);
+
+        Assertions.assertEquals(List.of("dmage", "cooldown"), weapon.getUnreadNames());
+        assertFailure(JsonFieldProblem.UNKNOWN, "units.json.dmage", weapon::checkNoOtherFields);
+
+        weapon.has("dmage");
+        weapon.findText("cooldown");
+
+        Assertions.assertEquals(List.of(), weapon.getUnreadNames());
+        Assertions.assertDoesNotThrow(weapon::checkNoOtherFields);
+    }
+
+    @Test
     void a_root_without_a_location_should_name_its_fields_alone() throws IOException {
         JsonObjectReader root = JsonObjectReader.of(Map.of("images", Map.of()), "");
         JsonFieldException exception = Assertions.assertThrows(JsonFieldException.class, () -> root.getObject("images").getText("icon"));

@@ -383,9 +383,9 @@ Example: [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
 
 #### 2.2.1 Start from the standard ruleset
 
-- `StandardRuleset.define(builder)` registers the engine's standard systems in their canonical order: spatial index, path finding, movement, collision, visibility, economy, requirements, combat, projectiles, rally points, production, research, construction, harvest, orders, triggers, computer players, animations.
+- `StandardRuleset.define(builder)` registers the engine's standard systems in their canonical order: spatial index, path finding, movement, collision, visibility, economy, requirements, combat, projectiles, rally points, production, research, construction, harvest, orders, trigger variables, triggers, computer players, animations.
 - It also registers the tick phases (computer players, orders, construction, production, research, movement, collision, projectiles, visibility, triggers, animations), the pool capacities, the engine behaviors of the `StandardOrders` and an initializer of the start resources.
-- `StandardRulesetSettings` gives what several parts share: pools, motion model, requirements, build reach, arrival and group arrival, resource search range, computer settings and decision interval, trigger interval and timers, extra triggers, how a map's triggers are found, start resources.
+- `StandardRulesetSettings` gives what several parts share: pools, motion model, requirements, build reach, arrival and group arrival, resource search range, computer settings and decision interval, trigger interval and timers, extra triggers and trigger variables, how a map's triggers and variables are found, start resources.
 - It also takes the mod's own behaviors (`addBehaviors`) and commands (`StandardCommands.Builder.addCommand`, ids from `StandardCommands.FIRST_MOD_ID`).
 - The mod replaces any part after the call by key: `useSystem(CombatSystem.KEY, ...)` keeps the position, and phases name keys.
 
@@ -398,7 +398,7 @@ Example: [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
   - A command changes it with `setTickRate` at the tick it runs at on every machine; it is part of the state hash and the snapshot.
   - Clients show game time by the nominal tick rate.
 - The entity kinds and their pool capacities: `setPoolCapacity(Unit.KIND, 400)`, `setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 800)` ([section 3.4](#34-the-game-model-entities-and-pools)).
-- One system per slot with `useSystem(KEY, factory)`. The engine's are the `Standard*` classes: spatial index, path finding, movement, collision, visibility, economy, harvest, requirements, combat, projectiles, production, research, construction, rally points, orders, triggers, computer players, animations. Any can be replaced by a class of the same interface.
+- One system per slot with `useSystem(KEY, factory)`. The engine's are the `Standard*` classes: spatial index, path finding, movement, collision, visibility, economy, harvest, requirements, combat, projectiles, production, research, construction, rally points, orders, trigger variables, triggers, computer players, animations. Any can be replaced by a class of the same interface.
 - Event listeners (`addEventListeners`) and tick phases in order (`addTickPhase`).
 - The maps the games are played on (`setMaps(MapSource)`, for example a `MapCatalog`).
 - How a map is put into a new game (`setMapPopulator`, default `StandardMapPopulator`).
@@ -584,10 +584,11 @@ Listeners and counts:
 #### 2.2.7 Players and outcome
 
 - `game.getRelations()` (`PlayerRelations`) says how players treat each other: `isAlly`, `isEnemy`, `sharesVision`, and `getAllies`/`getEnemies`/`getVisionRecipients` as `PlayerSet`s.
-- The game sets them from the setup (one team: allies sharing vision; other teams and slots without team: enemies; neutral slots: neutral), and triggers or the mod's rules change them with `setRelation` and `setSharedVision`.
+- The game sets them from the setup (one team: allies sharing vision; other teams and slots without team: enemies; neutral and observer slots: neutral), and triggers or the mod's rules change them with `setRelation` and `setSharedVision`.
 - Each change of a pair is announced with `PlayerRelationChangedEvent` (the player, the other player, the relation and the shared vision after it); the setup's relations are not.
 - Combat, visibility, triggers and computer players read them; no system keeps a copy.
 - `game.getOutcome()` (`GameOutcome`) holds each player's `PlayerOutcome`, `decide(player, outcome)` and `isGameOver()`; each decision is announced with `PlayerOutcomeDecidedEvent`.
+  - The game is over when every participant is decided: the slots a person or a computer plays (`ControllerKind.isPlaying()`), not a neutral or an observer slot.
 - When the participant who plays a player leaves a network game, the game hears `PlayerDepartedEvent` at the tick every machine agreed on, and a replay hears it again; the engine decides nothing, a listener of the game does (such as `decide(player, PlayerOutcome.DEFEAT)`).
   - A listener that needs the game is added by an initializer (`GameDefinition.Builder.addInitializer`, `game.getEvents().addListener(...)`), as [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ExampleRules.java) defeats a leaver.
 
@@ -681,9 +682,24 @@ Example: [`ExampleGames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
 
 - The standard ruleset's trigger system runs the triggers of the game's map (`StandardMapData`) after the settings' own (`addTriggers`).
 - It decides in the game's outcome; `game.getOutcome().isGameOver()` and `game.getOutcome().getOutcome(player)` (`VICTORY`, `DEFEAT`, `DRAW`) end the loops.
-- A `Trigger` holds its players, `TriggerCondition` and `TriggerAction` objects with their own typed fields, and whether it repeats.
-- Engine conditions (`engine.trigger.condition`): `ConstantCondition`, `ElapsedTimeCondition`, `UnitCountCondition` (a `TriggerUnitFilter` of player, unit type, tag and `WorldRegion`; with a region it tells whether units are in it), `OpponentsDefeatedCondition`, `TimerCondition`, `ResourceAmountCondition`.
-- Engine actions (`engine.trigger.action`): `OutcomeAction` (victory, defeat or draw in `GameOutcome`; JSON `victory`, `defeat`, `draw`), `DisplayTextAction`, `SetTimerAction`, `WaitAction`, `RepeatTriggerAction`, `CreateUnitsAction`, `RemoveUnitsAction`, `GiveUnitsAction` (all through `UnitLifecycle`), `MoveRegionAction` and `SetRelationAction` (`PlayerRelations`).
+- A `Trigger` holds its players (some slots, or every participant with `forAllPlayers`), `TriggerCondition` and `TriggerAction` objects with their own typed fields, and whether it repeats.
+- Engine conditions (`engine.trigger.condition`): `ConstantCondition`, `ElapsedTimeCondition`, `UnitCountCondition` (a `TriggerUnitFilter` of players, unit type, tag and `WorldRegion`; with a region it tells whether units are in it), `OpponentsDefeatedCondition`, `TimerCondition`, `ResourceAmountCondition`, `VariableCondition`.
+- Engine actions (`engine.trigger.action`): `OutcomeAction` (victory, defeat or draw in `GameOutcome`; JSON `victory`, `defeat`, `draw`), `DisplayTextAction`, `SetTimerAction`, `PauseTimerAction`, `WaitAction`, `RepeatTriggerAction`, `SetVariableAction`, `SetResourceAction` (`EconomySystem`), `CreateUnitsAction`, `RemoveUnitsAction` (with a `RemovalCause`; JSON `remove-units`, `kill-units`), `GiveUnitsAction` (all through `UnitLifecycle`), `OrderUnitsAction` (`OrderSystem.assignOrder`, aimed at the center of a region or at nothing), `MoveRegionAction` and `SetRelationAction` (`PlayerRelations`).
+- An action on the units of a filter extends `UnitAction`, the engine's and a mod's alike: it implements `apply(context, unit)`, which `UnitAction` calls for each unit in pool order up to the limit, also when units leave the game meanwhile.
+- `Comparison` compares a value with an amount in a condition, `ValueOperation` (`SET`, `ADD`, `SUBTRACT`) changes a value by an amount in an action.
+
+Players:
+
+- A `PlayerSelector` names the players of a condition or action: `CURRENT` (whose triggers run), `ALL` (the participants), `ALLIES` and `ENEMIES` (by the current relations), `NEUTRAL`, `ofSlot(index)`, `ofTeam(team)`.
+- A mod names others by implementing `selects(context, player)`: `PlayerSelector leader = (context, player) -> player == ranking.findLeader(context.getGame())`.
+- Every condition and action works on each selected player: counts and amounts are summed, an outcome, a message, units or a resource amount go to each. A receiver, such as the target of `GiveUnitsAction`, is the first selected player.
+- A condition whose selector names no player of the game does not hold.
+
+Variables:
+
+- A `TriggerVariable` is an `int` the triggers keep, such as a wave counter or a switch: a name, a `TriggerVariableScope` (`GAME`: one value, `PLAYER`: one value per player) and a start value.
+- `game.getSystem(TriggerVariables.KEY)` holds the values, hashed and snapshotted; any system, command or HUD reads them there: `get(variable)`, `get(player, variable)`, and `set` for the simulation.
+- The standard ruleset takes the variables of `StandardRulesetSettings.Builder.addVariables`, then those of the map (`setMapVariables`, by default `StandardMapData.getVariables()`).
 
 Context and timers:
 
@@ -691,6 +707,7 @@ Context and timers:
 - A game's own trigger system implements only `getGame` and `getCurrentPlayer`; the engine timer and message conditions and actions (`requireTimers`, `requireMessages`) fail on a context without them.
 - The standard trigger system has `setTimerCount` standard timers (`StandardTriggerTimers`, in ticks) or the game's own `TriggerTimers` (`setTimers`, for example timers in the game's own memory, hashed and snapshotted with it), and `setInterval`.
 - Timers count in their own time unit, such as game seconds: they convert the ticks of `countDown(ticks)` and give the elapsed time in that unit (`getElapsedTime(game)`, game ticks by default), which `ElapsedTimeCondition` compares; `TimerCondition` and `SetTimerAction` use the same unit.
+- A paused timer (`setPaused`, `PauseTimerAction`) keeps its time until it is resumed; setting it does not resume it.
 - Waits count in the game's wait unit (`setWaitUnit`, a `TriggerWaitUnit` that converts the ticks of the interval, ticks by default).
   - The system counts every wait down once per update by `TriggerContext.getWaitCountdown()`, and `WaitAction` waits in that unit.
   - A wait of `TriggerWait.WITHOUT_EXPIRY` runs until the game ends it.
@@ -705,7 +722,9 @@ Records and running triggers:
 - The wait of a running trigger is a `TriggerWait` (`getWait()`): its own in `StandardRunningTrigger`, or, in the game's own running triggers, one that an owner wider than the trigger shares, such as all triggers of a player.
   - `canStartWait()` tells whether a wait action can start a wait now, so the owner's wait blocks the wait actions of its other triggers.
   - The system counts a shared wait down once (it takes each wait once at attach, by identity).
-- A game's own condition or action is a class implementing the interface; its map format reads and writes it by name: `JsonTriggerTypes.createStandardBuilder().addCondition("switch", fields -> new SwitchCondition(fields.getInt("switch", 0)), writer)`, where the writer writes the fields of a `SwitchCondition` and declines other conditions, then `new JsonMapLoader(schema, types, sections)`.
+- A game's own condition or action is a class implementing the interface; its map format reads and writes it by name: `JsonTriggerTypes.createStandardBuilder().addCondition("daytime", fields -> new DaytimeCondition(fields.getInt("hour", 0)), writer)`, where the writer writes the fields of a `DaytimeCondition` and declines other conditions, then `new JsonMapLoader(schema, types, sections)`.
+  - A game's own player selector joins the map format the same way (`addPlayerSelector`), and every condition and action takes it.
+  - Readers and writers reach the data of the map, such as a mod section, with `fields.findMapData(key)` and `requireMapData(key)`.
 
 Regions:
 
@@ -896,8 +915,9 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
 
 #### 2.4.3 Map format
 
-- One JSON file (`"format": "sc4j-map"`, version 1): name, tileset, `grid` (`shape` `square` or `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), terrain rows of one-character codes with a legend (`passable` movement layers, `buildable`, `elevation`), neutral slot, start locations, units, resource containers, locations, victory rule, triggers (condition and action types by name).
+- One JSON file (`"format": "sc4j-map"`, version 1): name, tileset, `grid` (`shape` `square` or `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), terrain rows of one-character codes with a legend (`passable` movement layers, `buildable`, `elevation`), neutral slot, start locations, units, resource containers, locations, trigger variables, victory rule, triggers (condition, action and player selector types by name).
 - Fields: the Javadoc of [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/format/json/JsonMapLoader.java).
+- A field that nothing reads is an error in every object of the file, so a misspelled name is reported with its place.
 - `terrain.tiles` (optional) stores the final tile of every cell beside the codes: one string per grid row with one number per column, spaces between them.
   - The rules read only the codes and their legend; the numbers only choose the pictures.
   - A number is the index of the picture in the map's tileset, `row * columns + column` in the picture of a pack's tileset. To change a cell by hand, change its number.
@@ -926,8 +946,26 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
   - A `create-units` action names its `unitType` and `location`.
   - A `move-location` action names its `destination` and the unit filter of the unit it centers on.
   - A `set-relation` action names its `otherPlayer` and `relation` (`ally`, `neutral`, `enemy`).
+  - An `order-units` action names its `order` (the content id of an order type) and, for an order aimed at a place, its `destination`.
+  - `set-variable`, `set-resource` and `set-timer` take an `operation`: `set` (the default), `add` or `subtract`.
+  - A player (`player`, `otherPlayer`, `targetPlayer`) is a slot index, a name (`"current"`, the default, `"all"`, `"allies"`, `"enemies"`, `"neutral"`) or an object with a `type` and its fields (`{"type": "team", "team": 1}`).
+- `variables` declares the numbers the triggers keep: `name`, `scope` (`game`, the default, or `player`) and `value`, the start value. Conditions and actions name them.
+
+```json
+"variables": [{"name": "wave"}, {"name": "kills", "scope": "player"}],
+"triggers": [
+  {"players": [0], "repeating": true,
+   "conditions": [{"type": "timer", "timer": 1, "comparison": "exactly", "amount": 0}],
+   "actions": [
+     {"type": "set-variable", "variable": "wave", "operation": "add", "amount": 1},
+     {"type": "order-units", "player": "enemies", "order": "my-mod:attack-move", "destination": "gate"},
+     {"type": "set-timer", "timer": 1, "amount": 1200}
+   ]}
+]
+```
+
 - A mod adds its own top-level fields as sections: `new JsonMapSections.Builder().addSection("decorations", reader, writer).build()`, passed to `JsonMapLoader` and `JsonMapWriter`.
-  - The reader runs after the engine fields, before the map is built: it stores its data with `MapModel.Builder.set(MapDataKey, value)` and may change the terrain, such as the passability under a decoration (`TerrainGrid.setPassable`, `setBuildable`).
+  - The reader runs after the engine fields and before the triggers, whose readers may use its data: it stores its data with `MapModel.Builder.set(MapDataKey, value)` and may change the terrain, such as the passability under a decoration (`TerrainGrid.setPassable`, `setBuildable`).
   - The writer returns the section's JSON value from the map, or `null` to leave it out.
 - Write maps with `new JsonMapWriter(types, sections).write(map, file)`; `JsonMapLoader` reads the file back into an equal map. Victory rules are written as triggers; content settings are not written.
   - The written legend is the legend the map was read with (`StandardMapData.getLegend()`); the sections change the terrain again when the file is read.

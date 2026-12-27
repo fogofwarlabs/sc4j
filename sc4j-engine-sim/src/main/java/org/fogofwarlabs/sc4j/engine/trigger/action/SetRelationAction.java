@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.trigger.action;
 
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelation;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -10,8 +11,9 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Sets the directed relation of one player towards another ({@link PlayerRelations#setRelation}). It does nothing when a player selector names
- * no player of the game or both name the same player, and always finishes.
+ * Sets the directed relation of each selected player towards each other selected player ({@link PlayerRelations#setRelation}). The relations of
+ * the player whose triggers run are set last: {@link PlayerSelector#ALLIES} and {@link PlayerSelector#ENEMIES} name the same players for every
+ * pair. It does nothing when a player selector names no player of the game or both name only the same player, and always finishes.
  */
 public final class SetRelationAction implements TriggerAction {
     private final @NotNull PlayerSelector player;
@@ -21,8 +23,8 @@ public final class SetRelationAction implements TriggerAction {
     /**
      * Creates a {@link SetRelationAction} instance.
      *
-     * @param player      the player whose relation changes
-     * @param otherPlayer the player the relation is towards
+     * @param player      the players whose relations change
+     * @param otherPlayer the players the relations are towards
      * @param relation    the relation
      */
     public SetRelationAction(@NotNull PlayerSelector player, @NotNull PlayerSelector otherPlayer, @NotNull PlayerRelation relation) {
@@ -32,14 +34,14 @@ public final class SetRelationAction implements TriggerAction {
     }
 
     /**
-     * @return the player whose relation changes
+     * @return the players whose relations change
      */
     public @NotNull PlayerSelector getPlayer() {
         return this.player;
     }
 
     /**
-     * @return the player the relation is towards
+     * @return the players the relations are towards
      */
     public @NotNull PlayerSelector getOtherPlayer() {
         return this.otherPlayer;
@@ -56,7 +58,7 @@ public final class SetRelationAction implements TriggerAction {
     /**
      * Runs the action for the player whose triggers run.
      * <p>
-     * Sets the relation of the player towards the other player.
+     * Sets the relation of every pair of two different selected players, first those of the other players in slot order.
      *
      * @param context the context of the evaluation
      * @param trigger the running trigger
@@ -64,13 +66,40 @@ public final class SetRelationAction implements TriggerAction {
      */
     @Override
     public boolean execute(@NotNull TriggerContext context, @NotNull RunningTrigger trigger) {
-        Player resolved = this.player.resolve(context);
-        Player other = this.otherPlayer.resolve(context);
+        Game game = context.getGame();
+        Player current = context.getCurrentPlayer();
 
-        if (resolved != null && other != null && resolved != other) {
-            context.getGame().getRelations().setRelation(resolved, other, this.relation);
+        for (int index = 0; index < game.getPlayerCount(); index++) {
+            Player changed = game.getPlayer(index);
+
+            if (changed != current) {
+                this.setRelations(context, changed);
+            }
+        }
+
+        if (current != null) {
+            this.setRelations(context, current);
         }
 
         return true;
+    }
+
+    /**
+     * Sets the relations of a player towards the other selected players if the player is selected.
+     */
+    private void setRelations(@NotNull TriggerContext context, @NotNull Player changed) {
+        Game game = context.getGame();
+
+        if (!this.player.selects(context, changed)) {
+            return;
+        }
+
+        for (int index = 0; index < game.getPlayerCount(); index++) {
+            Player other = game.getPlayer(index);
+
+            if (other != changed && this.otherPlayer.selects(context, other)) {
+                game.getRelations().setRelation(changed, other, this.relation);
+            }
+        }
     }
 }

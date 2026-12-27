@@ -11,9 +11,9 @@ import java.io.IOException;
  * Reads one mod section of a map of the engine map format into the map being built; registered with its {@link JsonSectionWriter} by field
  * name in {@link JsonMapSections}.
  * <p>
- * The reader runs after the engine fields are read and before the map is built: it may store its data in the map ({@link MapModel.Builder#set})
- * and change the terrain, which is not sealed yet, such as the passability under a decoration ({@link TerrainGrid#setPassable},
- * {@link TerrainGrid#setBuildable}).
+ * The reader runs after the engine fields and before the triggers are read: it may store its data in the map ({@link MapModel.Builder#set}),
+ * where the readers of the conditions, actions and player selectors find it ({@link JsonTriggerFields#findMapData}), and change the terrain,
+ * which is not sealed yet, such as the passability under a decoration ({@link TerrainGrid#setPassable}, {@link TerrainGrid#setBuildable}).
  */
 @FunctionalInterface
 public interface JsonSectionReader {

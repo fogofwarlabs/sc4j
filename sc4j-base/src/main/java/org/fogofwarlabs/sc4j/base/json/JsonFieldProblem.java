@@ -15,5 +15,9 @@ public enum JsonFieldProblem {
     /**
      * A field has a value of the expected type outside the accepted values, such as an integer beyond the {@code int} range.
      */
-    VALUE
+    VALUE,
+    /**
+     * A field is present that no read of the object asked for.
+     */
+    UNKNOWN
 }

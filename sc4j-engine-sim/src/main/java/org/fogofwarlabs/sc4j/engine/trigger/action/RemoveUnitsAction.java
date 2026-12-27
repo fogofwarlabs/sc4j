@@ -1,110 +1,61 @@
 package org.fogofwarlabs.sc4j.engine.trigger.action;
 
-import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
-import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerUnitFilter;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Removes the units a filter names, in pool order, up to a limit, with {@link RemovalCause#REMOVED} ({@link UnitLifecycle#remove}); the units
- * inside a removed unit go with it and do not count towards the limit. It does nothing when the filter's player selector names no player of the
- * game, and always finishes.
+ * Removes the units a filter names, in pool order, up to a limit, with a cause ({@link UnitLifecycle#remove}): {@link RemovalCause#REMOVED}
+ * takes them off the map, {@link RemovalCause#DEATH} kills them without credit. A unit that dies has no hit points left
+ * ({@link CombatSystem#setHitPoints}). The units inside a removed unit go with it and do not count towards the limit. It does nothing when the
+ * filter's player selector names no player of the game, and always finishes.
  */
-public final class RemoveUnitsAction implements TriggerAction {
-    /**
-     * The limit that removes every unit the filter names.
-     */
-    public static final int ALL_UNITS = -1;
-
-    private static boolean isInside(@NotNull Unit unit, @NotNull Unit container) {
-        for (Unit holder = unit.findContainer(); holder != null; holder = holder.findContainer()) {
-            if (holder == container) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private final @NotNull TriggerUnitFilter units;
-    private final int limit;
+public final class RemoveUnitsAction extends UnitAction {
+    private final @NotNull RemovalCause cause;
 
     /**
      * Creates a {@link RemoveUnitsAction} instance.
      *
      * @param units the units removed
+     * @param cause why the units leave the game
      * @param limit the largest number of units removed, {@link #ALL_UNITS} for all
      */
-    public RemoveUnitsAction(@NotNull TriggerUnitFilter units, int limit) {
-        this.units = units;
-        this.limit = limit;
+    public RemoveUnitsAction(@NotNull TriggerUnitFilter units, @NotNull RemovalCause cause, int limit) {
+        super(units, limit);
+
+        this.cause = cause;
     }
 
     /**
-     * @return the units removed
+     * @return why the units leave the game
      */
-    public @NotNull TriggerUnitFilter getUnits() {
-        return this.units;
-    }
-
-    /**
-     * @return the largest number of units removed, {@link #ALL_UNITS} for all
-     */
-    public int getLimit() {
-        return this.limit;
+    public @NotNull RemovalCause getCause() {
+        return this.cause;
     }
 
 
     /**
-     * Runs the action for the player whose triggers run.
+     * Applies the action to one unit the filter names.
      * <p>
-     * Removes the units the filter names, up to the limit.
+     * Removes the unit.
      *
      * @param context the context of the evaluation
-     * @param trigger the running trigger
-     * @return {@code true}: the action finishes
+     * @param unit    the unit, in the game
+     * @return {@code true}: every unit counts
      */
     @Override
-    public boolean execute(@NotNull TriggerContext context, @NotNull RunningTrigger trigger) {
-        Player owner = this.units.getPlayer().resolve(context);
+    protected boolean apply(@NotNull TriggerContext context, @NotNull Unit unit) {
+        CombatSystem combat = this.cause.isDeath() ? context.getGame().findSystem(CombatSystem.KEY) : null;
 
-        if (owner == null) {
-            return true;
+        if (combat != null) {
+            combat.setHitPoints(unit, 0);
         }
 
-        Game game = context.getGame();
-        EntityPool<Unit> pool = game.getPool(Unit.KIND);
-        TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
-        WorldRegion area = this.units.findCurrentRegion(context);
-
-        int removed = 0;
-        Unit unit = pool.getFirstUsed();
-
-        while (unit != null && (this.limit == ALL_UNITS || removed < this.limit)) {
-            Unit next = pool.getNextUsed(unit);
-
-            if (this.units.matches(table, owner, area, unit)) {
-                while (next != null && isInside(next, unit)) {
-                    next = pool.getNextUsed(next);
-                }
-
-                game.getUnitLifecycle().remove(unit, RemovalCause.REMOVED);
-
-                removed++;
-            }
-
-            unit = next;
-        }
+        context.getGame().getUnitLifecycle().remove(unit, this.cause);
 
         return true;
     }

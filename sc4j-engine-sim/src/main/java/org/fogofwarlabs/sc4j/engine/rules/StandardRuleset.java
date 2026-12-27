@@ -37,12 +37,12 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 
@@ -58,14 +58,15 @@ import java.util.function.BiConsumer;
  *        .useSystem(ProjectileSystem.KEY, context -> new MyProjectileSystem());
  *}
  * <p>
- * The systems in registration order, which is also the order in which they listen to the unit lifecycle events:
- * {@link StandardSpatialIndex}, {@link StandardPathfindingSystem}, {@link StandardMovementSystem}, {@link StandardCollisionSystem},
- * {@link StandardVisibilitySystem}, {@link StandardEconomySystem}, the {@link DeclarativeRequirementSystem} of the settings' requirements,
- * {@link StandardCombatSystem}, {@link StandardProjectileSystem}, {@link StandardRallyPoints} (moves to the rally point),
- * {@link StandardProductionSystem}, {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order),
- * {@link StandardHarvestSystem}, {@link StandardOrderSystem}, {@link StandardTriggerSystem} (the settings' triggers, then the map's, which move the
- * map's regions), {@link StandardComputerPlayerSystem} with {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and
- * projectile visuals, the engine default sound, movement and weapon effects).
+ * The systems in registration order, which is also the order in which they listen to the unit lifecycle events: {@link StandardSpatialIndex},
+ * {@link StandardPathfindingSystem}, {@link StandardMovementSystem}, {@link StandardCollisionSystem}, {@link StandardVisibilitySystem},
+ * {@link StandardEconomySystem}, the {@link DeclarativeRequirementSystem} of the settings' requirements, {@link StandardCombatSystem},
+ * {@link StandardProjectileSystem}, {@link StandardRallyPoints} (moves to the rally point), {@link StandardProductionSystem},
+ * {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order), {@link StandardHarvestSystem},
+ * {@link StandardOrderSystem}, {@link StandardTriggerVariables} (the settings' variables, then the map's), {@link StandardTriggerSystem} (the
+ * settings' triggers, then the map's, which move the map's regions), {@link StandardComputerPlayerSystem} with
+ * {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and projectile visuals, the engine default sound, movement and
+ * weapon effects).
  * <p>
  * The tick phases, in order ({@link #getTickPhases()}): computer players, orders, construction, production, research, movement, collision,
  * projectiles, visibility, triggers, animations.
@@ -157,6 +158,7 @@ public class StandardRuleset {
                .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder().setBuildOrder(orders.getBuild()).build())
                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(StandardHarvestSystem.DEFAULT_REACH))
                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
+               .useSystem(TriggerVariables.KEY, this::createVariables)
                .useSystem(TriggerSystem.KEY, this::createTriggers)
                .useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(
                        StandardComputerController.createFactory(ownSettings.getComputerSettings()), ownSettings.getDecisionInterval()
@@ -207,6 +209,17 @@ public class StandardRuleset {
         for (BiConsumer<Game, OrderRegistry<OrderBehavior<OrderContext>>> registration : this.settings.getBehaviors()) {
             registration.accept(game, behaviors);
         }
+    }
+
+    private @NotNull StandardTriggerVariables createVariables(@NotNull SystemContext context) {
+        MapModel map = context.findMap();
+        List<TriggerVariable> variables = new ArrayList<>(this.settings.getVariables());
+
+        if (map != null) {
+            variables.addAll(this.settings.getMapVariables().apply(map));
+        }
+
+        return new StandardTriggerVariables(variables);
     }
 
     private @NotNull StandardTriggerSystem createTriggers(@NotNull SystemContext context) {

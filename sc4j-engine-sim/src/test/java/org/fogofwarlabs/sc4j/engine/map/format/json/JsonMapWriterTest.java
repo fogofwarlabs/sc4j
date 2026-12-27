@@ -4,10 +4,7 @@ import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
-import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.map.*;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
@@ -18,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerVariable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -52,6 +50,7 @@ final class JsonMapWriterTest {
                                                           "resources": [{"type": "test:gold-mine", "kind": "test:gold", "amount": 500, "x": 32, "y": 32}],
                                                           "units": [{"type": "test:scout", "slot": 1, "x": 96, "y": 40}],
                                                           "locations": [{"name": "shore", "left": 0, "top": 0, "right": 63, "bottom": 31}],
+                                                          "variables": [{"name": "wave"}, {"name": "kills", "scope": "player", "value": 2}],
                                                           "victory": "elimination",
                                                           "markers": ["harbor", "lighthouse"],
                                                           "rocks": [{"column": 0, "row": 0}],
@@ -63,13 +62,29 @@ final class JsonMapWriterTest {
                                                                                        {"type": "opponents-defeated", "player": 0},
                                                                                        {"type": "timer", "timer": 1, "comparison": "at-least", "amount": 9},
                                                                                        {"type": "resource-amount", "resourceKind": "test:gold",
-                                                                                        "amount": 100}],
+                                                                                        "amount": 100},
+                                                                                       {"type": "variable", "variable": "wave", "amount": 3},
+                                                                                       {"type": "variable", "variable": "kills", "player": "allies",
+                                                                                        "comparison": "at-most", "amount": 7}],
                                                                         "actions": [{"type": "victory"}, {"type": "defeat", "player": 1}, {"type": "draw"},
                                                                                     {"type": "display-message", "text": "Land ho"},
                                                                                     {"type": "set-timer", "timer": 1, "amount": 30},
+                                                                                    {"type": "set-timer", "timer": 1, "operation": "add", "amount": 5},
+                                                                                    {"type": "pause-timer", "timer": 1},
+                                                                                    {"type": "resume-timer", "timer": 1},
+                                                                                    {"type": "set-resource", "player": "all", "resourceKind": "test:gold",
+                                                                                     "operation": "subtract", "amount": 10},
+                                                                                    {"type": "set-variable", "variable": "wave", "operation": "add",
+                                                                                     "amount": 1},
+                                                                                    {"type": "set-variable", "variable": "kills",
+                                                                                     "player": {"type": "team", "team": 1}},
                                                                                     {"type": "wait", "amount": 4}, {"type": "repeat-trigger"},
                                                                                     {"type": "create-units", "unitType": "test:scout", "location": "shore"},
                                                                                     {"type": "remove-units", "unitTag": "sc4j:structure"},
+                                                                                    {"type": "kill-units", "player": "enemies", "amount": 2},
+                                                                                    {"type": "order-units", "player": "neutral", "order": "test:march",
+                                                                                     "destination": "shore"},
+                                                                                    {"type": "order-units", "order": "test:march", "amount": 1},
                                                                                     {"type": "give-units", "player": 2, "targetPlayer": 0, "amount": 1},
                                                                                     {"type": "move-location", "destination": "shore", "unitType": "test:scout"},
                                                                                     {"type": "set-relation", "otherPlayer": 1, "relation": "enemy"}]}]}
@@ -87,16 +102,33 @@ final class JsonMapWriterTest {
                                                                            {"type": "opponents-defeated", "player": 0},
                                                                            {"type": "timer", "timer": 1, "comparison": "at-least", "amount": 9},
                                                                            {"type": "resource-amount", "player": "current",
-                                                                            "resourceKind": "test:gold", "comparison": "at-least", "amount": 100}],
+                                                                            "resourceKind": "test:gold", "comparison": "at-least", "amount": 100},
+                                                                           {"type": "variable", "variable": "wave", "comparison": "at-least",
+                                                                            "amount": 3},
+                                                                           {"type": "variable", "variable": "kills", "player": "allies",
+                                                                            "comparison": "at-most", "amount": 7}],
                                                             "actions": [{"type": "victory", "player": "current"}, {"type": "defeat", "player": 1},
                                                                         {"type": "draw", "player": "current"},
                                                                         {"type": "display-message", "player": "current", "text": "Land ho"},
-                                                                        {"type": "set-timer", "timer": 1, "amount": 30},
+                                                                        {"type": "set-timer", "timer": 1, "operation": "set", "amount": 30},
+                                                                        {"type": "set-timer", "timer": 1, "operation": "add", "amount": 5},
+                                                                        {"type": "pause-timer", "timer": 1}, {"type": "resume-timer", "timer": 1},
+                                                                        {"type": "set-resource", "player": "all", "resourceKind": "test:gold",
+                                                                         "operation": "subtract", "amount": 10},
+                                                                        {"type": "set-variable", "variable": "wave", "operation": "add",
+                                                                         "amount": 1},
+                                                                        {"type": "set-variable", "variable": "kills",
+                                                                         "player": {"type": "team", "team": 1}, "operation": "set", "amount": 0},
                                                                         {"type": "wait", "amount": 4}, {"type": "repeat-trigger"},
                                                                         {"type": "create-units", "player": "current", "unitType": "test:scout",
                                                                          "location": "shore", "amount": 1},
                                                                         {"type": "remove-units", "player": "current", "unitTag": "sc4j:structure",
                                                                          "amount": -1},
+                                                                        {"type": "kill-units", "player": "enemies", "amount": 2},
+                                                                        {"type": "order-units", "player": "neutral", "order": "test:march",
+                                                                         "destination": "shore", "amount": -1},
+                                                                        {"type": "order-units", "player": "current", "order": "test:march",
+                                                                         "amount": 1},
                                                                         {"type": "give-units", "player": 2, "targetPlayer": 0, "amount": 1},
                                                                         {"type": "move-location", "destination": "shore", "player": "current",
                                                                          "unitType": "test:scout"},
@@ -226,6 +258,7 @@ final class JsonMapWriterTest {
         this.content.register(new UnitType(ContentId.of("test", "scout")));
         this.content.register(new ResourceKind(ContentId.of("test", "gold")));
         this.content.register(new MovementLayer(ContentId.of("test", "naval")));
+        this.content.register(new OrderType(ContentId.of("test", "march")));
 
         this.loader = new JsonMapLoader(this.content, JsonTriggerTypes.STANDARD, SECTIONS);
         this.writer = new JsonMapWriter(JsonTriggerTypes.STANDARD, SECTIONS);
@@ -298,8 +331,9 @@ final class JsonMapWriterTest {
     @Test
     void write_should_name_what_the_format_cannot_hold() throws IOException {
         StandardMapData triggers = this.loader.read(ISOMETRIC_MAP.getBytes(StandardCharsets.UTF_8), "atoll.json").get(StandardMapData.KEY);
-        StandardMapData empty = new StandardMapData("meadow", List.of(), List.of());
-        StandardMapData rockLegend = new StandardMapData("meadow", Map.of('#', new StandardMapTile(List.of(), false, 1)), List.of(), List.of());
+        StandardMapData empty = new StandardMapData("meadow", List.of(), List.of(), List.of());
+        StandardMapData rockLegend = new StandardMapData("meadow", Map.of('#', new StandardMapTile(List.of(), false, 1)), List.of(), List.of(),
+                                                         List.of());
         TerrainGrid mixedTerrain = createSquareTerrain();
         JsonMapWriter typeless = new JsonMapWriter(new JsonTriggerTypes.Builder().build(), JsonMapSections.STANDARD);
 
@@ -380,7 +414,7 @@ final class JsonMapWriterTest {
         new StandardBoundaryTileSelector(new TilesetLegend(pictures)).selectTiles(grounds, terrain.addLayer(TerrainLayerKey.FINAL_TILE));
 
         return new MapModel.Builder("tiled", terrain).addNeutralSlot(2)
-                                                     .set(StandardMapData.KEY, new StandardMapData("sea", List.of(), List.of()))
+                                                     .set(StandardMapData.KEY, new StandardMapData("sea", List.of(), List.of(), List.of()))
                                                      .build();
     }
 
@@ -451,6 +485,17 @@ final class JsonMapWriterTest {
             Assertions.assertEquals(expectedLocation.getName(), actualLocation.getName());
             Assertions.assertEquals(List.of(expectedLocation.getLeft(), expectedLocation.getTop(), expectedLocation.getRight(), expectedLocation.getBottom()),
                                     List.of(actualLocation.getLeft(), actualLocation.getTop(), actualLocation.getRight(), actualLocation.getBottom()));
+        }
+
+        Assertions.assertEquals(expectedData.getVariables().size(), actualData.getVariables().size());
+
+        for (int index = 0; index < expectedData.getVariables().size(); index++) {
+            TriggerVariable expectedVariable = expectedData.getVariables().get(index);
+            TriggerVariable actualVariable = actualData.getVariables().get(index);
+
+            Assertions.assertEquals(expectedVariable.getName(), actualVariable.getName());
+            Assertions.assertSame(expectedVariable.getScope(), actualVariable.getScope());
+            Assertions.assertEquals(expectedVariable.getStartValue(), actualVariable.getStartValue());
         }
 
         Assertions.assertEquals(expectedData.getTriggers().size(), actualData.getTriggers().size());

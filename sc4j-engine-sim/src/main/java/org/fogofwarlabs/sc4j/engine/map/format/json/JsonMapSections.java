@@ -20,7 +20,7 @@ import java.util.Set;
  * new JsonMapWriter(JsonTriggerTypes.STANDARD, sections).write(map, file);
  *}
  * <p>
- * Sections are read and written in registration order, whatever their order in the file.
+ * Sections are read and written in registration order, whatever their order in the file; the triggers of the map are read after them.
  */
 public final class JsonMapSections {
     /**
