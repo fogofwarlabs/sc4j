@@ -196,6 +196,19 @@ final class JsonTriggerTypesTest {
     }
 
     @Test
+    void types_without_engine_conditions_and_actions_have_the_engine_player_selectors() throws IOException {
+        JsonTriggerTypes types = new JsonTriggerTypes.Builder().build();
+        JsonTriggerFieldWriter fields = new JsonTriggerFieldWriter("test", types, this.map);
+
+        fields.setPlayer("player", this.createFields("{}", types).getPlayer("player"));
+
+        Assertions.assertEquals(Map.of("type", "test", "player", "current"), fields.toTypedObject("test"));
+        Assertions.assertEquals(JsonTriggerTypes.STANDARD.getPlayerSelectorNames(), types.getPlayerSelectorNames());
+        Assertions.assertNull(types.findCondition("always"));
+        Assertions.assertNull(types.findAction("victory"));
+    }
+
+    @Test
     void a_game_adds_its_own_player_selector_type_by_name() throws IOException {
         JsonTriggerTypes types = JsonTriggerTypes.createStandardBuilder()
                                                  .addPlayerSelector("parity", fields -> new ParitySelector(fields.getInt("parity", 0)),

@@ -82,7 +82,7 @@ public final class JsonTriggerTypes {
         private final @NotNull Map<@NotNull String, @NotNull JsonPlayerSelectorWriter> playerSelectorWriters;
 
         /**
-         * Creates a {@link Builder} instance without types.
+         * Creates a {@link Builder} instance with the engine default player selector types, without condition and action types.
          */
         public Builder() {
             this.conditionReaders = new LinkedHashMap<>();
@@ -93,6 +93,13 @@ public final class JsonTriggerTypes {
 
             this.playerSelectorReaders = new LinkedHashMap<>();
             this.playerSelectorWriters = new LinkedHashMap<>();
+
+            this.addPlayerSelector("current", fields -> PlayerSelector.CURRENT, (player, fields) -> player == PlayerSelector.CURRENT);
+            this.addPlayerSelector("all", fields -> PlayerSelector.ALL, (player, fields) -> player == PlayerSelector.ALL);
+            this.addPlayerSelector("allies", fields -> PlayerSelector.ALLIES, (player, fields) -> player == PlayerSelector.ALLIES);
+            this.addPlayerSelector("enemies", fields -> PlayerSelector.ENEMIES, (player, fields) -> player == PlayerSelector.ENEMIES);
+            this.addPlayerSelector("neutral", fields -> PlayerSelector.NEUTRAL, (player, fields) -> player == PlayerSelector.NEUTRAL);
+            this.addPlayerSelector("team", JsonTriggerTypes::readTeam, JsonTriggerTypes::writeTeam);
         }
 
         /**
@@ -220,13 +227,6 @@ public final class JsonTriggerTypes {
         builder.addAction("set-relation", fields -> new SetRelationAction(fields.getPlayer("player"), fields.getPlayer("otherPlayer"),
                                                                           readRelation(fields)),
                           JsonTriggerTypes::writeSetRelation);
-
-        builder.addPlayerSelector("current", fields -> PlayerSelector.CURRENT, (player, fields) -> player == PlayerSelector.CURRENT);
-        builder.addPlayerSelector("all", fields -> PlayerSelector.ALL, (player, fields) -> player == PlayerSelector.ALL);
-        builder.addPlayerSelector("allies", fields -> PlayerSelector.ALLIES, (player, fields) -> player == PlayerSelector.ALLIES);
-        builder.addPlayerSelector("enemies", fields -> PlayerSelector.ENEMIES, (player, fields) -> player == PlayerSelector.ENEMIES);
-        builder.addPlayerSelector("neutral", fields -> PlayerSelector.NEUTRAL, (player, fields) -> player == PlayerSelector.NEUTRAL);
-        builder.addPlayerSelector("team", JsonTriggerTypes::readTeam, JsonTriggerTypes::writeTeam);
 
         return builder;
     }
