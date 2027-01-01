@@ -72,7 +72,7 @@ final class RuntimeProcessTest {
     private final @NotNull WorkService service;
 
     RuntimeProcessTest() {
-        this.service = WorkService.create(WorkSettings.builder().setStopTimeout(STOP_TIMEOUT).build());
+        this.service = WorkService.create(new WorkSettings.Builder().setStopTimeout(STOP_TIMEOUT).build());
     }
 
     @AfterEach

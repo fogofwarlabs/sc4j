@@ -213,6 +213,9 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             }
         }
 
+        /**
+         * Closes the instance of the module.
+         */
         @Override
         public void close() {
             this.instance.close();
@@ -233,9 +236,9 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      *
      * @param value the host value
      * @return the value, or the bytes of its plain value
-     * @throws IllegalArgumentException if scripts cannot take the value
+     * @throws IllegalArgumentException if scripts do not accept the value
      */
-    private static @Nullable Object prepareHostValue(@Nullable Object value) {
+    static @Nullable Object prepareHostValue(@Nullable Object value) {
         if (value instanceof ScriptNull) {
             return value;
         }
@@ -246,7 +249,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
         if (value != null && !(value instanceof Integer || value instanceof Short || value instanceof Byte || value instanceof Long ||
                                value instanceof Double || value instanceof Float || value instanceof Boolean || value instanceof String)) {
-            throw Exceptions.newIllegalArgumentException("Scripts cannot take a value of {0}", value.getClass().getName());
+            throw Exceptions.newIllegalArgumentException("Scripts do not accept a value of {0}", value.getClass().getName());
         }
 
         return value;
@@ -275,7 +278,14 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     private boolean recoveryPointMarked;
 
     private int depth;
+    /**
+     * The number of host functions that scripts called and that did not return, those of the calls that a debugger pauses included.
+     */
     private int hostCallDepth;
+    /**
+     * The part of {@link #hostCallDepth} that belongs to the calls that a debugger pauses.
+     */
+    private int pausedHostCallDepth;
 
     private long uncatchableError;
     private long polledSteps;
@@ -318,8 +328,9 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         this.recoveryPoint       = new ScriptSnapshot();
         this.recoveryPointMarked = false;
 
-        this.depth         = 0;
-        this.hostCallDepth = 0;
+        this.depth               = 0;
+        this.hostCallDepth       = 0;
+        this.pausedHostCallDepth = 0;
 
         this.uncatchableError = ScriptValueUtils.UNDEFINED;
         this.polledSteps      = 0;
@@ -431,6 +442,16 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      */
     public boolean isUsable() {
         return this.usable;
+    }
+
+    /**
+     * Checks whether the calling code is part of a host function of the machine. During a pause of the debugger, the host functions of the paused
+     * call count too.
+     *
+     * @return {@code true} if a host function runs and the current thread is the thread of the machine, {@code false} otherwise
+     */
+    public boolean isRunningHostFunction() {
+        return this.executor.isCurrentThread() && this.hostCallDepth > 0;
     }
 
 
@@ -549,7 +570,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * @param arguments    the arguments, {@code null} for {@code undefined}
      * @return the result, {@code null} for {@code undefined}
      * @throws ScriptException          if the function throws, is no function, runs out of memory or budget, or returns no plain value
-     * @throws IllegalArgumentException if an argument is or holds a value that scripts cannot take, contains itself or nests too deep
+     * @throws IllegalArgumentException if an argument is or holds a value that scripts do not accept, contains itself or nests too deep
      * @throws IllegalStateException    if the machine is closed or waits for a restored snapshot
      */
     public @Nullable Object call(@NotNull String functionName, @Nullable Object @NotNull ... arguments) throws ScriptException {
@@ -873,8 +894,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             }
 
             if (status != PLAIN_VALUE_WRITTEN) {
-                throw new ScriptException(ScriptErrorType.TYPE_ERROR, Exceptions.format("{0} is not a plain value: it is or holds {1}", subject,
-                                                                                        ScriptPlainValueUtils.describeRefusal(status)));
+                throw ScriptException.newTypeError("{0} is not a plain value: it is or holds {1}", subject, ScriptPlainValueUtils.describeRefusal(status));
             }
 
             MemorySegment data = target.memory.getData();
@@ -951,10 +971,10 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         String pausedBudgetMessage = this.budgetMessage;
         long pausedPolledSteps = this.polledSteps;
         long pausedUncatchableError = this.uncatchableError;
-        int pausedHostCallDepth = this.hostCallDepth;
+        int outerHostCallDepth = this.pausedHostCallDepth;
 
-        this.uncatchableError = ScriptValueUtils.UNDEFINED;
-        this.hostCallDepth    = 0;
+        this.uncatchableError    = ScriptValueUtils.UNDEFINED;
+        this.pausedHostCallDepth = this.hostCallDepth;
 
         try {
             pause.run();
@@ -965,10 +985,11 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
             this.current.instance.setFuel(fuel);
 
-            this.budgetMessage    = pausedBudgetMessage;
-            this.polledSteps      = pausedPolledSteps;
-            this.uncatchableError = pausedUncatchableError;
-            this.hostCallDepth    = pausedHostCallDepth;
+            this.budgetMessage       = pausedBudgetMessage;
+            this.polledSteps         = pausedPolledSteps;
+            this.uncatchableError    = pausedUncatchableError;
+            this.hostCallDepth       = this.pausedHostCallDepth;
+            this.pausedHostCallDepth = outerHostCallDepth;
         }
 
         if (this.trapped) {
@@ -1119,7 +1140,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * @param value the host value
      * @return the owned script value
      * @throws ScriptException          if the memory runs out
-     * @throws IllegalArgumentException if scripts cannot take the value
+     * @throws IllegalArgumentException if scripts do not accept the value
      */
     long toValue(@Nullable Object value) throws ScriptException {
         return this.toScriptValue(prepareHostValue(value));
@@ -1302,9 +1323,10 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         } catch (WasmtimeException exception) {
             trap = exception;
         } finally {
-            this.depth            = 0;
-            this.hostCallDepth    = 0;
-            this.uncatchableError = ScriptValueUtils.UNDEFINED;
+            this.depth               = 0;
+            this.hostCallDepth       = 0;
+            this.pausedHostCallDepth = 0;
+            this.uncatchableError    = ScriptValueUtils.UNDEFINED;
 
             if (this.debugger != null && trap == null && !this.trapped) {
                 this.debugger.onCallEnded();
@@ -1503,7 +1525,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             case "sc4j.call_function" -> this::callHostFunction;
             case "sc4j.interrupt" -> slots -> slots.set(ValueLayout.JAVA_INT, 0, this.pollInterrupt(slots.get(ValueLayout.JAVA_LONG, 0)));
             case "sc4j.date_now" -> this.guardHostFunction(slots -> slots.set(ValueLayout.JAVA_LONG, 0, this.settings.getClock().getMillis()));
-            case "sc4j.next_random" -> this.guardHostFunction(slots -> slots.set(ValueLayout.JAVA_LONG, 0, this.nextRandomBits()));
+            case "sc4j.next_random" -> this.guardHostFunction(slots -> slots.set(ValueLayout.JAVA_LONG, 0, this.drawRandomFraction()));
             case "sc4j.debug_pause" -> this.debugger != null ? this.guardHostFunction(this.debugger::pause) : null;
             case "sc4j.debug_skip_file" -> this.debugger != null ? this.guardHostFunction(this.debugger::readSkippedFile) : null;
             case "wasi_snapshot_preview1.clock_time_get" -> slots -> slots.set(ValueLayout.JAVA_INT, 0, WASI_ERRNO_NOSYS);
@@ -1555,6 +1577,8 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             throw Exceptions.newIllegalStateException(exception, "A nested call of {0} trapped", call.getFunctionName());
         } catch (ScriptException exception) {
             result = this.hasUncatchableError() ? ScriptValueUtils.UNDEFINED : this.throwScriptError(exception);
+        } catch (ScriptRefusalException refusal) {
+            result = this.hasUncatchableError() ? ScriptValueUtils.UNDEFINED : this.throwRefusal(refusal);
         } catch (RuntimeException | Error failure) {
             this.recordHostFailure(failure);
 
@@ -1629,20 +1653,11 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
-     * Draws the random bits of one {@code Math.random()}: {@value #RANDOM_FRACTION_BITS} bits from the high bits of as many draws of the
-     * generator as they need (two of the engine default generator), as the high bits of a {@code long}.
+     * Draws the random bits of one {@code Math.random()}: {@value #RANDOM_FRACTION_BITS} bits of the generator
+     * ({@link DeterministicRandom#nextBits}), as the high bits of a {@code long}.
      */
-    private long nextRandomBits() {
-        int outputBits = this.random.getOutputBits();
-        long bits = 0;
-
-        for (int collected = 0; collected < RANDOM_FRACTION_BITS; collected += outputBits) {
-            int taken = Math.min(outputBits, RANDOM_FRACTION_BITS - collected);
-
-            bits = bits << taken | Integer.toUnsignedLong(this.random.next()) >>> outputBits - taken;
-        }
-
-        return bits << Long.SIZE - RANDOM_FRACTION_BITS;
+    private long drawRandomFraction() {
+        return this.random.nextBits(RANDOM_FRACTION_BITS) << Long.SIZE - RANDOM_FRACTION_BITS;
     }
 
     /**
@@ -1661,7 +1676,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             case Boolean flag -> ScriptValueUtils.newBoolean(flag);
             case String text -> this.newStringValue(text);
             case byte[] plainValue -> this.newPlainValue(plainValue);
-            default -> throw Exceptions.newIllegalArgumentException("Scripts cannot take a value of {0}", value.getClass().getName());
+            default -> throw Exceptions.newIllegalArgumentException("Scripts do not accept a value of {0}", value.getClass().getName());
         };
     }
 
@@ -1705,7 +1720,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         MachineInstance target = this.current;
         long exception = target.takeException.call();
         boolean uncatchable = target.isUncatchable.call(exception) != 0;
-        boolean kept = uncatchable && this.hostCallDepth > 0;
+        boolean kept = uncatchable && this.hostCallDepth > this.pausedHostCallDepth;
 
         String budgetFailure = this.budgetMessage;
 
@@ -1823,17 +1838,60 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * {@code Error} with its message for any other name or none, and returns the exception value for the host function to return.
      */
     private long throwScriptError(@NotNull ScriptException exception) {
-        MachineInstance target = this.current;
-        ScriptErrorType type = ScriptErrorType.findType(exception.findErrorName());
+        ScriptErrorType type = ScriptErrorType.find(exception.findErrorName());
         String errorMessage = exception.findErrorMessage();
         String message = type != null && errorMessage != null ? errorMessage : String.valueOf(exception.getMessage());
+
+        return this.throwError(type != null ? type : ScriptErrorType.ERROR, message);
+    }
+
+    /**
+     * Throws the error of a refusal in the running script and returns the exception value for the host function to return. If assigning a
+     * property fails, the error of the assignment is thrown instead. An error that no catch of the script stops gets no properties.
+     */
+    private long throwRefusal(@NotNull ScriptRefusalException refusal) {
+        MachineInstance target = this.current;
+        long result = this.throwError(refusal.getErrorType(), String.valueOf(refusal.getMessage()));
+
+        if (refusal.getProperties().isEmpty()) {
+            return result;
+        }
+
+        long error = target.takeException.call();
+
+        if (target.isUncatchable.call(error) != 0) {
+            return target.throwValue.call(error);
+        }
+
+        try {
+            for (Map.Entry<String, Object> property : refusal.getProperties().entrySet()) {
+                if (!this.setPropertyValue(error, property.getKey(), this.toScriptValue(prepareHostValue(property.getValue())))) {
+                    target.freeValue.call(error);
+
+                    return result;
+                }
+            }
+        } catch (ScriptException exception) {
+            target.freeValue.call(error);
+
+            return this.hasUncatchableError() ? ScriptValueUtils.UNDEFINED : this.throwScriptError(exception);
+        }
+
+        return target.throwValue.call(error);
+    }
+
+    /**
+     * Throws a new error in the running script and returns the exception value for the host function to return.
+     */
+    private long throwError(@NotNull ScriptErrorType type, @NotNull String message) {
+        MachineInstance target = this.current;
         byte[] bytes = message.getBytes(StandardCharsets.UTF_8);
         long address = this.writeText(bytes);
-        long error = target.throwError.call((type != null ? type : ScriptErrorType.ERROR).getCode(), address, bytes.length);
+        long result = target.throwError.call(type.getCode(), address, bytes.length);
 
         target.free.call(address);
 
-        return error;
+        return result;
     }
 
     /**
@@ -1925,6 +1983,22 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         target.free.call(address);
 
         return value;
+    }
+
+    /**
+     * Assigns a property of an object and frees the value.
+     *
+     * @return {@code true} if the assignment did not throw, {@code false} if its exception is pending
+     */
+    private boolean setPropertyValue(long object, @NotNull String name, long value) {
+        MachineInstance target = this.current;
+        byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
+        long address = this.writeText(bytes);
+        long status = target.setProperty.call(object, address, bytes.length, value);
+
+        target.free.call(address);
+
+        return status >= 0;
     }
 
     /**

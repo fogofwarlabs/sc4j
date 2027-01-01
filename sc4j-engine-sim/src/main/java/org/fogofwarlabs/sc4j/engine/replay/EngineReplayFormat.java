@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -153,6 +154,16 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         @Override
         public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
             this.recorder.submit(player, type, command);
+        }
+
+        /**
+         * Saves the current values, between two ticks.
+         *
+         * @return the saved values of the recorder
+         */
+        @Override
+        public StatePart.@NotNull SavedValues saveValues() {
+            return this.recorder.saveValues();
         }
 
         /**

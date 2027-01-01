@@ -801,7 +801,7 @@ final class TimelineTest {
         ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
         Timeline timeline = new Timeline(game);
         TimelineCosts costs = timeline.getCosts();
-        long shareNanos = game.getClock().getTickRate().toNanoseconds(1L) * CAPTURE_SAMPLE_PERCENT / WHOLE_CAPTURE_SAMPLE_PERCENT;
+        long shareNanos = game.getClock().getTickRate().toNanos(1L) * CAPTURE_SAMPLE_PERCENT / WHOLE_CAPTURE_SAMPLE_PERCENT;
         long sampleTicks = (SLOW_CAPTURE_NANOS + shareNanos - 1L) / shareNanos;
 
         Assertions.assertEquals(Timeline.NO_CAPTURE_SAMPLE_PERCENT, timeline.getCaptureSamplePercent());

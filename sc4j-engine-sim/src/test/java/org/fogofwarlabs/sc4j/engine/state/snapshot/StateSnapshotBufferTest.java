@@ -673,7 +673,7 @@ final class StateSnapshotBufferTest {
     }
 
     private static @NotNull WorkService createPooledService() {
-        return WorkService.create(WorkSettings.builder().setComputeThreads(COMPUTE_THREADS).build());
+        return WorkService.create(new WorkSettings.Builder().setComputeThreads(COMPUTE_THREADS).build());
     }
 
     private static byte @NotNull [] toWireBytes(@NotNull StateSnapshotBuffer buffer) throws IOException {

@@ -27,7 +27,7 @@ final class ScriptCallUsageTest {
                                                         """;
 
     private static @NotNull ScriptMachine createMachine(@NotNull List<@NotNull ScriptCallUsage> usages, boolean probed) throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
         ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
 
         try {

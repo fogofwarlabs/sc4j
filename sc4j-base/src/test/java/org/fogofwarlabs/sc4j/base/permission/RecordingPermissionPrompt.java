@@ -14,7 +14,7 @@ import java.util.function.UnaryOperator;
  * Records the questions of a {@link PermissionStore} and answers them at once or when the test says so.
  */
 public final class RecordingPermissionPrompt implements PermissionPrompt {
-    private static final long WAIT_NANOSECONDS = TimeUnit.SECONDS.toNanos(10L);
+    private static final long WAIT_NANOS = TimeUnit.SECONDS.toNanos(10L);
 
     /**
      * Creates a {@link RecordingPermissionPrompt} instance that allows everything.
@@ -99,7 +99,7 @@ public final class RecordingPermissionPrompt implements PermissionPrompt {
      * @throws InterruptedException if the wait is interrupted
      */
     public synchronized void awaitQuestions(int count) throws InterruptedException {
-        long end = System.nanoTime() + WAIT_NANOSECONDS;
+        long end = System.nanoTime() + WAIT_NANOS;
 
         while (this.questions.size() < count) {
             long remaining = end - System.nanoTime();

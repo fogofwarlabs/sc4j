@@ -13,15 +13,15 @@ public final class FramePacer {
     /**
      * The nanoseconds of a second.
      */
-    private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
     /**
      * The remaining wait above which the thread parks before it spins.
      */
-    private static final int PARK_THRESHOLD_NANOSECONDS = 1_500_000;
+    private static final int PARK_THRESHOLD_NANOS = 1_500_000;
     /**
      * The part of a parked wait left to the final spin.
      */
-    private static final int SPIN_ALLOWANCE_NANOSECONDS = 1_000_000;
+    private static final int SPIN_ALLOWANCE_NANOS = 1_000_000;
 
     private long nextDeadline;
 
@@ -43,7 +43,7 @@ public final class FramePacer {
             throw Exceptions.newIllegalArgumentException("The frame rate limit must be positive: {0}", framesPerSecond);
         }
 
-        long period = NANOSECONDS_PER_SECOND / framesPerSecond;
+        long period = NANOS_PER_SECOND / framesPerSecond;
         long now = System.nanoTime();
 
         if (this.nextDeadline == 0) {
@@ -60,8 +60,8 @@ public final class FramePacer {
 
         long remaining = this.nextDeadline - now;
 
-        if (remaining > PARK_THRESHOLD_NANOSECONDS) {
-            LockSupport.parkNanos(remaining - SPIN_ALLOWANCE_NANOSECONDS);
+        if (remaining > PARK_THRESHOLD_NANOS) {
+            LockSupport.parkNanos(remaining - SPIN_ALLOWANCE_NANOS);
         }
 
         while (System.nanoTime() < this.nextDeadline) {

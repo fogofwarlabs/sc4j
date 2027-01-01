@@ -48,6 +48,10 @@ public final class org.fogofwarlabs.sc4j.base.exception.Exceptions {
   public static java.lang.UnsupportedOperationException newUnsupportedOperationException(java.lang.Throwable, java.lang.String, java.lang.Object...);
 }
 
+public final class org.fogofwarlabs.sc4j.base.exception.FailureTextUtils {
+  public static java.lang.String describe(java.lang.Throwable);
+}
+
 public final class org.fogofwarlabs.sc4j.base.exception.IgnoreException {
   public static void execute(org.fogofwarlabs.sc4j.base.exception.IgnoreException$Callback...);
 }
@@ -645,7 +649,6 @@ public final class org.fogofwarlabs.sc4j.base.work.WorkSettings {
   public java.time.Duration getStopTimeout();
   public static final java.time.Duration DEFAULT_STOP_TIMEOUT;
   public static org.fogofwarlabs.sc4j.base.work.WorkSettings createDefault();
-  public static org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder builder();
 }
 
 public final class org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder {
@@ -653,4 +656,5 @@ public final class org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder {
   public org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder setBackgroundThreads(int);
   public org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder setComputeThreads(int);
   public org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder setStopTimeout(java.time.Duration);
+  public org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder();
 }

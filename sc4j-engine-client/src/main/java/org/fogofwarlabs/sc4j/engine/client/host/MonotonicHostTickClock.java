@@ -5,7 +5,7 @@ package org.fogofwarlabs.sc4j.engine.client.host;
  * its own.
  */
 public final class MonotonicHostTickClock implements HostTickClock {
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+    private static final long NANOS_PER_MILLI = 1_000_000L;
 
     /**
      * Creates a {@link MonotonicHostTickClock} instance.
@@ -20,6 +20,6 @@ public final class MonotonicHostTickClock implements HostTickClock {
      */
     @Override
     public int readTicks() {
-        return (int) (System.nanoTime() / NANOSECONDS_PER_MILLISECOND);
+        return (int) (System.nanoTime() / NANOS_PER_MILLI);
     }
 }

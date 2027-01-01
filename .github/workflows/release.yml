@@ -147,7 +147,7 @@ jobs:
       # Beacon.Link simulations on the in-memory network, and the tests and Javadoc of the mod plugin.
       - name: Test and build the user package
         run: |
-          tasks="test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest"
+          tasks="test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :sc4j-engine:wasmtimeTest"
           if [ "$RUNNER_OS-$RUNNER_ARCH" = Linux-X64 ]; then
             tasks="$tasks apiCheck testFixturesApiCheck checkOutside layerCheck javadoc testFixturesJavadoc checkSimulationDeterminism"
             tasks="$tasks :sc4j-beaconlink:simulationTest :build-logic:sc4j-mod-plugin:test :build-logic:sc4j-mod-plugin:javadoc"

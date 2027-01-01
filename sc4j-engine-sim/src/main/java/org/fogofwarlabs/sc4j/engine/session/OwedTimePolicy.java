@@ -22,12 +22,12 @@ public interface OwedTimePolicy {
      * Creates an {@link OwedTimePolicy} instance that keeps the owed time across updates. Once the elapsed time is added, owed time of more
      * than the lag limit beyond one tick duration is reset to one tick duration.
      *
-     * @param lagLimitMilliseconds the owed time beyond one tick duration that the pacer keeps in milliseconds, at least {@code 0}
+     * @param lagLimitMillis the owed time beyond one tick duration that the pacer keeps in milliseconds, at least {@code 0}
      * @return the created {@link OwedTimePolicy} instance
      * @throws IllegalArgumentException if the lag limit is negative
      */
-    static @NotNull OwedTimePolicy withinLagLimit(long lagLimitMilliseconds) {
-        return new LagLimitOwedTime(lagLimitMilliseconds);
+    static @NotNull OwedTimePolicy withinLagLimit(long lagLimitMillis) {
+        return new LagLimitOwedTime(lagLimitMillis);
     }
 
     /**

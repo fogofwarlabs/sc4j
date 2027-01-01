@@ -22,7 +22,7 @@ import java.util.function.LongSupplier;
  */
 @ApiStatus.Internal
 public final class GlfwInput implements WindowInput {
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+    private static final long NANOS_PER_MILLI = 1_000_000L;
 
     private static final @NotNull GlfwKeyCodes KEY_CODES = GlfwKeyCodes.getInstance();
 
@@ -53,7 +53,7 @@ public final class GlfwInput implements WindowInput {
      * @param listener the receiver of the events
      */
     public GlfwInput(@NotNull GlfwHostWindow window, @NotNull InputListener listener) {
-        this(window, listener, new DoublePressDetector(), () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND);
+        this(window, listener, new DoublePressDetector(), () -> System.nanoTime() / NANOS_PER_MILLI);
 
         this.refreshSurfaceSize();
     }

@@ -155,6 +155,24 @@ public final class TextEditModel {
     }
 
     /**
+     * @return the text as it is drawn: with the composition of the input method at the caret
+     */
+    public @NotNull String getShownText() {
+        TextComposition shown = this.composition;
+
+        return shown == null ? this.getText() : new StringBuilder(this.text).insert(this.caret, shown.getText()).toString();
+    }
+
+    /**
+     * @return the caret position in the drawn text ({@link #getShownText}): within the composition while one is shown, a UTF-16 index
+     */
+    public int getShownCaret() {
+        TextComposition shown = this.composition;
+
+        return shown == null ? this.caret : this.caret + shown.getCursor();
+    }
+
+    /**
      * Sets the test of the whole text a change would leave. A refused change does not happen: typing refuses the character, pasting stops at
      * it.
      *

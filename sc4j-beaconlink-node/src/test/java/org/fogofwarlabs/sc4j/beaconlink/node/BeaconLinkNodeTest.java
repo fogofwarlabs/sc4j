@@ -75,7 +75,7 @@ final class BeaconLinkNodeTest {
     private final @NotNull ManualProtocolClock clock;
 
     BeaconLinkNodeTest() {
-        this.service = WorkService.create(WorkSettings.builder().setStopTimeout(STOP_TIMEOUT).build());
+        this.service = WorkService.create(new WorkSettings.Builder().setStopTimeout(STOP_TIMEOUT).build());
         this.clock   = new ManualProtocolClock();
     }
 

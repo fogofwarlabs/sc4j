@@ -16,15 +16,18 @@ import java.util.function.BooleanSupplier;
  * microseconds; a tick that could not run uses none. A tick uses its share of the tick rate's period in whole microseconds
  * ({@link TickRate#toMicroseconds(long)}), so the ticks of one period use the period exactly.
  * <p>
- * The {@link OwedTimePolicy} ({@link #setOwedTimePolicy}) limits the owed time; a paused pacer runs no tick and gathers no time. A pacer that
- * follows a game clock ({@link #setGameClock}) takes the clock's tick rate at the start of every update and after every tick; otherwise the
- * client sets the tick rate ({@link #setTickRate}). A game whose next tick may take no time says so through its {@link UntimedTicks}
+ * The {@link OwedTimePolicy} ({@link #setOwedTimePolicy}) limits the owed time; a paused pacer runs no tick and adds no owed time. A pacer that
+ * follows a game clock ({@link #setGameClock}) applies the clock's tick rate at the start of every update and after every tick; otherwise the
+ * client sets the tick rate ({@link #setTickRate}). For a game whose next tick can take no time, the {@link UntimedTicks} of the game report it
  * ({@link #setUntimedTicks}): an update whose next tick is untimed runs a fixed number of ticks regardless of the time. An unpaced pacer
  * ({@link #setUnpaced}) runs ticks regardless of the time, still bound by the most ticks per update. A tick the game holds back uses its time
  * without running ({@link #skipTick}). {@link #increaseSpeed} and {@link #decreaseSpeed} step through the speed steps ({@link #setSpeedSteps}).
  * <p>
+ * A held pacer ({@link #setHeld}) runs ticks independently of the elapsed time: each update runs at most the one tick granted before it
+ * ({@link #grantTick}).
+ * <p>
  * A pacer with a {@link PacerObserver} ({@link #setObserver}) runs each tick through it and ends each update that runs ticks at it, such as a
- * profile that times the ticks and the waits for a tick that could not run; the observer only measures and never changes which ticks run.
+ * profile that measures the ticks and the delays by a tick that could not run; the observer only measures and never changes which ticks run.
  * <p>
  * The pacer is not thread-safe.
  */
@@ -65,6 +68,10 @@ public final class SimulationPacer {
     private boolean paused;
     private boolean unpaced;
 
+    private boolean held;
+    private boolean tickGranted;
+    private boolean tickRequested;
+
     private long owedMicroseconds;
     private int periodTick;
 
@@ -102,6 +109,10 @@ public final class SimulationPacer {
         this.paused  = false;
         this.unpaced = false;
 
+        this.held          = false;
+        this.tickGranted   = false;
+        this.tickRequested = false;
+
         this.owedMicroseconds = 0L;
         this.periodTick       = 0;
 
@@ -128,14 +139,14 @@ public final class SimulationPacer {
     }
 
     /**
-     * @return the policy that says how much owed time stays across updates
+     * @return the policy that limits the owed time kept across updates
      */
     public @NotNull OwedTimePolicy getOwedTimePolicy() {
         return this.owedTimePolicy;
     }
 
     /**
-     * Sets the policy that says how much owed time stays across updates. The current owed time is kept.
+     * Sets the policy that limits the owed time kept across updates. The current owed time is kept.
      *
      * @param owedTimePolicy the policy
      */
@@ -151,7 +162,7 @@ public final class SimulationPacer {
     }
 
     /**
-     * Sets the clock of the game whose tick rate the pacer follows. The pacer takes the clock's tick rate at once and at the start of every
+     * Sets the clock of the game whose tick rate the pacer follows. The pacer applies the clock's tick rate at once and at the start of every
      * update as {@link #setTickRate} does, and after every tick that ran within an update.
      *
      * @param gameClock the clock of the game the pacer runs, or {@code null} to keep the current tick rate
@@ -184,18 +195,18 @@ public final class SimulationPacer {
     }
 
     /**
-     * @return what says when the next tick takes no time, or {@code null} if every tick takes the time of the tick rate
+     * @return the untimed ticks of the game, or {@code null} if every tick takes the time of the tick rate
      */
     public @Nullable UntimedTicks findUntimedTicks() {
         return this.untimedTicks;
     }
 
     /**
-     * Sets what says when the next tick takes no time. An update whose next tick is untimed runs ticks regardless of the elapsed time while the
-     * next tick stays untimed, at most the untimed ticks per update times the speed, and drops the owed time; a timed update stops before an
+     * Sets the untimed ticks of the game. An update whose next tick is untimed runs ticks regardless of the elapsed time while the next tick
+     * stays untimed, at most the untimed ticks per update times the speed, and drops the owed time; a timed update stops before an
      * untimed tick.
      *
-     * @param untimedTicks what says when the next tick takes no time, or {@code null} if every tick takes the time of the tick rate
+     * @param untimedTicks the untimed ticks, or {@code null} if every tick takes the time of the tick rate
      * @throws IllegalArgumentException if its ticks per update are below {@code 1}
      */
     public void setUntimedTicks(@Nullable UntimedTicks untimedTicks) {
@@ -311,13 +322,79 @@ public final class SimulationPacer {
 
     /**
      * Sets whether the pacer runs ticks regardless of the elapsed time: an unpaced update runs ticks until one cannot run or the update ran its
-     * most ticks, and gathers no owed time. Resets the owed time.
+     * most ticks, and adds no owed time. Resets the owed time.
      *
      * @param unpaced whether the pacer runs ticks regardless of the elapsed time
      */
     public void setUnpaced(boolean unpaced) {
         this.unpaced          = unpaced;
         this.owedMicroseconds = 0L;
+    }
+
+    /**
+     * @return {@code true} if the pacer is held and each update runs at most the one granted tick, {@code false} otherwise
+     */
+    public boolean isHeld() {
+        return this.held;
+    }
+
+    /**
+     * Sets whether the pacer is held. An update of a held pacer runs the one tick granted before it ({@link #grantTick}) or none. The elapsed time,
+     * the speed, {@link #setUnpaced}, the untimed ticks per update and the most ticks per update have no effect, and no owed time is added.
+     * {@link #setPaused} still applies: a held and paused pacer does not run the granted tick.
+     * <p>
+     * A change resets the owed time and removes a granted tick. If the pacer is held during an update, the update runs no further tick. Does
+     * nothing if the value does not change.
+     * <p>
+     * A held pacer runs no tick without a grant. {@link GameClock#holdTick()} is a separate function: that tick runs without advancing the game
+     * time.
+     *
+     * @param held whether the pacer is held
+     */
+    public void setHeld(boolean held) {
+        if (held == this.held) {
+            return;
+        }
+
+        this.held             = held;
+        this.tickGranted      = false;
+        this.tickRequested    = false;
+        this.owedMicroseconds = 0L;
+    }
+
+    /**
+     * @return {@code true} if a tick is granted ({@link #grantTick}) and no update was called since, {@code false} otherwise
+     */
+    public boolean isTickGranted() {
+        return this.tickGranted;
+    }
+
+    /**
+     * @return {@code true} if the pacer is held and an update was called since the hold began and since the last {@link #grantTick} call, {@code false} otherwise
+     */
+    public boolean isTickRequested() {
+        return this.tickRequested;
+    }
+
+    /**
+     * Returns the time the next tick uses at normal speed: its share of the period of the tick rate. The tick rate is that of the game clock if one
+     * is set ({@link #setGameClock}).
+     *
+     * @return the time in microseconds, {@code 0} if the next tick is untimed ({@link #setUntimedTicks})
+     */
+    public long getNextTickMicroseconds() {
+        GameClock followed = this.gameClock;
+        UntimedTicks untimed = this.untimedTicks;
+
+        if (untimed != null && untimed.isNextTickUntimed()) {
+            return 0L;
+        }
+
+        if (followed != null && !followed.getTickRate().equals(this.tickRate)) {
+            return followed.getTickRate().toMicroseconds(1L);
+        }
+
+        return this.getTickMicroseconds();
     }
 
     /**
@@ -360,19 +437,25 @@ public final class SimulationPacer {
      * next tick is untimed ({@link #setUntimedTicks}), the update runs it regardless of the time, at most the untimed ticks per update times
      * the speed, and drops the owed time; a timed update stops before an untimed tick.
      * <p>
-     * A pacer that follows a game clock first takes a changed tick rate as {@link #setTickRate} does, and after each tick takes the clock's tick
-     * rate without limiting the owed time.
+     * An update of a held pacer ({@link #setHeld}) runs the granted tick or none, regardless of the elapsed time.
+     * <p>
+     * A pacer that follows a game clock first applies a changed tick rate as {@link #setTickRate} does, and after each tick applies the clock's
+     * tick rate without limiting the owed time.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds, a negative time counts as none
-     * @param tick                runs one tick: {@code true} if it ran, {@code false} if it could not run and the update stops
+     * @param elapsedMillis the time since the last update in milliseconds, a negative time counts as none
+     * @param tick          runs one tick: {@code true} if it ran, {@code false} if it could not run and the update stops
      * @return the number of ticks that ran
      */
-    public int update(long elapsedMilliseconds, @NotNull BooleanSupplier tick) {
+    public int update(long elapsedMillis, @NotNull BooleanSupplier tick) {
         GameClock followed = this.gameClock;
         UntimedTicks untimed = this.untimedTicks;
 
         if (followed != null && !followed.getTickRate().equals(this.tickRate)) {
             this.setTickRate(followed.getTickRate());
+        }
+
+        if (this.held) {
+            return this.runHeldTick(tick);
         }
 
         if (this.paused) {
@@ -383,7 +466,7 @@ public final class SimulationPacer {
         int ran = 0;
 
         if (this.unpaced) {
-            while (ran < limit && this.runTick(tick)) {
+            while (ran < limit && !this.held && this.runTick(tick)) {
                 ran++;
             }
 
@@ -397,7 +480,7 @@ public final class SimulationPacer {
         long tickMicroseconds = this.getTickMicroseconds();
         boolean stopped = false;
 
-        this.owedMicroseconds += TimeUnit.MILLISECONDS.toMicros(Math.max(0L, elapsedMilliseconds)) * this.speed;
+        this.owedMicroseconds += TimeUnit.MILLISECONDS.toMicros(Math.max(0L, elapsedMillis)) * this.speed;
         this.owedMicroseconds = this.owedTimePolicy.limitBeforeTicks(this.owedMicroseconds, tickMicroseconds);
 
         while (ran < limit && this.owedMicroseconds >= tickMicroseconds && (untimed == null || !untimed.isNextTickUntimed())) {
@@ -415,6 +498,12 @@ public final class SimulationPacer {
                 this.changeTickRate(followed.getTickRate());
             }
 
+            if (this.held) {
+                this.owedMicroseconds = 0L;
+
+                return this.endUpdate(ran, false);
+            }
+
             tickMicroseconds = this.getTickMicroseconds();
         }
 
@@ -423,6 +512,42 @@ public final class SimulationPacer {
         this.owedMicroseconds = this.owedTimePolicy.limitAfterTicks(this.owedMicroseconds, tickMicroseconds, stopped);
 
         return this.endUpdate(ran, behind);
+    }
+
+    /**
+     * Runs the granted tick of a held pacer and removes the grant, also if the tick does not run. A tick that ran uses its share of the tick
+     * rate's period, like a tick of a pacer that is not held.
+     *
+     * @param tick runs one tick: {@code true} if it ran, {@code false} if it could not run
+     * @return the number of ticks that ran, {@code 0} or {@code 1}
+     */
+    private int runHeldTick(@NotNull BooleanSupplier tick) {
+        GameClock followed = this.gameClock;
+        UntimedTicks untimed = this.untimedTicks;
+        boolean granted = this.tickGranted;
+
+        this.tickGranted   = false;
+        this.tickRequested = true;
+
+        if (!granted || this.paused) {
+            return 0;
+        }
+
+        boolean timed = untimed == null || !untimed.isNextTickUntimed();
+
+        if (!this.runTick(tick)) {
+            return this.endUpdate(0, false);
+        }
+
+        if (timed) {
+            this.periodTick = (this.periodTick + 1) % this.tickRate.getPeriodTicks();
+        }
+
+        if (followed != null) {
+            this.changeTickRate(followed.getTickRate());
+        }
+
+        return this.endUpdate(1, false);
     }
 
     /**
@@ -455,7 +580,7 @@ public final class SimulationPacer {
      * Runs untimed ticks regardless of the time while the next tick stays untimed, at most the untimed ticks per update times the speed, until
      * one does not run; drops the owed time.
      *
-     * @param untimed what says when the next tick takes no time
+     * @param untimed the untimed ticks of the game
      * @param tick    runs one tick: {@code true} if it ran, {@code false} if it could not run and the update stops
      * @return the number of ticks that ran
      */
@@ -466,7 +591,7 @@ public final class SimulationPacer {
 
         this.owedMicroseconds = 0L;
 
-        while (ran < limit && untimed.isNextTickUntimed() && this.runTick(tick)) {
+        while (ran < limit && !this.held && untimed.isNextTickUntimed() && this.runTick(tick)) {
             ran++;
 
             if (followed != null) {
@@ -478,11 +603,37 @@ public final class SimulationPacer {
     }
 
     /**
+     * Grants the held pacer one tick, which its next update runs. Another call before that update has no effect.
+     *
+     * @throws IllegalStateException if the pacer is not held
+     */
+    public void grantTick() {
+        if (!this.held) {
+            throw Exceptions.newIllegalStateException("A tick can be granted only while the pacer is held.");
+        }
+
+        this.tickGranted   = true;
+        this.tickRequested = false;
+    }
+
+    /**
+     * Removes the granted tick, so that the next update runs none. Does nothing if no tick is granted.
+     */
+    public void revokeTick() {
+        this.tickGranted = false;
+    }
+
+    /**
      * Uses the time of the next tick without running it, as a tick that ran would: the owed time drops by the next tick's time, at least to
-     * none, and the tick after it takes the next share of the tick rate's period. A game that holds a tick back to let the other participants
-     * catch up runs its later ticks one tick duration later.
+     * none, and the tick after it uses the next share of the tick rate's period. A game that holds a tick back while the other participants
+     * catch up runs its later ticks one tick duration later. Does nothing while the pacer is held, because a held pacer has no owed time and its
+     * next tick is granted again.
      */
     public void skipTick() {
+        if (this.held) {
+            return;
+        }
+
         this.owedMicroseconds = Math.max(0L, this.owedMicroseconds - this.getTickMicroseconds());
         this.periodTick       = (this.periodTick + 1) % this.tickRate.getPeriodTicks();
     }
@@ -495,7 +646,7 @@ public final class SimulationPacer {
     }
 
     /**
-     * Takes another tick rate without limiting the owed time: its period starts with the next tick.
+     * Applies another tick rate without limiting the owed time: its period starts with the next tick.
      */
     private void changeTickRate(@NotNull TickRate changed) {
         if (!changed.equals(this.tickRate)) {

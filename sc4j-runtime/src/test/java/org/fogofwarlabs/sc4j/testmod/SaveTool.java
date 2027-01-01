@@ -25,11 +25,11 @@ public final class SaveTool implements ModTool {
      */
     public static final @NotNull String SAVED_FILE = "saved.txt";
 
-    private static final long POLL_NANOSECONDS = TimeUnit.MILLISECONDS.toNanos(1);
+    private static final long POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 
     private static void saveOnClose(@NotNull WorkScope work, @NotNull LocalFile file) {
         while (!work.isClosed()) {
-            LockSupport.parkNanos(POLL_NANOSECONDS);
+            LockSupport.parkNanos(POLL_NANOS);
         }
 
         try {

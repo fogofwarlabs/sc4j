@@ -15,7 +15,7 @@ import java.util.List;
  */
 final class ProfileCommandsTest {
     private static final int PAGE_LINES = 40;
-    private static final long FRAME_NANOSECONDS = 4_000_000L;
+    private static final long FRAME_NANOS = 4_000_000L;
     private static final @NotNull Duration REPORT_INTERVAL = Duration.ofSeconds(10);
 
     @Test
@@ -32,7 +32,7 @@ final class ProfileCommandsTest {
         profile.startSession();
         profile.beginFrame();
         draw.begin();
-        now[0] += FRAME_NANOSECONDS;
+        now[0] += FRAME_NANOS;
         draw.end();
         profile.endFrame();
 

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -20,7 +21,7 @@ public class MessageLog {
 
     private final int maximumLines;
 
-    private final @NotNull List<@NotNull String> lines;
+    private final @NotNull List<@NotNull StyledText> lines;
     private final long @NotNull [] ages;
 
     /**
@@ -50,8 +51,21 @@ public class MessageLog {
     /**
      * @return the lines, oldest first
      */
-    public @NotNull List<String> getLines() {
+    public @NotNull List<@NotNull StyledText> getLines() {
         return new ArrayList<>(this.lines);
+    }
+
+    /**
+     * @return the texts of the lines, oldest first
+     */
+    public @NotNull List<@NotNull String> getTexts() {
+        List<String> texts = new ArrayList<>(this.lines.size());
+
+        for (StyledText line : this.lines) {
+            texts.add(line.getText());
+        }
+
+        return texts;
     }
 
     /**
@@ -68,7 +82,7 @@ public class MessageLog {
      * @return the line
      * @throws IndexOutOfBoundsException if the log keeps no line of the index
      */
-    public @NotNull String getLine(int index) {
+    public @NotNull StyledText getLine(int index) {
         return this.lines.get(index);
     }
 
@@ -85,11 +99,20 @@ public class MessageLog {
 
 
     /**
-     * Adds a line, dropping the oldest when the log holds its most lines.
+     * Adds a line in one colour ({@link #addLine(StyledText)}).
      *
      * @param line the line
      */
     public void addLine(@NotNull String line) {
+        this.addLine(StyledText.of(line));
+    }
+
+    /**
+     * Adds a line whose spans show in colours of their own, dropping the oldest when the log holds its most lines.
+     *
+     * @param line the line
+     */
+    public void addLine(@NotNull StyledText line) {
         if (this.lines.size() >= this.maximumLines) {
             this.lines.removeFirst();
             System.arraycopy(this.ages, 1, this.ages, 0, this.ages.length - 1);
@@ -102,11 +125,11 @@ public class MessageLog {
     /**
      * Lets time pass for the kept lines.
      *
-     * @param milliseconds the time since the last update in milliseconds
+     * @param millis the time since the last update in milliseconds
      */
-    public void update(long milliseconds) {
+    public void update(long millis) {
         for (int index = 0; index < this.lines.size(); index++) {
-            this.ages[index] = Math.min(this.ages[index] + Math.max(milliseconds, 0), MAXIMUM_LINE_AGE);
+            this.ages[index] = Math.min(this.ages[index] + Math.max(millis, 0), MAXIMUM_LINE_AGE);
         }
     }
 }

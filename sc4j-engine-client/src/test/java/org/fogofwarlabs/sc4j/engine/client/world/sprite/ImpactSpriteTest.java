@@ -25,7 +25,7 @@ final class ImpactSpriteTest {
     private CanvasPoolScenario residency;
 
     private @NotNull DetailSet<ResidentSheet> createSheets() {
-        SpriteLayout.Builder layout = SpriteLayout.builder(1, 1, FRAME_COUNT, 1);
+        SpriteLayout.Builder layout = new SpriteLayout.Builder(1, 1, FRAME_COUNT, 1);
 
         for (int frame = 0; frame < FRAME_COUNT; frame++) {
             layout.addFrame(new SpriteFrame(0, 0, 1, 1, frame, 0));

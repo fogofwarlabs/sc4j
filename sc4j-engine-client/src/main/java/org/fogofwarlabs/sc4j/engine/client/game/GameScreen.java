@@ -35,6 +35,7 @@ import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -64,7 +65,8 @@ import java.util.function.Function;
  *     <li>the {@link PlacementLayer}, by default one that shows the queued sites of the selection;</li>
  *     <li>the {@link WorldView}, by default the terrain, unit, selection, rally, placement and fog layers ({@link #createStandardWorldLayers});</li>
  *     <li>the {@link HudLayer}, by default with the console plate, resource bar, minimap, selection panel and command card;</li>
- *     <li>the {@link WaitingDialog} of a network session, by default in the screen's font;</li>
+ *     <li>the {@link WaitingDialog} of a network session, by default in the screen's font, unless it is off
+ *     ({@link Builder#setWaitingDialogShown});</li>
  *     <li>the {@link ScreenNotices}, by default a {@link StandardScreenNotices};</li>
  *     <li>the {@link ScreenInput}, by default the pointer capture, the camera driver's keys, the issuer, the HUD and the selection in this
  *     order;</li>
@@ -349,6 +351,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         private @Nullable PartFactory<PlacementLayer> placementFactory;
         private @Nullable PartFactory<WorldView> worldViewFactory;
         private @Nullable PartFactory<HudLayer> hudFactory;
+        private boolean waitingDialogShown;
         private @Nullable PartFactory<WaitingDialog> waitingDialogFactory;
         private @Nullable PartFactory<ScreenNotices> noticesFactory;
         private @Nullable PartFactory<ScreenInput> inputFactory;
@@ -399,6 +402,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             this.placementFactory     = null;
             this.worldViewFactory     = null;
             this.hudFactory           = null;
+            this.waitingDialogShown   = true;
             this.waitingDialogFactory = null;
             this.noticesFactory       = null;
             this.inputFactory         = null;
@@ -424,7 +428,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          * <p>
          * The caller closes a layer that holds resources.
          *
-         * @param terrainLayer the layer, or {@code null} for the colour {@link TerrainLayer}
+         * @param terrainLayer the layer, or {@code null} for the colour {@link GroundLayer}
          * @return this instance for chaining
          */
         public @NotNull Builder setTerrainLayer(@Nullable WorldLayer terrainLayer) {
@@ -564,6 +568,19 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          */
         public @NotNull Builder setHud(@Nullable PartFactory<HudLayer> factory) {
             this.hudFactory = factory;
+
+            return this;
+        }
+
+        /**
+         * Sets whether the screen of a network session has a waiting dialog. The default is {@code true}. A game that shows the wait for the other
+         * participants with its own widgets sets {@code false}; the factory of the dialog ({@link #setWaitingDialog}) is then not called.
+         *
+         * @param waitingDialogShown {@code true} for a screen with the dialog, {@code false} for a screen without one
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setWaitingDialogShown(boolean waitingDialogShown) {
+            this.waitingDialogShown = waitingDialogShown;
 
             return this;
         }
@@ -874,7 +891,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     private static @NotNull Theme createFontTheme(@NotNull Font font) {
-        return Theme.builder().set(Widget.FONT, font).build();
+        return new Theme.Builder().set(Widget.FONT, font).build();
     }
 
     private static void checkInterfaceTicks(int interfaceTicks) {
@@ -911,7 +928,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private final @NotNull CommandIssuer issuer;
 
     private final @NotNull PlacementLayer placement;
-    private final @Nullable TerrainLayer standardTerrainLayer;
+    private final @Nullable GroundLayer standardTerrainLayer;
     private final @NotNull WorldView worldView;
     private final @Nullable FogLayer standardFogLayer;
 
@@ -956,6 +973,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private int commandPageChanges;
     private boolean commandPageWaiting;
 
+    private final @NotNull StatePart viewPart;
+
     private GameScreen(@NotNull Builder builder) {
         PartContext context = new PartContext(this);
         GameSession shownSession = builder.session;
@@ -965,7 +984,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         Camera givenCamera = builder.camera;
         ScreenPointer givenPointer = builder.pointer;
         VisibilitySystem sightingSystem = builder.sightingMemory != null ? shownSession.getGame().findSystem(VisibilitySystem.KEY) : null;
-        TerrainLayer standardTerrain = null;
+        GroundLayer standardTerrain = null;
 
         if (worldViewFactory == null) {
             WorldLayer givenTerrain = builder.terrainLayer;
@@ -976,7 +995,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             if (givenTerrain != null) {
                 terrainLayer = givenTerrain;
             } else {
-                standardTerrain = new TerrainLayer(builder.canvas, shownView, builder.terrainColors);
+                standardTerrain = new GroundLayer(builder.canvas, shownView, builder.terrainColors);
                 terrainLayer    = standardTerrain;
             }
 
@@ -1015,8 +1034,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.standardFogLayer     = builder.worldViewFactory == null ? findFogLayer(this.worldView) : null;
 
         this.hud           = create(context, builder.hudFactory, GameScreen::createStandardHud);
-        this.waitingDialog = network != null ? create(context, builder.waitingDialogFactory, parts -> createStandardWaitingDialog(parts, network))
-                                             : null;
+        this.waitingDialog = network != null && builder.waitingDialogShown
+                             ? create(context, builder.waitingDialogFactory, parts -> createStandardWaitingDialog(parts, network))
+                             : null;
         this.notices       = create(context, builder.noticesFactory, GameScreen::createStandardNotices);
 
         this.refusalNotices = new RefusalNotices();
@@ -1058,7 +1078,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.commandPageChanges = 0;
         this.commandPageWaiting = false;
 
+        this.viewPart = this::saveView;
+
         this.issuer.addListener(this.refusalNotices);
+        this.simulation.addStatePart(this.viewPart);
 
         if (this.sightingKeeper != null) {
             this.simulation.addTickListener(this.sightingKeeper);
@@ -1261,7 +1284,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the network waiting dialog of a session with a network status, or {@code null} for a local game or a replay
+     * @return the network waiting dialog of a session with a network status, or {@code null} for a local game, a replay and a screen without the
+     *         dialog ({@link Builder#setWaitingDialogShown})
      */
     public @Nullable WaitingDialog findWaitingDialog() {
         return this.waitingDialog;
@@ -1454,10 +1478,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Updates the screen for the time since the last frame with the interface ticks its interface pacer counts for that time.
      *
-     * @param milliseconds the time since the last frame in milliseconds
+     * @param millis the time since the last frame in milliseconds
      */
-    public void update(long milliseconds) {
-        this.update(milliseconds, this.interfacePacer.update(milliseconds, COUNTED_TICK));
+    public void update(long millis) {
+        this.update(millis, this.interfacePacer.update(millis, COUNTED_TICK));
     }
 
     /**
@@ -1466,15 +1490,15 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * Runs {@link #playEffects}, {@link #updateParts(long, int)}, {@link #updatePlacement} and {@link #updateCursor} in this order. A mod may
      * call these steps itself instead.
      *
-     * @param milliseconds   the time since the last frame in milliseconds
+     * @param millis         the time since the last frame in milliseconds
      * @param interfaceTicks the number of interface ticks due since the last frame
      * @throws IllegalArgumentException if the number of interface ticks is negative
      */
-    public void update(long milliseconds, int interfaceTicks) {
+    public void update(long millis, int interfaceTicks) {
         checkInterfaceTicks(interfaceTicks);
 
         this.playEffects();
-        this.updateParts(milliseconds, interfaceTicks);
+        this.updateParts(millis, interfaceTicks);
         this.updatePlacement();
         this.updateCursor();
     }
@@ -1489,10 +1513,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Updates the screen's parts for the time since the last frame with the interface ticks its interface pacer counts for that time.
      *
-     * @param milliseconds the time since the last frame in milliseconds
+     * @param millis the time since the last frame in milliseconds
      */
-    public void updateParts(long milliseconds) {
-        this.updateParts(milliseconds, this.interfacePacer.update(milliseconds, COUNTED_TICK));
+    public void updateParts(long millis) {
+        this.updateParts(millis, this.interfacePacer.update(millis, COUNTED_TICK));
     }
 
     /**
@@ -1503,11 +1527,11 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * minimap, the sighting memory and the HUD of the viewed player, the command card, the notices, the message display and the theme of the
      * theme table.
      *
-     * @param milliseconds   the time since the last frame in milliseconds
+     * @param millis         the time since the last frame in milliseconds
      * @param interfaceTicks the number of interface ticks due since the last frame
      * @throws IllegalArgumentException if the number of interface ticks is negative
      */
-    public void updateParts(long milliseconds, int interfaceTicks) {
+    public void updateParts(long millis, int interfaceTicks) {
         checkInterfaceTicks(interfaceTicks);
 
         Player player = this.view.findLocalPlayer();
@@ -1525,12 +1549,12 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             this.cameraDriver.updateTick(pointerX, pointerY, dragging);
         }
 
-        this.cameraDriver.update(milliseconds, pointerX, pointerY, dragging);
-        this.updateFrameTime(milliseconds, interfaceTicks);
+        this.cameraDriver.update(millis, pointerX, pointerY, dragging);
+        this.updateFrameTime(millis, interfaceTicks);
         this.worldView.update(this.frameTime);
 
         if (minimap != null) {
-            minimap.update(milliseconds);
+            minimap.update(millis);
         }
 
         this.followViewedPlayer();
@@ -1539,7 +1563,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.notices.update();
 
         if (messages != null) {
-            messages.update(milliseconds);
+            messages.update(millis);
         }
 
         if (table != null) {
@@ -1550,12 +1574,12 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Fills the frame time: the time and interface ticks of the frame, the game ticks since the last parts step, the pause and the jump.
      */
-    private void updateFrameTime(long milliseconds, int interfaceTicks) {
+    private void updateFrameTime(long millis, int interfaceTicks) {
         FrameTime time = this.frameTime;
         int gameTime = this.view.getGameTime();
         boolean jumped = this.timeJumped || gameTime < this.frameGameTime;
 
-        time.setMilliseconds(milliseconds);
+        time.setMillis(millis);
         time.setInterfaceTicks(interfaceTicks);
         time.setGameTicks(jumped ? 0 : gameTime - this.frameGameTime);
         time.setPaused(this.paused);
@@ -1950,6 +1974,54 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
+     * Saves the position and the zoom of the camera, the values of its driver, the selection, the pending action and the open page of the command
+     * display. The restore ends a running selection drag.
+     */
+    private StatePart.@NotNull SavedValues saveView() {
+        float x = this.camera.getX();
+        float y = this.camera.getY();
+        float zoom = this.camera.getZoom();
+        StatePart.SavedValues scroll = this.cameraDriver.saveValues();
+        StatePart.SavedValues selected = this.selection.getSelection().saveValues();
+        StatePart.SavedValues pending = this.issuer.saveValues();
+        StatePart.SavedValues page = this.saveCommandPage();
+
+        return () -> {
+            this.camera.setZoom(zoom);
+            this.camera.moveTo(x, y);
+            scroll.restore();
+
+            this.selection.cancelDrag();
+            selected.restore();
+            pending.restore();
+            page.restore();
+        };
+    }
+
+    /**
+     * Saves the open page of the command display and how often the selection changed since it opened. Restored after the selection.
+     */
+    private StatePart.@NotNull SavedValues saveCommandPage() {
+        CommandDisplay shown = this.hud.findCommandDisplay();
+        CommandPage open = shown != null ? shown.getPage() : CommandPage.ROOT;
+        CommandPage followed = this.commandPage;
+        int changes = this.selection.getSelection().getChangeCount() - this.commandPageChanges;
+        boolean waiting = this.commandPageWaiting;
+
+        return () -> {
+            CommandDisplay card = this.hud.findCommandDisplay();
+
+            if (card != null && card.getPage() != open) {
+                card.openPage(open);
+            }
+
+            this.commandPage        = followed;
+            this.commandPageChanges = this.selection.getSelection().getChangeCount() - changes;
+            this.commandPageWaiting = waiting;
+        };
+    }
+
+    /**
      * Places the waiting dialog at the center of the free view and keeps it on the layer stack while the session waits.
      * <p>
      * Pushing the dialog cancels the HUD's held press.
@@ -1979,20 +2051,21 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Disposes resources.
      * <p>
-     * Cancels the running selection drag, removes the issuer's refusal listener, the sighting memory's tick listener and local snapshot part,
-     * the world view's sighting memory and the waiting dialog, and closes the HUD and the colour terrain and fog layers the screen created. A
-     * camera and world layers given by the mod stay open.
+     * Cancels the running selection drag, removes the issuer's refusal listener, the state part of the view, the sighting memory's tick
+     * listener and local snapshot part, the world view's sighting memory and the waiting dialog, and closes the HUD and the colour terrain and fog
+     * layers the screen created. A camera and world layers given by the mod stay open.
      */
     @Override
     public void close() {
         WaitingDialog dialog = this.waitingDialog;
-        TerrainLayer terrainLayer = this.standardTerrainLayer;
+        GroundLayer terrainLayer = this.standardTerrainLayer;
         FogLayer fogLayer = this.standardFogLayer;
         SightingKeeper keeper = this.sightingKeeper;
 
         IgnoreException.execute(
                 this.selection::cancelDrag,
                 () -> this.issuer.removeListener(this.refusalNotices),
+                () -> this.simulation.removeStatePart(this.viewPart),
                 () -> {
                     if (keeper != null) {
                         this.simulation.removeTickListener(keeper);

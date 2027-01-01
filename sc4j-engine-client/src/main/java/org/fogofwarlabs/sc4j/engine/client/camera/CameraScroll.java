@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.camera;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Predicate;
@@ -16,7 +17,7 @@ import java.util.function.Predicate;
  * to the last step of the rate ({@link ScrollRate#getStepCount()}); an update without movement resets it. Every update moves the
  * {@link CameraControl} to a position inside its range, also when nothing scrolls.
  */
-public final class CameraScroll {
+public final class CameraScroll implements StatePart {
     /**
      * The default width of the edge band in pixels.
      */
@@ -209,14 +210,14 @@ public final class CameraScroll {
      * @param pointerInside whether the edge test runs: the pointer is inside the window and free to scroll
      * @param width         the width of the scroll area
      * @param height        the height of the scroll area
-     * @param milliseconds  the time of the update in milliseconds, for a continuous rate
+     * @param millis        the time of the update in milliseconds, for a continuous rate
      */
     public void update(@NotNull CameraControl camera,
                        int keyX, int keyY,
                        float pointerX, float pointerY,
                        boolean pointerInside,
                        float width, float height,
-                       long milliseconds) {
+                       long millis) {
         int directionX = this.keyScrolling ? keyX : 0;
         int directionY = this.keyScrolling ? keyY : 0;
         boolean keys = directionX != 0 || directionY != 0;
@@ -237,7 +238,7 @@ public final class CameraScroll {
         this.step = moving ? Math.min(this.step + 1, this.rate.getStepCount() - 1) : 0;
 
         float zoom = camera.getZoom();
-        float distance = keys ? this.rate.getKeyDistance(this.step, milliseconds, zoom) : this.rate.getEdgeDistance(this.step, milliseconds, zoom);
+        float distance = keys ? this.rate.getKeyDistance(this.step, millis, zoom) : this.rate.getEdgeDistance(this.step, millis, zoom);
 
         camera.moveTo(move(camera.getX(), directionX, distance, camera.getMinimumX(), camera.getMaximumX()),
                       move(camera.getY(), directionY, distance, camera.getMinimumY(), camera.getMaximumY()));
@@ -299,5 +300,33 @@ public final class CameraScroll {
     public void clearEdge() {
         this.edgeX = 0;
         this.edgeY = 0;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the acceleration, the pending key scroll and the edge direction.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        int savedStep = this.step;
+        boolean savedKeyboard = this.keyboardScrolled;
+        float savedPointerX = this.lastPointerX;
+        float savedPointerY = this.lastPointerY;
+        int savedEdgeX = this.edgeX;
+        int savedEdgeY = this.edgeY;
+
+        return () -> {
+            this.step = savedStep;
+
+            this.keyboardScrolled = savedKeyboard;
+            this.lastPointerX     = savedPointerX;
+            this.lastPointerY     = savedPointerY;
+
+            this.edgeX = savedEdgeX;
+            this.edgeY = savedEdgeY;
+        };
     }
 }

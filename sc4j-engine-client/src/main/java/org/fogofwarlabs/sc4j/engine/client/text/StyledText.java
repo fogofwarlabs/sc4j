@@ -21,7 +21,7 @@ public final class StyledText {
     /**
      * The styled text without characters.
      */
-    public static final @NotNull StyledText EMPTY = builder().build();
+    public static final @NotNull StyledText EMPTY = new Builder().build();
 
     private static final int ALPHA_MASK = 0xFF;
     private static final int NO_SPAN = -1;
@@ -38,7 +38,10 @@ public final class StyledText {
         private int @NotNull [] spanColors;
         private int spanCount;
 
-        private Builder() {
+        /**
+         * Creates a {@link Builder} instance without text.
+         */
+        public Builder() {
             this.text = new StringBuilder();
 
             this.spanStarts = new int[INITIAL_SPAN_CAPACITY];
@@ -104,16 +107,7 @@ public final class StyledText {
      * @return the created {@link StyledText} instance
      */
     public static @NotNull StyledText of(@NotNull String text) {
-        return builder().append(text).build();
-    }
-
-    /**
-     * Creates a {@link Builder} instance without text.
-     *
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder() {
-        return new Builder();
+        return new Builder().append(text).build();
     }
 
 
@@ -210,7 +204,7 @@ public final class StyledText {
     public @NotNull StyledText substring(int start, int end) {
         Objects.checkFromToIndex(start, end, this.text.length());
 
-        Builder part = builder();
+        Builder part = new Builder();
         int position = start;
 
         for (int span = 0; span < this.spanStarts.length; span++) {

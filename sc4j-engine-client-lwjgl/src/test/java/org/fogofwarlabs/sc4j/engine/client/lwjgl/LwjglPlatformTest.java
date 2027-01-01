@@ -16,7 +16,7 @@ final class LwjglPlatformTest {
     /**
      * The longest time between two clock readings of the test, in milliseconds.
      */
-    private static final int CLOCK_TOLERANCE_MILLISECONDS = 10_000;
+    private static final int CLOCK_TOLERANCE_MILLIS = 10_000;
 
     private static final int LATER_MAJOR_VERSION = 4;
     private static final int LATER_MINOR_VERSION = 6;
@@ -50,8 +50,8 @@ final class LwjglPlatformTest {
             int first = clock.readTicks();
             int second = clock.readTicks();
 
-            Assertions.assertTrue(Integer.toUnsignedLong(second - first) <= CLOCK_TOLERANCE_MILLISECONDS);
-            Assertions.assertTrue(Integer.toUnsignedLong(clock.readElapsedTicks()) <= CLOCK_TOLERANCE_MILLISECONDS);
+            Assertions.assertTrue(Integer.toUnsignedLong(second - first) <= CLOCK_TOLERANCE_MILLIS);
+            Assertions.assertTrue(Integer.toUnsignedLong(clock.readElapsedTicks()) <= CLOCK_TOLERANCE_MILLIS);
         }
     }
 

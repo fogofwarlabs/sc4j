@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests that the camera slash commands change the camera, its scroll and the speeds of a continuous rate only.
+ * Tests that the camera slash commands change the camera, its scroll and the speeds of a continuous rate only, and that the camera moves through
+ * its control.
  */
 final class CameraCommandsTest {
     private static final int MAP_SIZE = 2000;
@@ -20,6 +21,7 @@ final class CameraCommandsTest {
     private static final int PAGE_LINES = 100;
     private static final float KEY_SCROLL_SPEED = 1500;
     private static final int STEP_ROWS = 5;
+    private static final int BOTTOM_INSET = 200;
 
     @Test
     void register_should_add_camera_commands_that_change_the_camera() {
@@ -29,7 +31,7 @@ final class CameraCommandsTest {
         ConsoleCommandRegistry registry = new ConsoleCommandRegistry(PAGE_LINES);
 
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
-        new CameraCommands(camera, scroll).register(registry);
+        new CameraCommands(camera, camera, scroll).register(registry);
 
         Assertions.assertEquals("Zoom 150%, limits 50% to 200%.", registry.run("/zoom 150"));
         Assertions.assertEquals("Zoom 100%, limits 50% to 200%.", registry.run("/zoom reset"));
@@ -61,11 +63,42 @@ final class CameraCommandsTest {
         CameraScroll scroll = new CameraScroll(CameraScroll.DEFAULT_EDGE_WIDTH, rate);
         ConsoleCommandRegistry registry = new ConsoleCommandRegistry(PAGE_LINES);
 
-        new CameraCommands(camera, scroll).register(registry);
+        new CameraCommands(camera, camera, scroll).register(registry);
 
         Assertions.assertEquals("Key scrolling on.", registry.run("/keyscroll"));
         Assertions.assertEquals("The game sets the scroll speed.", registry.run("/keyscroll 1500"));
         Assertions.assertEquals("Edge scrolling off within 4 px of an edge.", registry.run("/edgescroll off"));
         Assertions.assertEquals("The game sets the scroll speed.", registry.run("/edgescroll 600"));
+    }
+
+    @Test
+    void camera_command_moves_through_the_jump_camera() {
+        Camera camera = new Camera(new SquareProjection(), MAP_SIZE, MAP_SIZE);
+        CameraScroll scroll = new CameraScroll(CameraScroll.DEFAULT_EDGE_WIDTH, new ContinuousScrollRate());
+        WholePixelCameraFixture jumpCamera = new WholePixelCameraFixture(0, 0, MAP_SIZE, MAP_SIZE, SCREEN_WIDTH, SCREEN_HEIGHT);
+        ConsoleCommandRegistry registry = new ConsoleCommandRegistry(PAGE_LINES);
+
+        camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+        new CameraCommands(camera, jumpCamera, scroll).register(registry);
+
+        Assertions.assertEquals("Camera at 0,0, showing 800x600 of 2000x2000 at 100%.", registry.run("/camera 1000 900"));
+        Assertions.assertEquals(1000 - SCREEN_WIDTH / 2, jumpCamera.getX(), DELTA);
+        Assertions.assertEquals(900 - SCREEN_HEIGHT / 2, jumpCamera.getY(), DELTA);
+    }
+
+    @Test
+    void camera_command_centers_in_the_part_that_no_inset_covers() {
+        Camera camera = new Camera(new SquareProjection(), MAP_SIZE, MAP_SIZE);
+        CameraScroll scroll = new CameraScroll(CameraScroll.DEFAULT_EDGE_WIDTH, new ContinuousScrollRate());
+        ConsoleCommandRegistry registry = new ConsoleCommandRegistry(PAGE_LINES);
+
+        camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+        camera.setViewInsets(0, 0, 0, BOTTOM_INSET);
+        new CameraCommands(camera, camera, scroll).register(registry);
+        registry.run("/camera 1000 900");
+
+        Assertions.assertEquals(1000, camera.getShownX() + camera.getShownWidth() / 2, DELTA);
+        Assertions.assertEquals(900, camera.getShownY() + camera.getShownHeight() / 2, DELTA);
+        Assertions.assertEquals(900 - (SCREEN_HEIGHT - BOTTOM_INSET) / 2f, camera.getY(), DELTA);
     }
 }

@@ -21,14 +21,14 @@ final class LoadingServiceTest {
         private final int steps;
 
         private int done;
-        private boolean canceled;
+        private boolean cancelled;
 
         private CountingTask(@NotNull String title, int steps) {
             this.title = title;
             this.steps = steps;
 
-            this.done     = 0;
-            this.canceled = false;
+            this.done      = 0;
+            this.cancelled = false;
         }
 
         /**
@@ -44,17 +44,17 @@ final class LoadingServiceTest {
          */
         @Override
         public boolean isFinished() {
-            return this.canceled || this.done >= this.steps;
+            return this.cancelled || this.done >= this.steps;
         }
 
         /**
-         * Does up to about {@code budgetNanoseconds} of work on the render thread with the graphics context current.
+         * Does up to about {@code budgetNanos} of work on the render thread with the graphics context current.
          *
-         * @param budgetNanoseconds the time budget in nanoseconds
+         * @param budgetNanos the time budget in nanoseconds
          * @return the progress from {@code 0} to {@code 1}
          */
         @Override
-        public float advance(long budgetNanoseconds) {
+        public float advance(long budgetNanos) {
             this.done++;
 
             return (float) this.done / this.steps;
@@ -65,7 +65,7 @@ final class LoadingServiceTest {
          */
         @Override
         public void cancel() {
-            this.canceled = true;
+            this.cancelled = true;
         }
     }
 

@@ -21,7 +21,7 @@ Run the commands as in the [README](README.md#quick-start).
 | `sc4j-engine-asset` | resource models, typed resource provider, standard data pack resources |
 | `sc4j-engine-sim` | game, units, state hash and snapshots, terrain, map grid, content, default systems, orders, commands, computer players, triggers, pack content, maps, lockstep and rollback, replays, saved games |
 | `sc4j-net` | network layer without the simulation: datagram links and ports, local network, rooms, sockets of a mod's own, room key tag, reliable stream, payload transfer, room directory |
-| `sc4j-net-nat` | port mapping (PCP, NAT-PMP, UPnP) and the read-only firewall check |
+| `sc4j-net-nat` | port mapping (PCP, NAT-PMP, UPnP), the check of the inbound firewall rules and the request to allow a program |
 | `sc4j-engine-net` | network game layer: lockstep transport, room and lobby, headless network game |
 | `sc4j-engine-client` | platform contracts, headless platform, host, scenes, input, render API, projections, UI toolkit, HUD, console, camera, world view, audio, video |
 | `sc4j-engine-client-lwjgl` | desktop platform: GLFW, OpenGL, OpenAL, Ogg Vorbis |
@@ -53,7 +53,7 @@ Run the commands as in the [README](README.md#quick-start).
 | `.\gradlew.bat :mods:example:test --tests org.fogofwarlabs.sc4j.example.ExampleModTest` | one test class |
 | `.\gradlew.bat :sc4j-runtime:distributionTest` | builds and unpacks the user package and starts its runtime headless |
 | `.\gradlew.bat :sc4j-beaconlink:simulationTest` | Beacon.Link simulations on the in-memory network, up to about a thousand peers (seconds to minutes each) |
-| `.\gradlew.bat :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest` | the script host tests on wasmtime |
+| `.\gradlew.bat :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :sc4j-engine:wasmtimeTest` | the script host tests and the script tests of the client control on wasmtime |
 
 The OpenGL and GLFW checks of `sc4j-engine-client-lwjgl` open a hidden window while the Gradle property `sc4j.render.smoke` is `true` (the default in `gradle.properties`). `-Psc4j.render.smoke=false` turns them off; on macOS they are always off.
 
@@ -88,7 +88,6 @@ Follow the surrounding code and these rules.
 - Comments say what non-obvious code does, not the history of a change.
 - Engine modules name no mod. The mods in `mods/` name no other game.
 - Simulation code is deterministic ([determinism](docs/mod-guide.md#31-determinism-shared-and-local-state) in the mod author guide).
-- An engine API change updates its listings ([API policy](docs/api-policy.md#6-updating-the-listings)).
 - A public member that reaches files, the network, other programs or native code is marked `@OpenToMods` or `@ClosedToMods` ([API policy](docs/api-policy.md#22-elements-closed-to-mods)).
 - Test classes are `<Subject>Test`. Test methods have `snake_case` names that say what they check.
 
@@ -99,7 +98,7 @@ Follow the surrounding code and these rules.
 - A version change is ``Bump version to `X.Y.Z` ``.
 - Pull requests go into `develop` and are squash-merged; the pull request title is the commit subject.
 - `.\gradlew.bat build` passes before a pull request. Name the tests you ran.
-- An API change commits its regenerated `.api` files and states its version effect in the commit message.
+- An API change commits its regenerated `.api` files and states its version effect in the commit message ([API policy](docs/api-policy.md#6-updating-the-listings)).
 - Behavior changes come with tests.
 - Commit no build output, local paths or game data.
 - New assets need a licence that allows redistribution in a mod. Put the licence files and a notice next to them and add an entry to [NOTICE](NOTICE).

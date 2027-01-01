@@ -37,7 +37,7 @@ final class LayerControllerTest {
      * @return the created {@link UiLayer} instance
      */
     private static @NotNull UiLayer createLayer() {
-        UiLayer layer = new UiLayer("test", Theme.builder().set(Widget.ROW_HEIGHT, ROW_HEIGHT).build(), false);
+        UiLayer layer = new UiLayer("test", new Theme.Builder().set(Widget.ROW_HEIGHT, ROW_HEIGHT).build(), false);
 
         layer.setBounds(0, 0, 100, 200);
 

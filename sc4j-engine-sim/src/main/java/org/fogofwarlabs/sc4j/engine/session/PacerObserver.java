@@ -20,8 +20,8 @@ public interface PacerObserver {
     /**
      * Ends an update of the pacer that ran ticks.
      *
-     * @param fellBehind      whether the update ran its most ticks with a tick's time still owed
-     * @param tickNanoseconds the duration of the next tick in nanoseconds
+     * @param fellBehind whether the update ran its most ticks with a tick's time still owed
+     * @param tickNanos  the duration of the next tick in nanoseconds
      */
-    void endUpdate(boolean fellBehind, long tickNanoseconds);
+    void endUpdate(boolean fellBehind, long tickNanos);
 }

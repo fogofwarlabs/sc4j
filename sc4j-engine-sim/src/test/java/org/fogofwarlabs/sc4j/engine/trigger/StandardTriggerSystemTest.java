@@ -56,9 +56,9 @@ final class StandardTriggerSystemTest {
     private static final int MEMORY_TRIGGERS = 2;
     private static final int WAITS_OFFSET = MEMORY_TRIGGERS * MEMORY_PLAYERS * FIELD_COUNT;
 
-    private static final int FAST_TICK_MILLISECONDS = 40;
-    private static final int SLOW_TICK_MILLISECONDS = 20;
-    private static final int WAIT_MILLISECONDS = 100;
+    private static final int FAST_TICK_MILLIS = 40;
+    private static final int SLOW_TICK_MILLIS = 20;
+    private static final int WAIT_MILLIS = 100;
 
     private static final int REGION_EDGE = 99;
     private static final int REGION_CENTER = 49;
@@ -452,14 +452,14 @@ final class StandardTriggerSystemTest {
     private final @NotNull UnitType soldier;
 
     private final @NotNull List<@NotNull String> events;
-    private int tickMilliseconds;
+    private int tickMillis;
 
     StandardTriggerSystemTest() {
         this.tower   = new UnitType(ContentId.of("test", "tower"));
         this.soldier = new UnitType(ContentId.of("test", "soldier"));
 
-        this.events           = new ArrayList<>();
-        this.tickMilliseconds = FAST_TICK_MILLISECONDS;
+        this.events     = new ArrayList<>();
+        this.tickMillis = FAST_TICK_MILLIS;
     }
 
     @Test
@@ -797,28 +797,28 @@ final class StandardTriggerSystemTest {
     @Test
     void waits_count_down_in_the_wait_unit_of_the_game() {
         Trigger timed = new Trigger.Builder().addPlayer(0)
-                                             .addAction(new WaitAction(WAIT_MILLISECONDS))
+                                             .addAction(new WaitAction(WAIT_MILLIS))
                                              .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "waited"))
                                              .build();
         Trigger held = new Trigger.Builder().addPlayer(0)
                                             .addAction(new WaitAction(TriggerWait.WITHOUT_EXPIRY))
                                             .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "released"))
                                             .build();
-        TriggerWaitUnit milliseconds = (game, ticks) -> ticks * this.tickMilliseconds;
-        Game game = this.createGame(new StandardTriggerSystem.Builder().addTrigger(timed).addTrigger(held).setWaitUnit(milliseconds));
+        TriggerWaitUnit millis = (game, ticks) -> ticks * this.tickMillis;
+        Game game = this.createGame(new StandardTriggerSystem.Builder().addTrigger(timed).addTrigger(held).setWaitUnit(millis));
         StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
         TriggerWait timedWait = triggers.getRunningTriggers().get(0).getWait();
         TriggerWait heldWait = triggers.getRunningTriggers().get(1).getWait();
 
         this.runTicks(game, 2);
 
-        Assertions.assertEquals(WAIT_MILLISECONDS - FAST_TICK_MILLISECONDS, timedWait.getRemaining(), "one tick of 40 ms counted down");
+        Assertions.assertEquals(WAIT_MILLIS - FAST_TICK_MILLIS, timedWait.getRemaining(), "one tick of 40 ms counted down");
         Assertions.assertEquals(TriggerWait.WITHOUT_EXPIRY, heldWait.getRemaining());
 
-        this.tickMilliseconds = SLOW_TICK_MILLISECONDS;
+        this.tickMillis = SLOW_TICK_MILLIS;
         this.runTicks(game, 2);
 
-        Assertions.assertEquals(WAIT_MILLISECONDS - FAST_TICK_MILLISECONDS - 2 * SLOW_TICK_MILLISECONDS, timedWait.getRemaining(),
+        Assertions.assertEquals(WAIT_MILLIS - FAST_TICK_MILLIS - 2 * SLOW_TICK_MILLIS, timedWait.getRemaining(),
                                 "the game's unit changed with its speed and nothing converted the wait");
         Assertions.assertEquals(List.of(), this.events);
 

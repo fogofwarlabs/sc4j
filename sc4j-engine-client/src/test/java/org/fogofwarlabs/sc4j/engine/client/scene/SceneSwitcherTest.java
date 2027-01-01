@@ -32,7 +32,7 @@ final class SceneSwitcherTest {
     private static final @NotNull List<String> EVENTS = new ArrayList<>();
 
     /**
-     * Records what the switcher does to a scene in the shared event list; a covering scene may hand its input on to the covered scene.
+     * Records what the switcher does to a scene in the shared event list; a covering scene can pass its input to the covered scene.
      */
     private static final class RecordingScene implements Scene<List<String>, List<String>> {
         private final @NotNull String name;
@@ -48,9 +48,9 @@ final class SceneSwitcherTest {
         }
 
         /**
-         * Sets the switcher whose covered scene the scene hands its input on to.
+         * Sets the switcher whose covered scene receives the input of the scene.
          *
-         * @param switcher the switcher whose covered scene takes the input
+         * @param switcher the switcher whose covered scene receives the input
          */
         private void setInputSwitcher(@NotNull SceneSwitcher<List<String>, List<String>, RecordingScene> switcher) {
             this.inputSwitcher = switcher;
@@ -94,10 +94,10 @@ final class SceneSwitcherTest {
 
         /**
          * Handles an input event while the scene is current and no layer over it took the event ({@link SceneSwitcher#handleInput}). A covered
-         * scene gets only the events the covering scene hands on.
+         * scene receives only the events the covering scene passes.
          *
          * @param event the event
-         * @return {@code true} if the scene hands no input on, otherwise the answer of the covered scene
+         * @return {@code true} if the scene passes no input, otherwise the result of the covered scene
          */
         @Override
         public boolean handleInput(@NotNull InputEvent event) {
@@ -169,7 +169,7 @@ final class SceneSwitcherTest {
     }
 
     /**
-     * Records what the pointer capture hands to it in the shared event list.
+     * Records the events of the pointer capture in the shared event list.
      */
     private static final class RecordingDrag implements PointerDrag {
         /**
@@ -247,6 +247,34 @@ final class SceneSwitcherTest {
                 EVENTS.add("failed " + scene.name + " " + exception.getMessage());
             }
         }, capture);
+    }
+
+    @Test
+    void the_listener_is_called_before_every_scene_opens() throws IOException {
+        List<String> events = new ArrayList<>();
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = new SceneSwitcher<>(events, new SceneSwitcher.Listener<>() {
+            @Override
+            public void onOpening(@NotNull RecordingScene scene) {
+                events.add("opening " + scene.name);
+            }
+
+            @Override
+            public void onSwitched(@Nullable RecordingScene previous, @NotNull RecordingScene next) {
+                events.add("switched " + next.name);
+            }
+
+            @Override
+            public void onOpenFailed(@NotNull RecordingScene scene, @NotNull Exception exception) {
+                events.add("failed " + scene.name);
+            }
+        }, new PointerCapture());
+
+        switcher.start(new RecordingScene("title", false));
+        switcher.switchTo(new RecordingScene("broken", true));
+        switcher.cover(new RecordingScene("menu", false));
+
+        Assertions.assertEquals(List.of("opening title", "open title", "switched title", "opening broken", "open broken", "failed broken",
+                                        "opening menu", "open menu", "switched menu"), events);
     }
 
     @Test

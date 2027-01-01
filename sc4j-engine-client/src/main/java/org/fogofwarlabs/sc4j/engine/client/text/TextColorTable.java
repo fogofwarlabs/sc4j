@@ -27,7 +27,10 @@ public final class TextColorTable implements TextColorHook {
         private byte @NotNull [] kinds;
         private int @NotNull [] colors;
 
-        private Builder() {
+        /**
+         * Creates a {@link Builder} instance without codes.
+         */
+        public Builder() {
             this.kinds  = new byte[0];
             this.colors = new int[0];
         }
@@ -95,16 +98,6 @@ public final class TextColorTable implements TextColorHook {
             return new TextColorTable(this.kinds.clone(), this.colors.clone());
         }
     }
-
-    /**
-     * Creates a {@link Builder} instance without codes.
-     *
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder() {
-        return new Builder();
-    }
-
 
     private final byte @NotNull [] kinds;
     private final int @NotNull [] colors;

@@ -166,7 +166,8 @@ final class ClientRooms {
     }
 
     /**
-     * Starts a search for the rooms of the run's session identity at every registered node, and at the nodes that register while it runs.
+     * Starts a search for the rooms of the run's mod at every registered node, and at the nodes that register while it runs. Rooms with another
+     * session identity are found apart from the rooms that the run can join.
      *
      * @return the search
      */

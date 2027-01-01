@@ -23,22 +23,22 @@ final class ProfileTest {
     private static final int FRAME_COUNT = 100;
     private static final int SPIKE_EVERY = 20;
     private static final int SPIKE_COUNT = FRAME_COUNT / SPIKE_EVERY;
-    private static final long NORMAL_MILLISECONDS = 1;
-    private static final long SPIKE_MILLISECONDS = 20;
-    private static final long WINDOW_MILLISECONDS = (FRAME_COUNT - SPIKE_COUNT) * NORMAL_MILLISECONDS + SPIKE_COUNT * SPIKE_MILLISECONDS;
-    private static final long AVERAGE_NANOSECONDS = WINDOW_MILLISECONDS * MILLISECOND / FRAME_COUNT;
+    private static final long NORMAL_MILLIS = 1;
+    private static final long SPIKE_MILLIS = 20;
+    private static final long WINDOW_MILLIS = (FRAME_COUNT - SPIKE_COUNT) * NORMAL_MILLIS + SPIKE_COUNT * SPIKE_MILLIS;
+    private static final long AVERAGE_NANOS = WINDOW_MILLIS * MILLISECOND / FRAME_COUNT;
     private static final long BUCKET_PERCENT = 13;
 
-    private static final long BUDGET_MILLISECONDS = 10;
+    private static final long BUDGET_MILLIS = 10;
 
     /**
      * A clock that moves only when the test advances it.
      */
     private static final class ManualClock implements LongSupplier {
-        private long nanoseconds;
+        private long nanos;
 
         private ManualClock() {
-            this.nanoseconds = 0L;
+            this.nanos = 0L;
         }
 
         /**
@@ -46,11 +46,11 @@ final class ProfileTest {
          */
         @Override
         public long getAsLong() {
-            return this.nanoseconds;
+            return this.nanos;
         }
 
-        private void advanceMilliseconds(long milliseconds) {
-            this.nanoseconds += milliseconds * MILLISECOND;
+        private void advanceMillis(long millis) {
+            this.nanos += millis * MILLISECOND;
         }
     }
 
@@ -100,10 +100,10 @@ final class ProfileTest {
         }
     }
 
-    private static void runFrame(@NotNull Profile profile, @NotNull ManualClock clock, @NotNull ProfileSection section, long milliseconds) {
+    private static void runFrame(@NotNull Profile profile, @NotNull ManualClock clock, @NotNull ProfileSection section, long millis) {
         profile.beginFrame();
         section.begin();
-        clock.advanceMilliseconds(milliseconds);
+        clock.advanceMillis(millis);
         section.end();
         profile.endFrame();
     }
@@ -111,13 +111,13 @@ final class ProfileTest {
     @Test
     void a_report_interval_gives_the_average_percentile_and_largest_time_of_a_section() {
         ManualClock clock = new ManualClock();
-        Profile profile = new Profile(LOOP_NAME, Duration.ofMillis(WINDOW_MILLISECONDS), clock);
+        Profile profile = new Profile(LOOP_NAME, Duration.ofMillis(WINDOW_MILLIS), clock);
         ProfileSection work = profile.addSection("work");
 
         profile.startSession();
 
         for (int frame = 1; frame <= FRAME_COUNT; frame++) {
-            runFrame(profile, clock, work, frame % SPIKE_EVERY == 0 ? SPIKE_MILLISECONDS : NORMAL_MILLISECONDS);
+            runFrame(profile, clock, work, frame % SPIKE_EVERY == 0 ? SPIKE_MILLIS : NORMAL_MILLIS);
         }
 
         ProfileReport report = profile.findLastReport();
@@ -129,15 +129,15 @@ final class ProfileTest {
         SectionStatistics statistics = report.findSection("work");
 
         Assertions.assertNotNull(statistics);
-        Assertions.assertEquals(AVERAGE_NANOSECONDS, statistics.getAverageNanoseconds());
-        Assertions.assertEquals(SPIKE_MILLISECONDS * MILLISECOND, statistics.getMaximumNanoseconds());
+        Assertions.assertEquals(AVERAGE_NANOS, statistics.getAverageNanos());
+        Assertions.assertEquals(SPIKE_MILLIS * MILLISECOND, statistics.getMaximumNanos());
 
-        long percentile = statistics.getPercentileNanoseconds(ProfileReport.REPORTED_PERCENTILE);
+        long percentile = statistics.getPercentileNanos(ProfileReport.REPORTED_PERCENTILE);
 
-        Assertions.assertTrue(percentile >= NORMAL_MILLISECONDS * MILLISECOND, "p95 " + percentile);
-        Assertions.assertTrue(percentile <= NORMAL_MILLISECONDS * MILLISECOND * (100 + BUCKET_PERCENT) / 100, "p95 within one bucket: " + percentile);
-        Assertions.assertEquals(SPIKE_MILLISECONDS * MILLISECOND, statistics.getPercentileNanoseconds(100));
-        Assertions.assertEquals(SPIKE_MILLISECONDS * MILLISECOND, report.getWorstFrameNanoseconds());
+        Assertions.assertTrue(percentile >= NORMAL_MILLIS * MILLISECOND, "p95 " + percentile);
+        Assertions.assertTrue(percentile <= NORMAL_MILLIS * MILLISECOND * (100 + BUCKET_PERCENT) / 100, "p95 within one bucket: " + percentile);
+        Assertions.assertEquals(SPIKE_MILLIS * MILLISECOND, statistics.getPercentileNanos(100));
+        Assertions.assertEquals(SPIKE_MILLIS * MILLISECOND, report.getWorstFrameNanos());
     }
 
     @Test
@@ -151,11 +151,11 @@ final class ProfileTest {
         profile.startSession();
         profile.beginFrame();
         outer.begin();
-        clock.advanceMilliseconds(2);
+        clock.advanceMillis(2);
         inner.begin();
-        clock.advanceMilliseconds(3);
+        clock.advanceMillis(3);
         inner.end();
-        clock.advanceMilliseconds(1);
+        clock.advanceMillis(1);
         outer.end();
         added.add(MILLISECOND);
         profile.endFrame();
@@ -164,10 +164,10 @@ final class ProfileTest {
 
         Assertions.assertNotNull(report);
         Assertions.assertTrue(report.isSession());
-        Assertions.assertEquals(6 * MILLISECOND, report.findSection("outer").getAverageNanoseconds());
-        Assertions.assertEquals(2 * MILLISECOND, report.findSection("outer").getAverageSelfNanoseconds());
-        Assertions.assertEquals(3 * MILLISECOND, report.findSection("inner").getAverageSelfNanoseconds());
-        Assertions.assertEquals(MILLISECOND, report.findSection("added").getAverageNanoseconds());
+        Assertions.assertEquals(6 * MILLISECOND, report.findSection("outer").getAverageNanos());
+        Assertions.assertEquals(2 * MILLISECOND, report.findSection("outer").getAverageSelfNanos());
+        Assertions.assertEquals(3 * MILLISECOND, report.findSection("inner").getAverageSelfNanos());
+        Assertions.assertEquals(MILLISECOND, report.findSection("added").getAverageNanos());
         Assertions.assertEquals(List.of(outer, inner, added), profile.getSections(), "children follow their parent");
         Assertions.assertEquals(3 * MILLISECOND, report.getWorstFrameSections().get(inner));
     }
@@ -179,27 +179,27 @@ final class ProfileTest {
         ProfileSection work = profile.addSection("work");
         ProfileSection pace = profile.addSection("pace");
 
-        profile.setBudget(BUDGET_MILLISECONDS * MILLISECOND);
+        profile.setBudget(BUDGET_MILLIS * MILLISECOND);
         profile.setIdleSection(pace);
         profile.startSession();
 
         profile.beginFrame();
         work.begin();
-        clock.advanceMilliseconds(BUDGET_MILLISECONDS - 2);
+        clock.advanceMillis(BUDGET_MILLIS - 2);
         work.end();
         pace.begin();
-        clock.advanceMilliseconds(BUDGET_MILLISECONDS);
+        clock.advanceMillis(BUDGET_MILLIS);
         pace.end();
         profile.endFrame();
 
-        runFrame(profile, clock, work, BUDGET_MILLISECONDS + 2);
+        runFrame(profile, clock, work, BUDGET_MILLIS + 2);
 
         ProfileReport report = profile.endSession();
 
         Assertions.assertNotNull(report);
         Assertions.assertEquals(2, report.getFrames());
         Assertions.assertEquals(1, report.getFramesOverBudget(), "only the frame whose work took longer than the budget");
-        Assertions.assertEquals(BUDGET_MILLISECONDS * MILLISECOND, report.getBudgetNanoseconds());
+        Assertions.assertEquals(BUDGET_MILLIS * MILLISECOND, report.getBudgetNanos());
     }
 
     @Test
@@ -208,10 +208,10 @@ final class ProfileTest {
         Profile profile = new Profile(LOOP_NAME, LONG_INTERVAL, clock);
         ProfileSection work = profile.addSection("work");
 
-        profile.setTickBudget(BUDGET_MILLISECONDS * MILLISECOND);
+        profile.setTickBudget(BUDGET_MILLIS * MILLISECOND);
         profile.startSession();
 
-        runFrame(profile, clock, work, BUDGET_MILLISECONDS + 1);
+        runFrame(profile, clock, work, BUDGET_MILLIS + 1);
 
         Assertions.assertEquals(1, profile.endSession().getFramesOverBudget());
     }
@@ -223,13 +223,13 @@ final class ProfileTest {
         ProfileSection work = profile.addSection("work");
 
         for (int frame = 0; frame < FRAME_COUNT; frame++) {
-            runFrame(profile, clock, work, NORMAL_MILLISECONDS);
+            runFrame(profile, clock, work, NORMAL_MILLIS);
         }
 
         Assertions.assertNull(profile.findLastReport());
         Assertions.assertNull(profile.endSession(), "no session runs");
-        Assertions.assertTrue(work.getRecentNanoseconds() > NORMAL_MILLISECONDS * MILLISECOND / 2, "moving average " + work.getRecentNanoseconds());
-        Assertions.assertTrue(profile.getRecentFrameNanoseconds() > 0);
+        Assertions.assertTrue(work.getRecentNanos() > NORMAL_MILLIS * MILLISECOND / 2, "moving average " + work.getRecentNanos());
+        Assertions.assertTrue(profile.getRecentFrameNanos() > 0);
     }
 
     @Test
@@ -241,19 +241,19 @@ final class ProfileTest {
         profile.startSession();
         profile.beginFrame();
         work.begin();
-        clock.advanceMilliseconds(NORMAL_MILLISECONDS);
+        clock.advanceMillis(NORMAL_MILLIS);
         work.end();
-        runFrame(profile, clock, work, NORMAL_MILLISECONDS);
+        runFrame(profile, clock, work, NORMAL_MILLIS);
 
         profile.beginFrame();
-        clock.advanceMilliseconds(SPIKE_MILLISECONDS);
+        clock.advanceMillis(SPIKE_MILLIS);
         profile.cancelFrame();
 
         ProfileReport report = profile.endSession();
 
         Assertions.assertNotNull(report);
         Assertions.assertEquals(1, report.getFrames());
-        Assertions.assertEquals(2 * NORMAL_MILLISECONDS * MILLISECOND, report.findSection("work").getAverageNanoseconds());
+        Assertions.assertEquals(2 * NORMAL_MILLIS * MILLISECOND, report.findSection("work").getAverageNanos());
     }
 
     @Test
@@ -267,7 +267,7 @@ final class ProfileTest {
         profile.beginFrame();
         outer.begin();
         inner.begin();
-        clock.advanceMilliseconds(NORMAL_MILLISECONDS);
+        clock.advanceMillis(NORMAL_MILLIS);
         outer.end();
 
         Assertions.assertThrows(IllegalStateException.class, inner::end, "the inner section ended with the outer one");
@@ -277,8 +277,8 @@ final class ProfileTest {
         ProfileReport report = profile.endSession();
 
         Assertions.assertNotNull(report);
-        Assertions.assertEquals(NORMAL_MILLISECONDS * MILLISECOND, report.findSection("inner").getAverageNanoseconds());
-        Assertions.assertEquals(0L, report.findSection("outer").getAverageSelfNanoseconds());
+        Assertions.assertEquals(NORMAL_MILLIS * MILLISECOND, report.findSection("inner").getAverageNanos());
+        Assertions.assertEquals(0L, report.findSection("outer").getAverageSelfNanos());
     }
 
     @Test
@@ -287,7 +287,7 @@ final class ProfileTest {
         Profile profile = new Profile(LOOP_NAME, LONG_INTERVAL, clock);
         ProfileSection work = profile.addSection("work");
         Runnable failingWork = () -> {
-            clock.advanceMilliseconds(NORMAL_MILLISECONDS);
+            clock.advanceMillis(NORMAL_MILLIS);
 
             throw Exceptions.newIllegalStateException("The work fails.");
         };
@@ -307,7 +307,7 @@ final class ProfileTest {
 
         Assertions.assertNotNull(report);
         Assertions.assertEquals(2, report.getFrames(), "the failed frame ended and counts");
-        Assertions.assertEquals(NORMAL_MILLISECONDS * MILLISECOND, report.getWorstFrameNanoseconds());
+        Assertions.assertEquals(NORMAL_MILLIS * MILLISECOND, report.getWorstFrameNanos());
     }
 
     @Test

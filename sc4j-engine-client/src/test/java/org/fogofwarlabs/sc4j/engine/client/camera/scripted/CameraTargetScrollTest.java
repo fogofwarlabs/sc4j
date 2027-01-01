@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.camera.scripted;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.camera.WholePixelCameraFixture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -92,6 +93,34 @@ final class CameraTargetScrollTest {
 
         Assertions.assertFalse(scroll.isActive());
         Assertions.assertFalse(scroll.tick(camera));
+    }
+
+    @Test
+    void a_scroll_goes_back_to_its_saved_step() {
+        CameraTargetScroll scroll = new CameraTargetScroll(ALIGNMENT, SPEED, DOUBLING_STEPS);
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(0, 0, MAXIMUM, MAXIMUM, VIEW_SIZE, VIEW_SIZE);
+        int[] calls = new int[1];
+
+        scroll.start(TARGET, TARGET, () -> calls[0]++);
+        scroll.tick(camera);
+
+        float savedX = camera.getX();
+        StatePart.SavedValues saved = scroll.saveValues();
+
+        for (int count = 1; count <= 2; count++) {
+            for (int tick = 1; tick < ARRIVAL_TICKS; tick++) {
+                scroll.tick(camera);
+            }
+
+            Assertions.assertEquals(ALIGNED_TARGET, camera.getX());
+            Assertions.assertEquals(count, calls[0], "the scroll arrives again after the restore");
+
+            scroll.finish();
+            camera.moveTo(savedX, savedX);
+            saved.restore();
+
+            Assertions.assertTrue(scroll.isActive());
+        }
     }
 
     @Test

@@ -56,6 +56,7 @@ public final class ModHostOptions {
         private @NotNull ClientUserPrompt userPrompt;
 
         private @Nullable SettingValues settings;
+        private @NotNull List<@NotNull String> typedSettings;
         private @NotNull InstallationRecords installationRecords;
 
         private @NotNull Locale locale;
@@ -81,13 +82,14 @@ public final class ModHostOptions {
          *
          * @param install the install
          */
-        private Builder(@NotNull InstallLayout install) {
+        public Builder(@NotNull InstallLayout install) {
             this.install     = install;
             this.modLayout   = null;
             this.permissions = null;
             this.userPrompt  = new ClientUserPrompt(UserPrompt.unavailable(), Runnable::run);
 
             this.settings            = null;
+            this.typedSettings       = List.of();
             this.installationRecords = InstallationRecords.system();
 
             this.locale         = Locale.getDefault();
@@ -152,6 +154,22 @@ public final class ModHostOptions {
          */
         public @NotNull Builder setSettings(@NotNull SettingValues settings) {
             this.settings = settings;
+
+            return this;
+        }
+
+        /**
+         * Sets values of single settings for this run, given on a command line. They override the saved values and are not saved. The mod gets the
+         * permission to read the folders and files they name. They are ignored if the options contain all settings of the run ({@link #setSettings}).
+         * <p>
+         * A list setting is given once per element. A relative path of a {@code directory} or {@code file} setting is resolved against the working
+         * folder.
+         *
+         * @param typedSettings the settings, each {@code key=value}, copied
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setTypedSettings(@NotNull List<@NotNull String> typedSettings) {
+            this.typedSettings = List.copyOf(typedSettings);
 
             return this;
         }
@@ -300,23 +318,13 @@ public final class ModHostOptions {
         }
     }
 
-    /**
-     * Creates a {@link Builder} instance with the defaults of every option but the install.
-     *
-     * @param install the install
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder(@NotNull InstallLayout install) {
-        return new Builder(install);
-    }
-
-
     private final @NotNull InstallLayout install;
     private final @Nullable ModLayout modLayout;
     private final @Nullable PermissionStore permissions;
     private final @NotNull ClientUserPrompt userPrompt;
 
     private final @Nullable SettingValues settings;
+    private final @NotNull List<@NotNull String> typedSettings;
     private final @NotNull InstallationRecords installationRecords;
 
     private final @NotNull Locale locale;
@@ -346,6 +354,7 @@ public final class ModHostOptions {
         this.userPrompt  = builder.userPrompt;
 
         this.settings            = builder.settings;
+        this.typedSettings       = builder.typedSettings;
         this.installationRecords = builder.installationRecords;
 
         this.locale         = builder.locale;
@@ -397,6 +406,13 @@ public final class ModHostOptions {
      */
     public @Nullable SettingValues findSettings() {
         return this.settings;
+    }
+
+    /**
+     * @return the values of single settings for this run, each {@code key=value} as the user typed it
+     */
+    public @NotNull List<@NotNull String> getTypedSettings() {
+        return this.typedSettings;
     }
 
     /**

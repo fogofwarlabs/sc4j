@@ -34,7 +34,13 @@ public final class ControlDefinition {
 
         private final @NotNull List<@NotNull ControlDefinition> children;
 
-        private Builder(@NotNull ControlKind kind) {
+        /**
+         * Creates a {@link Builder} instance for a control of a kind, with no id, name, text, properties and children, zero bounds and left
+         * alignment.
+         *
+         * @param kind the control kind
+         */
+        public Builder(@NotNull ControlKind kind) {
             this.kind = kind;
 
             this.id   = Widget.NO_ID;
@@ -160,18 +166,6 @@ public final class ControlDefinition {
             return new ControlDefinition(this);
         }
     }
-
-    /**
-     * Creates a {@link Builder} instance for a control of a kind, with no id, name, text, properties and children, zero bounds and left
-     * alignment.
-     *
-     * @param kind the control kind
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder(@NotNull ControlKind kind) {
-        return new Builder(kind);
-    }
-
 
     private final @NotNull ControlKind kind;
 
@@ -324,8 +318,8 @@ public final class ControlDefinition {
      * @return the created {@link Builder} instance
      */
     public @NotNull Builder toBuilder() {
-        Builder builder = builder(this.kind).setId(this.id).setName(this.name).setBounds(this.x, this.y, this.width, this.height)
-                                            .setText(this.text).setTextAlignment(this.textAlignment);
+        Builder builder = new Builder(this.kind).setId(this.id).setName(this.name).setBounds(this.x, this.y, this.width, this.height)
+                                                .setText(this.text).setTextAlignment(this.textAlignment);
 
         builder.properties.putAll(this.properties);
         builder.children.addAll(this.children);

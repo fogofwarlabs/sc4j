@@ -105,4 +105,9 @@ public interface WaitingState {
      * @return {@code true} if the participant will be dropped, {@code false} if a person may not drop it now ({@link #canRequestDrop})
      */
     boolean requestDrop(@NotNull LockstepPeer peer);
+
+    /**
+     * Ends the wait. A participant whose turn the next receive misses is awaited from that receive on.
+     */
+    void clear();
 }

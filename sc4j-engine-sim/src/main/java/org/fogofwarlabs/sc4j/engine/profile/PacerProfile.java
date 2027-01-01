@@ -36,7 +36,7 @@ public final class PacerProfile implements PacerObserver {
     public static final @NotNull String WAITING_COUNTER = "waiting ms";
 
     private static final long NOT_WAITING = Long.MIN_VALUE;
-    private static final long NANOSECONDS_PER_MILLISECOND = TimeUnit.MILLISECONDS.toNanos(1);
+    private static final long NANOS_PER_MILLI = TimeUnit.MILLISECONDS.toNanos(1);
 
     private final @NotNull Profile profile;
 
@@ -117,10 +117,10 @@ public final class PacerProfile implements PacerObserver {
         if (this.waitStart != NOT_WAITING) {
             long waited = this.waitRemainder + Math.max(0L, start - this.waitStart);
 
-            this.waiting.add(waited / NANOSECONDS_PER_MILLISECOND);
+            this.waiting.add(waited / NANOS_PER_MILLI);
 
             this.waitStart     = NOT_WAITING;
-            this.waitRemainder = waited % NANOSECONDS_PER_MILLISECOND;
+            this.waitRemainder = waited % NANOS_PER_MILLI;
         }
 
         return true;
@@ -131,15 +131,15 @@ public final class PacerProfile implements PacerObserver {
      * <p>
      * Counts the update if it fell behind and sets the profile's tick budget.
      *
-     * @param fellBehind      whether the update ran its most ticks with a tick's time still owed
-     * @param tickNanoseconds the duration of the next tick in nanoseconds
+     * @param fellBehind whether the update ran its most ticks with a tick's time still owed
+     * @param tickNanos  the duration of the next tick in nanoseconds
      */
     @Override
-    public void endUpdate(boolean fellBehind, long tickNanoseconds) {
+    public void endUpdate(boolean fellBehind, long tickNanos) {
         if (fellBehind) {
             this.behind.increment();
         }
 
-        this.profile.setTickBudget(tickNanoseconds);
+        this.profile.setTickBudget(tickNanos);
     }
 }

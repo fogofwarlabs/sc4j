@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -335,6 +336,18 @@ public class StandardCommandIssuer implements CommandIssuer {
         }
 
         return true;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the pending action ({@link TargetingMode}).
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        return this.targeting.saveValues();
     }
 
     /**

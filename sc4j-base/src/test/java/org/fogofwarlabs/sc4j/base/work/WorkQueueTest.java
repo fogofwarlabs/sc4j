@@ -26,7 +26,7 @@ final class WorkQueueTest {
     private final @NotNull Thread thread;
 
     WorkQueueTest() {
-        this.service = WorkService.create(WorkSettings.builder().setBackgroundThreads(1).setComputeThreads(1).build());
+        this.service = WorkService.create(new WorkSettings.Builder().setBackgroundThreads(1).setComputeThreads(1).build());
         this.queue   = new WorkQueue();
         this.ran     = new ArrayList<>();
         this.thread  = Thread.currentThread();

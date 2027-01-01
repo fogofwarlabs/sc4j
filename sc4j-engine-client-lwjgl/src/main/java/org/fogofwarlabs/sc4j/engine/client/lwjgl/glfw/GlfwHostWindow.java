@@ -66,7 +66,7 @@ public final class GlfwHostWindow implements HostWindow {
     /**
      * The longest wait for the previous frame's commands at a buffer swap.
      */
-    private static final long FRAME_FENCE_TIMEOUT_NANOSECONDS = 1_000_000_000L;
+    private static final long FRAME_FENCE_TIMEOUT_NANOS = 1_000_000_000L;
 
     private final @NotNull GlfwClientHost host;
 
@@ -923,7 +923,7 @@ public final class GlfwHostWindow implements HostWindow {
         this.frameFence = GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
 
         if (previous != MemoryUtil.NULL) {
-            GL32C.glClientWaitSync(previous, GL32C.GL_SYNC_FLUSH_COMMANDS_BIT, FRAME_FENCE_TIMEOUT_NANOSECONDS);
+            GL32C.glClientWaitSync(previous, GL32C.GL_SYNC_FLUSH_COMMANDS_BIT, FRAME_FENCE_TIMEOUT_NANOS);
             GL32C.glDeleteSync(previous);
         }
     }

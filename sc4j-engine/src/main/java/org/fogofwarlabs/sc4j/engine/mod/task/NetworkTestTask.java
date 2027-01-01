@@ -406,6 +406,6 @@ public final class NetworkTestTask implements ModTask {
         }
 
         run.getContext().getLogger().info("TASK {0}: {1} with seed {2}, {3} ticks equal on both machines ({4})", NAME, map.getName(), seed,
-                                          tickHashes.size(), rules.getKind());
+                                          tickHashes.size(), rules.getInputExchange());
     }
 }

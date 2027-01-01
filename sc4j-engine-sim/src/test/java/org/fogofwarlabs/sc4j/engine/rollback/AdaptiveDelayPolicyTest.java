@@ -22,8 +22,8 @@ import java.util.concurrent.TimeUnit;
  * budget with the rollback and capture rates, the frame limit, the recovery share and the restore estimate.
  */
 final class AdaptiveDelayPolicyTest {
-    private static final @NotNull TickRate NOMINAL_RATE = TickRate.ofMilliseconds(50);
-    private static final @NotNull TickRate SLOW_RATE = TickRate.ofMilliseconds(100);
+    private static final @NotNull TickRate NOMINAL_RATE = TickRate.ofMillis(50);
+    private static final @NotNull TickRate SLOW_RATE = TickRate.ofMillis(100);
     /**
      * The first evaluation tick at the nominal rate: {@link AdaptiveDelayPolicy#EVALUATION_MILLIS} in ticks of 50 ms.
      */
@@ -100,7 +100,7 @@ final class AdaptiveDelayPolicyTest {
      * The costs of a slow game at ticks of 20 ms: a simulation of 10.3 ms and a capture of 3.8 ms, a rollback frame of 17.9 ms with a snapshot
      * before every tick and of 28.2 ms every second tick.
      */
-    private static final @NotNull TickRate SLOW_GAME_RATE = TickRate.ofMilliseconds(20);
+    private static final @NotNull TickRate SLOW_GAME_RATE = TickRate.ofMillis(20);
     private static final long SLOW_GAME_CAPTURE_NANOS = 3_786_435L;
     private static final long SLOW_GAME_SIMULATION_NANOS = 10_327_699L;
     private static final int SLOW_GAME_INTERVAL = 2;

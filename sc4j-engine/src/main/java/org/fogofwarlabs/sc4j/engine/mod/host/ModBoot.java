@@ -52,9 +52,10 @@ final class ModBoot implements AutoCloseable {
      * @param source  the mod
      * @param options what the mod runs with
      * @return the created {@link ModBoot} instance, closed by the caller
-     * @throws ModException if the mod needs another engine, or the files of the options are another mod's
+     * @throws ModException           if the mod needs another engine, or the files of the options are another mod's
+     * @throws SettingValuesException if a typed setting is unknown or its value invalid; every problem is logged
      */
-    static @NotNull ModBoot open(@NotNull ModSource source, @NotNull ModHostOptions options) throws ModException {
+    static @NotNull ModBoot open(@NotNull ModSource source, @NotNull ModHostOptions options) throws ModException, SettingValuesException {
         ModManifest manifest = source.getManifest();
         ValidationResult engine = manifest.checkEngine(EngineVersion.CURRENT);
 
@@ -68,7 +69,9 @@ final class ModBoot implements AutoCloseable {
 
         LOGGER.info("MOD: {0} {1} (engine {2}, entry {3})", manifest.getId(), manifest.getVersion(), manifest.getEngine(), manifest.getEntry());
 
-        return new ModBoot(source, options, layout, createSettingsStore(options, layout, manifest));
+        SettingValueStore settingsStore = createSettingsStore(options, layout, manifest);
+
+        return new ModBoot(source, options, layout, settingsStore, parseTypedSettings(options, settingsStore.getSchema()));
     }
 
     private static @NotNull ModLayout resolveLayout(@NotNull ModHostOptions options, @NotNull ModManifest manifest) throws ModException {
@@ -91,6 +94,18 @@ final class ModBoot implements AutoCloseable {
 
         return new SettingValueStore(manifest.getRunSettings().withLocale(options.getLocale()), new SettingValuesFile(layout.getSettingsFile()),
                                      new SettingValuesFile(install.getSharedSettingsFile()));
+    }
+
+    private static @NotNull TypedSettings parseTypedSettings(@NotNull ModHostOptions options, @NotNull SettingsSchema schema) throws SettingValuesException {
+        List<String> texts = options.findSettings() == null ? options.getTypedSettings() : List.of();
+
+        try {
+            return TypedSettings.parse(schema, texts, Path.of("").toAbsolutePath());
+        } catch (SettingValuesException exception) {
+            logProblems("SETTING", exception.getResult());
+
+            throw exception;
+        }
     }
 
     private static @NotNull PermissionStore resolvePermissions(@NotNull ModHostOptions options, @NotNull ModLayout layout,
@@ -167,6 +182,7 @@ final class ModBoot implements AutoCloseable {
 
     private final @NotNull ModLayout layout;
     private final @NotNull SettingValueStore settingsStore;
+    private final @NotNull TypedSettings typedSettings;
 
     private final @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps;
 
@@ -177,13 +193,16 @@ final class ModBoot implements AutoCloseable {
      * @param options       what the mod runs with
      * @param layout        the mod's files
      * @param settingsStore the settings files of the run
+     * @param typedSettings the settings the user typed for the run
      */
-    private ModBoot(@NotNull ModSource source, @NotNull ModHostOptions options, @NotNull ModLayout layout, @NotNull SettingValueStore settingsStore) {
+    private ModBoot(@NotNull ModSource source, @NotNull ModHostOptions options,
+                    @NotNull ModLayout layout, @NotNull SettingValueStore settingsStore, @NotNull TypedSettings typedSettings) {
         this.source  = source;
         this.options = options;
 
         this.layout        = layout;
         this.settingsStore = settingsStore;
+        this.typedSettings = typedSettings;
 
         this.shutdownSteps = new ArrayDeque<>();
     }
@@ -202,13 +221,21 @@ final class ModBoot implements AutoCloseable {
         return this.settingsStore;
     }
 
+    /**
+     * @return the settings the user typed for the run
+     */
+    @NotNull TypedSettings getTypedSettings() {
+        return this.typedSettings;
+    }
+
 
     /**
-     * Returns the run's settings: the given values ({@link ModHostOptions#findSettings()}), else the saved ones, which must pass their checks.
+     * Returns the run's settings: the given values ({@link ModHostOptions#findSettings()}), else the typed ones
+     * ({@link ModHostOptions#getTypedSettings()}) over the saved ones, which must pass their checks.
      *
      * @return the values of the settings
      * @throws IOException            if a settings file cannot be read or written
-     * @throws SettingValuesException if the saved settings are missing or invalid; every problem is logged
+     * @throws SettingValuesException if a required setting has no value or a saved one is invalid; every problem is logged
      */
     @NotNull SettingValues readSettings() throws IOException, SettingValuesException {
         SettingValues given = this.options.findSettings();
@@ -218,7 +245,7 @@ final class ModBoot implements AutoCloseable {
         }
 
         try {
-            return SettingValues.resolve(this.settingsStore.getSchema(), this.readSavedSettings());
+            return SettingValues.resolve(this.settingsStore.getSchema(), this.readRunSettings());
         } catch (SettingValuesException exception) {
             logProblems("SETTING", exception.getResult());
 
@@ -227,8 +254,9 @@ final class ModBoot implements AutoCloseable {
     }
 
     /**
-     * Returns the settings a run can use: the given values ({@link ModHostOptions#findSettings()}), else the saved ones that pass their checks and
-     * the defaults of the others. A setting with neither has no value; the saved values that fail their checks are logged.
+     * Returns the settings a run can use: the given values ({@link ModHostOptions#findSettings()}), else the typed ones
+     * ({@link ModHostOptions#getTypedSettings()}) over the saved ones that pass their checks and the defaults of the others. A setting with
+     * neither has no value; the saved values that fail their checks are logged.
      *
      * @return the values of the settings
      * @throws IOException            if a settings file cannot be read or written
@@ -242,17 +270,17 @@ final class ModBoot implements AutoCloseable {
         }
 
         ValidationResult.Builder problems = new ValidationResult.Builder();
-        Map<String, Object> savedValues;
+        Map<String, Object> runValues;
 
         try {
-            savedValues = this.readSavedSettings();
+            runValues = this.readRunSettings();
         } catch (SettingValuesException exception) {
             logProblems("SETTING", exception.getResult());
 
             throw exception;
         }
 
-        SettingValues settings = SettingValues.resolve(this.settingsStore.getSchema(), savedValues, problems);
+        SettingValues settings = SettingValues.resolve(this.settingsStore.getSchema(), runValues, problems);
 
         for (ValidationProblem problem : problems.build().getProblems()) {
             LOGGER.warning("SETTING: {0}", problem.describe());
@@ -262,18 +290,25 @@ final class ModBoot implements AutoCloseable {
     }
 
     /**
-     * Reads the saved settings; an empty directory setting that declares {@code detect} is filled from the installation records and saved.
+     * Reads the saved values of the settings without a typed value and adds the typed values; an empty directory setting that declares
+     * {@code detect} is filled from the installation records and saved.
      *
      * @return the parsed values by setting key
      * @throws IOException            if a settings file cannot be read or written
      * @throws SettingValuesException if a settings file is not in the settings value format
      */
-    private @NotNull Map<@NotNull String, @NotNull Object> readSavedSettings() throws IOException, SettingValuesException {
-        SettingValueStore store = this.settingsStore;
+    private @NotNull Map<@NotNull String, @NotNull Object> readRunSettings() throws IOException, SettingValuesException {
+        SettingValueStore store = new SettingValueStore(this.typedSettings.getSavedSettings(), this.settingsStore.getModFile(),
+                                                        this.settingsStore.getSharedFile());
 
-        LOGGER.info("SETTINGS: {0}, shared {1}", store.getModFile().getPath(), store.getSharedFile().getPath());
+        LOGGER.info("SETTINGS: {0}, shared {1}, typed {2}", store.getModFile().getPath(), store.getSharedFile().getPath(),
+                    this.typedSettings.getValues().keySet());
 
-        return store.resolve(this.options.getInstallationRecords());
+        Map<String, Object> values = new LinkedHashMap<>(store.resolve(this.options.getInstallationRecords()));
+
+        values.putAll(this.typedSettings.getValues());
+
+        return values;
     }
 
     /**
@@ -297,7 +332,8 @@ final class ModBoot implements AutoCloseable {
     /**
      * Opens what the mod or a tool of it runs with and creates its context: the class loader of the mod's classes becomes the thread's context class
      * loader, the run's work scope opens, the run's permissions are taken ({@link ModHostOptions#findPermissions()}, by default ones that nobody can
-     * be asked for), and the user is asked in one window for the places outside that links directly in the storage folder lead to.
+     * be asked for) and allow the folders and files the typed settings name, and the user is asked in one window for the places outside that links
+     * directly in the storage folder lead to.
      *
      * @param settings   the run's settings
      * @param loaded     the opened classes of the mod
@@ -318,6 +354,7 @@ final class ModBoot implements AutoCloseable {
         WorkScope work = this.openWork();
         PermissionStore permissions = resolvePermissions(this.options, this.layout, manifest, work);
 
+        this.typedSettings.getPlaces().forEach(permissions::grant);
         askForLinks(this.layout, permissions);
 
         ClientUserPrompt prompt = this.options.getUserPrompt();

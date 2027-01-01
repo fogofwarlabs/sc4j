@@ -228,7 +228,7 @@ final class ModRoomSharedHashTest {
      * Plays a game of two machines over the in-memory network up to the last tick, each with the local sight system of its person's slot,
      * of the machine scope or shared, the second machine stepping once every {@value #SLOW_PERIOD} rounds.
      */
-    private static @NotNull List<@NotNull Machine> play(@NotNull RoomGameScenario scenario, @NotNull SessionKind kind, @NotNull InputMode mode,
+    private static @NotNull List<@NotNull Machine> play(@NotNull RoomGameScenario scenario, @NotNull InputExchange exchange, @NotNull InputMode mode,
                                                         boolean machineScoped) {
         List<LockstepPeer> peers = List.of(new LockstepPeer(0), new LockstepPeer(1));
         GameSetup setup = scenario.createNetworkSetup(peers, ControllerKind.COMPUTER, SEED);
@@ -243,12 +243,13 @@ final class ModRoomSharedHashTest {
             SessionRoster roster = SessionRoster.of(peers, peerPlayers, peer);
             NetworkSession session;
 
-            if (kind == SessionKind.TURN_BASED) {
+            if (exchange == InputExchange.TURN_BASED) {
                 session = new LockstepSession(game, transports.getTransport(peer), scenario.getCommands(), roster,
-                                              scenario.getSettings().createSchedule(scenario.getSettings().getDefaultTurnRate()), null, null);
+                                              scenario.getSettings().createSchedule(scenario.getSettings().getDefaultTurnRate()),
+                                              new NetworkEvents());
             } else {
                 session = new RollbackSession(game, transports.getTransport(peer), scenario.getCommands(), roster, SessionRules.TICK_STAMPED_DEFAULTS,
-                                              policy, InputPrediction.NO_COMMANDS, null, null);
+                                              policy, InputPrediction.NO_COMMANDS, new NetworkEvents());
             }
 
             GameRecording recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
@@ -293,7 +294,7 @@ final class ModRoomSharedHashTest {
 
         for (Machine machine : machines) {
             Assertions.assertTrue(machine.game.hasMachineState());
-            Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+            Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getDesyncCount());
         }
     }
 
@@ -302,20 +303,20 @@ final class ModRoomSharedHashTest {
     void a_machine_scoped_system_keeps_a_turn_based_game_in_sync() throws IOException {
         RoomGameScenario scenario = new RoomGameScenario();
 
-        assertSameSharedGame(scenario, play(scenario, SessionKind.TURN_BASED, InputMode.DELAY, true));
+        assertSameSharedGame(scenario, play(scenario, InputExchange.TURN_BASED, InputMode.DELAY, true));
     }
 
     @Test
     void a_machine_scoped_system_keeps_a_tick_stamped_game_in_delay_mode_in_sync() throws IOException {
         RoomGameScenario scenario = new RoomGameScenario();
 
-        assertSameSharedGame(scenario, play(scenario, SessionKind.TICK_STAMPED, InputMode.DELAY, true));
+        assertSameSharedGame(scenario, play(scenario, InputExchange.TICK_STAMPED, InputMode.DELAY, true));
     }
 
     @Test
     void a_machine_scoped_system_keeps_a_tick_stamped_game_in_rollback_mode_in_sync() throws IOException {
         RoomGameScenario scenario = new RoomGameScenario();
-        List<Machine> machines = play(scenario, SessionKind.TICK_STAMPED, InputMode.ROLLBACK, true);
+        List<Machine> machines = play(scenario, InputExchange.TICK_STAMPED, InputMode.ROLLBACK, true);
 
         assertSameSharedGame(scenario, machines);
         Assertions.assertTrue(machines.getFirst().session.getStatistics().getRollbackCount() > 0, "the faster machine rolls back");
@@ -323,9 +324,9 @@ final class ModRoomSharedHashTest {
 
     @Test
     void a_shared_system_that_follows_the_local_player_is_reported_as_a_desync() throws IOException {
-        for (Machine machine : play(new RoomGameScenario(), SessionKind.TICK_STAMPED, InputMode.DELAY, false)) {
+        for (Machine machine : play(new RoomGameScenario(), InputExchange.TICK_STAMPED, InputMode.DELAY, false)) {
             Assertions.assertFalse(machine.game.hasMachineState());
-            Assertions.assertTrue(machine.session.getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
+            Assertions.assertTrue(machine.session.getHashExchange().getDesyncMonitor().getDesyncCount() > 0);
         }
     }
 }

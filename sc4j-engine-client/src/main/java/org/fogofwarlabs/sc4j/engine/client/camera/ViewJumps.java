@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.camera;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
@@ -12,7 +13,7 @@ import java.util.Objects;
  * Positions are whole pixels of the camera's top-left corner. An {@link AlertPosition} keeps the alert position, by default inside this
  * object.
  */
-public final class ViewJumps {
+public final class ViewJumps implements StatePart {
     /**
      * Keeps the alert position: the camera's top-left position that shows the last alert.
      */
@@ -194,5 +195,27 @@ public final class ViewJumps {
         Objects.checkIndex(slot, this.slotX.length);
 
         this.camera.moveTo(this.slotX[slot], this.slotY[slot]);
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the camera slots and the alert position.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        int[] savedX = this.slotX.clone();
+        int[] savedY = this.slotY.clone();
+        int alertX = this.alert.getAlertX();
+        int alertY = this.alert.getAlertY();
+
+        return () -> {
+            System.arraycopy(savedX, 0, this.slotX, 0, savedX.length);
+            System.arraycopy(savedY, 0, this.slotY, 0, savedY.length);
+
+            this.alert.setAlert(alertX, alertY);
+        };
     }
 }

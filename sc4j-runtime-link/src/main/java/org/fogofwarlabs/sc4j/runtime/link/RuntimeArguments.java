@@ -13,12 +13,12 @@ import java.util.*;
 /**
  * Holds the command line of the runtime process, which the program that starts the runtime (the launcher) writes and the runtime reads:
  * {@snippet lang = "text":
- * sc4j-runtime --mod <jar> [--install <dir>] [--settings <json>] [--storage <dir>] [--log <dir>]
+ * sc4j-runtime --mod <jar> [--install <dir>] [--settings <json>] [--setting <key>=<value>]... [--storage <dir>] [--log <dir>]
  *              [--account <dir>] [--seeds <file>] [--seed <host:port>]... [--peers <file>] [--no-port-mapping]
  *              [--launcher-link <file>] [--translation-preset <id>] [--translation-device automatic|cpu] [--language <tag>]
  *              [--allow <permission>]... [--started-by-mod]
- *              [--task <name>] [--replay <file>] [--join <address>|beaconlink:<room id>] [--input-script <file>] [--hidden]
- *              [--tool <id>]
+ *              [--task <name>] [--replay <file>] [--join <address>|beaconlink:<room id>] [--input-script <file>] [--control <port>]
+ *              [--hidden] [--tool <id>]
  *              [-- <mod, task or tool arguments>]
  *}
  * {@link #parse} reads a process's arguments, {@link #toArguments} writes them back. Paths are absolute and normalized.
@@ -27,14 +27,18 @@ import java.util.*;
  * those options, added with {@link Builder#addModArguments}: {@code --<key> <value>} each or a declared alias in place of {@code --<key>}, a
  * yes-or-no option as a flag.
  * <p>
- * {@code --allow} gives the mod a permission from the start of the run: {@code network}, or {@code read-file}, {@code write-file},
+ * {@code --allow} grants the mod a permission from the start of the run: {@code network}, or {@code read-file}, {@code write-file},
  * {@code read-folder} or {@code write-folder} with {@code =} and the path. {@code --allow all} answers every question for a permission with
  * yes instead.
  * <p>
- * Only {@code --seed} and {@code --allow} may be given more than once. A node address, a game to join and a translation device are kept as
- * written. {@code --task} runs a task of the mod instead of its client; {@code --input-script} feeds the client's input from a
- * script file and {@code --hidden} runs the client without showing its window and without sound; both take no task.
- * {@code --tool} runs a tool of the mod and takes none of these options.
+ * {@code --setting} sets the value of one of the mod's settings for this run. It overrides the settings value file and does not change the file. The
+ * mod host validates the value.
+ * <p>
+ * Only {@code --setting}, {@code --seed} and {@code --allow} may be given more than once. A setting, a node address, a game to join and a translation
+ * device are kept as written. {@code --task} runs a task of the mod instead of its client; {@code --input-script} feeds the client's input from a
+ * script file. {@code --control} opens a port through which a program on this computer controls the client and cannot be combined with
+ * {@code --input-script}, and {@code --hidden} runs the client without showing its window and without sound. None of the three can be combined with
+ * {@code --task}. {@code --tool} runs a tool of the mod and cannot be combined with these three, {@code --task}, {@code --replay} or {@code --join}.
  */
 public final class RuntimeArguments {
     /**
@@ -45,6 +49,8 @@ public final class RuntimeArguments {
                                                   --mod <jar>                the mod jar to run (required)
                                                   --install <dir>            the SC4J install folder (default: found from the runtime location)
                                                   --settings <json>          the settings value file (default: <install>/userdata/mods/<modId>/settings.json)
+                                                  --setting <key>=<value>    a setting of the mod for this run; overrides the settings value file
+                                                                             (repeatable)
                                                   --storage <dir>            the mod's storage folder (default: <install>/userdata/mods/<modId>)
                                                   --log <dir>                the log folder (default: <install>/userdata/logs/<modId>)
                                                   --account <dir>            the Beacon.Link account folder (default: a guest account for this run only)
@@ -64,22 +70,25 @@ public final class RuntimeArguments {
                                                   --replay <file>            play a replay (passed to the client or the task)
                                                   --join <target>            join a game at host:port or beaconlink:<room id> (passed to the client or the task)
                                                   --input-script <file>      feed the client's input from an input script, such as for automated tests
+                                                  --control <port>           open a port through which a program on this computer controls the client;
+                                                                             0 selects a free port
                                                   --hidden                   run the client without showing its window and without sound
                                                   --tool <id>                run a tool of the mod with the arguments after --, instead of the game
                                                   --help                     print this text
                                                 Beacon.Link is offered only with --seeds, --seed or --peers.
                                                 Exit codes: 0 normal, 1 run failure, 2 command line or settings error, 3 mod load or validation failure;
-                                                a tool that runs to its end gives its own status.
+                                                a tool that runs to its end sets its own exit code.
                                                 """;
 
     /**
-     * The option that gives the mod a permission, or answers every question for one with yes.
+     * The option that grants the mod a permission, or answers every question for one with yes.
      */
     public static final @NotNull String ALLOW_OPTION = "--allow";
 
     private static final @NotNull String MOD_OPTION = "--mod";
     private static final @NotNull String INSTALL_OPTION = "--install";
     private static final @NotNull String SETTINGS_OPTION = "--settings";
+    private static final @NotNull String SETTING_OPTION = "--setting";
     private static final @NotNull String STORAGE_OPTION = "--storage";
     private static final @NotNull String LOG_OPTION = "--log";
     private static final @NotNull String ACCOUNT_OPTION = "--account";
@@ -96,14 +105,20 @@ public final class RuntimeArguments {
     private static final @NotNull String REPLAY_OPTION = "--replay";
     private static final @NotNull String JOIN_OPTION = "--join";
     private static final @NotNull String INPUT_SCRIPT_OPTION = "--input-script";
+    private static final @NotNull String CONTROL_OPTION = "--control";
     private static final @NotNull String HIDDEN_OPTION = "--hidden";
     private static final @NotNull String TOOL_OPTION = "--tool";
     private static final @NotNull String HELP_OPTION = "--help";
     private static final @NotNull String SHORT_HELP_OPTION = "-h";
     private static final @NotNull String MOD_ARGUMENTS_SEPARATOR = "--";
 
+    private static final @NotNull Set<@NotNull String> REPEATABLE_OPTIONS = Set.of(SETTING_OPTION, SEED_OPTION, ALLOW_OPTION);
+
     private static final @NotNull String ALLOW_ALL = "all";
     private static final char PERMISSION_SEPARATOR = '=';
+    private static final char SETTING_SEPARATOR = '=';
+
+    private static final int MAXIMUM_PORT = 65535;
 
     /**
      * Builds {@link RuntimeArguments} instances.
@@ -119,6 +134,7 @@ public final class RuntimeArguments {
 
         private @Nullable Path install;
         private @Nullable Path settings;
+        private final @NotNull List<@NotNull String> typedSettings;
         private @Nullable Path storage;
         private @Nullable Path log;
 
@@ -141,6 +157,7 @@ public final class RuntimeArguments {
         private @Nullable Path replay;
         private @Nullable String join;
         private @Nullable Path inputScript;
+        private @Nullable Integer controlPort;
         private boolean hidden;
         private @Nullable String tool;
 
@@ -153,10 +170,11 @@ public final class RuntimeArguments {
             this.help = false;
             this.mod  = null;
 
-            this.install  = null;
-            this.settings = null;
-            this.storage  = null;
-            this.log      = null;
+            this.install       = null;
+            this.settings      = null;
+            this.typedSettings = new ArrayList<>();
+            this.storage       = null;
+            this.log           = null;
 
             this.account     = null;
             this.seedsFile   = null;
@@ -177,6 +195,7 @@ public final class RuntimeArguments {
             this.replay      = null;
             this.join        = null;
             this.inputScript = null;
+            this.controlPort = null;
             this.hidden      = false;
             this.tool        = null;
 
@@ -184,9 +203,9 @@ public final class RuntimeArguments {
         }
 
         /**
-         * Sets whether the command line asks for the usage ({@code --help}).
+         * Sets whether the command line requests the usage ({@code --help}).
          *
-         * @param help whether the usage is asked for
+         * @param help whether the usage is requested
          * @return this instance for chaining
          */
         public @NotNull Builder setHelp(boolean help) {
@@ -227,6 +246,18 @@ public final class RuntimeArguments {
          */
         public @NotNull Builder setSettings(@Nullable Path settings) {
             this.settings = normalize(settings);
+
+            return this;
+        }
+
+        /**
+         * Adds a value of one of the mod's settings for this run ({@code --setting}).
+         *
+         * @param setting the setting as written, {@code key=value}
+         * @return this instance for chaining
+         */
+        public @NotNull Builder addTypedSetting(@NotNull String setting) {
+            this.typedSettings.add(setting);
 
             return this;
         }
@@ -448,6 +479,18 @@ public final class RuntimeArguments {
         }
 
         /**
+         * Sets the port of this computer through which a program controls the client ({@code --control}).
+         *
+         * @param controlPort the port, {@code 0} for a free one, or {@code null} for no control port
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setControlPort(@Nullable Integer controlPort) {
+            this.controlPort = controlPort;
+
+            return this;
+        }
+
+        /**
          * Sets whether the client runs without showing its window and without sound ({@code --hidden}).
          *
          * @param hidden whether the client is hidden
@@ -487,23 +530,33 @@ public final class RuntimeArguments {
          * Builds a {@link RuntimeArguments} instance from the builder's values.
          *
          * @return the built {@link RuntimeArguments} instance
-         * @throws IllegalArgumentException if the mod jar is missing without {@code --help}, a tool comes with a task, a replay, a game to join, an input script or {@code --hidden}, or a task comes with an input script or {@code --hidden}
+         * @throws IllegalArgumentException if the mod jar is missing without {@code --help}, a tool comes with a task, a replay, a game to join, an input script, {@code --control} or {@code --hidden}, a task comes with an input script, {@code --control} or {@code --hidden}, {@code --control} comes with an input script, or the control port is not from {@code 0} to {@code 65535}
          */
         public @NotNull RuntimeArguments build() {
             if (this.mod == null && !this.help) {
                 throw Exceptions.newIllegalArgumentException("The option {0} is required.", MOD_OPTION);
             }
 
-            boolean clientOnly = this.inputScript != null || this.hidden;
+            boolean clientOnly = this.inputScript != null || this.controlPort != null || this.hidden;
 
             if (this.tool != null && (this.task != null || this.replay != null || this.join != null || clientOnly)) {
-                throw Exceptions.newIllegalArgumentException("The option {0} runs no game; it takes no {1}, {2}, {3}, {4} or {5}.",
-                                                             TOOL_OPTION, TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, INPUT_SCRIPT_OPTION, HIDDEN_OPTION);
+                throw Exceptions.newIllegalArgumentException("The option {0} cannot be combined with {1}, {2}, {3}, {4}, {5} or {6}.",
+                                                             TOOL_OPTION, TASK_OPTION, REPLAY_OPTION, JOIN_OPTION,
+                                                             INPUT_SCRIPT_OPTION, CONTROL_OPTION, HIDDEN_OPTION);
             }
 
             if (this.task != null && clientOnly) {
-                throw Exceptions.newIllegalArgumentException("The option {0} runs no client; it takes no {1} or {2}.",
-                                                             TASK_OPTION, INPUT_SCRIPT_OPTION, HIDDEN_OPTION);
+                throw Exceptions.newIllegalArgumentException("The option {0} cannot be combined with {1}, {2} or {3}.",
+                                                             TASK_OPTION, INPUT_SCRIPT_OPTION, CONTROL_OPTION, HIDDEN_OPTION);
+            }
+
+            if (this.controlPort != null && this.inputScript != null) {
+                throw Exceptions.newIllegalArgumentException("The option {0} cannot be combined with {1}.", CONTROL_OPTION, INPUT_SCRIPT_OPTION);
+            }
+
+            if (this.controlPort != null && (this.controlPort < 0 || this.controlPort > MAXIMUM_PORT)) {
+                throw Exceptions.newIllegalArgumentException("The option {0} requires a port from 0 to {1}, not {2}.",
+                                                             CONTROL_OPTION, MAXIMUM_PORT, this.controlPort);
             }
 
             return new RuntimeArguments(this);
@@ -511,9 +564,9 @@ public final class RuntimeArguments {
     }
 
     /**
-     * Parses the runtime's process arguments. Every option but {@code --seed} and {@code --allow} may be given once, {@code --mod} is required
-     * unless {@code --help} is given, {@code --tool} takes no task, replay, game to join, input script or {@code --hidden}, and {@code --task} takes
-     * no input script or {@code --hidden}. A relative path starts at the current folder.
+     * Parses the runtime's process arguments. Every option except {@code --setting}, {@code --seed} and {@code --allow} may be given once, and
+     * {@code --mod} is required unless {@code --help} is given. The options that cannot be combined are those of {@link Builder#build()}. A
+     * relative path starts at the current folder; a path in a setting is kept as written.
      *
      * @param arguments the process arguments
      * @return the created {@link RuntimeArguments} instance
@@ -532,7 +585,7 @@ public final class RuntimeArguments {
                 break;
             }
 
-            if (!seen.add(argument) && !argument.equals(SEED_OPTION) && !argument.equals(ALLOW_OPTION)) {
+            if (!seen.add(argument) && !REPEATABLE_OPTIONS.contains(argument)) {
                 throw Exceptions.newIllegalArgumentException("The option {0} is given twice.", argument);
             }
 
@@ -541,11 +594,11 @@ public final class RuntimeArguments {
                 case STARTED_BY_MOD_OPTION -> builder.setStartedByMod(true);
                 case HIDDEN_OPTION -> builder.setHidden(true);
                 case HELP_OPTION, SHORT_HELP_OPTION -> builder.setHelp(true);
-                case MOD_OPTION, INSTALL_OPTION, SETTINGS_OPTION, STORAGE_OPTION, LOG_OPTION,
+                case MOD_OPTION, INSTALL_OPTION, SETTINGS_OPTION, SETTING_OPTION, STORAGE_OPTION, LOG_OPTION,
                      ACCOUNT_OPTION, SEEDS_OPTION, SEED_OPTION, PEERS_OPTION,
                      LAUNCHER_LINK_OPTION, TRANSLATION_PRESET_OPTION, TRANSLATION_DEVICE_OPTION, LANGUAGE_OPTION,
                      ALLOW_OPTION,
-                     TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, INPUT_SCRIPT_OPTION, TOOL_OPTION -> {
+                     TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, INPUT_SCRIPT_OPTION, CONTROL_OPTION, TOOL_OPTION -> {
                     if (index + 1 >= arguments.length) {
                         throw Exceptions.newIllegalArgumentException("The option {0} needs a value.", argument);
                     }
@@ -564,6 +617,7 @@ public final class RuntimeArguments {
             case MOD_OPTION -> builder.setMod(parsePath(option, value));
             case INSTALL_OPTION -> builder.setInstall(parsePath(option, value));
             case SETTINGS_OPTION -> builder.setSettings(parsePath(option, value));
+            case SETTING_OPTION -> builder.addTypedSetting(parseSetting(value));
             case STORAGE_OPTION -> builder.setStorage(parsePath(option, value));
             case LOG_OPTION -> builder.setLog(parsePath(option, value));
             case ACCOUNT_OPTION -> builder.setAccount(parsePath(option, value));
@@ -585,12 +639,13 @@ public final class RuntimeArguments {
             case REPLAY_OPTION -> builder.setReplay(parsePath(option, value));
             case JOIN_OPTION -> builder.setJoin(value);
             case INPUT_SCRIPT_OPTION -> builder.setInputScript(parsePath(option, value));
+            case CONTROL_OPTION -> builder.setControlPort(parsePort(value));
             default -> builder.setTool(value);
         }
     }
 
     /**
-     * Describes a permission as the option {@value #ALLOW_OPTION} takes it, such as {@code read-folder=C:\Data}.
+     * Describes a permission as the option {@value #ALLOW_OPTION} accepts it, such as {@code read-folder=C:\Data}.
      *
      * @param permission the permission
      * @return the value of the option
@@ -601,6 +656,14 @@ public final class RuntimeArguments {
         return permission.findLocation() == null ? name : name + PERMISSION_SEPARATOR + permission.findLocation();
     }
 
+    private static @NotNull String parseSetting(@NotNull String value) {
+        if (value.indexOf(SETTING_SEPARATOR) <= 0) {
+            throw Exceptions.newIllegalArgumentException("The option {0} requires <key>=<value>, not {1}.", SETTING_OPTION, value);
+        }
+
+        return value;
+    }
+
     private static @NotNull Locale parseLanguage(@NotNull String value) {
         Locale locale = Locale.forLanguageTag(value);
 
@@ -609,6 +672,14 @@ public final class RuntimeArguments {
         }
 
         return locale;
+    }
+
+    private static int parsePort(@NotNull String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException exception) {
+            throw Exceptions.newIllegalArgumentException(exception, "The option {0} requires a port, not {1}.", CONTROL_OPTION, value);
+        }
     }
 
     private static @NotNull Permission parsePermission(@NotNull String value) {
@@ -630,7 +701,7 @@ public final class RuntimeArguments {
             }
         }
 
-        throw Exceptions.newIllegalArgumentException("The option {0} takes network, read-file=<file>, write-file=<file>, read-folder=<dir>, " +
+        throw Exceptions.newIllegalArgumentException("The option {0} requires network, read-file=<file>, write-file=<file>, read-folder=<dir>, " +
                                                      "write-folder=<dir> or all, not {1}.", ALLOW_OPTION, value);
     }
 
@@ -659,6 +730,7 @@ public final class RuntimeArguments {
 
     private final @Nullable Path install;
     private final @Nullable Path settings;
+    private final @NotNull List<@NotNull String> typedSettings;
     private final @Nullable Path storage;
     private final @Nullable Path log;
 
@@ -681,6 +753,7 @@ public final class RuntimeArguments {
     private final @Nullable Path replay;
     private final @Nullable String join;
     private final @Nullable Path inputScript;
+    private final @Nullable Integer controlPort;
     private final boolean hidden;
     private final @Nullable String tool;
 
@@ -695,10 +768,11 @@ public final class RuntimeArguments {
         this.help = builder.help;
         this.mod  = builder.mod;
 
-        this.install  = builder.install;
-        this.settings = builder.settings;
-        this.storage  = builder.storage;
-        this.log      = builder.log;
+        this.install       = builder.install;
+        this.settings      = builder.settings;
+        this.typedSettings = List.copyOf(builder.typedSettings);
+        this.storage       = builder.storage;
+        this.log           = builder.log;
 
         this.account     = builder.account;
         this.seedsFile   = builder.seedsFile;
@@ -719,6 +793,7 @@ public final class RuntimeArguments {
         this.replay      = builder.replay;
         this.join        = builder.join;
         this.inputScript = builder.inputScript;
+        this.controlPort = builder.controlPort;
         this.hidden      = builder.hidden;
         this.tool        = builder.tool;
 
@@ -751,6 +826,13 @@ public final class RuntimeArguments {
      */
     public @Nullable Path findSettings() {
         return this.settings;
+    }
+
+    /**
+     * @return the values of the mod's settings for this run ({@code --setting}) as written, {@code key=value}, in command line order
+     */
+    public @NotNull List<@NotNull String> getTypedSettings() {
+        return this.typedSettings;
     }
 
     /**
@@ -887,6 +969,13 @@ public final class RuntimeArguments {
     }
 
     /**
+     * @return the port of this computer through which a program controls the client ({@code --control}), {@code 0} for a free one, or {@code null} for none
+     */
+    public @Nullable Integer findControlPort() {
+        return this.controlPort;
+    }
+
+    /**
      * @return {@code true} if the client runs without showing its window and without sound ({@code --hidden}), {@code false} otherwise
      */
     public boolean isHidden() {
@@ -925,6 +1014,11 @@ public final class RuntimeArguments {
         addOption(arguments, INSTALL_OPTION, this.install);
         addOption(arguments, MOD_OPTION, this.mod);
         addOption(arguments, SETTINGS_OPTION, this.settings);
+
+        for (String setting : this.typedSettings) {
+            addOption(arguments, SETTING_OPTION, setting);
+        }
+
         addOption(arguments, STORAGE_OPTION, this.storage);
         addOption(arguments, LOG_OPTION, this.log);
         addOption(arguments, LANGUAGE_OPTION, this.language == null ? null : this.language.toLanguageTag());
@@ -962,6 +1056,7 @@ public final class RuntimeArguments {
         addOption(arguments, REPLAY_OPTION, this.replay);
         addOption(arguments, JOIN_OPTION, this.join);
         addOption(arguments, INPUT_SCRIPT_OPTION, this.inputScript);
+        addOption(arguments, CONTROL_OPTION, this.controlPort);
 
         if (this.hidden) {
             arguments.add(HIDDEN_OPTION);

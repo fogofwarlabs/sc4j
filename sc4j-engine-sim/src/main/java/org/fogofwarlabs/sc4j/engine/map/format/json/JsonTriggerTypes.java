@@ -41,7 +41,7 @@ import java.util.*;
  * A condition, action or player selector is written with the type of the first writer in registration order that writes it; a replaced type keeps
  * its place.
  * <p>
- * The engine default types and their fields (see {@link JsonTriggerFields} for the forms; {@code player} defaults to the current player):
+ * The engine default types and their fields (see {@link JsonTriggerFieldReader} for the forms; {@code player} defaults to the current player):
  * <ul>
  *     <li>Conditions: {@code always}, {@code never}; {@code elapsed-ticks} ({@code comparison}, {@code amount}); {@code unit-count} (the unit
  *     filter {@code player}, {@code unitType}, {@code unitTag}, {@code location}; {@code comparison}, {@code amount}); {@code opponents-defeated}
@@ -231,7 +231,7 @@ public final class JsonTriggerTypes {
         return builder;
     }
 
-    private static int readTimer(@NotNull JsonTriggerFields fields) throws IOException {
+    private static int readTimer(@NotNull JsonTriggerFieldReader fields) throws IOException {
         int timer = fields.getInt("timer", 0);
 
         if (timer < 0) {
@@ -241,7 +241,7 @@ public final class JsonTriggerTypes {
         return timer;
     }
 
-    private static @NotNull PlayerRelation readRelation(@NotNull JsonTriggerFields fields) throws IOException {
+    private static @NotNull PlayerRelation readRelation(@NotNull JsonTriggerFieldReader fields) throws IOException {
         String name = fields.getObject().getText("relation");
 
         for (PlayerRelation relation : PlayerRelation.values()) {
@@ -253,13 +253,13 @@ public final class JsonTriggerTypes {
         throw Exceptions.newIOException("{0}: unknown relation {1}.", fields.getObject().getLocation("relation"), name);
     }
 
-    private static @NotNull VariableCondition readVariableCondition(@NotNull JsonTriggerFields fields) throws IOException {
+    private static @NotNull VariableCondition readVariableCondition(@NotNull JsonTriggerFieldReader fields) throws IOException {
         TriggerVariable variable = fields.requireVariable("variable");
 
         return new VariableCondition(readVariablePlayer(variable, fields), variable, fields.getComparison("comparison"), fields.getInt("amount", 0));
     }
 
-    private static @NotNull SetVariableAction readSetVariable(@NotNull JsonTriggerFields fields) throws IOException {
+    private static @NotNull SetVariableAction readSetVariable(@NotNull JsonTriggerFieldReader fields) throws IOException {
         TriggerVariable variable = fields.requireVariable("variable");
 
         return new SetVariableAction(readVariablePlayer(variable, fields), variable, fields.getOperation("operation"), fields.getInt("amount", 0));
@@ -269,11 +269,11 @@ public final class JsonTriggerTypes {
      * Reads the players of a variable; a variable of the game has no field for them.
      */
     private static @NotNull PlayerSelector readVariablePlayer(@NotNull TriggerVariable variable,
-                                                              @NotNull JsonTriggerFields fields) throws IOException {
+                                                              @NotNull JsonTriggerFieldReader fields) throws IOException {
         return variable.getScope() == TriggerVariableScope.PLAYER ? fields.getPlayer("player") : PlayerSelector.CURRENT;
     }
 
-    private static @NotNull PlayerSelector readTeam(@NotNull JsonTriggerFields fields) throws IOException {
+    private static @NotNull PlayerSelector readTeam(@NotNull JsonTriggerFieldReader fields) throws IOException {
         int team = fields.getObject().getInt("team");
 
         if (team < 0) {

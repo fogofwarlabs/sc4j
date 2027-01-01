@@ -31,9 +31,9 @@ final class MusicPlaylistTest {
     private static final int FORMAT_CHUNK_BYTES = 16;
     private static final short PCM_FORMAT = 1;
     private static final short MONO = 1;
-    private static final long TRACK_NANOSECONDS = 100_000_000L;
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
-    private static final long FADE = MusicPlaylist.DEFAULT_FADE_MILLISECONDS;
+    private static final long TRACK_NANOS = 100_000_000L;
+    private static final long NANOS_PER_MILLI = 1_000_000L;
+    private static final long FADE = MusicPlaylist.DEFAULT_FADE_MILLIS;
     private static final float DELTA = 1e-4f;
     private static final float QUARTER = 0.25f;
     private static final float HALF = 0.5f;
@@ -183,10 +183,10 @@ final class MusicPlaylistTest {
     }
 
     private static void endTrack(@NotNull AudioMixer mixer, @NotNull MusicPlaylist music, long @NotNull [] time) {
-        time[0] += TRACK_NANOSECONDS + 1;
+        time[0] += TRACK_NANOS + 1;
 
-        mixer.update(time[0] / NANOSECONDS_PER_MILLISECOND);
-        music.update(time[0] / NANOSECONDS_PER_MILLISECOND);
+        mixer.update(time[0] / NANOS_PER_MILLI);
+        music.update(time[0] / NANOS_PER_MILLI);
     }
 
     @Test
@@ -299,7 +299,7 @@ final class MusicPlaylistTest {
 
         try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0L));
              MusicPlaylist music = new MusicPlaylist(mixer, SoundCodecs.WAVE, DIRECT)) {
-            music.setFadeMilliseconds(FADE / 2);
+            music.setFadeMillis(FADE / 2);
             music.play(tracks, List.of(FIRST));
             mixer.update(1);
             mixer.update(1 + FADE);

@@ -17,8 +17,8 @@ import java.util.Map;
 
 /**
  * Writes the fields of one condition, action or player selector object of the engine map format, passed to a {@link JsonConditionWriter},
- * {@link JsonActionWriter} or {@link JsonPlayerSelectorWriter}; the counterpart of {@link JsonTriggerFields}. Besides raw values ({@link #set})
- * it writes the shared operand forms that {@link JsonTriggerFields} reads: players, content types by content id, regions and variables by their
+ * {@link JsonActionWriter} or {@link JsonPlayerSelectorWriter}; the counterpart of {@link JsonTriggerFieldReader}. Besides raw values ({@link #set})
+ * it writes the shared operand forms that {@link JsonTriggerFieldReader} reads: players, content types by content id, regions and variables by their
  * name in the map, comparisons, operations and the unit filter of the unit conditions and actions.
  */
 public final class JsonTriggerFieldWriter {

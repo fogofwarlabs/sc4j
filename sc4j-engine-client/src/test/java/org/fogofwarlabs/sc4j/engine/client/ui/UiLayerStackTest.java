@@ -166,8 +166,8 @@ final class UiLayerStackTest {
         }
 
         @Override
-        protected void onPressCanceled() {
-            this.events.add("canceled");
+        protected void onPressCancelled() {
+            this.events.add("cancelled");
         }
     }
 
@@ -504,7 +504,7 @@ final class UiLayerStackTest {
 
         click(stack, lowerX, y);
 
-        Assertions.assertEquals(List.of("canceled"), upperButton.events, "the press whose release was lost ends as a cancel");
+        Assertions.assertEquals(List.of("cancelled"), upperButton.events, "the press whose release was lost ends as a cancel");
         Assertions.assertEquals(List.of("released on"), lowerButton.events, "the release goes to the widget the new press went to");
         Assertions.assertEquals(List.of("lower"), activated);
         Assertions.assertNull(upper.findPressed());
@@ -514,7 +514,7 @@ final class UiLayerStackTest {
         Assertions.assertFalse(stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, outside, outside, false)));
         Assertions.assertFalse(stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, outside, outside)),
                                "a press under the layers ends the held press, so its release goes on to the scene");
-        Assertions.assertEquals(List.of("canceled", "canceled"), upperButton.events);
+        Assertions.assertEquals(List.of("cancelled", "cancelled"), upperButton.events);
     }
 
     @Test

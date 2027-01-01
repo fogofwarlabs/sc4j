@@ -109,10 +109,10 @@ final class ModRoomTickRateTest {
         private final @Nullable RecordingPolicy policy;
 
         private final @NotNull List<@NotNull Long> tickHashes;
-        private final @NotNull List<@NotNull Integer> tickMilliseconds;
+        private final @NotNull List<@NotNull Integer> tickMillis;
         private final @NotNull List<@NotNull Integer> tickRuns;
 
-        private int presentMilliseconds;
+        private int presentMillis;
         private int rateRestores;
         private int restoreMismatches;
         private boolean submitted;
@@ -126,14 +126,14 @@ final class ModRoomTickRateTest {
             this.stampTick = stampTick;
             this.policy    = policy;
 
-            this.tickHashes       = new ArrayList<>();
-            this.tickMilliseconds = new ArrayList<>();
-            this.tickRuns         = new ArrayList<>();
+            this.tickHashes = new ArrayList<>();
+            this.tickMillis = new ArrayList<>();
+            this.tickRuns   = new ArrayList<>();
 
-            this.presentMilliseconds = game.getClock().getTickRate().getMilliseconds();
-            this.rateRestores        = 0;
-            this.restoreMismatches   = 0;
-            this.submitted           = false;
+            this.presentMillis     = game.getClock().getTickRate().getMillis();
+            this.rateRestores      = 0;
+            this.restoreMismatches = 0;
+            this.submitted         = false;
 
             session.getSimulation().addTickListener(this);
         }
@@ -147,19 +147,19 @@ final class ModRoomTickRateTest {
         @Override
         public void onTick(@NotNull Game game, int tick) {
             long hash = game.computeStateHash();
-            int milliseconds = game.getClock().getTickRate().getMilliseconds();
+            int millis = game.getClock().getTickRate().getMillis();
 
             if (tick < this.tickHashes.size()) {
                 this.tickHashes.set(tick, hash);
-                this.tickMilliseconds.set(tick, milliseconds);
+                this.tickMillis.set(tick, millis);
                 this.tickRuns.set(tick, this.tickRuns.get(tick) + 1);
             } else {
                 this.tickHashes.add(hash);
-                this.tickMilliseconds.add(milliseconds);
+                this.tickMillis.add(millis);
                 this.tickRuns.add(1);
             }
 
-            this.presentMilliseconds = milliseconds;
+            this.presentMillis = millis;
         }
 
         /**
@@ -171,17 +171,17 @@ final class ModRoomTickRateTest {
          */
         @Override
         public void onRestore(@NotNull Game game, int tick) {
-            int milliseconds = game.getClock().getTickRate().getMilliseconds();
+            int millis = game.getClock().getTickRate().getMillis();
 
-            if (milliseconds != this.presentMilliseconds) {
+            if (millis != this.presentMillis) {
                 this.rateRestores++;
             }
 
-            if (tick > 0 && tick <= this.tickMilliseconds.size() && milliseconds != this.tickMilliseconds.get(tick - 1)) {
+            if (tick > 0 && tick <= this.tickMillis.size() && millis != this.tickMillis.get(tick - 1)) {
                 this.restoreMismatches++;
             }
 
-            this.presentMilliseconds = milliseconds;
+            this.presentMillis = millis;
         }
 
         /**
@@ -221,15 +221,14 @@ final class ModRoomTickRateTest {
     }
 
     private static @NotNull TickRate getSlowRate(@NotNull RoomGameScenario scenario) {
-        return TickRate.ofMilliseconds(SLOW_FACTOR * scenario.getDefinition().getTickRate().getMilliseconds());
+        return TickRate.ofMillis(SLOW_FACTOR * scenario.getDefinition().getTickRate().getMillis());
     }
 
     /**
      * Plays a game of two machines over the in-memory network up to the last tick, the second machine stepping once every
      * {@value #SLOW_PERIOD} rounds, and asserts that both played the same game with the tick rate change at the same tick.
      */
-    private static @NotNull List<@NotNull Machine> play(@NotNull RoomGameScenario scenario, @NotNull SessionKind kind,
-                                                        @NotNull InputMode mode) throws IOException {
+    private static @NotNull List<@NotNull Machine> play(@NotNull RoomGameScenario scenario, @NotNull InputExchange exchange, @NotNull InputMode mode) throws IOException {
         List<LockstepPeer> peers = List.of(new LockstepPeer(0), new LockstepPeer(1));
         GameSetup setup = scenario.createNetworkSetup(peers, ControllerKind.COMPUTER, SEED);
         InMemoryLockstepNetwork transports = new InMemoryLockstepNetwork(peers);
@@ -243,15 +242,17 @@ final class ModRoomTickRateTest {
             IntSupplier stampTick;
             RecordingPolicy policy;
 
-            if (kind == SessionKind.TURN_BASED) {
+            if (exchange == InputExchange.TURN_BASED) {
                 network   = new LockstepSession(game, transports.getTransport(peer), scenario.getCommands(), roster,
-                                                scenario.getSettings().createSchedule(scenario.getSettings().getDefaultTurnRate()), null, null);
+                                                scenario.getSettings().createSchedule(scenario.getSettings().getDefaultTurnRate()),
+                                                new NetworkEvents());
                 stampTick = () -> game.getClock().getGameTime();
                 policy    = null;
             } else {
                 RecordingPolicy fixed = new RecordingPolicy(new DelayChoice(mode == InputMode.ROLLBACK ? ROLLBACK_DELAY : DELAY, mode));
                 RollbackSession rollback = new RollbackSession(game, transports.getTransport(peer), scenario.getCommands(), roster,
-                                                               SessionRules.TICK_STAMPED_DEFAULTS, fixed, InputPrediction.NO_COMMANDS, null, null);
+                                                               SessionRules.TICK_STAMPED_DEFAULTS, fixed, InputPrediction.NO_COMMANDS,
+                                                               new NetworkEvents());
 
                 network   = rollback;
                 stampTick = rollback::getStampTick;
@@ -287,26 +288,26 @@ final class ModRoomTickRateTest {
         byte[] firstReplay = first.recording.write();
         EngineReplay replay = scenario.getReplayFormat().read(firstReplay);
         List<Long> playedBack = scenario.playBack(scenario.getReplayFormat().readPlayback(firstReplay));
-        int startMilliseconds = scenario.getDefinition().getTickRate().getMilliseconds();
-        int slowMilliseconds = getSlowRate(scenario).getMilliseconds();
-        int changeTick = first.tickMilliseconds.indexOf(slowMilliseconds);
+        int startMillis = scenario.getDefinition().getTickRate().getMillis();
+        int slowMillis = getSlowRate(scenario).getMillis();
+        int changeTick = first.tickMillis.indexOf(slowMillis);
 
         Assertions.assertEquals(TICK_COUNT, first.tickHashes.size(), "a state hash after every tick");
         Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
-        Assertions.assertEquals(first.tickMilliseconds, second.tickMilliseconds, "the same tick rate after every tick");
+        Assertions.assertEquals(first.tickMillis, second.tickMillis, "the same tick rate after every tick");
         Assertions.assertTrue(changeTick >= CHANGE_TICK, "the tick rate changes at tick " + changeTick);
-        Assertions.assertEquals(Collections.nCopies(changeTick, startMilliseconds), first.tickMilliseconds.subList(0, changeTick),
+        Assertions.assertEquals(Collections.nCopies(changeTick, startMillis), first.tickMillis.subList(0, changeTick),
                                 "the start tick rate up to the change");
-        Assertions.assertEquals(Collections.nCopies(TICK_COUNT - changeTick, slowMilliseconds),
-                                first.tickMilliseconds.subList(changeTick, TICK_COUNT), "the new tick rate from the change on");
+        Assertions.assertEquals(Collections.nCopies(TICK_COUNT - changeTick, slowMillis),
+                                first.tickMillis.subList(changeTick, TICK_COUNT), "the new tick rate from the change on");
         Assertions.assertArrayEquals(firstReplay, second.recording.write(), "both machines record the same replay");
         Assertions.assertEquals(PERSON_COUNT, replay.getCommandCount(), "the tick rate change and the scout order");
         Assertions.assertEquals(first.tickHashes, playedBack.subList(0, TICK_COUNT), "the replay plays the game back");
 
         for (Machine machine : List.of(first, second)) {
-            Assertions.assertEquals(slowMilliseconds, machine.game.getClock().getTickRate().getMilliseconds());
+            Assertions.assertEquals(slowMillis, machine.game.getClock().getTickRate().getMillis());
             Assertions.assertEquals(0, machine.restoreMismatches, "a restore brings back the tick rate the tick before it left");
-            Assertions.assertEquals(0, machine.network.getHashExchange().getDesyncMonitor().getMismatchCount());
+            Assertions.assertEquals(0, machine.network.getHashExchange().getDesyncMonitor().getDesyncCount());
         }
     }
 
@@ -321,7 +322,7 @@ final class ModRoomTickRateTest {
 
     @Test
     void a_tick_rate_change_in_a_turn_based_game_runs_at_the_same_tick_on_both_machines() throws IOException {
-        List<Machine> machines = play(new RoomGameScenario(), SessionKind.TURN_BASED, InputMode.DELAY);
+        List<Machine> machines = play(new RoomGameScenario(), InputExchange.TURN_BASED, InputMode.DELAY);
 
         Assertions.assertEquals(0, machines.get(0).network.getStatistics().getRollbackCount());
     }
@@ -330,7 +331,7 @@ final class ModRoomTickRateTest {
     void a_tick_rate_change_in_a_tick_stamped_game_in_delay_mode_runs_at_the_same_tick_on_both_machines() throws IOException {
         RoomGameScenario scenario = new RoomGameScenario();
 
-        for (Machine machine : play(scenario, SessionKind.TICK_STAMPED, InputMode.DELAY)) {
+        for (Machine machine : play(scenario, InputExchange.TICK_STAMPED, InputMode.DELAY)) {
             Assertions.assertEquals(0, machine.network.getStatistics().getRollbackCount());
             assertPolicySawTheChange(scenario, machine);
         }
@@ -339,9 +340,9 @@ final class ModRoomTickRateTest {
     @Test
     void a_tick_rate_change_in_a_tick_stamped_game_in_rollback_mode_comes_back_after_a_rewind() throws IOException {
         RoomGameScenario scenario = new RoomGameScenario();
-        List<Machine> machines = play(scenario, SessionKind.TICK_STAMPED, InputMode.ROLLBACK);
+        List<Machine> machines = play(scenario, InputExchange.TICK_STAMPED, InputMode.ROLLBACK);
         Machine first = machines.get(0);
-        int changeTick = first.tickMilliseconds.indexOf(getSlowRate(scenario).getMilliseconds());
+        int changeTick = first.tickMillis.indexOf(getSlowRate(scenario).getMillis());
 
         Assertions.assertTrue(first.network.getStatistics().getRollbackCount() > 0, "the faster machine rolls back");
         Assertions.assertTrue(first.rateRestores > 0, "a rewind before the change brings back the earlier tick rate");

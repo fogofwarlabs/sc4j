@@ -60,7 +60,12 @@ final class ModRuntimeStarterTest {
         RuntimeProgram program = ModRuntimeStarter.findCurrentProgram(install);
         List<Permission> grants = List.of(Permission.ofNetwork(), Permission.ofReadFolder(directory.resolve("maps").toString()));
         RuntimeArguments plain = new RuntimeArguments.Builder().setMod(modJar).build();
-        RuntimeArguments open = new RuntimeArguments.Builder().setMod(modJar).setEverythingAllowed(true).build();
+        RuntimeArguments open = new RuntimeArguments.Builder().setMod(modJar)
+                                                              .setEverythingAllowed(true)
+                                                              .setControlPort(0)
+                                                              .addTypedSetting("volume=7")
+                                                              .addTypedSetting("data=data")
+                                                              .build();
 
         grants.forEach(permissions::grant);
 
@@ -74,6 +79,8 @@ final class ModRuntimeStarterTest {
         Assertions.assertEquals(modArguments, started.getModArguments());
 
         Assertions.assertTrue(startedOpen.isEverythingAllowed());
+        Assertions.assertEquals(List.of("volume=7", "data=data"), startedOpen.getTypedSettings());
+        Assertions.assertNull(startedOpen.findControlPort());
     }
 
     @Test

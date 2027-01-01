@@ -25,8 +25,8 @@ public final class ProfileReport {
     public static final int LINE_WIDTH = 120;
 
     private static final int WORST_FRAME_SECTIONS = 3;
-    private static final double NANOSECONDS_PER_MILLISECOND = 1_000_000.0;
-    private static final double NANOSECONDS_PER_SECOND = 1_000_000_000.0;
+    private static final double NANOS_PER_MILLI = 1_000_000.0;
+    private static final double NANOS_PER_SECOND = 1_000_000_000.0;
 
     private static final @NotNull String INDENT = "  ";
     private static final @NotNull String LABEL_GAP = "  ";
@@ -60,9 +60,9 @@ public final class ProfileReport {
 
         private TimeCell(@NotNull SectionStatistics statistics) {
             this(statistics.getName(),
-                 formatMilliseconds(statistics.getAverageNanoseconds()),
-                 formatMilliseconds(statistics.getPercentileNanoseconds(REPORTED_PERCENTILE)),
-                 formatMilliseconds(statistics.getMaximumNanoseconds()));
+                 formatMillis(statistics.getAverageNanos()),
+                 formatMillis(statistics.getPercentileNanos(REPORTED_PERCENTILE)),
+                 formatMillis(statistics.getMaximumNanos()));
         }
     }
 
@@ -107,11 +107,11 @@ public final class ProfileReport {
     /**
      * Formats a time in milliseconds with one decimal.
      *
-     * @param nanoseconds the time in nanoseconds
+     * @param nanos the time in nanoseconds
      * @return the formatted milliseconds without unit
      */
-    static @NotNull String formatMilliseconds(long nanoseconds) {
-        return String.format(Locale.ROOT, "%.1f", nanoseconds / NANOSECONDS_PER_MILLISECOND);
+    static @NotNull String formatMillis(long nanos) {
+        return String.format(Locale.ROOT, "%.1f", nanos / NANOS_PER_MILLI);
     }
 
     /**
@@ -121,9 +121,9 @@ public final class ProfileReport {
      * @return the times separated by {@code /}, without unit
      */
     static @NotNull String formatTimes(@NotNull SectionStatistics statistics) {
-        return formatMilliseconds(statistics.getAverageNanoseconds()) + "/" +
-               formatMilliseconds(statistics.getPercentileNanoseconds(REPORTED_PERCENTILE)) + "/" +
-               formatMilliseconds(statistics.getMaximumNanoseconds());
+        return formatMillis(statistics.getAverageNanos()) + "/" +
+               formatMillis(statistics.getPercentileNanos(REPORTED_PERCENTILE)) + "/" +
+               formatMillis(statistics.getMaximumNanos());
     }
 
     private static int findDepth(@Nullable ProfileSection section) {
@@ -298,65 +298,65 @@ public final class ProfileReport {
     private final @NotNull String loopName;
     private final boolean session;
 
-    private final long nanoseconds;
+    private final long nanos;
     private final int frames;
     private final int framesOverBudget;
-    private final long budgetNanoseconds;
+    private final long budgetNanos;
 
     private final @NotNull SectionStatistics total;
     private final @NotNull List<@NotNull SectionStatistics> sections;
     private final @NotNull List<@NotNull CounterStatistics> counters;
 
-    private final long worstFrameNanoseconds;
+    private final long worstFrameNanos;
     private final @NotNull Map<@NotNull ProfileSection, @NotNull Long> worstFrameSections;
 
     private final long garbageCollections;
-    private final long garbageCollectionMilliseconds;
+    private final long garbageCollectionMillis;
 
     private final @NotNull List<@NotNull ProfileNote> notes;
 
     /**
      * Creates a {@link ProfileReport} instance.
      *
-     * @param loopName                      the name of the profiled loop
-     * @param session                       {@code true} for the report of a whole session, {@code false} for one report interval
-     * @param nanoseconds                   the time the report covers in nanoseconds
-     * @param frames                        the frames the report covers
-     * @param framesOverBudget              the frames whose work took longer than the budget
-     * @param budgetNanoseconds             the budget of a frame's work in nanoseconds at the end, {@code 0} without budget
-     * @param total                         the statistics of the whole frame
-     * @param sections                      the statistics of the sections that took time, in the profile's order, copied
-     * @param counters                      the statistics of the counters, copied
-     * @param worstFrameNanoseconds         the time of the longest frame in nanoseconds
-     * @param worstFrameSections            the self times of the sections in the longest frame, copied without order
-     * @param garbageCollections            the garbage collections in the covered time
-     * @param garbageCollectionMilliseconds the time of the garbage collections in milliseconds
-     * @param notes                         the descriptions of the profile's sources, copied
+     * @param loopName                the name of the profiled loop
+     * @param session                 {@code true} for the report of a whole session, {@code false} for one report interval
+     * @param nanos                   the time the report covers in nanoseconds
+     * @param frames                  the frames the report covers
+     * @param framesOverBudget        the frames whose work took longer than the budget
+     * @param budgetNanos             the budget of a frame's work in nanoseconds at the end, {@code 0} without budget
+     * @param total                   the statistics of the whole frame
+     * @param sections                the statistics of the sections that took time, in the profile's order, copied
+     * @param counters                the statistics of the counters, copied
+     * @param worstFrameNanos         the time of the longest frame in nanoseconds
+     * @param worstFrameSections      the self times of the sections in the longest frame, copied without order
+     * @param garbageCollections      the garbage collections in the covered time
+     * @param garbageCollectionMillis the time of the garbage collections in milliseconds
+     * @param notes                   the descriptions of the profile's sources, copied
      */
     ProfileReport(@NotNull String loopName, boolean session,
-                  long nanoseconds, int frames, int framesOverBudget, long budgetNanoseconds,
+                  long nanos, int frames, int framesOverBudget, long budgetNanos,
                   @NotNull SectionStatistics total, @NotNull List<@NotNull SectionStatistics> sections,
                   @NotNull List<@NotNull CounterStatistics> counters,
-                  long worstFrameNanoseconds, @NotNull Map<@NotNull ProfileSection, @NotNull Long> worstFrameSections,
-                  long garbageCollections, long garbageCollectionMilliseconds,
+                  long worstFrameNanos, @NotNull Map<@NotNull ProfileSection, @NotNull Long> worstFrameSections,
+                  long garbageCollections, long garbageCollectionMillis,
                   @NotNull List<@NotNull ProfileNote> notes) {
         this.loopName = loopName;
         this.session  = session;
 
-        this.nanoseconds       = nanoseconds;
-        this.frames            = frames;
-        this.framesOverBudget  = framesOverBudget;
-        this.budgetNanoseconds = budgetNanoseconds;
+        this.nanos            = nanos;
+        this.frames           = frames;
+        this.framesOverBudget = framesOverBudget;
+        this.budgetNanos      = budgetNanos;
 
         this.total    = total;
         this.sections = List.copyOf(sections);
         this.counters = List.copyOf(counters);
 
-        this.worstFrameNanoseconds = worstFrameNanoseconds;
-        this.worstFrameSections    = Map.copyOf(worstFrameSections);
+        this.worstFrameNanos    = worstFrameNanos;
+        this.worstFrameSections = Map.copyOf(worstFrameSections);
 
-        this.garbageCollections            = garbageCollections;
-        this.garbageCollectionMilliseconds = garbageCollectionMilliseconds;
+        this.garbageCollections      = garbageCollections;
+        this.garbageCollectionMillis = garbageCollectionMillis;
 
         this.notes = List.copyOf(notes);
     }
@@ -379,7 +379,7 @@ public final class ProfileReport {
      * @return the time the report covers in seconds
      */
     public double getSeconds() {
-        return this.nanoseconds / NANOSECONDS_PER_SECOND;
+        return this.nanos / NANOS_PER_SECOND;
     }
 
     /**
@@ -399,8 +399,8 @@ public final class ProfileReport {
     /**
      * @return the budget of a frame's work in nanoseconds at the end of the report, {@code 0} without budget
      */
-    public long getBudgetNanoseconds() {
-        return this.budgetNanoseconds;
+    public long getBudgetNanos() {
+        return this.budgetNanos;
     }
 
     /**
@@ -459,8 +459,8 @@ public final class ProfileReport {
     /**
      * @return the time of the longest frame in nanoseconds, {@code 0} without frames
      */
-    public long getWorstFrameNanoseconds() {
-        return this.worstFrameNanoseconds;
+    public long getWorstFrameNanos() {
+        return this.worstFrameNanos;
     }
 
     /**
@@ -480,8 +480,8 @@ public final class ProfileReport {
     /**
      * @return the time of the garbage collections in the covered time in milliseconds
      */
-    public long getGarbageCollectionMilliseconds() {
-        return this.garbageCollectionMilliseconds;
+    public long getGarbageCollectionMillis() {
+        return this.garbageCollectionMillis;
     }
 
     /**
@@ -620,9 +620,7 @@ public final class ProfileReport {
     }
 
     private @NotNull String formatHeader() {
-        String budget = this.budgetNanoseconds > 0
-                        ? "budget " + formatMilliseconds(this.budgetNanoseconds) + " ms, " + this.framesOverBudget + " over"
-                        : "no budget";
+        String budget = this.budgetNanos > 0 ? "budget " + formatMillis(this.budgetNanos) + " ms, " + this.framesOverBudget + " over" : "no budget";
 
         return String.format(Locale.ROOT, "%s%s %.1f s, %d frames, %s",
                              this.loopName, this.session ? " session" : "", this.getSeconds(), this.frames, budget);
@@ -639,19 +637,19 @@ public final class ProfileReport {
     }
 
     private @NotNull String formatGarbageCollections() {
-        return "gc " + this.garbageCollections + " (" + this.garbageCollectionMilliseconds + " ms)";
+        return "gc " + this.garbageCollections + " (" + this.garbageCollectionMillis + " ms)";
     }
 
     private @NotNull String formatWorstFrame() {
         List<Map.Entry<ProfileSection, Long>> entries = new ArrayList<>(this.worstFrameSections.entrySet());
-        StringBuilder line = new StringBuilder(formatMilliseconds(this.worstFrameNanoseconds) + " ms");
+        StringBuilder line = new StringBuilder(formatMillis(this.worstFrameNanos) + " ms");
 
         entries.sort(Map.Entry.<ProfileSection, Long>comparingByValue().reversed());
 
         for (int index = 0; index < Math.min(entries.size(), WORST_FRAME_SECTIONS); index++) {
             Map.Entry<ProfileSection, Long> entry = entries.get(index);
 
-            line.append(index == 0 ? ": " : ITEM_SEPARATOR).append(entry.getKey().getName()).append(' ').append(formatMilliseconds(entry.getValue()));
+            line.append(index == 0 ? ": " : ITEM_SEPARATOR).append(entry.getKey().getName()).append(' ').append(formatMillis(entry.getValue()));
         }
 
         return line.toString();

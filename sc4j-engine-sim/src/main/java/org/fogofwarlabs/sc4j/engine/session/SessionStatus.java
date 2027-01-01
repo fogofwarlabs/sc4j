@@ -22,7 +22,7 @@ public interface SessionStatus {
     @NotNull SessionRoster getRoster();
 
     /**
-     * @return the departures the session took from its transport so far, in their order
+     * @return the departures the session took from its transport so far, in their order, including a drop of the local participant by the others
      */
     @NotNull List<@NotNull PeerDeparture> getDepartures();
 

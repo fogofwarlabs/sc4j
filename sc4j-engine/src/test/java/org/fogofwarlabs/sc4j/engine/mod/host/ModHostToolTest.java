@@ -63,7 +63,7 @@ final class ModHostToolTest {
     private static final @NotNull SettingKey<String> ACCOUNT = SettingKey.of("account", String.class);
     private static final @NotNull SettingKey<Integer> VOLUME = SettingKey.of("volume", Integer.class);
 
-    private static final long POLL_NANOSECONDS = TimeUnit.MILLISECONDS.toNanos(1);
+    private static final long POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 
     /**
      * What the tools recorded in the current test.
@@ -125,7 +125,7 @@ final class ModHostToolTest {
             EVENTS.add("run " + isToolLoader(runner));
             work.getBlocking().executeDurable("record", () -> {
                 while (!work.isClosed()) {
-                    LockSupport.parkNanos(POLL_NANOSECONDS);
+                    LockSupport.parkNanos(POLL_NANOS);
                 }
 
                 EVENTS.add("work closed " + isToolLoader(runner));

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.ui.model;
 
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -37,37 +36,6 @@ final class TextEditModelTest {
     private static final @NotNull String COMPOSED = "\uD55C";
 
     /**
-     * A clipboard in memory.
-     */
-    private static final class MemoryClipboard implements TextClipboard {
-        private @Nullable String text;
-
-        private MemoryClipboard(@Nullable String text) {
-            this.text = text;
-        }
-
-        /**
-         * Reads the clipboard text.
-         *
-         * @return the clipboard text, or {@code null} if it holds none
-         */
-        @Override
-        public @Nullable String read() {
-            return this.text;
-        }
-
-        /**
-         * Replaces the clipboard text.
-         *
-         * @param text the text
-         */
-        @Override
-        public void write(@NotNull String text) {
-            this.text = text;
-        }
-    }
-
-    /**
      * Creates a {@link TextEditModel} instance with the supplied characters typed into it.
      *
      * @param text the characters to type
@@ -90,7 +58,7 @@ final class TextEditModelTest {
     @Test
     void select_all_copies_and_cuts_whole_text() {
         TextEditModel edit = createTypedModel("gg wp");
-        MemoryClipboard clipboard = new MemoryClipboard(null);
+        TextClipboardFixture clipboard = new TextClipboardFixture(null);
 
         Assertions.assertFalse(edit.apply(TextEditOperation.COPY, clipboard), "Nothing is selected yet.");
         Assertions.assertNull(clipboard.read());
@@ -112,10 +80,10 @@ final class TextEditModelTest {
     void paste_replaces_selection_and_keeps_typing_rules() {
         TextEditModel edit = new TextEditModel("abc", PASTE_MAXIMUM_LENGTH, "*");
 
-        edit.apply(TextEditOperation.SELECT_ALL, new MemoryClipboard(null));
+        edit.apply(TextEditOperation.SELECT_ALL, new TextClipboardFixture(null));
 
         // Line breaks and the rejected set are skipped; the paste stops at the maximum length.
-        Assertions.assertTrue(edit.apply(TextEditOperation.PASTE, new MemoryClipboard("x\r\ny*z0123456789")));
+        Assertions.assertTrue(edit.apply(TextEditOperation.PASTE, new TextClipboardFixture("x\r\ny*z0123456789")));
         Assertions.assertEquals("xyz01234", edit.getText());
         Assertions.assertEquals(8, edit.getCaret());
     }
@@ -124,14 +92,14 @@ final class TextEditModelTest {
     void typing_and_deleting_replace_selection() {
         TextEditModel edit = createTypedModel("hello");
 
-        edit.apply(TextEditOperation.SELECT_ALL, new MemoryClipboard(null));
+        edit.apply(TextEditOperation.SELECT_ALL, new TextClipboardFixture(null));
         edit.type('j');
 
         Assertions.assertEquals("j", edit.getText());
 
         edit = createTypedModel("hello");
 
-        edit.apply(TextEditOperation.SELECT_ALL, new MemoryClipboard(null));
+        edit.apply(TextEditOperation.SELECT_ALL, new TextClipboardFixture(null));
 
         Assertions.assertTrue(edit.press(TextEditKey.BACKSPACE));
         Assertions.assertEquals("", edit.getText());
@@ -145,7 +113,7 @@ final class TextEditModelTest {
 
         Assertions.assertEquals("ab", edit.getText());
 
-        MemoryClipboard clipboard = new MemoryClipboard(null);
+        TextClipboardFixture clipboard = new TextClipboardFixture(null);
 
         Assertions.assertTrue(edit.apply(TextEditOperation.UNDO, clipboard));
         Assertions.assertEquals("abc", edit.getText());
@@ -170,7 +138,7 @@ final class TextEditModelTest {
 
         edit.setAcceptance(next -> next.getBytes(StandardCharsets.UTF_8).length <= ACCEPTED_BYTES);
 
-        edit.apply(TextEditOperation.PASTE, new MemoryClipboard("안녕하세요"));
+        edit.apply(TextEditOperation.PASTE, new TextClipboardFixture("안녕하세요"));
 
         Assertions.assertEquals("안녕", edit.getText());
         Assertions.assertTrue(edit.type('a'));
@@ -215,7 +183,7 @@ final class TextEditModelTest {
 
         edit.setText("");
 
-        Assertions.assertTrue(edit.apply(TextEditOperation.PASTE, new MemoryClipboard(SUPPLEMENTARY + SUPPLEMENTARY + SUPPLEMENTARY + "z")));
+        Assertions.assertTrue(edit.apply(TextEditOperation.PASTE, new TextClipboardFixture(SUPPLEMENTARY + SUPPLEMENTARY + SUPPLEMENTARY + "z")));
         Assertions.assertEquals(SUPPLEMENTARY + SUPPLEMENTARY + SUPPLEMENTARY, edit.getText());
     }
 
@@ -226,13 +194,13 @@ final class TextEditModelTest {
         edit.setText("xy");
 
         Assertions.assertEquals(2, edit.getCaret());
-        Assertions.assertFalse(edit.apply(TextEditOperation.UNDO, new MemoryClipboard(null)));
+        Assertions.assertFalse(edit.apply(TextEditOperation.UNDO, new TextClipboardFixture(null)));
     }
 
     @Test
     void press_should_extend_the_selection_from_its_first_end_when_extending() {
         TextEditModel edit = createTypedModel("hello world");
-        MemoryClipboard clipboard = new MemoryClipboard(null);
+        TextClipboardFixture clipboard = new TextClipboardFixture(null);
 
         Assertions.assertFalse(edit.press(TextEditKey.LEFT, true));
 
@@ -289,7 +257,7 @@ final class TextEditModelTest {
     @Test
     void move_caret_should_set_or_extend_the_selection() {
         TextEditModel edit = createTypedModel("hello world");
-        MemoryClipboard clipboard = new MemoryClipboard(null);
+        TextClipboardFixture clipboard = new TextClipboardFixture(null);
 
         // A press at 2, a drag to 7.
         edit.moveCaret(2, false);
@@ -322,7 +290,7 @@ final class TextEditModelTest {
     @Test
     void select_word_should_select_the_run_around_the_index() {
         TextEditModel edit = createTypedModel("gg wp, all");
-        MemoryClipboard clipboard = new MemoryClipboard(null);
+        TextClipboardFixture clipboard = new TextClipboardFixture(null);
 
         edit.selectWord(4);
         edit.apply(TextEditOperation.COPY, clipboard);
@@ -380,7 +348,7 @@ final class TextEditModelTest {
     @Test
     void compose_should_replace_the_selection_as_one_undo_step() {
         TextEditModel edit = createTypedModel("gg wp");
-        MemoryClipboard clipboard = new MemoryClipboard(null);
+        TextClipboardFixture clipboard = new TextClipboardFixture(null);
 
         edit.apply(TextEditOperation.SELECT_ALL, clipboard);
 

@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader;
+import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -26,8 +27,12 @@ import java.io.IOException;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Tests the main loop of a client while its window is minimized.
@@ -35,12 +40,15 @@ import java.util.List;
 final class MinimizedClientTest {
     private static final int VISIBLE_UPDATES = 3;
     private static final int HIDDEN_WAITS = 20;
+    private static final int HIDDEN_LIMIT = 1000;
 
     /**
-     * Counts its updates and draws, minimizes the window after its first updates and ends the client once the window is restored.
+     * Counts its updates and draws, minimizes the window after its first updates once a condition is {@code true}, and ends the client once the
+     * window is restored, or after {@value #HIDDEN_LIMIT} updates in the minimized window.
      */
     private static final class CountingScene implements ClientScene {
         private final @NotNull MinimizingPlatform platform;
+        private final @NotNull Predicate<@NotNull SceneClient> minimizing;
 
         private @Nullable SceneClient client;
 
@@ -48,8 +56,9 @@ final class MinimizedClientTest {
         private int hiddenDraws;
         private int visibleUpdates;
 
-        private CountingScene(@NotNull MinimizingPlatform platform) {
-            this.platform = platform;
+        private CountingScene(@NotNull MinimizingPlatform platform, @NotNull Predicate<@NotNull SceneClient> minimizing) {
+            this.platform   = platform;
+            this.minimizing = minimizing;
 
             this.client = null;
 
@@ -65,20 +74,24 @@ final class MinimizedClientTest {
 
         @Override
         public void update(long time) {
-            SceneClient current = this.client;
+            SceneClient current = Objects.requireNonNull(this.client);
 
             if (this.platform.minimized) {
                 this.hiddenUpdates++;
+
+                if (this.hiddenUpdates >= HIDDEN_LIMIT) {
+                    current.requestQuit();
+                }
 
                 return;
             }
 
             this.visibleUpdates++;
 
-            if (this.visibleUpdates == VISIBLE_UPDATES) {
-                this.platform.minimized = true;
-            } else if (this.visibleUpdates > VISIBLE_UPDATES && current != null) {
+            if (this.hiddenUpdates > 0) {
                 current.requestQuit();
+            } else if (this.visibleUpdates >= VISIBLE_UPDATES && this.minimizing.test(current)) {
+                this.platform.minimized = true;
             }
         }
 
@@ -192,10 +205,25 @@ final class MinimizedClientTest {
         }
     }
 
+    private static @NotNull DevToolsClientScenario connectProgram(@NotNull SceneClient client) {
+        int port = URI.create(Objects.requireNonNull(client.findControl()).getSocketUrl()).getPort();
+
+        try {
+            return DevToolsClientScenario.connect(port, () -> {
+            });
+        } catch (IOException exception) {
+            return Assertions.fail(exception);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+
+            return Assertions.fail(exception);
+        }
+    }
+
     @Test
     void run_should_update_the_scene_without_drawing_while_the_window_is_minimized(@TempDir @NotNull Path storage) throws ModException, IOException {
         MinimizingPlatform platform = new MinimizingPlatform();
-        CountingScene scene = new CountingScene(platform);
+        CountingScene scene = new CountingScene(platform, client -> true);
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of())) {
             ClientShell.run(platform, host.getRun(), LaunchRequest.CLIENT, client -> scene,
@@ -206,5 +234,22 @@ final class MinimizedClientTest {
         Assertions.assertEquals(HIDDEN_WAITS, scene.hiddenUpdates);
         Assertions.assertEquals(0, scene.hiddenDraws);
         Assertions.assertEquals(VISIBLE_UPDATES + 1, scene.visibleUpdates);
+    }
+
+    @Test
+    void run_should_wait_while_an_advance_of_a_minimized_client_is_pending(@TempDir @NotNull Path storage) throws ModException, IOException {
+        MinimizingPlatform platform = new MinimizingPlatform();
+        CountingScene scene = new CountingScene(platform, client -> client.getDriver().getWait(false) == FrameDriver.Wait.NONE);
+        LaunchRequest request = new LaunchRequest.Builder().setControlPort(0).build();
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of())) {
+            ClientShell.run(platform, host.getRun(), request, client -> {
+                connectProgram(client).post("Game.advance", Map.of("ticks", 1));
+
+                return scene;
+            }, new ClientUserPrompt(UserPrompt.unavailable(), Runnable::run));
+        }
+
+        Assertions.assertEquals(HIDDEN_WAITS, scene.hiddenUpdates, "each frame waits for window events");
     }
 }

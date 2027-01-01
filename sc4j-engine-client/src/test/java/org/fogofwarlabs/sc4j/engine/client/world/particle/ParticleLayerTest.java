@@ -23,7 +23,7 @@ final class ParticleLayerTest {
         ViewTransform viewport = new ViewTransform(new SquareProjection());
 
         particles.play(flash, 60, 60, 0);
-        time.setMilliseconds(16);
+        time.setMillis(16);
         time.setGameTicks(1);
         viewport.set(VIEW_SIZE, VIEW_SIZE, 0, 0, 1);
 

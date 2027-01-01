@@ -15,32 +15,32 @@ public final class SectionStatistics {
     private final @Nullable ProfileSection section;
 
     private final int frames;
-    private final long totalNanoseconds;
-    private final long selfNanoseconds;
-    private final long maximumNanoseconds;
+    private final long totalNanos;
+    private final long selfNanos;
+    private final long maximumNanos;
     private final int @NotNull [] histogram;
 
     /**
      * Creates a {@link SectionStatistics} instance.
      *
-     * @param name               the name of the section, or {@code "total"} for the whole frame
-     * @param section            the section, or {@code null} for the whole frame
-     * @param frames             the frames the statistics cover
-     * @param totalNanoseconds   the section's time over all frames in nanoseconds
-     * @param selfNanoseconds    the section's self time over all frames in nanoseconds
-     * @param maximumNanoseconds the largest time of one frame in nanoseconds
-     * @param histogram          the counts of the frames per duration bucket, copied
+     * @param name         the name of the section, or {@code "total"} for the whole frame
+     * @param section      the section, or {@code null} for the whole frame
+     * @param frames       the frames the statistics cover
+     * @param totalNanos   the section's time over all frames in nanoseconds
+     * @param selfNanos    the section's self time over all frames in nanoseconds
+     * @param maximumNanos the largest time of one frame in nanoseconds
+     * @param histogram    the counts of the frames per duration bucket, copied
      */
     SectionStatistics(@NotNull String name, @Nullable ProfileSection section,
-                      int frames, long totalNanoseconds, long selfNanoseconds, long maximumNanoseconds, int @NotNull [] histogram) {
+                      int frames, long totalNanos, long selfNanos, long maximumNanos, int @NotNull [] histogram) {
         this.name    = name;
         this.section = section;
 
-        this.frames             = frames;
-        this.totalNanoseconds   = totalNanoseconds;
-        this.selfNanoseconds    = selfNanoseconds;
-        this.maximumNanoseconds = maximumNanoseconds;
-        this.histogram          = histogram.clone();
+        this.frames       = frames;
+        this.totalNanos   = totalNanos;
+        this.selfNanos    = selfNanos;
+        this.maximumNanos = maximumNanos;
+        this.histogram    = histogram.clone();
     }
 
     /**
@@ -67,29 +67,29 @@ public final class SectionStatistics {
     /**
      * @return the section's time over all frames in nanoseconds
      */
-    public long getTotalNanoseconds() {
-        return this.totalNanoseconds;
+    public long getTotalNanos() {
+        return this.totalNanos;
     }
 
     /**
      * @return the section's average time per frame in nanoseconds, {@code 0} without frames
      */
-    public long getAverageNanoseconds() {
-        return this.frames == 0 ? 0L : this.totalNanoseconds / this.frames;
+    public long getAverageNanos() {
+        return this.frames == 0 ? 0L : this.totalNanos / this.frames;
     }
 
     /**
      * @return the section's average self time per frame in nanoseconds: its time less the time of the sections inside it, {@code 0} without frames
      */
-    public long getAverageSelfNanoseconds() {
-        return this.frames == 0 ? 0L : this.selfNanoseconds / this.frames;
+    public long getAverageSelfNanos() {
+        return this.frames == 0 ? 0L : this.selfNanos / this.frames;
     }
 
     /**
      * @return the largest time of one frame in nanoseconds
      */
-    public long getMaximumNanoseconds() {
-        return this.maximumNanoseconds;
+    public long getMaximumNanos() {
+        return this.maximumNanos;
     }
 
     /**
@@ -100,12 +100,12 @@ public final class SectionStatistics {
      * @return the time in nanoseconds, {@code 0} without frames
      * @throws IllegalArgumentException if the share is not from {@code 1} to {@code 100}
      */
-    public long getPercentileNanoseconds(int percent) {
+    public long getPercentileNanos(int percent) {
         if (percent < 1 || percent > MAXIMUM_PERCENT) {
             throw Exceptions.newIllegalArgumentException("Invalid percentile: {0}", percent);
         }
 
-        return ProfileHistogramUtils.findPercentile(this.histogram, this.frames, this.maximumNanoseconds, percent);
+        return ProfileHistogramUtils.findPercentile(this.histogram, this.frames, this.maximumNanos, percent);
     }
 
     /**

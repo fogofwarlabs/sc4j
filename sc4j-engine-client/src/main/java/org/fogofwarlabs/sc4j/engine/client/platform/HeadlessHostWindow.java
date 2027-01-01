@@ -26,7 +26,7 @@ import java.util.function.LongSupplier;
  * Display modes, vertical sync, pointer modes, clips and yielding are recorded and change nothing.
  */
 public final class HeadlessHostWindow implements HostWindow {
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+    private static final long NANOS_PER_MILLI = 1_000_000L;
 
     /**
      * Serves the input of a headless window, whose window coordinates are framebuffer pixels.
@@ -557,7 +557,7 @@ public final class HeadlessHostWindow implements HostWindow {
      */
     @Override
     public @NotNull WindowInput createInput(@NotNull InputListener listener) {
-        return this.createInput(listener, new DoublePressDetector(), () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND);
+        return this.createInput(listener, new DoublePressDetector(), () -> System.nanoTime() / NANOS_PER_MILLI);
     }
 
     /**

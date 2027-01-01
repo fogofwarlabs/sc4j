@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.command;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ import java.util.function.Predicate;
  * Holds the numbered control groups of a local player. Each group keeps units to recall into an {@link EditableSelection}; group numbers run from
  * {@code 0} to {@link #getCount} minus one.
  */
-public final class ControlGroups {
+public final class ControlGroups implements StatePart {
     private final @NotNull List<List<Unit>> groups;
 
     /**
@@ -108,6 +109,28 @@ public final class ControlGroups {
         for (List<Unit> units : this.groups) {
             units.removeIf(test.negate());
         }
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the units of every group.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        List<List<Unit>> saved = new ArrayList<>(this.groups.size());
+
+        for (List<Unit> units : this.groups) {
+            saved.add(List.copyOf(units));
+        }
+
+        return () -> {
+            for (int group = 0; group < saved.size(); group++) {
+                this.assign(group, saved.get(group));
+            }
+        };
     }
 
     /**

@@ -64,7 +64,7 @@ public final class ModHost implements AutoCloseable {
      * @return the created {@link ModHost} instance with the mod's run
      * @throws ModException           if the mod needs another engine, a required mod is missing, or the mod cannot be loaded, refuses the run or is invalid
      * @throws IOException            if the settings files cannot be read or written, or the storage folder cannot be created
-     * @throws SettingValuesException if the saved settings are missing or invalid; every problem is logged
+     * @throws SettingValuesException if a required setting has no value, or a saved or typed one is invalid; every problem is logged
      */
     public static @NotNull ModHost open(@NotNull ModSource source, @NotNull ModHostOptions options) throws ModException,
                                                                                                            IOException,
@@ -91,7 +91,7 @@ public final class ModHost implements AutoCloseable {
      * @throws ModException           if the mod needs another engine or has no such tool, a required mod is missing, or the tool cannot be created,
      *                                refuses its arguments or fails
      * @throws IOException            if the settings files cannot be read or written, or the storage folder cannot be created
-     * @throws SettingValuesException if a settings file is not in the settings value format; every problem is logged
+     * @throws SettingValuesException if a settings file is not in the settings value format or a typed setting is invalid; every problem is logged
      */
     public static int runTool(@NotNull ModSource source, @NotNull ModHostOptions options, @NotNull String toolId) throws ModException,
                                                                                                                          IOException,
@@ -156,7 +156,8 @@ public final class ModHost implements AutoCloseable {
         }
 
         ModRun run = new ModRun(context, identity, gameDefinition, games, registration.findResourceProvider(), replayFormats, saveFormats,
-                                optionValues, boot.getSettingsStore(), optionsFile, createServices(options, identity));
+                                optionValues, boot.getSettingsStore(), boot.getTypedSettings().getSavedSettings(), optionsFile,
+                                createServices(options, identity));
 
         boot.addShutdownStep(run::saveChangedSettings);
 

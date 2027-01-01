@@ -197,10 +197,12 @@ final class RuntimeSessionTest {
         InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()),
                                               true, true);
         Path foreign = Files.writeString(directory.resolve("foreign.bin"), "not a replay of this mod");
+        Path missing = directory.resolve("missing.sc4r");
 
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--replay", foreign.toString()));
         Assertions.assertTrue(readLog(install, MOD_ID).contains("is no replay of the mod"));
-        Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--replay", directory.resolve("missing.sc4r").toString()));
+        Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--replay", missing.toString()));
+        Assertions.assertTrue(readLog(install, MOD_ID).contains("The file does not exist: "));
         Assertions.assertFalse(Files.exists(install.getModLayout(MOD_ID).getStorageDirectory().resolve(RecordingTask.LAUNCH_FILE)));
     }
 
@@ -219,6 +221,17 @@ final class RuntimeSessionTest {
 
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install));
         Assertions.assertFalse(Files.exists(install.getModLayout(MOD_ID).getStorageDirectory()));
+    }
+
+    @Test
+    void run_should_accept_typed_settings_and_end_with_configuration_error_for_an_unknown_one(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), false, true);
+        String data = "dataDirectory=" + directory.resolve("data");
+
+        Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(install, "--setting", data, "--task", TestTask.NAME));
+        Assertions.assertFalse(Files.exists(install.getModLayout(MOD_ID).getSettingsFile()));
+        Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--setting", data, "--setting", "sound=1"));
+        Assertions.assertTrue(readLog(install, MOD_ID).contains("sound is not one of the settings"));
     }
 
     @Test

@@ -40,7 +40,7 @@ public interface ClientLook extends AutoCloseable {
      * @return the theme
      */
     default @NotNull Theme getTheme() {
-        return Theme.builder().set(Widget.FONT, this.getFont()).build();
+        return new Theme.Builder().set(Widget.FONT, this.getFont()).build();
     }
 
     /**

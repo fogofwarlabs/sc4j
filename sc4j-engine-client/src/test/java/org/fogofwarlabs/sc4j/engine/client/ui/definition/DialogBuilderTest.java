@@ -141,7 +141,7 @@ final class DialogBuilderTest {
 
     @Test
     void build_should_set_widgets_up_through_their_code_api() throws IOException {
-        Theme theme = Theme.builder().set(Widget.ROW_HEIGHT, ROW_HEIGHT).build();
+        Theme theme = new Theme.Builder().set(Widget.ROW_HEIGHT, ROW_HEIGHT).build();
         UiLayer layer = new DialogBuilder().build(read(MENU, ControlKindRegistry.createStandard()), theme, true);
         Button start = layer.getController().get("start", Button.class);
         CheckBox option = layer.getController().get(3, CheckBox.class);
@@ -203,9 +203,9 @@ final class DialogBuilderTest {
     @Test
     void a_game_factory_takes_the_text_and_the_children_of_a_control_that_is_no_text_widget_nor_container() throws IOException {
         ControlKind parted = new ControlKind("parted", List.of());
-        ControlDefinition part = ControlDefinition.builder(ControlKinds.LABEL).setName("hot-box").setText("box").build();
-        ControlDefinition definition = ControlDefinition.builder(parted).setName("native").setText("Play").set(ControlProperties.HOTKEY, Key.P)
-                                                        .addChild(part).build();
+        ControlDefinition part = new ControlDefinition.Builder(ControlKinds.LABEL).setName("hot-box").setText("box").build();
+        ControlDefinition definition = new ControlDefinition.Builder(parted).setName("native").setText("Play").set(ControlProperties.HOTKEY, Key.P)
+                                                                            .addChild(part).build();
         WidgetFactoryRegistry factories = new WidgetFactoryRegistry();
         WidgetFactoryRegistry plainFactories = new WidgetFactoryRegistry();
 
@@ -227,8 +227,8 @@ final class DialogBuilderTest {
     @Test
     void a_game_factory_keeps_the_shown_and_enabled_state_of_its_widget() throws IOException {
         ControlKind flagged = new ControlKind("flagged", List.of());
-        ControlDefinition hidden = ControlDefinition.builder(flagged).set(ControlProperties.HIDDEN, true).build();
-        ControlDefinition shown = ControlDefinition.builder(ControlKinds.LABEL).set(ControlProperties.DISABLED, true).build();
+        ControlDefinition hidden = new ControlDefinition.Builder(flagged).set(ControlProperties.HIDDEN, true).build();
+        ControlDefinition shown = new ControlDefinition.Builder(ControlKinds.LABEL).set(ControlProperties.DISABLED, true).build();
         WidgetFactoryRegistry factories = new WidgetFactoryRegistry();
 
         factories.bind(flagged, new FlaggedWidgetFactory());
@@ -245,11 +245,11 @@ final class DialogBuilderTest {
 
     @Test
     void definitions_hold_only_declared_properties_and_build_children_into_containers() {
-        ControlDefinition.Builder label = ControlDefinition.builder(ControlKinds.LABEL);
-        ControlDefinition child = ControlDefinition.builder(ControlKinds.LABEL).build();
-        ControlDefinition parentLabel = ControlDefinition.builder(ControlKinds.LABEL).setId(7).addChild(child).build();
-        ControlDefinition picture = ControlDefinition.builder(ControlKinds.PANEL).set(ControlProperties.IMAGE, ResourceKey.of("frame")).build();
-        ControlDefinition panelHotkey = ControlDefinition.builder(ControlKinds.PANEL).set(ControlProperties.HOTKEY, Key.P).build();
+        ControlDefinition.Builder label = new ControlDefinition.Builder(ControlKinds.LABEL);
+        ControlDefinition child = new ControlDefinition.Builder(ControlKinds.LABEL).build();
+        ControlDefinition parentLabel = new ControlDefinition.Builder(ControlKinds.LABEL).setId(7).addChild(child).build();
+        ControlDefinition picture = new ControlDefinition.Builder(ControlKinds.PANEL).set(ControlProperties.IMAGE, ResourceKey.of("frame")).build();
+        ControlDefinition panelHotkey = new ControlDefinition.Builder(ControlKinds.PANEL).set(ControlProperties.HOTKEY, Key.P).build();
         DialogBuilder builder = new DialogBuilder();
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> label.set(ControlProperties.SELECTED, true));

@@ -19,9 +19,9 @@ final class TextStyleTest {
 
     @Test
     void builder_should_start_from_the_values_of_a_style() {
-        TextColorTable colors = TextColorTable.builder().setRestoreCode(1).build();
-        TextStyle style = TextStyle.builder().setColors(colors).setKerning(false).setScale(SCALE).setPixelSnapped(true).build();
-        TextStyle derived = TextStyle.builder(style).setKerning(true).build();
+        TextColorTable colors = new TextColorTable.Builder().setRestoreCode(1).build();
+        TextStyle style = new TextStyle.Builder().setColors(colors).setKerning(false).setScale(SCALE).setPixelSnapped(true).build();
+        TextStyle derived = new TextStyle.Builder(style).setKerning(true).build();
 
         Assertions.assertSame(colors, derived.getColors());
         Assertions.assertTrue(derived.isKerning());
@@ -32,7 +32,7 @@ final class TextStyleTest {
 
     @Test
     void build_should_refuse_a_scale_that_is_not_positive() {
-        Assertions.assertThrows(IllegalArgumentException.class, () -> TextStyle.builder().setScale(0).build());
-        Assertions.assertThrows(IllegalArgumentException.class, () -> TextStyle.builder().setScale(Float.NaN).build());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new TextStyle.Builder().setScale(0).build());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new TextStyle.Builder().setScale(Float.NaN).build());
     }
 }

@@ -127,7 +127,7 @@ public final class TransferDownload<A> {
      * @return {@code true} if the download ended: complete, failed or cancelled; {@code false} otherwise
      */
     public boolean isDone() {
-        return this.state == TransferState.COMPLETE || this.state == TransferState.FAILED || this.state == TransferState.CANCELED;
+        return this.state == TransferState.COMPLETE || this.state == TransferState.FAILED || this.state == TransferState.CANCELLED;
     }
 
     int getRequest() {
@@ -155,7 +155,7 @@ public final class TransferDownload<A> {
             return;
         }
 
-        this.state        = TransferState.CANCELED;
+        this.state        = TransferState.CANCELLED;
         this.cancelUnsent = true;
     }
 

@@ -26,7 +26,10 @@ import org.jetbrains.annotations.Nullable;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.util.*;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
@@ -50,8 +53,8 @@ import java.util.function.BooleanSupplier;
  * rate and runs only new ticks, and a tick the session holds back uses its time. A task may run the ticks unpaced by
  * {@link #runTick()}.
  * <p>
- * The network game's listeners hear the desyncs the session detects ({@link #addDesyncListener}) and the departures it takes
- * ({@link #addDepartureListener}), in the order they were added; listeners may be added at any time, also before the game is created.
+ * The session reports the desyncs it detects and the departures it takes to the listeners of the network game ({@link #getEvents()}), which can be
+ * added at any time, also before the game is created. The game session returns the same object ({@link GameSession#findNetworkEvents()}).
  * <p>
  * A participant the session dropped is removed from the messages. A participant that left departs from the messages by its own leave, after
  * its last messages, or is removed {@value #DEPARTURE_MILLIS} ms after the session took its departure.
@@ -82,8 +85,7 @@ public final class NetworkGame<A> implements Closeable {
     private final @NotNull GameSource games;
     private final @NotNull NetworkGameFactory<A> factory;
 
-    private final @NotNull List<@NotNull DesyncListener> desyncListeners;
-    private final @NotNull List<@NotNull PeerDepartureListener> departureListeners;
+    private final @NotNull NetworkEvents events;
 
     private @Nullable NetworkGameStart<A> start;
     private @Nullable Game game;
@@ -133,8 +135,7 @@ public final class NetworkGame<A> implements Closeable {
         this.games   = games;
         this.factory = factory;
 
-        this.desyncListeners    = new ArrayList<>();
-        this.departureListeners = new ArrayList<>();
+        this.events = new NetworkEvents();
 
         this.start          = null;
         this.game           = null;
@@ -257,40 +258,10 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Adds a listener of the desyncs the game's session detects. Listeners are called in the order they were added.
-     *
-     * @param listener the listener
+     * @return the events of the game's session: the desyncs it detects and the departures it takes from its transport, this machine's included
      */
-    public void addDesyncListener(@NotNull DesyncListener listener) {
-        this.desyncListeners.add(listener);
-    }
-
-    /**
-     * Removes a listener that {@link #addDesyncListener} added.
-     *
-     * @param listener the listener
-     */
-    public void removeDesyncListener(@NotNull DesyncListener listener) {
-        this.desyncListeners.remove(listener);
-    }
-
-    /**
-     * Adds a listener of the departures the game's session takes from its transport, this machine's included. Listeners are called in the order
-     * they were added.
-     *
-     * @param listener the listener
-     */
-    public void addDepartureListener(@NotNull PeerDepartureListener listener) {
-        this.departureListeners.add(listener);
-    }
-
-    /**
-     * Removes a listener that {@link #addDepartureListener} added.
-     *
-     * @param listener the listener
-     */
-    public void removeDepartureListener(@NotNull PeerDepartureListener listener) {
-        this.departureListeners.remove(listener);
+    public @NotNull NetworkEvents getEvents() {
+        return this.events;
     }
 
 
@@ -302,7 +273,7 @@ public final class NetworkGame<A> implements Closeable {
      * departure and the poll does not throw; later polls do nothing.
      *
      * @throws IOException           if the network or the source fails before this machine left
-     * @throws IllegalStateException if the game is closed
+     * @throws IllegalStateException if the game is closed, or the session that the factory created does not return the events of this network game
      */
     public void poll() throws IOException {
         if (this.closed) {
@@ -411,7 +382,7 @@ public final class NetworkGame<A> implements Closeable {
      * @param seed the seed of the game's random generator
      * @return the started game
      * @throws IOException              if a message cannot be written
-     * @throws IllegalStateException    if this machine joined the room, the game started, or the room is not ready to start
+     * @throws IllegalStateException    if this machine joined the room, the game started, the room is not ready to start, or the session that the factory created does not return the events of this network game
      * @throws IllegalArgumentException if the rules' setup is not of the room's map
      */
     public @NotNull NetworkGameStart<A> start(long seed) throws IOException {
@@ -465,7 +436,12 @@ public final class NetworkGame<A> implements Closeable {
         this.game = created;
 
         NetworkSession createdSession = this.factory.createSession(this.factory.createSimulation(created), started, current, this.games.getCommands(),
-                                                                   this::notifyDesync, this::notifyDeparture);
+                                                                   this.events);
+
+        if (createdSession.getEvents() != this.events) {
+            throw Exceptions.newIllegalStateException("The created session does not return the events of the network game.");
+        }
+
         TickRecorder createdRecorder = this.factory.createRecorder(started.createFileStart(created));
 
         createdSession.getSimulation().setRecorder(createdRecorder);
@@ -499,12 +475,12 @@ public final class NetworkGame<A> implements Closeable {
      * Runs the new ticks due after an elapsed time through the pacer ({@link #findPacer()}), each by {@link #runTick()}, as
      * {@link #runDueTicks(long, BooleanSupplier)} does.
      *
-     * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
+     * @param elapsedMillis the time since the last call in milliseconds, a negative time counts as none
      * @return the new ticks that ran
      * @throws UncheckedIOException if the network fails
      */
-    public int runDueTicks(long elapsedMilliseconds) {
-        return this.runDueTicks(elapsedMilliseconds, this::runTick);
+    public int runDueTicks(long elapsedMillis) {
+        return this.runDueTicks(elapsedMillis, this::runTick);
     }
 
     /**
@@ -516,13 +492,17 @@ public final class NetworkGame<A> implements Closeable {
      * update but uses its time ({@link SimulationPacer#skipTick()}), so the later ticks run one tick duration later and the machines come back
      * in step. The ticks a rollback runs again run within a new tick or {@link #update()} and are not paced. Before the game is created and
      * after this machine left, the call runs no tick.
+     * <p>
+     * While the pacer is held ({@link SimulationPacer#setHeld}) and no tick is granted, the call brings the game up to date with the arrived inputs
+     * ({@link NetworkSession#update}) and ends the session's wait for the others ({@link WaitingState#clear}). The machine keeps answering the
+     * others but sends no new turns, so the others wait for it.
      *
-     * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
-     * @param tick                runs one new tick of this game by {@link #runTick()} with the caller's work around it: {@code true} if it ran, {@code false} if it could not run and the update stops
+     * @param elapsedMillis the time since the last call in milliseconds, a negative time counts as none
+     * @param tick          runs one new tick of this game by {@link #runTick()} with the caller's work around it: {@code true} if it ran, {@code false} if it could not run and the update stops
      * @return the new ticks that ran
      * @throws UncheckedIOException if the network fails
      */
-    public int runDueTicks(long elapsedMilliseconds, @NotNull BooleanSupplier tick) {
+    public int runDueTicks(long elapsedMillis, @NotNull BooleanSupplier tick) {
         SimulationPacer current = this.pacer;
         NetworkSession currentSession = this.networkSession;
 
@@ -532,8 +512,18 @@ public final class NetworkGame<A> implements Closeable {
             return 0;
         }
 
+        if (current.isHeld() && !current.isTickGranted()) {
+            WaitingState waiting = currentSession.findWaitingState();
+
+            currentSession.update();
+
+            if (waiting != null) {
+                waiting.clear();
+            }
+        }
+
         int heldTicks = currentSession.getStatistics().getHeldTicks();
-        int ran = current.update(elapsedMilliseconds, tick);
+        int ran = current.update(elapsedMillis, tick);
 
         for (int held = currentSession.getStatistics().getHeldTicks() - heldTicks; held > 0; held--) {
             current.skipTick();
@@ -642,18 +632,6 @@ public final class NetworkGame<A> implements Closeable {
         while (this.left && !this.isDepartureComplete() && this.clock.getMillis() < deadline) {
             this.pollUnchecked();
             LockSupport.parkNanos(POLL_WAIT_NANOS);
-        }
-    }
-
-    private void notifyDesync(@NotNull SyncMismatch mismatch, int currentTick, int mismatchCount) {
-        for (DesyncListener listener : List.copyOf(this.desyncListeners)) {
-            listener.onDesync(mismatch, currentTick, mismatchCount);
-        }
-    }
-
-    private void notifyDeparture(@NotNull PeerDeparture departure, int tick) {
-        for (PeerDepartureListener listener : List.copyOf(this.departureListeners)) {
-            listener.onDeparture(departure, tick);
         }
     }
 

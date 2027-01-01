@@ -328,7 +328,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
             }
         } catch (Throwable exception) {
             try {
-                current.onCompositionCanceled();
+                current.onCompositionCancelled();
             } catch (RuntimeException ignored) {
                 // An upcall must not throw into the system's window procedure.
             }

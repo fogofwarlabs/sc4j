@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.session.SessionKind;
+import org.fogofwarlabs.sc4j.engine.session.InputExchange;
 import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
@@ -46,14 +46,14 @@ public final class SimulatedLockstepNetwork implements Closeable {
     /**
      * Creates a {@link SimulatedLockstepNetwork} instance with one transport per participant over perfect links, at time {@code 0}.
      *
-     * @param peers    the participants in execution order, copied
-     * @param kind     the kind of the session the transports carry
-     * @param timeouts the timing of the transports
-     * @param seed     the seed of the links' jitter and loss choices
+     * @param peers         the participants in execution order, copied
+     * @param inputExchange how the session that the transports carry exchanges the inputs
+     * @param timeouts      the timing of the transports
+     * @param seed          the seed of the links' jitter and loss choices
      * @throws IllegalArgumentException if the list is empty or names a participant twice
      */
-    public SimulatedLockstepNetwork(@NotNull List<@NotNull LockstepPeer> peers, @NotNull SessionKind kind, @NotNull TransportTimeouts timeouts,
-                                    long seed) {
+    public SimulatedLockstepNetwork(@NotNull List<@NotNull LockstepPeer> peers, @NotNull InputExchange inputExchange,
+                                    @NotNull TransportTimeouts timeouts, long seed) {
         if (peers.isEmpty()) {
             throw Exceptions.newIllegalArgumentException("A simulated lockstep network needs a participant.");
         }
@@ -78,7 +78,7 @@ public final class SimulatedLockstepNetwork implements Closeable {
         }
 
         for (int index = 0; index < count; index++) {
-            TurnDelivery delivery = kind == SessionKind.TICK_STAMPED ? new RedundantDelivery() : new ResendDelivery();
+            TurnDelivery delivery = inputExchange == InputExchange.TICK_STAMPED ? new RedundantDelivery() : new ResendDelivery();
 
             this.transports.add(new DatagramLockstepTransport<>(this.endpoints.get(index), PeerReachability.direct(), this::getMillis, timeouts,
                                                                 delivery, SESSION_ID, routes, this.peers.get(index)));

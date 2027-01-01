@@ -5,7 +5,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Represents the type of an error that a host function throws in the calling script
- * ({@link ScriptException#ScriptException(ScriptErrorType, String)}): the built-in error constructor whose instance the script catches.
+ * ({@link ScriptException#ScriptException(ScriptErrorType, String)}, {@link ScriptRefusalException}): the built-in error constructor whose
+ * instance the script catches.
  */
 public enum ScriptErrorType {
     /**
@@ -35,7 +36,7 @@ public enum ScriptErrorType {
      * @param name the error name, such as {@code TypeError}
      * @return the type, or {@code null} if no type has the name
      */
-    public static @Nullable ScriptErrorType findType(@Nullable String name) {
+    public static @Nullable ScriptErrorType find(@Nullable String name) {
         for (ScriptErrorType type : values()) {
             if (type.name.equals(name)) {
                 return type;

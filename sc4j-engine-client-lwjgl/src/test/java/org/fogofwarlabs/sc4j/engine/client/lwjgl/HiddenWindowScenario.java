@@ -62,7 +62,7 @@ public final class HiddenWindowScenario {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, width, height).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, width, height).setDecorated(false).build());
 
             check.run(window, window.getGraphicsDevice());
         }

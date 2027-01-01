@@ -324,9 +324,9 @@ public final class SpriteSheetBuilder {
         }
 
         AtlasPlan plan = this.packer.pack(requests);
-        SpriteLayout.Builder layout = SpriteLayout.builder(this.boxWidth, this.boxHeight, plan.getWidth(), plan.getHeight())
-                                                  .setAnchor(this.anchorX, this.anchorY)
-                                                  .setUnitsPerPixel(this.unitsPerPixel);
+        SpriteLayout.Builder layout = new SpriteLayout.Builder(this.boxWidth, this.boxHeight, plan.getWidth(), plan.getHeight())
+                .setAnchor(this.anchorX, this.anchorY)
+                .setUnitsPerPixel(this.unitsPerPixel);
 
         for (int frame = 0; frame < frameCount; frame++) {
             Box box = boxes[frame];

@@ -246,10 +246,10 @@ public abstract class LocalGameScene extends SessionScene {
      * Shows the pacer's pause in the screen's frame time ({@link GameScreen#setPaused}) and runs the ticks the time allows at the game speed;
      * once the game is decided, stores the replay and calls {@link #onDecided} once.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param elapsedMillis the time since the last update in milliseconds
      */
     @Override
-    protected final void updateSession(long elapsedMilliseconds) {
+    protected final void updateSession(long elapsedMillis) {
         Game current = this.requireGame();
         GameSession playing = this.getSession();
 
@@ -259,7 +259,7 @@ public abstract class LocalGameScene extends SessionScene {
             return;
         }
 
-        this.pacer.update(elapsedMilliseconds, () -> !current.getOutcome().isGameOver() && playing.runTick());
+        this.pacer.update(elapsedMillis, () -> !current.getOutcome().isGameOver() && playing.runTick());
 
         if (!current.getOutcome().isGameOver()) {
             return;

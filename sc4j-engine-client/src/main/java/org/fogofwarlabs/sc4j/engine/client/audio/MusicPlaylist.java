@@ -19,7 +19,7 @@ import java.util.concurrent.Executor;
  * list goes on with the track {@link #selectNextTrack} chooses, by default the next one, from the first again after the last; a list of one
  * track loops.
  * <p>
- * A new list fades in from its first track while the track that played before fades out, both over {@link #getFadeMilliseconds()}. Asking for
+ * A new list fades in from its first track while the track that played before fades out, both over {@link #getFadeMillis()}. Asking for
  * the playing list keeps it playing; an empty list fades the music out. The tracks of one list play one after the other without a fade. A track
  * that cannot be read or decoded is logged and skipped; the music stops when every track of the list failed in a row.
  * <p>
@@ -30,7 +30,7 @@ public class MusicPlaylist implements AutoCloseable {
     /**
      * The default time of the fades between two lists in milliseconds.
      */
-    public static final long DEFAULT_FADE_MILLISECONDS = 1000;
+    public static final long DEFAULT_FADE_MILLIS = 1000;
 
     private static final @NotNull Logger LOGGER = Logger.of(MusicPlaylist.class);
     private static final float SILENT = 0.0f;
@@ -51,7 +51,7 @@ public class MusicPlaylist implements AutoCloseable {
      */
     private int failedTracks;
 
-    private long fadeMilliseconds;
+    private long fadeMillis;
 
     /**
      * Creates a {@link MusicPlaylist} instance at full volume that plays nothing until {@link #play}.
@@ -74,7 +74,7 @@ public class MusicPlaylist implements AutoCloseable {
         this.sound        = null;
         this.failedTracks = 0;
 
-        this.fadeMilliseconds = DEFAULT_FADE_MILLISECONDS;
+        this.fadeMillis = DEFAULT_FADE_MILLIS;
     }
 
     /**
@@ -103,17 +103,17 @@ public class MusicPlaylist implements AutoCloseable {
     /**
      * @return the time of the fades between two lists in milliseconds
      */
-    public long getFadeMilliseconds() {
-        return this.fadeMilliseconds;
+    public long getFadeMillis() {
+        return this.fadeMillis;
     }
 
     /**
      * Sets the time of the fades between two lists, from the next {@link #play} on.
      *
-     * @param fadeMilliseconds the time in milliseconds; {@code 0} or less switches at once
+     * @param fadeMillis the time in milliseconds; {@code 0} or less switches at once
      */
-    public void setFadeMilliseconds(long fadeMilliseconds) {
-        this.fadeMilliseconds = fadeMilliseconds;
+    public void setFadeMillis(long fadeMillis) {
+        this.fadeMillis = fadeMillis;
     }
 
     /**
@@ -189,9 +189,9 @@ public class MusicPlaylist implements AutoCloseable {
     /**
      * Starts the next track of the list when the current one ended and closes the tracks that faded out.
      *
-     * @param nowMilliseconds the interface clock in milliseconds
+     * @param nowMillis the interface clock in milliseconds
      */
-    public void update(long nowMilliseconds) {
+    public void update(long nowMillis) {
         for (StreamingSound faded : List.copyOf(this.fadingOut)) {
             if (faded.isClosed() || !faded.isFading()) {
                 faded.close();
@@ -243,9 +243,9 @@ public class MusicPlaylist implements AutoCloseable {
 
                 started.setLooping(loop);
 
-                if (fadeIn && this.fadeMilliseconds > 0) {
+                if (fadeIn && this.fadeMillis > 0) {
                     started.setGain(SILENT);
-                    started.fadeTo(FULL, this.fadeMilliseconds);
+                    started.fadeTo(FULL, this.fadeMillis);
                 }
 
                 started.start();
@@ -281,14 +281,14 @@ public class MusicPlaylist implements AutoCloseable {
     }
 
     private void fadeOut(@NotNull StreamingSound faded) {
-        if (this.fadeMilliseconds <= 0) {
+        if (this.fadeMillis <= 0) {
             faded.close();
 
             return;
         }
 
         faded.setLooping(false);
-        faded.fadeTo(SILENT, this.fadeMilliseconds);
+        faded.fadeTo(SILENT, this.fadeMillis);
         this.fadingOut.add(faded);
     }
 

@@ -50,8 +50,8 @@ public final class ProfileSection {
     /**
      * @return the moving average of the section's time per frame in nanoseconds, over all frames of the profile, also outside sessions
      */
-    public long getRecentNanoseconds() {
-        return this.profile.getRecentNanoseconds(this);
+    public long getRecentNanos() {
+        return this.profile.getRecentNanos(this);
     }
 
     /**
@@ -126,10 +126,10 @@ public final class ProfileSection {
      * Adds time measured elsewhere to the section's time of the frame, such as the time of a part of a tick read from cumulative totals. The time
      * lies within the parent's time: the parent's self time drops by it.
      *
-     * @param nanoseconds the time in nanoseconds, a negative time counts as none
+     * @param nanos the time in nanoseconds, a negative time counts as none
      */
-    public void add(long nanoseconds) {
-        this.profile.addTime(this, nanoseconds);
+    public void add(long nanos) {
+        this.profile.addTime(this, nanos);
     }
 
     /**

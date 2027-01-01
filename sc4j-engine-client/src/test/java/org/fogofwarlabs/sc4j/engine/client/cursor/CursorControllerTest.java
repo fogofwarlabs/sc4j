@@ -8,10 +8,8 @@ import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
@@ -44,31 +42,6 @@ final class CursorControllerTest {
     private static final int PANEL_X = 300;
     private static final int PANEL_Y = HEIGHT - 80;
     private static final @NotNull String DEFAULT_SHOWN = "default";
-
-    /**
-     * Measures nothing and draws nothing.
-     */
-    private static final class EmptyFont implements Font {
-        @Override
-        public int getLineHeight() {
-            return LINE_HEIGHT;
-        }
-
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return 0;
-        }
-
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x;
-        }
-    }
 
     /**
      * Records every picture the controller passes on, and the platform arrow as {@link #DEFAULT_SHOWN}.
@@ -179,7 +152,7 @@ final class CursorControllerTest {
         controller.setCursors(cursors);
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
-                                                                      new UiLayerStack(), new EmptyFont())) {
+                                                                      new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
             Assertions.assertEquals(CursorContext.NORMAL, screen.getCursorResolver().findContext(), "no pointer yet");
 
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));

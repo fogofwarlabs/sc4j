@@ -183,7 +183,7 @@ final class ScrollPaneTest {
     }
 
     private static @NotNull UiLayer host(@NotNull ScrollPane pane) {
-        UiLayer layer = new UiLayer("pane", Theme.builder().set(ScrollPane.BAR_WIDTH, BAR_WIDTH).build(), false);
+        UiLayer layer = new UiLayer("pane", new Theme.Builder().set(ScrollPane.BAR_WIDTH, BAR_WIDTH).build(), false);
 
         layer.setBounds(0, 0, WIDTH * 2, WIDTH * 3);
         pane.setBounds(0, 0, WIDTH, HEIGHT);

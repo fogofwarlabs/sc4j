@@ -8,10 +8,8 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
@@ -82,31 +80,6 @@ final class ProductionQueuePanelTest {
         @Override
         public @NotNull ReplayPlayer getPlayer() {
             return Assertions.fail("The HUD asks its replay controls for no player.");
-        }
-    }
-
-    /**
-     * Measures nothing and draws nothing.
-     */
-    private static final class EmptyFont implements Font {
-        @Override
-        public int getLineHeight() {
-            return LINE_HEIGHT;
-        }
-
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return 0;
-        }
-
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x;
         }
     }
 
@@ -195,8 +168,8 @@ final class ProductionQueuePanelTest {
         production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
         production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new FixedFontFixture(0, LINE_HEIGHT),
                                                                   type -> type.getId().getName(), screen.getTexts());
             HudLayer hud = screen.getHud();
             CancelAction cancel = new CancelAction(game, new CancelProductionCommandType(CANCEL_ID), null);
@@ -279,8 +252,8 @@ final class ProductionQueuePanelTest {
         production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
         production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new FixedFontFixture(0, LINE_HEIGHT),
                                                                   type -> type.getId().getName(), screen.getTexts());
             HudLayer hud = screen.getHud();
             RegionControls controls = new RegionControls();
@@ -338,11 +311,11 @@ final class ProductionQueuePanelTest {
 
         Unit building = placeBuilding(game.getSystem(ConstructionSystem.KEY), worker, content);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new FixedFontFixture(0, LINE_HEIGHT),
                                                                   type -> type.getId().getName(), screen.getTexts());
 
-            screen.setTheme(Theme.builder().set(HudStyles.QUEUE_PANEL_WIDTH, NARROW_PANEL_WIDTH).build());
+            screen.setTheme(new Theme.Builder().set(HudStyles.QUEUE_PANEL_WIDTH, NARROW_PANEL_WIDTH).build());
             screen.getHud().setQueueDisplay(panel);
             SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
@@ -385,8 +358,8 @@ final class ProductionQueuePanelTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new FixedFontFixture(0, LINE_HEIGHT),
                                                                   type -> type.getId().getName(), screen.getTexts());
 
             screen.getHud().setQueueDisplay(panel);

@@ -403,7 +403,7 @@ final class MapExchangeTest {
     }
 
     @Test
-    void request_should_resume_a_canceled_download_and_drop_the_bytes_of_a_failed_one(@TempDir @NotNull Path folder) throws IOException {
+    void request_should_resume_a_cancelled_download_and_drop_the_bytes_of_a_failed_one(@TempDir @NotNull Path folder) throws IOException {
         GeneratedContents contents = new GeneratedContents(PATTERN_SEED, SMALL_MAP_LENGTH);
         GeneratedContents other = new GeneratedContents(OTHER_PATTERN_SEED, SMALL_MAP_LENGTH);
         MapReference small = createReference("small plains", contents);
@@ -425,7 +425,7 @@ final class MapExchangeTest {
 
         long held = partial.getSize();
 
-        Assertions.assertTrue(held > 0L, "the canceled download leaves its bytes");
+        Assertions.assertTrue(held > 0L, "the cancelled download leaves its bytes");
 
         guest.request(hostAddress, small);
 

@@ -253,7 +253,7 @@ final class CommandCardTest {
          */
         @Override
         public @NotNull List<@NotNull CommandButton> createButtons(@NotNull Player player, @NotNull List<@NotNull Unit> selection, int capacity) {
-            return List.of(CommandButton.builder("Build", this.open).setHotkey(Hotkey.of(Key.B)).build());
+            return List.of(new CommandButton.Builder("Build", this.open).setHotkey(Hotkey.of(Key.B)).build());
         }
 
         /**
@@ -275,9 +275,9 @@ final class CommandCardTest {
             }
 
             return List.of(
-                    CommandButton.builder("Wall", this.wall).setHotkey(Hotkey.of(Key.W)).build(),
-                    CommandButton.builder("Stop", this.stop).setHotkey(Hotkey.of(Key.ESCAPE)).build(),
-                    CommandButton.builder("Back", this.back).setHotkey(Hotkey.of(Key.V)).build()
+                    new CommandButton.Builder("Wall", this.wall).setHotkey(Hotkey.of(Key.W)).build(),
+                    new CommandButton.Builder("Stop", this.stop).setHotkey(Hotkey.of(Key.ESCAPE)).build(),
+                    new CommandButton.Builder("Back", this.back).setHotkey(Hotkey.of(Key.V)).build()
             );
         }
     }
@@ -313,9 +313,9 @@ final class CommandCardTest {
 
             screen.getSelection().select(unit);
             screen.setCommands(List.of(
-                    CommandButton.builder("Placed", placed).setHotkey(Hotkey.ofCharacter('q', 0)).setCell(2, 0).build(),
-                    CommandButton.builder("Flowing", flowing).setHotkey(Hotkey.of(Key.W)).build(),
-                    CommandButton.builder("Disabled", disabled).setHotkey(Hotkey.of(Key.E)).setCell(1, 2).setEnabled(false).build()
+                    new CommandButton.Builder("Placed", placed).setHotkey(Hotkey.ofCharacter('q', 0)).setCell(2, 0).build(),
+                    new CommandButton.Builder("Flowing", flowing).setHotkey(Hotkey.of(Key.W)).build(),
+                    new CommandButton.Builder("Disabled", disabled).setHotkey(Hotkey.of(Key.E)).setCell(1, 2).setEnabled(false).build()
             ), null);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
@@ -344,11 +344,11 @@ final class CommandCardTest {
     void the_tooltip_of_the_hovered_button_shows_its_description_under_the_label() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         EmptyFont font = new EmptyFont();
-        StyledText description = StyledText.builder().append("Stops ").append("ground units", SPAN_COLOR).build();
-        CommandButton button = CommandButton.builder("Wall", new CountingAction()).setDescription(description).build();
+        StyledText description = new StyledText.Builder().append("Stops ").append("ground units", SPAN_COLOR).build();
+        CommandButton button = new CommandButton.Builder("Wall", new CountingAction()).setDescription(description).build();
 
         Assertions.assertSame(description, button.findDescription());
-        Assertions.assertNull(CommandButton.builder("Wall", new CountingAction()).build().findDescription());
+        Assertions.assertNull(new CommandButton.Builder("Wall", new CountingAction()).build().findDescription());
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
                                                                       new UiLayerStack(), font)) {
@@ -377,9 +377,9 @@ final class CommandCardTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         EmptyFont font = new EmptyFont();
         CountingAction action = new CountingAction();
-        CommandButton first = CommandButton.builder("Wall", action).setCell(1, 0).setDescription(StyledText.of("Ready in 10 s")).build();
-        CommandButton second = CommandButton.builder("Wall", action).setCell(1, 0).setDescription(StyledText.of("Ready in 9 s")).build();
-        CommandButton other = CommandButton.builder("Gate", new CountingAction()).setCell(0, 0).build();
+        CommandButton first = new CommandButton.Builder("Wall", action).setCell(1, 0).setDescription(StyledText.of("Ready in 10 s")).build();
+        CommandButton second = new CommandButton.Builder("Wall", action).setCell(1, 0).setDescription(StyledText.of("Ready in 9 s")).build();
+        CommandButton other = new CommandButton.Builder("Gate", new CountingAction()).setCell(0, 0).build();
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
                                                                       new UiLayerStack(), font)) {
@@ -415,12 +415,12 @@ final class CommandCardTest {
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
                                                                       new UiLayerStack(), new EmptyFont())) {
             CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().findCommandDisplay());
-            CommandButton corner = CommandButton.builder("Corner", action).setCell(2, 2).build();
+            CommandButton corner = new CommandButton.Builder("Corner", action).setCell(2, 2).build();
 
             Assertions.assertThrows(IllegalArgumentException.class, () -> card.setButtons(List.of(corner, corner)), "two buttons in one cell");
             Assertions.assertThrows(IllegalArgumentException.class,
-                                    () -> card.setButtons(List.of(CommandButton.builder("Outside", action).setCell(OUTSIDE, 0).build())));
-            Assertions.assertThrows(IllegalArgumentException.class, () -> CommandButton.builder("Negative", action).setCell(-1, 0));
+                                    () -> card.setButtons(List.of(new CommandButton.Builder("Outside", action).setCell(OUTSIDE, 0).build())));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> new CommandButton.Builder("Negative", action).setCell(-1, 0));
 
             card.setButtons(List.of(corner, new CommandButton("Free", null, action)));
             card.setGrid(SMALL_GRID, SMALL_GRID);

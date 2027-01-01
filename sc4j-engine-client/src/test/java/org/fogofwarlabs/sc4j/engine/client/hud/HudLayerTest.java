@@ -11,10 +11,10 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboardFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -40,58 +40,8 @@ final class HudLayerTest {
     private static final int TICKS = 8;
     private static final int COMMAND_ID = 0;
     private static final int MESSAGE_LINES = 2;
-    private static final long UPDATE_MILLISECONDS = 40;
+    private static final long UPDATE_MILLIS = 40;
     private static final float MAP_ASPECT = 2;
-
-    /**
-     * Measures nothing and draws nothing.
-     */
-    private static final class EmptyFont implements Font {
-        /**
-         * @return the distance between the tops of two lines in font units (times the style's scale on the canvas)
-         */
-        @Override
-        public int getLineHeight() {
-            return LINE_HEIGHT;
-        }
-
-        /**
-         * @return the style of the forms without one: the font's own colour codes and kerning at one canvas unit per font unit
-         */
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-
-        /**
-         * Measures how far the pen moves over a line in a style.
-         *
-         * @param text  the line, without line breaks
-         * @param style the style: its colour codes do not advance, its kerning and scale apply
-         * @return the advance of the line in canvas units
-         */
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return 0;
-        }
-
-        /**
-         * Draws a line in a style. The pen starts at {@code x} and moves by each advance times the style's scale, in canvas units.
-         *
-         * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
-         * @param text   the line, without line breaks
-         * @param x      the left edge of the pen in canvas units
-         * @param y      the line top in canvas units
-         * @param color  the packed {@code 0xRRGGBBAA} colour the line starts in
-         * @param style  the style of the line
-         * @return the pen position after the line
-         */
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x;
-        }
-    }
 
     /**
      * Fills the minimap role of a game: keeps what the screen and the layout ask of it and picks one target everywhere.
@@ -99,14 +49,14 @@ final class HudLayerTest {
     private static final class GameMinimap extends Widget implements MinimapDisplay {
         private final @NotNull CommandTarget target;
 
-        private long updatedMilliseconds;
+        private long updatedMillis;
         private boolean closed;
 
         private GameMinimap() {
             this.target = CommandTarget.at(1, 1);
 
-            this.updatedMilliseconds = 0;
-            this.closed              = false;
+            this.updatedMillis = 0;
+            this.closed        = false;
         }
 
         /**
@@ -129,11 +79,11 @@ final class HudLayerTest {
         /**
          * Lets time pass for what the minimap animates, for example its pings.
          *
-         * @param milliseconds the time since the last frame
+         * @param millis the time since the last frame
          */
         @Override
-        public void update(long milliseconds) {
-            this.updatedMilliseconds += milliseconds;
+        public void update(long millis) {
+            this.updatedMillis += millis;
         }
 
         /**
@@ -328,9 +278,9 @@ final class HudLayerTest {
         GameSession session = skirmish.getSession();
         Player player = session.findLocalPlayer();
         OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
-        EmptyFont font = new EmptyFont();
+        FixedFontFixture font = new FixedFontFixture(0, LINE_HEIGHT);
         List<String> chat = new ArrayList<>();
-        Console console = new Console(new ConsoleCommandRegistry(1), chat::add, MESSAGE_LINES);
+        Console console = new Console(new ConsoleCommandRegistry(1), chat::add, MESSAGE_LINES, new TextClipboardFixture(null));
         GameMinimap replaced = new GameMinimap();
         GameMinimap minimap = new GameMinimap();
         GameResources resources = new GameResources();
@@ -357,7 +307,7 @@ final class HudLayerTest {
             Assertions.assertInstanceOf(SelectionPanel.class, hud.findSelectionDisplay(), "the roles the game leaves keep the engine parts");
 
             screen.setCommands(List.of(new CommandButton("Move", Key.M, move)), move);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
             messages.addMessage("Hello.");
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
@@ -365,8 +315,8 @@ final class HudLayerTest {
 
             Assertions.assertSame(player, resources.findViewedPlayer());
             Assertions.assertEquals(List.of("Move"), commands.getButtons().stream().map(CommandButton::getLabel).toList());
-            Assertions.assertEquals(UPDATE_MILLISECONDS, minimap.updatedMilliseconds, "the screen moves the minimap's time on");
-            Assertions.assertEquals(List.of("Hello."), console.getLines());
+            Assertions.assertEquals(UPDATE_MILLIS, minimap.updatedMillis, "the screen moves the minimap's time on");
+            Assertions.assertEquals(List.of("Hello."), console.getMessages().getTexts());
             Assertions.assertEquals(0, resources.getY());
             Assertions.assertEquals(WIDTH, resources.getWidth(), "the resource display runs along the top");
             Assertions.assertEquals(StandardHudLayout.RESOURCE_BAR_HEIGHT, screen.getCamera().getViewInsetTop(), "the camera shows the free world");
@@ -404,13 +354,13 @@ final class HudLayerTest {
         Unit unit = view.getUnits().stream().filter(candidate -> candidate.findOwner() == player).findFirst().orElseThrow();
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT),
-                                                                      new UiLayerStack(), new EmptyFont())) {
+                                                                      new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
             screen.setCommandCardSource((owner, units, capacity) -> List.of(new CommandButton("Move", Key.M, move)), move);
             screen.getSelection().select(unit);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
             screen.getHud().setCommandDisplay(commands);
             screen.getHud().setResourceDisplay(resources);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             Assertions.assertEquals(List.of("Move"), commands.getButtons().stream().map(CommandButton::getLabel).toList(),
                                     "a command display set later shows the source's buttons");

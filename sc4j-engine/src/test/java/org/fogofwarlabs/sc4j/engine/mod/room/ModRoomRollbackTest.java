@@ -22,8 +22,8 @@ import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.InputExchange;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
-import org.fogofwarlabs.sc4j.engine.session.SessionKind;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.net.LinkConditions;
@@ -161,8 +161,8 @@ final class ModRoomRollbackTest {
         Assertions.assertArrayEquals(firstReplay, second.recording.write(), "both machines record the same replay");
         Assertions.assertEquals(COMMAND_COUNT, replay.getCommandCount(), "the scout orders of both people");
         Assertions.assertEquals(first.tickHashes, playedBack.subList(0, TICK_COUNT), "the replay plays the game back");
-        Assertions.assertEquals(0, first.session.getHashExchange().getDesyncMonitor().getMismatchCount());
-        Assertions.assertEquals(0, second.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, first.session.getHashExchange().getDesyncMonitor().getDesyncCount());
+        Assertions.assertEquals(0, second.session.getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     /**
@@ -174,7 +174,8 @@ final class ModRoomRollbackTest {
         NetworkGameStart<LinkParticipant> joinerStart = joiner.getLobby().findStart();
 
         Assertions.assertNotNull(joinerStart);
-        Assertions.assertEquals(SessionKind.TICK_STAMPED, joinerStart.getRules().getKind(), "the joiner takes the host's tick-stamped game");
+        Assertions.assertEquals(InputExchange.TICK_STAMPED, joinerStart.getRules().getInputExchange(),
+                                "the joiner takes the host's tick-stamped game");
 
         Machine first = new Machine(host);
         Machine second = new Machine(joiner);
@@ -242,7 +243,8 @@ final class ModRoomRollbackTest {
             NetworkGameStart<NetworkAddress> joinerStart = joiner.getLobby().findStart();
 
             Assertions.assertNotNull(joinerStart);
-            Assertions.assertEquals(SessionKind.TICK_STAMPED, joinerStart.getRules().getKind(), "the joiner takes the host's tick-stamped game");
+            Assertions.assertEquals(InputExchange.TICK_STAMPED, joinerStart.getRules().getInputExchange(),
+                                    "the joiner takes the host's tick-stamped game");
 
             Machine first = new Machine(host);
             Machine second = new Machine(joiner);

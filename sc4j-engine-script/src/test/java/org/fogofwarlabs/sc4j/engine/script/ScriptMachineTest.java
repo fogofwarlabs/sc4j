@@ -108,7 +108,7 @@ final class ScriptMachineTest {
     }
 
     private static @NotNull ScriptMachine createMachine() throws IOException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         return runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
     }
@@ -320,7 +320,7 @@ final class ScriptMachineTest {
 
     @Test
     void deep_recursion_ends_with_a_range_error() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
         ScriptMachineSettings settings = new ScriptMachineSettings.Builder(SEED).setMemoryLimit(ScriptMachineSettings.MAXIMUM_MEMORY_LIMIT).build();
 
         try (ScriptMachine machine = runtime.createMachine(settings)) {
@@ -357,7 +357,7 @@ final class ScriptMachineTest {
 
     @Test
     void clock_and_random_come_from_the_settings() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
         DeterministicRandom random = PcgRandom.factory().create(RANDOM_SEED);
         DeterministicRandom reference = PcgRandom.factory().create(RANDOM_SEED);
         ScriptMachineSettings settings = new ScriptMachineSettings.Builder(SEED).setClock(() -> DATE_NOW).setRandom(random).build();
@@ -418,7 +418,7 @@ final class ScriptMachineTest {
 
     @Test
     void host_functions_are_limited_to_the_index_range() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).setRecoveryPointPerCall(false).build())) {
             for (int index = 0; index <= Short.MAX_VALUE; index++) {

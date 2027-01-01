@@ -322,7 +322,6 @@ public final class org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout {
   public java.util.List<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame> getFrames();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame getFrame(int);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout withUnitsPerPixel(int);
-  public static org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout$Builder builder(int, int, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout$Builder {
@@ -331,6 +330,7 @@ public final class org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout$B
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout$Builder addFrame(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout$Builder setAnchor(int, int);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout$Builder setUnitsPerPixel(int);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout$Builder(int, int, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet {

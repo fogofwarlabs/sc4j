@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.simulation.CompositeTickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.example.map.ExampleMaps;
 import org.fogofwarlabs.sc4j.example.order.ExampleOrders;
 import org.fogofwarlabs.sc4j.example.order.SetTickRateCommandType;
@@ -47,7 +48,7 @@ import java.util.function.BooleanSupplier;
  * Tests a network game of two people over UDP on 127.0.0.1 from a room of the example's room rules: the guest finds the host's published room
  * with its turn rate, joins it, and both pick a faction; the host's tick rate command of the example and the guest's worker order run at the same
  * tick on both machines, which keep the same state hash after every tick, see no desync and record the same replay, which plays back to the same
- * state hashes.
+ * state hashes. Both machines go back once to a state they saved while the commands were in transit.
  */
 final class ExampleNetworkGameTest {
     private static final long SEED = 20261218L;
@@ -55,8 +56,11 @@ final class ExampleNetworkGameTest {
     private static final int TICKS = 400;
 
     private static final int ORDER_TICK = 120;
-    private static final int CHANGED_TICK_MILLISECONDS = 25;
+    private static final int CHANGED_TICK_MILLIS = 25;
     private static final int NOT_CHANGED = -1;
+
+    private static final int SAVE_TICK = ORDER_TICK + 1;
+    private static final int RESTORE_TICK = 250;
 
     private static final int HOST_SLOT = 0;
     private static final int GUEST_SLOT = 1;
@@ -111,10 +115,11 @@ final class ExampleNetworkGameTest {
         }
 
         /**
-         * Runs the next tick if every machine is ready and its turns arrived; the person submits its command once at the order tick.
+         * Runs the next tick up to an end tick if every machine is ready and its turns arrived; the person submits its command once at the order
+         * tick.
          */
-        private void step(@NotNull ExampleOrders orders, @NotNull StartLocation hostStart) {
-            if (this.isDone()) {
+        private void step(@NotNull ExampleOrders orders, @NotNull StartLocation hostStart, int endTick) {
+            if (this.hasReached(endTick)) {
                 pollRoom(this.room);
 
                 return;
@@ -125,7 +130,7 @@ final class ExampleNetworkGameTest {
             if (this.room.runTick()) {
                 this.tickHashes.add(this.session.getSimulation().computeTickHash());
 
-                if (this.changeTick == NOT_CHANGED && this.game.getClock().getTickRate().getMilliseconds() == CHANGED_TICK_MILLISECONDS) {
+                if (this.changeTick == NOT_CHANGED && this.game.getClock().getTickRate().getMillis() == CHANGED_TICK_MILLIS) {
                     this.changeTick = this.game.getClock().getGameTime();
                 }
             }
@@ -146,7 +151,7 @@ final class ExampleNetworkGameTest {
             if (person.getIndex() == HOST_SLOT) {
                 SetTickRateCommandType command = orders.getTickRateCommand();
 
-                sink.submit(person, command, command.create(CHANGED_TICK_MILLISECONDS));
+                sink.submit(person, command, command.create(CHANGED_TICK_MILLIS));
             } else {
                 IssueOrderCommandType command = orders.getStandardCommands().getOrderCommand();
                 Unit worker = ExampleGameScenario.findUnit(this.game, person, "north-worker");
@@ -160,16 +165,26 @@ final class ExampleNetworkGameTest {
             this.ordered = true;
         }
 
-        private boolean isDone() {
-            return this.game.getClock().getGameTime() >= TICKS;
+        /**
+         * Goes back to a state; the state hashes of the dropped ticks are removed.
+         */
+        private void restore(@NotNull SimulationState state) {
+            state.restore();
+
+            this.tickHashes.subList(state.getTick(), this.tickHashes.size()).clear();
+            this.changeTick = NOT_CHANGED;
         }
 
-        private int getMismatchCount() {
+        private boolean hasReached(int tick) {
+            return this.game.getClock().getGameTime() >= tick;
+        }
+
+        private int getDesyncCount() {
             NetworkSession network = this.room.getNetworkGame().findNetworkSession();
 
             Assertions.assertNotNull(network, "the room's game started");
 
-            return network.getHashExchange().getDesyncMonitor().getMismatchCount();
+            return network.getHashExchange().getDesyncMonitor().getDesyncCount();
         }
     }
 
@@ -181,6 +196,14 @@ final class ExampleNetworkGameTest {
 
             round.run();
         }
+    }
+
+    private static void runTo(@NotNull Machine first, @NotNull Machine second, @NotNull ExampleOrders orders, @NotNull StartLocation hostStart,
+                              int endTick) {
+        waitUntil(() -> first.hasReached(endTick) && second.hasReached(endTick), () -> {
+            first.step(orders, hostStart, endTick);
+            second.step(orders, hostStart, endTick);
+        });
     }
 
     private static void pollRoom(@NotNull RoomSession<?> room) {
@@ -322,10 +345,20 @@ final class ExampleNetworkGameTest {
 
                 host.reportReady();
                 guest.reportReady();
-                waitUntil(() -> first.isDone() && second.isDone(), () -> {
-                    first.step(orders, hostStart);
-                    second.step(orders, hostStart);
-                });
+                runTo(first, second, orders, hostStart, SAVE_TICK);
+
+                SimulationState firstState = first.session.getDriver().saveState();
+                SimulationState secondState = second.session.getDriver().saveState();
+
+                runTo(first, second, orders, hostStart, RESTORE_TICK);
+
+                List<Long> droppedHashes = List.copyOf(first.tickHashes);
+
+                first.restore(firstState);
+                second.restore(secondState);
+                runTo(first, second, orders, hostStart, TICKS);
+
+                Assertions.assertEquals(droppedHashes, first.tickHashes.subList(0, RESTORE_TICK), "the same ticks run again");
 
                 host.getNetworkGame().leave();
                 guest.getNetworkGame().leave();
@@ -342,8 +375,8 @@ final class ExampleNetworkGameTest {
                 }
 
                 Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
-                Assertions.assertEquals(0, first.getMismatchCount());
-                Assertions.assertEquals(0, second.getMismatchCount());
+                Assertions.assertEquals(0, first.getDesyncCount());
+                Assertions.assertEquals(0, second.getDesyncCount());
                 Assertions.assertEquals(first.changeTick, second.changeTick, "the tick rate changes at the same tick on both machines");
                 Assertions.assertTrue(first.changeTick > ORDER_TICK && first.changeTick <= latestTick, "the change ran at tick " + first.changeTick);
                 Assertions.assertTrue(firstDifference >= ORDER_TICK && firstDifference < TICKS,

@@ -51,7 +51,7 @@ final class SkirmishTest {
     private static final int RETURN_PATROL_X = 120;
     private static final int RETURN_PATROL_Y = 420;
 
-    private static final int NANOSECONDS_PER_MILLISECOND = 1_000_000;
+    private static final int NANOS_PER_MILLI = 1_000_000;
 
     /**
      * Holds one recorded command: the tick it was submitted before, the issuing player and its encoded payload.
@@ -222,7 +222,7 @@ final class SkirmishTest {
         Outcome again = this.play(new ScoutInputs(this.scenario, this.commands, new RecordingSink(new ArrayList<>())));
         Outcome replay = this.play(new RecordedInputs(records, this.commands));
 
-        System.out.println("skirmish ticks " + live.ticks + ", run time " + liveTime / NANOSECONDS_PER_MILLISECOND + " ms, commands " +
+        System.out.println("skirmish ticks " + live.ticks + ", run time " + liveTime / NANOS_PER_MILLI + " ms, commands " +
                            records.size() + ", " + live.outcomes + ", final hash " + Long.toHexString(live.finalHash));
 
         Assertions.assertTrue(live.ticks < FRAME_LIMIT, live.outcomes);

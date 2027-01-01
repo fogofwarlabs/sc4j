@@ -309,7 +309,7 @@ public final class MapExchange<A> implements Closeable {
      * Checks whether a failure of a download is one that a later download can heal.
      */
     private static boolean isPassingFailure(@Nullable TransferFailure failure) {
-        return failure == TransferFailure.REFUSED || failure == TransferFailure.TIMED_OUT || failure == TransferFailure.CANCELED_BY_PEER
+        return failure == TransferFailure.REFUSED || failure == TransferFailure.TIMED_OUT || failure == TransferFailure.CANCELLED_BY_PEER
                || failure == TransferFailure.CLOSED;
     }
 
@@ -491,7 +491,7 @@ public final class MapExchange<A> implements Closeable {
      * @throws IOException if the transfer port fails
      */
     public void poll() throws IOException {
-        this.transfers.update();
+        this.transfers.poll();
 
         for (KindExchange exchange : this.kinds.values()) {
             exchange.poll();

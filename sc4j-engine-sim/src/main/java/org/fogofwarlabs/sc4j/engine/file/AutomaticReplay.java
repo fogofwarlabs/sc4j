@@ -8,8 +8,8 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Stores the replay of one running game by itself: once at its end ({@link #storeAtEnd}), and before it from the thread of a watchdog while a tick
- * stalls ({@link #storeStalled}). Every write goes to the same file. A new game takes a new instance.
+ * Stores the replay of one running game by itself: once at its end ({@link #storeAtEnd}), and before it while a tick stalls
+ * ({@link #storeStalled}). Every write goes to the same file. A new game takes a new instance.
  * <p>
  * A failed write is logged and does not end the game. The writes run one after another, so an older stalled write never replaces the one at the end.
  */
@@ -84,7 +84,9 @@ public final class AutomaticReplay {
 
 
     /**
-     * Stores the replay with the commands run so far while a tick stalls. Does nothing after {@link #storeAtEnd}.
+     * Stores the replay with the commands run so far while a tick stalls, for example in
+     * {@link org.fogofwarlabs.sc4j.engine.session.TickWatch.Listener#onTickStalled}. Can be called on any thread. Does nothing after
+     * {@link #storeAtEnd}.
      */
     public void storeStalled() {
         synchronized (this.lock) {

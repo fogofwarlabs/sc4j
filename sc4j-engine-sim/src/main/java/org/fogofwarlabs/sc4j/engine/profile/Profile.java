@@ -29,7 +29,7 @@ import java.util.function.LongSupplier;
  * While a session runs ({@link #startSession()} to {@link #endSession()}) the profile folds each frame into the report interval and the session;
  * when the interval is over it logs the report as one {@code PROFILE} message of several lines ({@link ProfileReport#format()}) if the interval
  * had frames, and the session's end logs one {@code SESSION PROFILE} message. Outside a session no report is made; the moving averages
- * ({@link ProfileSection#getRecentNanoseconds()}, {@link #getRecentFrameNanoseconds()}) follow every frame. The garbage collections are read
+ * ({@link ProfileSection#getRecentNanos()}, {@link #getRecentFrameNanos()}) follow every frame. The garbage collections are read
  * once per report.
  * <p>
  * A profile holds at most {@value #MAXIMUM_SECTIONS} sections and {@value #MAXIMUM_COUNTERS} counters. Measuring a frame allocates nothing. It
@@ -71,7 +71,7 @@ public final class Profile {
 
 
     private final @NotNull String loopName;
-    private final long reportIntervalNanoseconds;
+    private final long reportIntervalNanos;
     private final @NotNull LongSupplier clock;
 
     private final @NotNull ProfileSection @NotNull [] sections;
@@ -84,8 +84,8 @@ public final class Profile {
 
     private final @NotNull List<@NotNull ProfileSource> sources;
 
-    private long budgetNanoseconds;
-    private long tickBudgetNanoseconds;
+    private long budgetNanos;
+    private long tickBudgetNanos;
     private @Nullable ProfileSection idleSection;
 
     private final int @NotNull [] stackSections;
@@ -100,8 +100,8 @@ public final class Profile {
     private final long @NotNull [] frameSelf;
     private final long @NotNull [] frameCounts;
 
-    private final long @NotNull [] recentNanoseconds;
-    private long recentFrameNanoseconds;
+    private final long @NotNull [] recentNanos;
+    private long recentFrameNanos;
 
     private final @NotNull ProfileWindow window;
     private final @NotNull ProfileWindow sessionWindow;
@@ -109,7 +109,7 @@ public final class Profile {
 
     private final @NotNull List<@NotNull GarbageCollectorMXBean> collectors;
     private long garbageCollections;
-    private long garbageCollectionMilliseconds;
+    private long garbageCollectionMillis;
 
     private volatile @Nullable ProfileReport lastReport;
 
@@ -137,9 +137,9 @@ public final class Profile {
             throw Exceptions.newIllegalArgumentException("Invalid report interval: {0}", reportInterval);
         }
 
-        this.loopName                  = loopName;
-        this.reportIntervalNanoseconds = reportInterval.toNanos();
-        this.clock                     = clock;
+        this.loopName            = loopName;
+        this.reportIntervalNanos = reportInterval.toNanos();
+        this.clock               = clock;
 
         this.sections           = new ProfileSection[MAXIMUM_SECTIONS];
         this.orderedSections    = new ArrayList<>();
@@ -151,9 +151,9 @@ public final class Profile {
 
         this.sources = new ArrayList<>();
 
-        this.budgetNanoseconds     = 0L;
-        this.tickBudgetNanoseconds = 0L;
-        this.idleSection           = null;
+        this.budgetNanos     = 0L;
+        this.tickBudgetNanos = 0L;
+        this.idleSection     = null;
 
         this.stackSections = new int[MAXIMUM_SECTIONS];
         this.stackStarts   = new long[MAXIMUM_SECTIONS];
@@ -167,16 +167,16 @@ public final class Profile {
         this.frameSelf      = new long[MAXIMUM_SECTIONS];
         this.frameCounts    = new long[MAXIMUM_COUNTERS];
 
-        this.recentNanoseconds      = new long[MAXIMUM_SECTIONS];
-        this.recentFrameNanoseconds = 0L;
+        this.recentNanos      = new long[MAXIMUM_SECTIONS];
+        this.recentFrameNanos = 0L;
 
         this.window         = new ProfileWindow(MAXIMUM_SECTIONS, MAXIMUM_COUNTERS);
         this.sessionWindow  = new ProfileWindow(MAXIMUM_SECTIONS, MAXIMUM_COUNTERS);
         this.sessionRunning = false;
 
-        this.collectors                    = ManagementFactory.getGarbageCollectorMXBeans();
-        this.garbageCollections            = 0L;
-        this.garbageCollectionMilliseconds = 0L;
+        this.collectors              = ManagementFactory.getGarbageCollectorMXBeans();
+        this.garbageCollections      = 0L;
+        this.garbageCollectionMillis = 0L;
 
         this.lastReport = null;
     }
@@ -192,7 +192,7 @@ public final class Profile {
      * @return the time between two reports while a session runs
      */
     public @NotNull Duration getReportInterval() {
-        return Duration.ofNanos(this.reportIntervalNanoseconds);
+        return Duration.ofNanos(this.reportIntervalNanos);
     }
 
     /**
@@ -212,33 +212,33 @@ public final class Profile {
     /**
      * @return the budget of a frame's work in nanoseconds, {@code 0} without budget
      */
-    public long getBudgetNanoseconds() {
-        return this.budgetNanoseconds;
+    public long getBudgetNanos() {
+        return this.budgetNanos;
     }
 
     /**
      * Sets the budget of a frame's work, such as the frame time of the frame limit.
      *
-     * @param budgetNanoseconds the budget in nanoseconds, {@code 0} or less for none
+     * @param budgetNanos the budget in nanoseconds, {@code 0} or less for none
      */
-    public void setBudget(long budgetNanoseconds) {
-        this.budgetNanoseconds = Math.max(0L, budgetNanoseconds);
+    public void setBudget(long budgetNanos) {
+        this.budgetNanos = Math.max(0L, budgetNanos);
     }
 
     /**
      * @return the budget of a frame's work while the profile has no budget ({@link #setBudget}) in nanoseconds, {@code 0} for none
      */
-    public long getTickBudgetNanoseconds() {
-        return this.tickBudgetNanoseconds;
+    public long getTickBudgetNanos() {
+        return this.tickBudgetNanos;
     }
 
     /**
      * Sets the budget of a frame's work while the profile has no budget ({@link #setBudget}): the duration of a tick of the paced game.
      *
-     * @param tickBudgetNanoseconds the budget in nanoseconds, {@code 0} or less for none
+     * @param tickBudgetNanos the budget in nanoseconds, {@code 0} or less for none
      */
-    public void setTickBudget(long tickBudgetNanoseconds) {
-        this.tickBudgetNanoseconds = Math.max(0L, tickBudgetNanoseconds);
+    public void setTickBudget(long tickBudgetNanos) {
+        this.tickBudgetNanos = Math.max(0L, tickBudgetNanos);
     }
 
     /**
@@ -274,8 +274,8 @@ public final class Profile {
     /**
      * @return the moving average of the frame time in nanoseconds, over all frames, also outside sessions
      */
-    public long getRecentFrameNanoseconds() {
-        return this.recentFrameNanoseconds;
+    public long getRecentFrameNanos() {
+        return this.recentFrameNanos;
     }
 
     /**
@@ -293,8 +293,8 @@ public final class Profile {
      * @param section a section of this profile
      * @return the average in nanoseconds
      */
-    long getRecentNanoseconds(@NotNull ProfileSection section) {
-        return this.recentNanoseconds[section.getIndex()];
+    long getRecentNanos(@NotNull ProfileSection section) {
+        return this.recentNanos[section.getIndex()];
     }
 
 
@@ -460,10 +460,10 @@ public final class Profile {
 
         for (int index = 0; index < this.sectionCount; index++) {
             this.frameSelf[index] = Math.max(0L, this.frameSelf[index]);
-            this.recentNanoseconds[index] += (this.frameInclusive[index] - this.recentNanoseconds[index]) / RECENT_WEIGHT;
+            this.recentNanos[index] += (this.frameInclusive[index] - this.recentNanos[index]) / RECENT_WEIGHT;
         }
 
-        this.recentFrameNanoseconds += (total - this.recentFrameNanoseconds) / RECENT_WEIGHT;
+        this.recentFrameNanos += (total - this.recentFrameNanos) / RECENT_WEIGHT;
         this.frameOpen = false;
         this.depth     = 0;
 
@@ -480,7 +480,7 @@ public final class Profile {
         this.window.addFrame(this.frameInclusive, this.frameSelf, this.sectionCount, total, this.frameCounts, counterCount, overBudget);
         this.sessionWindow.addFrame(this.frameInclusive, this.frameSelf, this.sectionCount, total, this.frameCounts, counterCount, overBudget);
 
-        if (now - this.window.getStartNanoseconds() >= this.reportIntervalNanoseconds) {
+        if (now - this.window.getStartNanos() >= this.reportIntervalNanos) {
             this.closeWindow(now);
         }
     }
@@ -522,8 +522,8 @@ public final class Profile {
         long now = this.clock.getAsLong();
 
         this.readGarbageCollections();
-        this.window.reset(now, this.garbageCollections, this.garbageCollectionMilliseconds);
-        this.sessionWindow.reset(now, this.garbageCollections, this.garbageCollectionMilliseconds);
+        this.window.reset(now, this.garbageCollections, this.garbageCollectionMillis);
+        this.sessionWindow.reset(now, this.garbageCollections, this.garbageCollectionMillis);
 
         this.sessionRunning = true;
     }
@@ -545,7 +545,7 @@ public final class Profile {
         this.readGarbageCollections();
 
         ProfileReport report = this.sessionWindow.createReport(this, true, now, this.getEffectiveBudget(),
-                                                               this.garbageCollections, this.garbageCollectionMilliseconds, notes);
+                                                               this.garbageCollections, this.garbageCollectionMillis, notes);
 
         this.sessionRunning = false;
         this.lastReport     = report;
@@ -611,21 +611,21 @@ public final class Profile {
     /**
      * Adds time measured elsewhere to a section and leaves it out of the parent's self time.
      *
-     * @param section     a section of this profile
-     * @param nanoseconds the time in nanoseconds, a negative time counts as none
+     * @param section a section of this profile
+     * @param nanos   the time in nanoseconds, a negative time counts as none
      */
-    void addTime(@NotNull ProfileSection section, long nanoseconds) {
-        if (nanoseconds <= 0) {
+    void addTime(@NotNull ProfileSection section, long nanos) {
+        if (nanos <= 0) {
             return;
         }
 
         ProfileSection parent = section.findParent();
 
-        this.frameInclusive[section.getIndex()] += nanoseconds;
-        this.frameSelf[section.getIndex()] +=      nanoseconds;
+        this.frameInclusive[section.getIndex()] += nanos;
+        this.frameSelf[section.getIndex()] +=      nanos;
 
         if (parent != null) {
-            this.frameSelf[parent.getIndex()] -= nanoseconds;
+            this.frameSelf[parent.getIndex()] -= nanos;
         }
     }
 
@@ -651,14 +651,14 @@ public final class Profile {
 
         if (this.window.getFrames() > 0) {
             ProfileReport report = this.window.createReport(this, false, now, this.getEffectiveBudget(),
-                                                            this.garbageCollections, this.garbageCollectionMilliseconds, notes);
+                                                            this.garbageCollections, this.garbageCollectionMillis, notes);
 
             this.lastReport = report;
 
             LOGGER.info("PROFILE: {0}", report.format());
         }
 
-        this.window.reset(now, this.garbageCollections, this.garbageCollectionMilliseconds);
+        this.window.reset(now, this.garbageCollections, this.garbageCollectionMillis);
     }
 
     /**
@@ -679,19 +679,19 @@ public final class Profile {
     }
 
     private long getEffectiveBudget() {
-        return this.budgetNanoseconds > 0 ? this.budgetNanoseconds : this.tickBudgetNanoseconds;
+        return this.budgetNanos > 0 ? this.budgetNanos : this.tickBudgetNanos;
     }
 
     private void readGarbageCollections() {
         long count = 0L;
-        long milliseconds = 0L;
+        long millis = 0L;
 
         for (GarbageCollectorMXBean collector : this.collectors) {
             count += Math.max(0L, collector.getCollectionCount());
-            milliseconds += Math.max(0L, collector.getCollectionTime());
+            millis += Math.max(0L, collector.getCollectionTime());
         }
 
-        this.garbageCollections            = count;
-        this.garbageCollectionMilliseconds = milliseconds;
+        this.garbageCollections      = count;
+        this.garbageCollectionMillis = millis;
     }
 }

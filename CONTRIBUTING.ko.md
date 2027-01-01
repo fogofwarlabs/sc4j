@@ -21,7 +21,7 @@
 | `sc4j-engine-asset` | 리소스 모델, 타입별 리소스 제공자, 표준 데이터 팩 리소스 |
 | `sc4j-engine-sim` | 게임, 유닛, 상태 해시와 스냅샷, 지형, 맵 격자, 콘텐츠, 기본 시스템, 명령, 커맨드, 컴퓨터 플레이어, 트리거, 팩 콘텐츠, 맵, 락스텝과 롤백, 리플레이, 저장 게임 |
 | `sc4j-net` | 시뮬레이션 없는 네트워크 계층: 데이터그램 링크와 포트, 로컬 네트워크, 방, 모드 자신의 소켓, 방 키 태그, 신뢰 스트림, 페이로드 전송, 방 목록 |
-| `sc4j-net-nat` | 포트 매핑(PCP, NAT-PMP, UPnP)과 읽기 전용 방화벽 검사 |
+| `sc4j-net-nat` | 포트 매핑(PCP, NAT-PMP, UPnP), 들어오는 연결의 방화벽 규칙 확인과 프로그램 허용 요청 |
 | `sc4j-engine-net` | 네트워크 게임 계층: 락스텝 전송, 방과 로비, 헤드리스 네트워크 게임 |
 | `sc4j-engine-client` | 플랫폼 계약, 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, UI 도구, HUD, 콘솔, 카메라, 월드 뷰, 오디오, 동영상 |
 | `sc4j-engine-client-lwjgl` | 데스크톱 플랫폼: GLFW, OpenGL, OpenAL, Ogg Vorbis |
@@ -53,7 +53,7 @@
 | `.\gradlew.bat :mods:example:test --tests org.fogofwarlabs.sc4j.example.ExampleModTest` | 테스트 클래스 하나 |
 | `.\gradlew.bat :sc4j-runtime:distributionTest` | 사용자 패키지를 만들어 풀고 그 런타임을 헤드리스로 시작 |
 | `.\gradlew.bat :sc4j-beaconlink:simulationTest` | 메모리 안 네트워크의 Beacon.Link 시뮬레이션, 피어 최대 약 천 개(각각 몇 초에서 몇 분) |
-| `.\gradlew.bat :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest` | wasmtime 위의 스크립트 호스트 테스트 |
+| `.\gradlew.bat :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :sc4j-engine:wasmtimeTest` | wasmtime 위의 스크립트 호스트 테스트와 클라이언트 제어 스크립트 테스트 |
 
 `sc4j-engine-client-lwjgl`의 OpenGL, GLFW 검사는 Gradle 속성 `sc4j.render.smoke`가 `true`(`gradle.properties`의 기본값)인 동안 숨은 창을 엽니다. `-Psc4j.render.smoke=false`로 끄며, macOS에서는 늘 꺼져 있습니다.
 
@@ -88,7 +88,6 @@ QuickJS 빌드 `quickjs.wasm`과 `quickjs-debug.wasm`은 저장소에 들어 있
 - 주석은 쉽게 알 수 없는 코드가 하는 일을 적고, 변경의 경과는 적지 않습니다.
 - 엔진 모듈은 어떤 모드도 이름으로 쓰지 않습니다. `mods/`의 모드는 다른 게임의 이름을 쓰지 않습니다.
 - 시뮬레이션 코드는 결정적입니다(모드 제작 가이드의 [결정성](docs/mod-guide.ko.md#31-결정성-공유-상태와-로컬-상태)).
-- 엔진 API를 바꾸면 목록을 갱신합니다([API 정책](docs/api-policy.ko.md#6-목록-갱신)).
 - 파일, 네트워크, 다른 프로그램, 네이티브 코드에 닿는 공개 멤버에는 `@OpenToMods`나 `@ClosedToMods`를 붙입니다([API 정책](docs/api-policy.ko.md#22-모드에-닫힌-요소)).
 - 테스트 클래스는 `<Subject>Test`입니다. 테스트 메서드는 확인하는 내용을 말하는 `snake_case` 이름입니다.
 
@@ -99,7 +98,7 @@ QuickJS 빌드 `quickjs.wasm`과 `quickjs-debug.wasm`은 저장소에 들어 있
 - 버전 변경 커밋은 ``Bump version to `X.Y.Z` ``입니다.
 - 풀 리퀘스트는 `develop`으로 보내며 squash로 병합합니다. 풀 리퀘스트 제목이 커밋 제목이 됩니다.
 - 풀 리퀘스트 전에 `.\gradlew.bat build`가 통과해야 합니다. 실행한 테스트를 적습니다.
-- API 변경은 다시 생성한 `.api` 파일을 함께 커밋하고 버전 영향을 커밋 메시지에 적습니다.
+- API 변경은 다시 생성한 `.api` 파일을 함께 커밋하고 버전 영향을 커밋 메시지에 적습니다([API 정책](docs/api-policy.ko.md#6-목록-갱신)).
 - 동작 변경에는 테스트를 함께 넣습니다.
 - 빌드 결과물, 로컬 경로, 게임 데이터는 커밋하지 않습니다.
 - 새 에셋은 모드에 담아 재배포할 수 있는 라이선스여야 합니다. 라이선스 파일과 고지문을 옆에 두고 [NOTICE](NOTICE)에 항목을 추가합니다.

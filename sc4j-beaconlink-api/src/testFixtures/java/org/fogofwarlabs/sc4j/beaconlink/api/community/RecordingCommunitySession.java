@@ -18,7 +18,7 @@ public final class RecordingCommunitySession implements CommunitySession {
     /**
      * The time stamp of every line and whisper.
      */
-    private static final long TIMESTAMP_MILLISECONDS = 0L;
+    private static final long TIMESTAMP_MILLIS = 0L;
 
     /**
      * A run of white space in a channel name, which joining replaces by one space.
@@ -189,7 +189,7 @@ public final class RecordingCommunitySession implements CommunitySession {
          * @param text   the text
          */
         public void receiveLine(@NotNull PlayerPresence author, @NotNull ChatLineKind kind, @NotNull String text) {
-            ChatLine line = new ChatLine(author.getPlayer(), author.getName(), kind, text, TIMESTAMP_MILLISECONDS);
+            ChatLine line = new ChatLine(author.getPlayer(), author.getName(), kind, text, TIMESTAMP_MILLIS);
 
             this.lines.add(line);
             RecordingCommunitySession.this.notifyListeners(listener -> listener.onChatLine(this, line));
@@ -479,7 +479,7 @@ public final class RecordingCommunitySession implements CommunitySession {
     @Override
     public @NotNull Whisper whisper(@NotNull LinkPlayer player, @NotNull String text) {
         PlayerPresence target = this.findPresence(player);
-        Whisper sent = new Whisper(player, target == null ? player.toString() : target.getName(), false, text, TIMESTAMP_MILLISECONDS);
+        Whisper sent = new Whisper(player, target == null ? player.toString() : target.getName(), false, text, TIMESTAMP_MILLIS);
         WhisperResult result = target == null ? WhisperResult.NOT_ONLINE : WhisperResult.DELIVERED;
 
         this.whispers.add(sent);
@@ -606,7 +606,7 @@ public final class RecordingCommunitySession implements CommunitySession {
      * @param text   the text
      */
     public void receiveWhisper(@NotNull PlayerPresence sender, @NotNull String text) {
-        Whisper whisper = new Whisper(sender.getPlayer(), sender.getName(), true, text, TIMESTAMP_MILLISECONDS);
+        Whisper whisper = new Whisper(sender.getPlayer(), sender.getName(), true, text, TIMESTAMP_MILLIS);
 
         this.notifyListeners(listener -> listener.onWhisper(whisper));
     }

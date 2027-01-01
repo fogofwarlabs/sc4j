@@ -151,18 +151,18 @@ final class ReplayPlayerTest {
         EngineReplay replay = this.scenario.record(this.format, TICK_COUNT, new ArrayList<>());
         Game game = this.scenario.createGame(replay.getSetup());
         ReplayPlayer player = new ReplayPlayer(game, replay.createInputs(null), replay.getEndTick());
-        long tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
+        long tickMillis = game.getDefinition().getTickRate().getMillis();
 
-        Assertions.assertEquals(1, player.update(tickMilliseconds));
+        Assertions.assertEquals(1, player.update(tickMillis));
 
         player.setPaused(true);
 
-        Assertions.assertEquals(0, player.update(tickMilliseconds));
+        Assertions.assertEquals(0, player.update(tickMillis));
 
         player.setPaused(false);
         player.getPacer().setSpeed(4);
 
-        Assertions.assertEquals(4, player.update(tickMilliseconds));
+        Assertions.assertEquals(4, player.update(tickMillis));
         Assertions.assertEquals(5, player.getTick());
     }
 

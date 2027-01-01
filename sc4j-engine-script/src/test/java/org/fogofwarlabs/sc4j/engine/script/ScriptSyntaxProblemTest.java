@@ -17,7 +17,7 @@ final class ScriptSyntaxProblemTest {
     private static final int NESTING = 1_000_000;
 
     private static @NotNull ScriptMachine createMachine() throws IOException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         return runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
     }

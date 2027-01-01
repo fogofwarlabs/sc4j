@@ -279,7 +279,7 @@ final class SessionSceneTest {
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
             scenario.startComputerGame();
             scenario.press(Key.ESCAPE);
-            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.TICK_MILLIS);
 
             UiLayer menu = scenario.getClient().getLayers().findTop();
 
@@ -309,7 +309,7 @@ final class SessionSceneTest {
             int[] leftKeep = findKeep(scenario, scene);
 
             scene.leave();
-            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertNotSame(scene, scenario.getScene(), "the left scene is closed");
 
@@ -326,7 +326,7 @@ final class SessionSceneTest {
             StandardGameScene scene = scenario.startGame();
 
             spawnKeeper(scenario, scene.getSession(), findKeep(scenario, scene));
-            scenario.runFrame(2 * GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(2 * GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertTrue(scenario.getLook().getSounds().contains(ClientSound.UNIT_READY), "the person's keeper is ready");
         }
@@ -334,12 +334,12 @@ final class SessionSceneTest {
         try (GameSceneScenario scenario = new GameSceneScenario(storage.resolve("computers"))) {
             SessionScene scene = scenario.startComputerGame();
 
-            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.TICK_MILLIS);
             spawnKeeper(scenario, scene.getSession(), findKeep(scenario, scene));
 
             int tick = scene.getSession().getGame().getClock().getTick();
 
-            scenario.runFrame(2 * GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(2 * GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertTrue(scene.getSession().getGame().getClock().getTick() > tick, "the scene ran a tick");
             Assertions.assertFalse(scenario.getLook().getSounds().contains(ClientSound.UNIT_READY), "no player is told of a ready unit");

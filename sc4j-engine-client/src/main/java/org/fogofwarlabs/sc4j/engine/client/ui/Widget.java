@@ -270,7 +270,7 @@ public abstract class Widget {
     }
 
     /**
-     * Sets whether the widget is shown. Hiding the widget that holds its layer's press cancels the press ({@link #onPressCanceled}).
+     * Sets whether the widget is shown. Hiding the widget that holds its layer's press cancels the press ({@link #onPressCancelled}).
      *
      * @param visible {@code true} to show the widget and its children
      */
@@ -490,7 +490,7 @@ public abstract class Widget {
      * Called when the layer drops the press of the widget without a release ({@link UiLayer#cancelPress}). The widget no longer holds the press
      * and nothing activates. The default does nothing.
      */
-    protected void onPressCanceled() {
+    protected void onPressCancelled() {
     }
 
     /**
@@ -640,7 +640,7 @@ public abstract class Widget {
      *
      * @return {@code true} if the widget used the cancel, {@code false} to let the layer handle it
      */
-    public boolean handleCompositionCanceled() {
+    public boolean handleCompositionCancelled() {
         return false;
     }
 

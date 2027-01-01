@@ -18,8 +18,8 @@ import java.util.List;
  * ticks and pauses apart.
  */
 final class GameClockTest {
-    private static final @NotNull TickRate NOMINAL_RATE = TickRate.ofMilliseconds(42);
-    private static final @NotNull TickRate SLOW_RATE = TickRate.ofMilliseconds(84);
+    private static final @NotNull TickRate NOMINAL_RATE = TickRate.ofMillis(42);
+    private static final @NotNull TickRate SLOW_RATE = TickRate.ofMillis(84);
 
     private static final int CHANGE_TICK = 3;
     private static final int LATER_TICK = 6;

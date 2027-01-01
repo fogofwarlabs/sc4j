@@ -72,7 +72,7 @@ public final class BitmapFont implements Font, AutoCloseable {
             }
         }
 
-        return new BitmapFont(device, face, details, NO_KERNING, TextStyle.builder().setColors(colors).build());
+        return new BitmapFont(device, face, details, NO_KERNING, new TextStyle.Builder().setColors(colors).build());
     }
 
     /**
@@ -116,7 +116,7 @@ public final class BitmapFont implements Font, AutoCloseable {
      * @throws UncheckedIOException if the glyph image cannot be read
      */
     public BitmapFont(@NotNull GraphicsDevice device, @NotNull FontFace face, @NotNull TextColorHook colors) {
-        this(device, face, NO_KERNING, TextStyle.builder().setColors(colors).build());
+        this(device, face, NO_KERNING, new TextStyle.Builder().setColors(colors).build());
     }
 
     /**

@@ -305,8 +305,8 @@ final class RollbackSessionTest {
         Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() > 0);
         Assertions.assertTrue(machines.get(0).getSession().getStatistics().getResimulatedTicks() > 0);
         Assertions.assertTrue(machines.get(0).getSession().getStatistics().getHeldTicks() > 0);
-        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
-        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
         this.assertSameReplays(recorders);
     }
 
@@ -326,7 +326,7 @@ final class RollbackSessionTest {
 
         for (RollbackGameScenario.Machine machine : machines) {
             Assertions.assertEquals(reference, machine.getConfirmedHashes().subList(0, FRAME_COUNT));
-            Assertions.assertEquals(0, machine.getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+            Assertions.assertEquals(0, machine.getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
         }
 
         Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() +
@@ -358,7 +358,7 @@ final class RollbackSessionTest {
             RollbackSession session = sparse.get(index).getSession();
 
             Assertions.assertEquals(reference, sparse.get(index).getConfirmedHashes().subList(0, FRAME_COUNT), "machine " + index);
-            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getDesyncCount(), "machine " + index);
         }
 
         for (int index = 0; index < SLOW_MACHINE; index++) {
@@ -404,7 +404,7 @@ final class RollbackSessionTest {
             RollbackSession session = machines.get(index).getSession();
 
             Assertions.assertEquals(reference, machines.get(index).getConfirmedHashes().subList(0, FRAME_COUNT), "machine " + index);
-            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getDesyncCount(), "machine " + index);
         }
 
         Assertions.assertEquals(2, changes[0], "the interval changes to the longer one and back while the game runs");
@@ -423,7 +423,7 @@ final class RollbackSessionTest {
         SessionRoster roster = SessionRoster.of(List.of(peer), List.of(lockstep.getScoutPlayer(game)), peer);
         RollbackSession session = new RollbackSession(game, network.getTransport(peer), lockstep.getCommands(), roster, RollbackGameScenario.RULES,
                                                       RollbackGameScenario.createFixedPolicy(ROLLBACK_DELAY, InputMode.ROLLBACK),
-                                                      InputPrediction.NO_COMMANDS, null, null);
+                                                      InputPrediction.NO_COMMANDS, new NetworkEvents());
 
         Assertions.assertSame(SnapshotIntervalSetting.adaptive(), session.getSnapshotIntervalSetting());
         Assertions.assertEquals(Timeline.DEFAULT_SNAPSHOT_INTERVAL, session.getSnapshotInterval());
@@ -470,7 +470,7 @@ final class RollbackSessionTest {
             RollbackSession session = machines.get(index).getSession();
 
             Assertions.assertEquals(hashes, machines.get(index).getConfirmedHashes().subList(0, hashCount), "machine " + index);
-            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getDesyncCount(), "machine " + index);
         }
 
         Assertions.assertTrue(sparse.getFirst().getSession().getStatistics().getRollbackCount() > 0);
@@ -501,7 +501,7 @@ final class RollbackSessionTest {
             RollbackSession session = machines.get(index).getSession();
 
             Assertions.assertEquals(reference, machines.get(index).getConfirmedHashes().subList(0, FRAME_COUNT), "machine " + index);
-            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getDesyncCount(), "machine " + index);
             Assertions.assertEquals(index < SLOW_MACHINE, session.isRestoreChecked(), "machine " + index);
         }
 
@@ -552,8 +552,8 @@ final class RollbackSessionTest {
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> true, () -> {
         });
 
-        Assertions.assertTrue(machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
-        Assertions.assertTrue(machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount() > 0);
+        Assertions.assertTrue(machines.get(1).getSession().getHashExchange().getDesyncMonitor().getDesyncCount() > 0);
         Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, ALTER_TICK - 1),
                                 machines.get(1).getConfirmedHashes().subList(0, ALTER_TICK - 1));
     }
@@ -587,7 +587,7 @@ final class RollbackSessionTest {
         Assertions.assertEquals(first.lines, third.lines);
         Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT),
                                 machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
-        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test
@@ -617,7 +617,7 @@ final class RollbackSessionTest {
             RollbackSession session = machines.get(index).getSession();
 
             Assertions.assertEquals(hashes, machines.get(index).getConfirmedHashes().subList(0, FRAME_COUNT), "machine " + index);
-            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getDesyncCount(), "machine " + index);
         }
 
         for (int index = 0; index < wrappers.size(); index++) {
@@ -669,7 +669,7 @@ final class RollbackSessionTest {
             Assertions.assertEquals(new DelayChoice(ROLLBACK_DELAY, InputMode.DELAY), session.getChoice(), "machine " + index);
             Assertions.assertEquals(0, session.getStatistics().getRollbackCount(), "machine " + index);
             Assertions.assertEquals(reference, machines.get(index).getConfirmedHashes().subList(0, FRAME_COUNT), "machine " + index);
-            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getDesyncCount(), "machine " + index);
         }
     }
 
@@ -735,7 +735,7 @@ final class RollbackSessionTest {
     }
 
     @Test
-    void a_long_game_with_growing_snapshots_holds_the_buffers_of_its_rollback_depth_and_creates_none_after_a_warm_up() throws IOException {
+    void growing_snapshots_reuse_the_buffers_of_the_rollback_depth_after_a_warm_up() throws IOException {
         List<RollbackGameScenario.Machine> machines = this.createGrowingMachines();
         long[] createdBuffers = new long[machines.size()];
 
@@ -765,7 +765,7 @@ final class RollbackSessionTest {
             RollbackSession session = machines.get(index).getSession();
 
             Assertions.assertEquals(hashes, machines.get(index).getConfirmedHashes().subList(0, LONG_FRAME_COUNT), "machine " + index);
-            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getDesyncCount(), "machine " + index);
             Assertions.assertEquals(createdBuffers[index], session.findTimelineCosts().getCreatedBufferCount(),
                                     "machine " + index + " created a buffer after the warm-up");
         }

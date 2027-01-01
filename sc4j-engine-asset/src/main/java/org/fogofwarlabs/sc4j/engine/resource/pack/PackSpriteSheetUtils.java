@@ -156,7 +156,7 @@ final class PackSpriteSheetUtils {
             return buildTrimmed(layers, frameWidth, frameHeight, columns, rows, anchorX, anchorY);
         }
 
-        SpriteLayout.Builder layout = SpriteLayout.builder(frameWidth, frameHeight, sheetWidth, sheetHeight).setAnchor(anchorX, anchorY);
+        SpriteLayout.Builder layout = new SpriteLayout.Builder(frameWidth, frameHeight, sheetWidth, sheetHeight).setAnchor(anchorX, anchorY);
 
         for (int frameIndex = 0; frameIndex < columns * rows; frameIndex++) {
             layout.addFrame(new SpriteFrame(0, 0, frameWidth, frameHeight, frameIndex % columns * frameWidth, frameIndex / columns * frameHeight));

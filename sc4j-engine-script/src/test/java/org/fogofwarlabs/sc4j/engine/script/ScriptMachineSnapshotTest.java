@@ -45,7 +45,7 @@ final class ScriptMachineSnapshotTest {
 
     @Test
     void restore_after_growth_runs_the_frames_again() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime)) {
             ScriptFrameScenario.runFrames(machine, 1, CAPTURE_FRAME);
@@ -68,7 +68,7 @@ final class ScriptMachineSnapshotTest {
 
     @Test
     void restore_in_place_runs_the_frames_again() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime)) {
             ScriptFrameScenario.runFrames(machine, 1, ScriptFrameScenario.FRAME_COUNT);
@@ -92,7 +92,7 @@ final class ScriptMachineSnapshotTest {
 
     @Test
     void restore_after_a_large_growth_runs_the_frames_again() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime)) {
             ScriptFrameScenario.runFrames(machine, 1, CAPTURE_FRAME);
@@ -115,7 +115,7 @@ final class ScriptMachineSnapshotTest {
 
     @Test
     void another_machine_runs_the_frames_of_a_restored_snapshot() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime);
              ScriptMachine target = ScriptFrameScenario.createBareMachine(runtime)) {
@@ -137,7 +137,7 @@ final class ScriptMachineSnapshotTest {
 
     @Test
     void independent_machines_agree_on_every_frame() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine first = ScriptFrameScenario.createMachine(runtime);
              ScriptMachine second = ScriptFrameScenario.createMachine(runtime)) {
@@ -151,14 +151,14 @@ final class ScriptMachineSnapshotTest {
 
     @Test
     void restore_trap_and_recursion_work_in_one_machine() throws IOException, ScriptException {
-        try (ScriptMachine machine = ScriptFrameScenario.createMachine(ScriptTestResources.requireScriptRuntime())) {
+        try (ScriptMachine machine = ScriptFrameScenario.createMachine(WasmtimeTestResources.requireScriptRuntime())) {
             ScriptFrameScenario.checkRestoreTrapAndRecursion(machine);
         }
     }
 
     @Test
     void snapshot_leaves_out_the_stack_of_the_wasm_code() throws IOException, ScriptException {
-        try (ScriptMachine machine = ScriptFrameScenario.createMachine(ScriptTestResources.requireScriptRuntime())) {
+        try (ScriptMachine machine = ScriptFrameScenario.createMachine(WasmtimeTestResources.requireScriptRuntime())) {
             ScriptFrameScenario.runFrames(machine, 1, CAPTURE_FRAME);
 
             ScriptSnapshot snapshot = ScriptFrameScenario.captureSnapshot(machine);
@@ -170,7 +170,7 @@ final class ScriptMachineSnapshotTest {
 
     @Test
     void outputs_follow_the_frame_script() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime)) {
             List<String> outputs = ScriptFrameScenario.runFrames(machine, 1, 2).getOutputs();
@@ -183,7 +183,7 @@ final class ScriptMachineSnapshotTest {
 
     @Test
     void snapshot_of_another_machine_shape_is_refused() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = ScriptFrameScenario.createBareMachine(runtime);
              ScriptMachine other = runtime.createMachine(new ScriptMachineSettings.Builder(ScriptFrameScenario.SEED).build())) {

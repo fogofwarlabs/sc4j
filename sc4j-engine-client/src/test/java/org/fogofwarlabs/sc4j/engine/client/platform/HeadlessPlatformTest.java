@@ -95,7 +95,7 @@ final class HeadlessPlatformTest {
         HeadlessPlatform platform = new HeadlessPlatform();
 
         try (HeadlessClientHost host = platform.createHost()) {
-            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+            HeadlessHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).build());
             CountingApplication application = new CountingApplication(window);
 
             window.setVsync(VsyncMode.ON);
@@ -112,7 +112,7 @@ final class HeadlessPlatformTest {
     @Test
     void window_delivers_posted_input_and_moves_its_pointer() {
         try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
-            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+            HeadlessHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).build());
             List<InputEvent> events = new ArrayList<>();
 
             window.createInput(events::add);
@@ -129,7 +129,7 @@ final class HeadlessPlatformTest {
     @Test
     void window_keeps_posted_pointer_events_inside_its_pointer_clip_in_every_pointer_mode() {
         try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
-            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+            HeadlessHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).build());
             List<InputEvent> events = new ArrayList<>();
 
             window.createInput(events::add);
@@ -156,7 +156,7 @@ final class HeadlessPlatformTest {
     @Test
     void window_keeps_its_clipboard_text_and_records_a_taken_back_close_request_and_yielding() {
         try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
-            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+            HeadlessHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).build());
 
             Assertions.assertNull(window.findClipboardText());
 
@@ -182,7 +182,7 @@ final class HeadlessPlatformTest {
     @Test
     void window_device_draws_into_the_window_picture_and_targets() {
         try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
-            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+            HeadlessHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).build());
             GraphicsDevice device = window.getGraphicsDevice();
             ByteBuffer pixels = ByteBuffer.allocate(WIDTH * HEIGHT * RGBA_BYTES);
 

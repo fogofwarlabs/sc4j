@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.simulation.TickHashListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -17,7 +19,7 @@ import java.util.Arrays;
  * <p>
  * The {@link DesyncMonitor} counts and reports desyncs; a listener ({@link #setHashListener}) hears every recorded hash of this machine.
  */
-public final class HashExchange {
+public final class HashExchange implements StatePart {
     private static final int INITIAL_PENDING_CAPACITY = 4;
 
     private final @NotNull SessionRoster roster;
@@ -27,7 +29,7 @@ public final class HashExchange {
     private final @NotNull StateHashCheck check;
     private final @NotNull DesyncMonitor monitor;
 
-    private final int @NotNull [] checkedTicks;
+    private final int @NotNull [] receivedTicks;
 
     private @NotNull LockstepPeer @NotNull [] pendingPeers;
     private int @NotNull [] pendingTicks;
@@ -57,7 +59,7 @@ public final class HashExchange {
         this.check   = new StateHashCheck(capacity);
         this.monitor = new DesyncMonitor(this.check, desyncListener);
 
-        this.checkedTicks = new int[roster.getCount()];
+        this.receivedTicks = new int[roster.getCount()];
 
         this.pendingPeers  = new LockstepPeer[INITIAL_PENDING_CAPACITY];
         this.pendingTicks  = new int[INITIAL_PENDING_CAPACITY];
@@ -88,6 +90,23 @@ public final class HashExchange {
      */
     public int getLatestTick() {
         return this.latestTick;
+    }
+
+    /**
+     * Returns the tick of the latest hash that a participant sent.
+     *
+     * @param peer the participant
+     * @return the largest tick of the hashes received from the participant, {@code 0} before the first
+     * @throws IllegalArgumentException if the participant takes no part in the session
+     */
+    public int getReceivedTick(@NotNull LockstepPeer peer) {
+        int index = this.roster.indexOf(peer);
+
+        if (index < 0) {
+            throw Exceptions.newIllegalArgumentException("{0} takes no part in the session.", peer);
+        }
+
+        return this.receivedTicks[index];
     }
 
     /**
@@ -156,11 +175,11 @@ public final class HashExchange {
         int index = this.roster.indexOf(input.getPeer());
         int hashTick = input.getHashTick();
 
-        if (!input.hasStateHash() || index < 0 || hashTick <= this.checkedTicks[index]) {
+        if (!input.hasStateHash() || index < 0 || hashTick <= this.receivedTicks[index]) {
             return;
         }
 
-        this.checkedTicks[index] = hashTick;
+        this.receivedTicks[index] = hashTick;
 
         if (hashTick <= this.latestTick) {
             this.compare(input.getPeer(), hashTick, input.getStateHash(), currentTick);
@@ -180,6 +199,38 @@ public final class HashExchange {
         this.pendingTicks[this.pendingCount]  = hashTick;
         this.pendingHashes[this.pendingCount] = input.getStateHash();
         this.pendingCount++;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the kept hashes of this machine, the received hashes that wait and the latest received tick of each participant. The number of desyncs
+     * is not saved.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues savedCheck = this.check.saveValues();
+        int[] savedReceivedTicks = this.receivedTicks.clone();
+        int savedCount = this.pendingCount;
+        LockstepPeer[] savedPeers = Arrays.copyOf(this.pendingPeers, savedCount);
+        int[] savedTicks = Arrays.copyOf(this.pendingTicks, savedCount);
+        long[] savedHashes = Arrays.copyOf(this.pendingHashes, savedCount);
+        int savedLatest = this.latestTick;
+
+        return () -> {
+            savedCheck.restore();
+
+            System.arraycopy(savedReceivedTicks, 0, this.receivedTicks, 0, savedReceivedTicks.length);
+
+            System.arraycopy(savedPeers, 0, this.pendingPeers, 0, savedCount);
+            System.arraycopy(savedTicks, 0, this.pendingTicks, 0, savedCount);
+            System.arraycopy(savedHashes, 0, this.pendingHashes, 0, savedCount);
+            this.pendingCount = savedCount;
+
+            this.latestTick = savedLatest;
+        };
     }
 
     private void compare(@NotNull LockstepPeer peer, int tick, long hash, int currentTick) {

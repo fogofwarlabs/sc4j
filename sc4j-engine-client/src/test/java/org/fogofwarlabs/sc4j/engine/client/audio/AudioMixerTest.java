@@ -568,7 +568,7 @@ final class AudioMixerTest {
 
         try (AudioMixer mixer = new AudioMixer(device)) {
             AudioBus music = mixer.createBus();
-            MusicChannel channel = mixer.createMusicChannel(music);
+            MusicChannel channel = mixer.createMusicChannel(music, Runnable::run);
 
             Assertions.assertFalse(channel.isPlaying());
             Assertions.assertTrue(device.voices.isEmpty(), "the voice comes with the first track");
@@ -590,6 +590,32 @@ final class AudioMixerTest {
 
             Assertions.assertFalse(channel.isPlaying());
             Assertions.assertEquals(2, device.releasedBuffers);
+        }
+    }
+
+    @Test
+    void music_channel_plays_a_streamed_track_at_its_gain_times_the_bus_gain() {
+        long[] time = {0L};
+        RecordingDevice device = new RecordingDevice(time);
+
+        try (AudioMixer mixer = new AudioMixer(device)) {
+            AudioBus music = mixer.createBus();
+            MusicChannel channel = mixer.createMusicChannel(music, Runnable::run);
+
+            channel.setGain(0.5f);
+            channel.play(new SoundStreamFixture(SAMPLE_RATE, FRAMES, 0), true);
+
+            RecordingStreamVoice voice = device.streamVoices.getFirst();
+
+            Assertions.assertEquals(0.5f, voice.gain, DELTA);
+
+            music.setGain(0.5f);
+
+            Assertions.assertEquals(0.25f, voice.gain, DELTA);
+
+            channel.setGain(1.0f);
+
+            Assertions.assertEquals(0.5f, voice.gain, DELTA);
         }
     }
 

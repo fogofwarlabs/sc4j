@@ -22,8 +22,8 @@ import java.util.function.BooleanSupplier;
  */
 final class UploadServiceTest {
     private static final int MAXIMUM_ARRAY_LAYERS = 2048;
-    private static final long SECOND_NANOSECONDS = Duration.ofSeconds(1).toNanos();
-    private static final long WAIT_MILLISECONDS = 10_000;
+    private static final long SECOND_NANOS = Duration.ofSeconds(1).toNanos();
+    private static final long WAIT_MILLIS = 10_000;
 
     private static final long SMALL_BYTES = 60;
     private static final long LIMIT_BYTES = 100;
@@ -125,7 +125,7 @@ final class UploadServiceTest {
     }
 
     private static void awaitTrue(@NotNull BooleanSupplier condition) throws InterruptedException {
-        long deadline = System.currentTimeMillis() + WAIT_MILLISECONDS;
+        long deadline = System.currentTimeMillis() + WAIT_MILLIS;
 
         while (!condition.getAsBoolean()) {
             Assertions.assertTrue(System.currentTimeMillis() < deadline, "the condition did not hold in time");
@@ -147,7 +147,7 @@ final class UploadServiceTest {
             uploads.commitOnRenderThread(0);
 
             Assertions.assertEquals(UploadState.PREPARED, upload.getState(), "no commit without a budget");
-            Assertions.assertTrue(uploads.commitOnRenderThread(SECOND_NANOSECONDS));
+            Assertions.assertTrue(uploads.commitOnRenderThread(SECOND_NANOS));
             Assertions.assertEquals(UploadState.COMMITTED, upload.getState());
 
             FakeResource result = upload.await();
@@ -217,7 +217,7 @@ final class UploadServiceTest {
 
     @Test
     void commit_if_prepared_should_commit_only_a_finished_preparation_without_waiting() throws Exception {
-        UploadSettings settings = UploadSettings.builder().setStagedByteLimit(LIMIT_BYTES).build();
+        UploadSettings settings = new UploadSettings.Builder().setStagedByteLimit(LIMIT_BYTES).build();
 
         try (DirectWorkService work = new DirectWorkService();
              UploadService uploads = UploadService.open(new RecordingGraphicsDevice(false, MAXIMUM_ARRAY_LAYERS), work.getRoot(), settings)) {
@@ -262,7 +262,7 @@ final class UploadServiceTest {
 
     @Test
     void staged_limit_should_hold_back_uploads_and_admit_a_larger_upload_alone() throws Exception {
-        UploadSettings settings = UploadSettings.builder().setStagedByteLimit(LIMIT_BYTES).build();
+        UploadSettings settings = new UploadSettings.Builder().setStagedByteLimit(LIMIT_BYTES).build();
 
         try (DirectWorkService work = new DirectWorkService();
              UploadService uploads = UploadService.open(new RecordingGraphicsDevice(false, MAXIMUM_ARRAY_LAYERS), work.getRoot(), settings)) {
@@ -282,7 +282,7 @@ final class UploadServiceTest {
             Assertions.assertEquals(UploadState.QUEUED, largeUpload.getState());
             Assertions.assertEquals(SMALL_BYTES, uploads.getStatistics().getStagedBytes());
 
-            Assertions.assertTrue(uploads.commitOnRenderThread(SECOND_NANOSECONDS));
+            Assertions.assertTrue(uploads.commitOnRenderThread(SECOND_NANOS));
             Assertions.assertEquals(UploadState.COMMITTED, secondUpload.getState());
             Assertions.assertEquals(UploadState.COMMITTED, largeUpload.getState());
             Assertions.assertEquals(LARGE_BYTES, large.stagedAtStart, "the large upload is prepared alone");
@@ -291,7 +291,7 @@ final class UploadServiceTest {
 
     @Test
     void urgent_commit_should_pass_the_staged_limit() throws Exception {
-        UploadSettings settings = UploadSettings.builder().setStagedByteLimit(LIMIT_BYTES).build();
+        UploadSettings settings = new UploadSettings.Builder().setStagedByteLimit(LIMIT_BYTES).build();
 
         try (DirectWorkService work = new DirectWorkService();
              UploadService uploads = UploadService.open(new RecordingGraphicsDevice(false, MAXIMUM_ARRAY_LAYERS), work.getRoot(), settings)) {
@@ -310,7 +310,7 @@ final class UploadServiceTest {
 
     @Test
     void cancel_and_failure_should_free_staging_and_await_should_rethrow() throws Exception {
-        UploadSettings settings = UploadSettings.builder().setStagedByteLimit(LIMIT_BYTES).build();
+        UploadSettings settings = new UploadSettings.Builder().setStagedByteLimit(LIMIT_BYTES).build();
 
         try (DirectWorkService work = new DirectWorkService();
              UploadService uploads = UploadService.open(new RecordingGraphicsDevice(false, MAXIMUM_ARRAY_LAYERS), work.getRoot(), settings)) {
@@ -358,14 +358,14 @@ final class UploadServiceTest {
             Assertions.assertThrows(IllegalStateException.class, () -> context.getShared("file", Object::new));
             Assertions.assertTrue(isStagingAlive(preparation));
 
-            Assertions.assertTrue(uploads.commitOnRenderThread(SECOND_NANOSECONDS));
+            Assertions.assertTrue(uploads.commitOnRenderThread(SECOND_NANOS));
             Assertions.assertFalse(isStagingAlive(preparation));
         }
     }
 
     @Test
     void close_should_cancel_waiting_uploads_and_refuse_new_ones() {
-        UploadSettings settings = UploadSettings.builder().setStagedByteLimit(LIMIT_BYTES).build();
+        UploadSettings settings = new UploadSettings.Builder().setStagedByteLimit(LIMIT_BYTES).build();
         DirectWorkService work = new DirectWorkService();
         UploadService uploads = UploadService.open(new RecordingGraphicsDevice(false, MAXIMUM_ARRAY_LAYERS), work.getRoot(), settings);
         FakePreparation prepared = FakePreparation.of(SMALL_BYTES);

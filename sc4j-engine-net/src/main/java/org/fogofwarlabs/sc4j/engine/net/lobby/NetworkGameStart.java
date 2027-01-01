@@ -7,7 +7,10 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
+import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.net.transport.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rollback.*;
@@ -167,7 +170,7 @@ public final class NetworkGameStart<A> {
      * @return the created delivery
      */
     public @NotNull TurnDelivery createDelivery() {
-        return this.rules.getKind() == SessionKind.TICK_STAMPED ? new RedundantDelivery() : new ResendDelivery();
+        return this.rules.getInputExchange() == InputExchange.TICK_STAMPED ? new RedundantDelivery() : new ResendDelivery();
     }
 
     /**
@@ -283,27 +286,25 @@ public final class NetworkGameStart<A> {
     /**
      * Creates this machine's turn-based session of the game over this machine's simulation, bound to the game ({@link #createRoster}).
      *
-     * @param simulation        the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
-     * @param wrapper           the wrapper of the session's inputs for the simulation, {@link SessionInputsWrapper#NONE} to run them as they are
-     * @param transport         this machine's transport ({@link #createTransport})
-     * @param commands          the command types of the game by id
-     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
+     * @param simulation the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
+     * @param wrapper    the wrapper of the session's inputs for the simulation, {@link SessionInputsWrapper#NONE} to run them as they are
+     * @param transport  this machine's transport ({@link #createTransport})
+     * @param commands   the command types of the game by id
+     * @param events     the events of the network game, which call the listeners of the desyncs and departures
      * @return the created {@link LockstepSession} instance
      * @throws IllegalStateException if the game is tick-stamped, or the simulation is bound to its inputs already or ran a regular tick
      */
     public @NotNull LockstepSession createSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
                                                   @NotNull LockstepTransport transport,
                                                   @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                  @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
+                                                  @NotNull NetworkEvents events) {
         TurnSchedule schedule = this.rules.findTurnSchedule();
 
         if (schedule == null) {
             throw Exceptions.newIllegalStateException("The game is tick-stamped, not turn-based.");
         }
 
-        return new LockstepSession(simulation, wrapper, transport, commands, this.createRoster(simulation.getGame()), schedule, desyncListener,
-                                   departureListener);
+        return new LockstepSession(simulation, wrapper, transport, commands, this.createRoster(simulation.getGame()), schedule, events);
     }
 
     /**
@@ -317,8 +318,7 @@ public final class NetworkGameStart<A> {
      * @param policy                  the choice of the local delay and mode
      * @param prediction              the prediction of the missing remote inputs
      * @param snapshotIntervalSetting how this machine's timeline takes the ticks between two snapshots ({@link RollbackSession#setSnapshotIntervalSetting})
-     * @param desyncListener          the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener       the receiver of the transport's departures, or {@code null} to only keep them
+     * @param events                  the events of the network game, which call the listeners of the desyncs and departures
      * @return the created {@link RollbackSession} instance
      * @throws IllegalStateException if the game is turn-based, or the simulation is bound to its inputs already or ran a regular tick
      */
@@ -327,13 +327,13 @@ public final class NetworkGameStart<A> {
                                                           @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                           @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
                                                           @NotNull SnapshotIntervalSetting snapshotIntervalSetting,
-                                                          @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
-        if (this.rules.getKind() != SessionKind.TICK_STAMPED) {
+                                                          @NotNull NetworkEvents events) {
+        if (this.rules.getInputExchange() != InputExchange.TICK_STAMPED) {
             throw Exceptions.newIllegalStateException("The game is turn-based, not tick-stamped.");
         }
 
         RollbackSession session = new RollbackSession(simulation, wrapper, transport, commands, this.createRoster(simulation.getGame()), this.rules,
-                                                      policy, prediction, desyncListener, departureListener);
+                                                      policy, prediction, events);
 
         session.setSnapshotIntervalSetting(snapshotIntervalSetting);
 
@@ -351,8 +351,7 @@ public final class NetworkGameStart<A> {
      * @param policy                  the choice of the local delay and mode of a tick-stamped session, such as an {@link AdaptiveDelayPolicy}
      * @param prediction              the prediction of the missing remote inputs of a tick-stamped session, such as {@link InputPrediction#NO_COMMANDS}
      * @param snapshotIntervalSetting how a tick-stamped session takes the ticks between two snapshots, such as {@link SnapshotIntervalSetting#adaptive()}
-     * @param desyncListener          the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener       the receiver of the transport's departures, or {@code null} to only keep them
+     * @param events                  the events of the network game, which call the listeners of the desyncs and departures
      * @return the created session
      * @throws IllegalStateException if the simulation is bound to its inputs already or ran a regular tick
      */
@@ -361,11 +360,11 @@ public final class NetworkGameStart<A> {
                                                         @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                         @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
                                                         @NotNull SnapshotIntervalSetting snapshotIntervalSetting,
-                                                        @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
-        return switch (this.rules.getKind()) {
-            case TURN_BASED -> this.createSession(simulation, wrapper, transport, commands, desyncListener, departureListener);
+                                                        @NotNull NetworkEvents events) {
+        return switch (this.rules.getInputExchange()) {
+            case TURN_BASED -> this.createSession(simulation, wrapper, transport, commands, events);
             case TICK_STAMPED -> this.createRollbackSession(simulation, wrapper, transport, commands, policy, prediction, snapshotIntervalSetting,
-                                                            desyncListener, departureListener);
+                                                            events);
         };
     }
 }

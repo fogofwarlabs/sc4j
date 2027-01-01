@@ -25,5 +25,5 @@ public interface TextCompositionListener {
      * Handles the end of a composition without text, for example when the platform cannot report the composition. The edit control forgets the
      * composition it shows.
      */
-    void onCompositionCanceled();
+    void onCompositionCancelled();
 }

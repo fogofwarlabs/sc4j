@@ -86,7 +86,7 @@ final class JarModSourceTest {
 
     private static @NotNull ModException assertRefused(@NotNull Path directory, @NotNull Path jar) throws IOException, ModException {
         try (JarModSource source = JarModSource.read(jar)) {
-            ModHostOptions options = ModHostOptions.builder(InstallLayout.of(directory)).build();
+            ModHostOptions options = new ModHostOptions.Builder(InstallLayout.of(directory)).build();
 
             return Assertions.assertThrows(ModException.class, () -> source.load(options).close());
         }
@@ -111,7 +111,7 @@ final class JarModSourceTest {
 
         try (JarModSource source = JarModSource.read(jar)) {
             String threadName = getThreadNameAfter(() -> {
-                try (LoadedMod loaded = source.load(ModHostOptions.builder(InstallLayout.of(directory)).build())) {
+                try (LoadedMod loaded = source.load(new ModHostOptions.Builder(InstallLayout.of(directory)).build())) {
                     Assertions.assertEquals("untouched", Thread.currentThread().getName(), "no class of the mod is initialized yet");
                     Assertions.assertEquals(List.of(), loaded.getRequirementData());
                     Assertions.assertEquals("example.Example", source.createMod(loaded.getClassLoader()).getClass().getName());

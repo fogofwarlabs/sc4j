@@ -72,7 +72,7 @@ import java.util.regex.Pattern;
  *     read.</li>
  *     <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}),
  *     {@code conditions} and {@code actions}. A condition or action names its {@code type} among the loader's {@link JsonTriggerTypes}
- *     (default {@link JsonTriggerTypes#STANDARD}) and the fields its reader reads ({@link JsonTriggerFields}). The triggers are read last, so
+ *     (default {@link JsonTriggerTypes#STANDARD}) and the fields its reader reads ({@link JsonTriggerFieldReader}). The triggers are read last, so
  *     that they can name what the mod sections hold.</li>
  * </ul>
  * Positions are world units and must lie in a cell of the map.
@@ -614,7 +614,7 @@ public final class JsonMapLoader implements MapLoader {
             throw Exceptions.newIOException("{0}: unknown condition type {1}.", object.getLocation("type"), object.getText("type"));
         }
 
-        TriggerCondition condition = reader.read(new JsonTriggerFields(object, this::findType, this.triggerTypes, data));
+        TriggerCondition condition = reader.read(new JsonTriggerFieldReader(object, this::findType, this.triggerTypes, data));
 
         object.checkNoOtherFields();
 
@@ -628,7 +628,7 @@ public final class JsonMapLoader implements MapLoader {
             throw Exceptions.newIOException("{0}: unknown action type {1}.", object.getLocation("type"), object.getText("type"));
         }
 
-        TriggerAction action = reader.read(new JsonTriggerFields(object, this::findType, this.triggerTypes, data));
+        TriggerAction action = reader.read(new JsonTriggerFieldReader(object, this::findType, this.triggerTypes, data));
 
         object.checkNoOtherFields();
 

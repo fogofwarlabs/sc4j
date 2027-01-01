@@ -91,10 +91,10 @@ public final class LoadingService {
     /**
      * Advances the running task within a time budget; a finished task is replaced by the next queued one within the same budget.
      *
-     * @param budgetNanoseconds the render-thread time for this frame in nanoseconds
+     * @param budgetNanos the render-thread time for this frame in nanoseconds
      */
-    public void advance(long budgetNanoseconds) {
-        long deadline = System.nanoTime() + budgetNanoseconds;
+    public void advance(long budgetNanos) {
+        long deadline = System.nanoTime() + budgetNanos;
 
         while (this.current != null) {
             long remaining = deadline - System.nanoTime();

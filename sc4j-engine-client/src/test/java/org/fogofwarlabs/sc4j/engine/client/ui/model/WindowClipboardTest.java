@@ -30,7 +30,7 @@ final class WindowClipboardTest {
     @Test
     void text_editing_cuts_and_pastes_through_the_clipboard_of_the_window() {
         try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
-            HostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+            HostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).build());
             WindowClipboard clipboard = new WindowClipboard(() -> window);
             TextEditModel model = new TextEditModel("", MAXIMUM_LENGTH, "");
 

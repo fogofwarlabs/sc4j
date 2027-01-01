@@ -25,8 +25,8 @@ import java.util.List;
  * Creates the commands of new runs of the runtime with the mod of a runtime session: the install's runtime program
  * ({@link InstalledRuntimeProgram}) when the running runtime is the install's, else the class path of the running JVM
  * ({@link ClasspathRuntimeProgram}), as a run from the sources is; then {@code --install}, {@code --mod}, the mod's settings file, storage and
- * log folders, the language of the run when its command line names one, the permissions of the run, and the mod arguments after {@code --}. The
- * new run has the working folder of this one, so a relative path in its arguments names the same file.
+ * log folders, the {@code --setting} values of its command line, the language of the run when its command line names one, the permissions of the run,
+ * and the mod arguments after {@code --}. The new run has the working folder of this one, so a relative path in its arguments names the same file.
  */
 final class ModRuntimeStarter implements RuntimeStarter {
     private static final @NotNull String CLASS_PATH_PROPERTY = "java.class.path";
@@ -97,7 +97,7 @@ final class ModRuntimeStarter implements RuntimeStarter {
      * @param modJar      the mod jar
      * @param modLayout   the mod's files
      * @param permissions the permissions of the run, passed on to the new one
-     * @param running     the command line of the run, whose language and {@code --allow all} the new one has too
+     * @param running     the command line of the run, whose language, {@code --setting} values and {@code --allow all} are passed on to the new one
      */
     ModRuntimeStarter(@NotNull RuntimeProgram program, @NotNull InstallLayout install, @NotNull Path modJar, @NotNull ModLayout modLayout,
                       @NotNull PermissionStore permissions, @NotNull RuntimeArguments running) {
@@ -138,6 +138,10 @@ final class ModRuntimeStarter implements RuntimeStarter {
                                                                            .setEverythingAllowed(this.running.isEverythingAllowed())
                                                                            .setStartedByMod(true)
                                                                            .addModArguments(modArguments);
+
+        for (String setting : this.running.getTypedSettings()) {
+            arguments.addTypedSetting(setting);
+        }
 
         for (Permission permission : this.permissions.getGrants()) {
             arguments.addAllowed(permission);

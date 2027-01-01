@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,8 +14,10 @@ import org.jetbrains.annotations.Nullable;
  * Queues the commands of this machine's participant into its next outgoing turn of the engine format ({@link CommandTurn}): commands are
  * submitted as a {@link CommandSink}, and {@link #takeTurn()} writes them as the next turn with the latest state hash. A taken turn of up to
  * {@value #REUSED_TURN_LENGTH_LIMIT} bytes is written into an array the writer reuses for its next turn of that length.
+ * <p>
+ * A saved state of the game includes the queued commands and the state hash ({@link StatePart}).
  */
-public final class CommandTurnWriter implements CommandSink, TurnSource {
+public final class CommandTurnWriter implements CommandSink, TurnSource, StatePart {
     /**
      * The longest turn whose array the writer reuses.
      */
@@ -151,5 +154,32 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
         output.copyInto(taken, 0);
 
         return taken;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the queued commands and the state hash of the next turns.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        byte[] savedCommands = this.commands.toByteArray();
+        int savedCount = this.commandCount;
+        boolean savedPresent = this.stateHashPresent;
+        int savedTick = this.hashTick;
+        long savedHash = this.stateHash;
+
+        return () -> {
+            this.commands.clear();
+            this.commands.writeBytes(savedCommands);
+
+            this.commandCount = savedCount;
+
+            this.stateHashPresent = savedPresent;
+            this.hashTick         = savedTick;
+            this.stateHash        = savedHash;
+        };
     }
 }

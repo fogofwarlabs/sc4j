@@ -23,6 +23,13 @@ public final class Theme {
     public static final class Builder {
         private final @NotNull Map<@NotNull StyleKey<?>, @NotNull Object> styles;
 
+        /**
+         * Creates a {@link Builder} instance without style values.
+         */
+        public Builder() {
+            this(Map.of());
+        }
+
         private Builder(@NotNull Map<@NotNull StyleKey<?>, @NotNull Object> styles) {
             this.styles = new HashMap<>(styles);
         }
@@ -62,16 +69,6 @@ public final class Theme {
             return new Theme(Map.copyOf(this.styles));
         }
     }
-
-    /**
-     * Creates a {@link Builder} instance without style values.
-     *
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder() {
-        return new Builder(Map.of());
-    }
-
 
     private final @NotNull Map<@NotNull StyleKey<?>, @NotNull Object> styles;
 

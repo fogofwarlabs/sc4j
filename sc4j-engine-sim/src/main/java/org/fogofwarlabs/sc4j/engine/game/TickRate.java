@@ -42,7 +42,7 @@ public final class TickRate {
     /**
      * The nanoseconds of one microsecond.
      */
-    private static final long NANOSECONDS_PER_MICROSECOND = 1000L;
+    private static final long NANOS_PER_MICROSECOND = 1000L;
     /**
      * The odd multiplier of the hash code.
      */
@@ -62,15 +62,15 @@ public final class TickRate {
     /**
      * Creates a {@link TickRate} instance of a tick of a whole number of milliseconds.
      *
-     * @param milliseconds the duration of one tick in milliseconds, at least {@code 1}
+     * @param millis the duration of one tick in milliseconds, at least {@code 1}
      * @return the created {@link TickRate} instance
      * @throws IllegalArgumentException if the duration is below one millisecond or above {@link Integer#MAX_VALUE} microseconds
      */
-    public static @NotNull TickRate ofMilliseconds(int milliseconds) {
-        long microseconds = (long) milliseconds * MICROSECONDS_PER_MILLISECOND;
+    public static @NotNull TickRate ofMillis(int millis) {
+        long microseconds = (long) millis * MICROSECONDS_PER_MILLISECOND;
 
         if (microseconds < MINIMUM_MICROSECONDS || microseconds > Integer.MAX_VALUE) {
-            throw Exceptions.newIllegalArgumentException("Invalid tick duration: {0} ms", milliseconds);
+            throw Exceptions.newIllegalArgumentException("Invalid tick duration: {0} ms", millis);
         }
 
         return ofPeriod((int) microseconds, 1);
@@ -155,10 +155,10 @@ public final class TickRate {
     /**
      * @return the duration of one tick in milliseconds, rounded to the nearest, at least {@code 1}
      */
-    public int getMilliseconds() {
-        long periodMilliseconds = (long) this.periodTicks * MICROSECONDS_PER_MILLISECOND;
+    public int getMillis() {
+        long periodMillis = (long) this.periodTicks * MICROSECONDS_PER_MILLISECOND;
 
-        return (int) ((this.periodMicroseconds + periodMilliseconds / 2L) / periodMilliseconds);
+        return (int) ((this.periodMicroseconds + periodMillis / 2L) / periodMillis);
     }
 
 
@@ -178,7 +178,7 @@ public final class TickRate {
      * @param ticks the ticks, {@code 0} or more
      * @return the duration in milliseconds, rounded down
      */
-    public long toMilliseconds(long ticks) {
+    public long toMillis(long ticks) {
         return this.toMicroseconds(ticks) / MICROSECONDS_PER_MILLISECOND;
     }
 
@@ -188,8 +188,8 @@ public final class TickRate {
      * @param ticks the ticks, {@code 0} or more
      * @return the duration in nanoseconds, rounded down
      */
-    public long toNanoseconds(long ticks) {
-        return this.toMicroseconds(ticks) * NANOSECONDS_PER_MICROSECOND;
+    public long toNanos(long ticks) {
+        return this.toMicroseconds(ticks) * NANOS_PER_MICROSECOND;
     }
 
     /**

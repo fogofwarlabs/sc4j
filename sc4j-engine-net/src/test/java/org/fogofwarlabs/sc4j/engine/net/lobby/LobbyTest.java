@@ -153,7 +153,7 @@ final class LobbyTest {
             try {
                 return LobbyTest.this.scenario.createSetup(seed);
             } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+                throw Exceptions.newUncheckedIOException(exception);
             }
         }
     }
@@ -1600,6 +1600,49 @@ final class LobbyTest {
     }
 
     @Test
+    void the_host_joins_the_slot_that_the_rules_resolve() throws IOException {
+        RoomRules rules = new StandardRoomRules() {
+            @Override
+            public @NotNull RoomState resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
+                RoomState changed = change.apply(room, member);
+
+                return change instanceof RoomChange.Join
+                       ? RoomChange.takeSlot(Objects.requireNonNull(changed.findSlot(SECOND_SLOT))).apply(changed, member)
+                       : changed;
+            }
+        };
+        LobbyHost<NetworkAddress> host = this.host(createIdentity("1.0.0", 1), this.createDuelSlots(), 3, "", rules);
+
+        Assertions.assertSame(host.findLocalMember().getPeer(), requireSlot(host, SECOND_SLOT).findMember());
+        Assertions.assertEquals(SlotState.OPEN, requireSlot(host, FIRST_SLOT).getState());
+    }
+
+    @Test
+    void a_room_whose_rules_refuse_the_host_is_not_opened() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
+        GameNetwork<NetworkAddress> network = this.open();
+        RoomRules refusing = new StandardRoomRules() {
+            @Override
+            public boolean allows(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
+                return false;
+            }
+        };
+        RoomRules unresolved = new StandardRoomRules() {
+            @Override
+            public @Nullable RoomState resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
+                return null;
+            }
+        };
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> this.host(network, identity, this.createDuelSlots(), 3, "", refusing));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> this.host(network, identity, this.createDuelSlots(), 3, "", unresolved));
+
+        LobbyHost<NetworkAddress> host = this.host(network, identity, this.createDuelSlots(), 3, "", new StandardRoomRules());
+
+        Assertions.assertEquals(1, host.findRoom().getMembers().size(), "the network stays free for another room");
+    }
+
+    @Test
     void slot_options_reach_every_member_and_a_start_takes_another_room() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
         LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
@@ -1686,8 +1729,8 @@ final class LobbyTest {
         Simulation simulation = new Simulation(this.scenario.createGame(start.getSetup()));
 
         return this.scenario.createMachine(simulation.getGame(),
-                                           listener -> start.createSession(simulation, SessionInputsWrapper.NONE, transport, this.scenario.getCommands(),
-                                                                           null, listener),
+                                           events -> start.createSession(simulation, SessionInputsWrapper.NONE, transport,
+                                                                         this.scenario.getCommands(), events),
                                            orderTick);
     }
 

@@ -22,7 +22,7 @@ final class ScriptPlainValueTest {
     private static final @NotNull String OTHER_OBJECT = "an object that is no array or plain object";
 
     private static @NotNull ScriptMachine createMachine(@NotNull List<@Nullable Object> kept) throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
         ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
 
         try {

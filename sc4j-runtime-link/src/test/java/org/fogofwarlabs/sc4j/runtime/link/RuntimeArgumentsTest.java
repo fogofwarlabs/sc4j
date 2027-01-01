@@ -5,12 +5,13 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Tests the runtime command line: every option, the repeatable {@code --seed} and {@code --allow}, the mod arguments after {@code --}, the input
- * script, writing and reading back, the rejected forms and the exit codes.
+ * Tests the runtime command line: every option, the repeatable {@code --setting}, {@code --seed} and {@code --allow}, the mod arguments after
+ * {@code --}, the input script, the control port, writing and reading back, the rejected forms and the exit codes.
  */
 final class RuntimeArgumentsTest {
     @Test
@@ -108,6 +109,55 @@ final class RuntimeArgumentsTest {
         Assertions.assertTrue(arguments.isHidden());
         Assertions.assertEquals(arguments.toArguments(), RuntimeArguments.parse(arguments.toArguments().toArray(String[]::new)).toArguments());
         Assertions.assertFalse(RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--", "--hidden"}).isHidden());
+    }
+
+    @Test
+    void parse_should_read_the_control_port_of_a_client_run_and_write_it_back() {
+        RuntimeArguments arguments = RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--control", "7460", "--hidden", "--replay", "x.sc4r"});
+
+        Assertions.assertEquals(7460, arguments.findControlPort());
+        Assertions.assertEquals(arguments.toArguments(), RuntimeArguments.parse(arguments.toArguments().toArray(String[]::new)).toArguments());
+        Assertions.assertEquals(0, RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--control", "0"}).findControlPort());
+        Assertions.assertNull(RuntimeArguments.parse(new String[]{"--mod", "a.jar"}).findControlPort());
+    }
+
+    @Test
+    void parse_should_reject_a_control_port_out_of_range_and_with_an_input_script_a_task_or_a_tool() {
+        for (String port : List.of("", "-1", "65536", "any")) {
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--control", port}), port);
+        }
+
+        for (List<String> other : List.of(List.of("--input-script", "a.txt"), List.of("--task", "simulate"), List.of("--tool", "check"))) {
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--control", "0", other.getFirst(), other.getLast()}),
+                                    other::toString);
+        }
+    }
+
+    @Test
+    void parse_should_keep_typed_settings_as_written_also_for_a_task_and_a_tool_and_write_them_back() {
+        List<String> settings = List.of("dataFolder=data/a b", "server=a=b", "names=x", "names=y", "note=");
+
+        for (List<String> other : List.of(List.<String>of(), List.of("--task", "simulate"), List.of("--tool", "check"))) {
+            List<String> options = new ArrayList<>(List.of("--mod", "a.jar"));
+
+            settings.forEach(setting -> options.addAll(List.of("--setting", setting)));
+            options.addAll(other);
+
+            RuntimeArguments arguments = RuntimeArguments.parse(options.toArray(String[]::new));
+
+            Assertions.assertEquals(settings, arguments.getTypedSettings());
+            Assertions.assertEquals(settings, RuntimeArguments.parse(arguments.toArguments().toArray(String[]::new)).getTypedSettings());
+        }
+    }
+
+    @Test
+    void parse_should_reject_a_typed_setting_without_a_key_or_an_equal_sign() {
+        for (String setting : List.of("", "dataFolder", "=value")) {
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--setting", setting}), setting);
+        }
     }
 
     @Test

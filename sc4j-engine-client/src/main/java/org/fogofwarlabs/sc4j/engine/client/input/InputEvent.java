@@ -65,7 +65,7 @@ public final class InputEvent {
         /**
          * The input method dropped its composition without text.
          */
-        COMPOSITION_CANCELED,
+        COMPOSITION_CANCELLED,
         /**
          * Files and folders were dropped onto the window at the pointer ({@link #getFiles}, {@link #getFolders}).
          */
@@ -222,8 +222,8 @@ public final class InputEvent {
      *
      * @return the created {@link InputEvent} instance
      */
-    public static @NotNull InputEvent createCompositionCanceled() {
-        return new InputEvent(Type.COMPOSITION_CANCELED,
+    public static @NotNull InputEvent createCompositionCancelled() {
+        return new InputEvent(Type.COMPOSITION_CANCELLED,
                               Key.UNKNOWN, 0, 0, 0,
                               null, 0, 0, false,
                               0, 0,
@@ -456,7 +456,7 @@ public final class InputEvent {
      * @return {@code true} if the event is a change, commit or cancel of the input method's composition, {@code false} otherwise
      */
     public boolean isCompositionEvent() {
-        return this.type == Type.COMPOSITION_CHANGED || this.type == Type.COMPOSITION_COMMITTED || this.type == Type.COMPOSITION_CANCELED;
+        return this.type == Type.COMPOSITION_CHANGED || this.type == Type.COMPOSITION_COMMITTED || this.type == Type.COMPOSITION_CANCELLED;
     }
 
     /**

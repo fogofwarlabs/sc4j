@@ -108,9 +108,9 @@ final class InputScriptTest {
         }
 
         /**
-         * Returns whether the frame a {@link #captureNext} call asked for is not saved yet.
+         * Returns whether the frame of the last {@link #captureNext} call is not saved yet.
          *
-         * @return {@code true} if the asked frame is not saved yet, {@code false} otherwise
+         * @return {@code true} if the requested frame is not saved yet, {@code false} otherwise
          */
         @Override
         public boolean isCapturePending() {
@@ -218,8 +218,19 @@ final class InputScriptTest {
     }
 
     @Test
+    void key_steps_type_the_character_of_the_key() {
+        InputScript script = InputScript.parse(List.of("key SPACE", "key a shift", "key COMMA control", "key ENTER"));
+        Recorder recorder = new Recorder();
+
+        script.advance(0, recorder);
+
+        Assertions.assertEquals(List.of("char  ", "char A"), recorder.events.stream().filter(event -> event.startsWith("char")).toList());
+    }
+
+    @Test
     void parse_should_reject_malformed_steps_before_running() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> InputScript.parse(List.of("key NOPE")));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> InputScript.parse(List.of("key A nope")));
         Assertions.assertThrows(IllegalArgumentException.class, () -> InputScript.parse(List.of("click 2,0")));
         Assertions.assertThrows(IllegalArgumentException.class, () -> InputScript.parse(List.of("jump")));
     }

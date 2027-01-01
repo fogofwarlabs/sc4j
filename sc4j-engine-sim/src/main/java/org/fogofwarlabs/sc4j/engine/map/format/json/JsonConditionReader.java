@@ -17,5 +17,5 @@ public interface JsonConditionReader {
      * @return the condition
      * @throws IOException if a field is missing or invalid
      */
-    @NotNull TriggerCondition read(@NotNull JsonTriggerFields fields) throws IOException;
+    @NotNull TriggerCondition read(@NotNull JsonTriggerFieldReader fields) throws IOException;
 }

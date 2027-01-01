@@ -147,12 +147,12 @@ final class ScopeTask implements Runnable {
     /**
      * Waits until the task ended or was cancelled.
      *
-     * @param nanoseconds the longest wait
+     * @param nanos the longest wait
      * @return {@code true} if the task ended, {@code false} if the wait ran out
      * @throws InterruptedException if the wait is interrupted
      */
-    boolean await(long nanoseconds) throws InterruptedException {
-        return this.ended.await(nanoseconds, TimeUnit.NANOSECONDS);
+    boolean await(long nanos) throws InterruptedException {
+        return this.ended.await(nanos, TimeUnit.NANOSECONDS);
     }
 
     private void end() {

@@ -187,7 +187,7 @@ public class StandardCommandCardSource implements CommandCardSource {
 
     private static @NotNull CommandButton createButton(@NotNull String label, @Nullable Hotkey hotkey, @NotNull CommandAction action,
                                                        CommandButton.@NotNull IconLookup icon) {
-        return CommandButton.builder(label, action).setHotkey(hotkey).setIcon(icon).build();
+        return new CommandButton.Builder(label, action).setHotkey(hotkey).setIcon(icon).build();
     }
 
     /**

@@ -110,7 +110,7 @@ final class DatagramLockstepTransportTest {
         Assertions.assertEquals(this.runInMemory(2, -1), machines.get(0).getTickHashes());
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(2, machines.get(1).getExecuted());
-        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test
@@ -126,7 +126,7 @@ final class DatagramLockstepTransportTest {
         Assertions.assertTrue(((LossyDatagramEndpoint) this.endpoints.get(0)).getLostCount() > 0);
         Assertions.assertEquals(this.runInMemory(2, -1), machines.get(0).getTickHashes());
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
-        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test
@@ -179,7 +179,7 @@ final class DatagramLockstepTransportTest {
         Assertions.assertTrue(machines.get(0).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(1).getDepartures());
         Assertions.assertFalse(transports.get(0).findWaitingState().isWaiting());
-        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test
@@ -213,7 +213,7 @@ final class DatagramLockstepTransportTest {
         Assertions.assertEquals(1, machines.get(1).getDepartures().size());
         Assertions.assertTrue(machines.get(1).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(1).getDepartures());
-        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test

@@ -28,7 +28,7 @@ public abstract class LoadingScene implements ClientScene {
     /**
      * The time the tasks of the scene that loads get each frame in nanoseconds.
      */
-    protected static final long LOADING_BUDGET_NANOSECONDS = 12_000_000L;
+    protected static final long LOADING_BUDGET_NANOS = 12_000_000L;
 
     private final @NotNull LoadingService loading;
 
@@ -154,7 +154,7 @@ public abstract class LoadingScene implements ClientScene {
      * Advances the tasks of the scene that loads by one frame. Called at each update while a scene loads.
      * <p>
      * The default prepares the scene ({@link Scene#prepare}) when no task runs, and ends the loading when the scene queues none. Otherwise it
-     * advances the tasks within {@link #LOADING_BUDGET_NANOSECONDS}; the frame of the last step still shows the loading scene.
+     * advances the tasks within {@link #LOADING_BUDGET_NANOS}; the frame of the last step still shows the loading scene.
      *
      * @param scene the scene that loads
      * @param time  the client time in milliseconds
@@ -169,7 +169,7 @@ public abstract class LoadingScene implements ClientScene {
             return false;
         }
 
-        this.loading.advance(LOADING_BUDGET_NANOSECONDS);
+        this.loading.advance(LOADING_BUDGET_NANOS);
 
         return true;
     }

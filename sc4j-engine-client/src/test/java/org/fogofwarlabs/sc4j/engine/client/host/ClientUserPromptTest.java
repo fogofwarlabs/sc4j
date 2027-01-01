@@ -99,7 +99,7 @@ final class ClientUserPromptTest {
     @BeforeEach
     void createPrompt() {
         this.host   = new HeadlessPlatform().createHost();
-        this.window = this.host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+        this.window = this.host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).build());
 
         this.asked  = new ManualPrompt();
         this.prompt = new ClientUserPrompt(this.asked, Runnable::run);

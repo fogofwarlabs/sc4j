@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.lockstep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,9 +11,9 @@ import java.io.IOException;
 /**
  * Compares the state hash a received turn of the engine format ({@link CommandTurn}) carries with this machine's state hash of its tick: the
  * {@link SyncCheck} of the engine sessions. The check keeps this machine's latest state hashes by tick ({@link #record}); a turn whose tick is
- * not kept is a mismatch.
+ * not kept is a mismatch. A saved state of the game includes the kept hashes ({@link StatePart}).
  */
-public final class StateHashCheck implements SyncCheck {
+public final class StateHashCheck implements SyncCheck, StatePart {
     private final int @NotNull [] ticks;
     private final long @NotNull [] hashes;
 
@@ -102,6 +103,29 @@ public final class StateHashCheck implements SyncCheck {
         }
 
         return null;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the kept state hashes.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        int[] savedTicks = this.ticks.clone();
+        long[] savedHashes = this.hashes.clone();
+        int savedCount = this.count;
+        int savedNext = this.next;
+
+        return () -> {
+            System.arraycopy(savedTicks, 0, this.ticks, 0, savedTicks.length);
+            System.arraycopy(savedHashes, 0, this.hashes, 0, savedHashes.length);
+
+            this.count = savedCount;
+            this.next  = savedNext;
+        };
     }
 
     private int find(int tick) {

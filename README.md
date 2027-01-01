@@ -40,7 +40,7 @@ Each GitHub release has one user package per platform: `SC4J-<version>-<platform
 
 SC4J keeps its user files in `userdata/` of the install folder, created at the first start.
 
-The launcher updates itself from the SC4J releases of its own platform. An update also replaces the mod jars the package ships (listed in `launcher/package-mods.txt`) and removes the jars an older package shipped but the new one does not; `userdata/` and the other jars of `mods/` stay, and a shipped jar the player deleted is not added again.
+The launcher updates itself from the SC4J releases of its own platform. An update replaces the programs and removes mods that came with an older package; `userdata/` and the mods you installed stay.
 
 The launcher installs a mod from the latest release of a GitHub repository (`owner/name`), typed in or chosen from the mod catalog [`fogofwarlabs/sc4j-mods`](https://github.com/fogofwarlabs/sc4j-mods).
 
@@ -59,7 +59,7 @@ Building from source needs JDK 25; the Gradle wrapper fetches Gradle. Run the co
 | `.\gradlew.bat distribution` | user package of this platform in `build/distributions/SC4J-<version>-<platform>.zip` |
 | `.\gradlew.bat :sc4j-beaconlink-node:installDist` | headless Beacon.Link node in `sc4j-beaconlink-node/build/install/sc4j-beaconlink-node/` |
 
-The launcher of the development install lists every jar in `build/dev-install/mods/`. A mod of another repository installs there with `installMod -Psc4j.install=<this repository>\build\dev-install`; `devInstall` keeps that jar and removes the mod jars an older package shipped.
+The launcher of the development install lists every jar in `build/dev-install/mods/`. A mod of another repository installs there with `installMod -Psc4j.install=<this repository>\build\dev-install`; `devInstall` keeps that jar.
 
 ## Documentation
 
@@ -67,6 +67,7 @@ The launcher of the development install lists every jar in `build/dev-install/mo
 |---|---|
 | [Mod author guide](docs/mod-guide.md) | making a mod |
 | [Mod template](https://github.com/fogofwarlabs/sc4j-mod-template) | a mod to start from that builds, runs and installs |
+| [Client control](docs/client-control.md) | controlling a mod's client from an external program |
 | [Engine API policy](docs/api-policy.md) | API scope, versions, internal elements |
 | [Beacon.Link protocol](docs/beaconlink/protocol.md) | wire protocol and files |
 | [Beacon.Link operator guide](docs/beaconlink/operator.md) | running a node for other players |
@@ -75,8 +76,4 @@ The launcher of the development install lists every jar in `build/dev-install/mo
 
 ## Licence
 
-[Apache License 2.0](LICENSE). [NOTICE](NOTICE) lists the third-party material of the repository and its distributions; the licence texts are in [`licenses/`](licenses/).
-
-| Material | Licence | Details |
-|---|---|---|
-| Libraries of the distributions (LWJGL, JavaCPP, FFmpeg, OpenJFX and others) | their own licences | [NOTICE](NOTICE), [`licenses/`](licenses/) |
+[Apache License 2.0](LICENSE). The libraries of the distributions (LWJGL, JavaCPP, FFmpeg, OpenJFX and others) have their own licences. [NOTICE](NOTICE) lists the third-party material of the repository and its distributions; the licence texts are in [`licenses/`](licenses/).

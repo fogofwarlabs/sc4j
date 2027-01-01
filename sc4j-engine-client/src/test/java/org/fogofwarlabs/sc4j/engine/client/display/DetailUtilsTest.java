@@ -89,9 +89,9 @@ final class DetailUtilsTest {
      * Creates a sheet of one frame whose colour layer has a number of texels per layout unit.
      */
     private static @NotNull SpriteSheet createSheet(int texelsPerUnit) {
-        SpriteLayout layout = SpriteLayout.builder(FRAME_WIDTH, FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT)
-                                          .addFrame(new SpriteFrame(0, 0, FRAME_WIDTH, FRAME_HEIGHT, 0, 0))
-                                          .build();
+        SpriteLayout layout = new SpriteLayout.Builder(FRAME_WIDTH, FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT)
+                .addFrame(new SpriteFrame(0, 0, FRAME_WIDTH, FRAME_HEIGHT, 0, 0))
+                .build();
         int width = FRAME_WIDTH * texelsPerUnit;
         int height = FRAME_HEIGHT * texelsPerUnit;
 

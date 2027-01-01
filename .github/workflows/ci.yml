@@ -88,7 +88,7 @@ jobs:
       # mod plugin. A failed task does not stop the others, so that one run reports every failure.
       - name: Test the engine
         run: |
-          tasks="test :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :determinismCheck checkOtherGameNames"
+          tasks="test :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :sc4j-engine:wasmtimeTest :determinismCheck checkOtherGameNames"
           if [ "$RUNNER_OS" = Linux ]; then
             tasks="$tasks apiCheck testFixturesApiCheck checkOutside layerCheck javadoc testFixturesJavadoc checkSimulationDeterminism"
             tasks="$tasks :build-logic:sc4j-mod-plugin:test :build-logic:sc4j-mod-plugin:javadoc"

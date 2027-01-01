@@ -36,8 +36,8 @@ import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.InputExchange;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
-import org.fogofwarlabs.sc4j.engine.session.SessionKind;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.net.LinkConditions;
@@ -432,7 +432,7 @@ public final class NetworkGameTask implements ModTask {
             }
 
             Simulation simulation = networkSession.getSimulation();
-            boolean tickStamped = networkSession.getRules().getKind() == SessionKind.TICK_STAMPED;
+            boolean tickStamped = networkSession.getRules().getInputExchange() == InputExchange.TICK_STAMPED;
             int tickLimit = ticks != DEFAULT_TICKS ? ticks : tickStamped ? DEFAULT_ROLLBACK_TICKS : DEFAULT_TICK_LIMIT;
             boolean ordered = false;
 

@@ -458,7 +458,7 @@ public final class org.fogofwarlabs.sc4j.net.transfer.TransferDownload<A> {
 }
 
 public final class org.fogofwarlabs.sc4j.net.transfer.TransferFailure extends java.lang.Enum<org.fogofwarlabs.sc4j.net.transfer.TransferFailure> {
-  public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure CANCELED_BY_PEER;
+  public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure CANCELLED_BY_PEER;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure CLOSED;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure REFUSED;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure STORAGE_FAILED;
@@ -515,7 +515,7 @@ public final class org.fogofwarlabs.sc4j.net.transfer.TransferService<A> impleme
   public static final int RELAYED_DATAGRAM_RATE = 1024;
   public static final long IDLE_MILLIS = 15000l;
   public void close();
-  public void update() throws java.io.IOException;
+  public void poll() throws java.io.IOException;
 }
 
 public interface org.fogofwarlabs.sc4j.net.transfer.TransferSink extends java.io.Closeable {
@@ -534,7 +534,7 @@ public interface org.fogofwarlabs.sc4j.net.transfer.TransferSource extends java.
 }
 
 public final class org.fogofwarlabs.sc4j.net.transfer.TransferState extends java.lang.Enum<org.fogofwarlabs.sc4j.net.transfer.TransferState> {
-  public static final org.fogofwarlabs.sc4j.net.transfer.TransferState CANCELED;
+  public static final org.fogofwarlabs.sc4j.net.transfer.TransferState CANCELLED;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferState COMPLETE;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferState FAILED;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferState RECEIVING;

@@ -130,7 +130,7 @@ jobs:
               ./gradlew "$@"
             fi
           }
-          run_gradle test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
+          run_gradle test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :sc4j-engine:wasmtimeTest -Psc4j.render.smoke=false
           if [ ! -f "build/distributions/SC4J-$VERSION-$PLATFORM.zip" ]; then
             echo "::error::The runner built no SC4J-$VERSION-$PLATFORM.zip."
             exit 1

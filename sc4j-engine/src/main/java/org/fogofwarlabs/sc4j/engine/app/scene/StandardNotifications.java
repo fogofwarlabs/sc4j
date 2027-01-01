@@ -37,7 +37,7 @@ import java.util.List;
  *     {@link ClientSound#CONSTRUCTION_DONE});</li>
  *     <li>a complete unit that takes damage ({@link UnitDamagedEvent}), also damage that its damage layers absorb, from anything but the player
  *     itself is under attack ({@link AppText#NOTICE_UNDER_ATTACK}, {@link ClientSound#UNDER_ATTACK}), at most once per
- *     {@value #ATTACK_INTERVAL_MILLISECONDS} milliseconds of game time, which also pings the minimap where the unit stands
+ *     {@value #ATTACK_INTERVAL_MILLIS} milliseconds of game time, which also pings the minimap where the unit stands
  *     ({@link MinimapPingKind#ALERT});</li>
  *     <li>a producer of the player whose front queue entry starts to wait ({@link ProductionWaitStartedEvent}) shows the wait as a HUD message
  *     line ({@link HudText#MESSAGE}, {@link HudTexts#describe}) with {@link ClientSound#REFUSAL}, at most once per frame ({@link #update});</li>
@@ -56,7 +56,7 @@ public class StandardNotifications {
     /**
      * The game time between two under-attack notifications in milliseconds.
      */
-    public static final int ATTACK_INTERVAL_MILLISECONDS = 10_000;
+    public static final int ATTACK_INTERVAL_MILLIS = 10_000;
 
     private static final long MICROSECONDS_PER_MILLISECOND = 1000;
     /**
@@ -309,7 +309,7 @@ public class StandardNotifications {
 
         this.player              = player;
         this.game                = shown;
-        this.attackIntervalTicks = (int) shown.getDefinition().getTickRate().toTicks(ATTACK_INTERVAL_MILLISECONDS * MICROSECONDS_PER_MILLISECOND);
+        this.attackIntervalTicks = (int) shown.getDefinition().getTickRate().toTicks(ATTACK_INTERVAL_MILLIS * MICROSECONDS_PER_MILLISECOND);
 
         this.subscriptions = new ArrayList<>();
 

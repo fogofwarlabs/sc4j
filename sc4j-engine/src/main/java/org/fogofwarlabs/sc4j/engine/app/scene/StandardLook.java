@@ -122,7 +122,7 @@ public class StandardLook implements ClientLook {
     protected StandardLook(@NotNull Builder builder) {
         this.outlineFont = new AwtOutlineFont(new java.awt.Font(FONT_NAME, java.awt.Font.PLAIN, FONT_SIZE));
         this.font        = new ChainFont.Builder().addSource(this.outlineFont, FONT_SIZE)
-                                                  .setDefaultStyle(TextStyle.builder().setPixelSnapped(true).build())
+                                                  .setDefaultStyle(new TextStyle.Builder().setPixelSnapped(true).build())
                                                   .build();
 
         this.names      = builder.names;

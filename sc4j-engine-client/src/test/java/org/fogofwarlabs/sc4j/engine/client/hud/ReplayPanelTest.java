@@ -34,7 +34,7 @@ final class ReplayPanelTest {
     private static final float PANEL_TOP = 10;
     private static final float PANEL_WIDTH = 300;
     private static final float PANEL_HEIGHT = 90;
-    private static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(50);
+    private static final @NotNull TickRate TICK_RATE = TickRate.ofMillis(50);
     private static final int END_TICK = 5667;
     private static final int SNAPSHOT_INTERVAL = 1000;
     private static final @NotNull MapReference MAP = new MapReference("empty", 0L, new byte[0]);
@@ -171,7 +171,7 @@ final class ReplayPanelTest {
 
         player.seek(TICK);
 
-        UiLayer layer = new UiLayer("hud", Theme.builder().set(Widget.FONT, font).build(), false);
+        UiLayer layer = new UiLayer("hud", new Theme.Builder().set(Widget.FONT, font).build(), false);
 
         layer.add(panel);
         panel.setBounds(PANEL_LEFT, PANEL_TOP, PANEL_WIDTH, PANEL_HEIGHT);

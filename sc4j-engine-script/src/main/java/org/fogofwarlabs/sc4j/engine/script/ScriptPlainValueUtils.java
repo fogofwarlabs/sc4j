@@ -215,7 +215,7 @@ public final class ScriptPlainValueUtils {
 
     private static void writeValue(@NotNull ByteArrayOutputStream output, @Nullable Object value, @NotNull Map<Object, Boolean> containers) {
         switch (value) {
-            case null -> throw Exceptions.newIllegalArgumentException("Scripts cannot take undefined (a Java null) in an array or object");
+            case null -> throw Exceptions.newIllegalArgumentException("Scripts do not accept undefined (a Java null) in an array or object");
             case ScriptNull ignored -> output.write(NULL_TAG);
             case Boolean flag -> output.write(flag ? TRUE_TAG : FALSE_TAG);
             case Integer number -> writeInt(output, number);
@@ -261,7 +261,7 @@ public final class ScriptPlainValueUtils {
 
                 for (Map.Entry<?, ?> entry : map.entrySet()) {
                     if (!(entry.getKey() instanceof String key)) {
-                        throw Exceptions.newIllegalArgumentException("Scripts cannot take a map key of {0}", String.valueOf(entry.getKey()));
+                        throw Exceptions.newIllegalArgumentException("Scripts do not accept a map key of {0}", String.valueOf(entry.getKey()));
                     }
 
                     writeString(output, key);
@@ -270,13 +270,13 @@ public final class ScriptPlainValueUtils {
 
                 containers.remove(map);
             }
-            default -> throw Exceptions.newIllegalArgumentException("Scripts cannot take a value of {0}", value.getClass().getName());
+            default -> throw Exceptions.newIllegalArgumentException("Scripts do not accept a value of {0}", value.getClass().getName());
         }
     }
 
     private static void enterContainer(@NotNull Object container, @NotNull Map<Object, Boolean> containers) {
         if (containers.containsKey(container)) {
-            throw Exceptions.newIllegalArgumentException("Scripts cannot take a value that contains itself");
+            throw Exceptions.newIllegalArgumentException("Scripts do not accept a value that contains itself");
         }
 
         checkDepth(containers);
@@ -286,7 +286,7 @@ public final class ScriptPlainValueUtils {
 
     private static void checkDepth(@NotNull Map<Object, Boolean> containers) {
         if (containers.size() >= MAXIMUM_DEPTH) {
-            throw Exceptions.newIllegalArgumentException("Scripts cannot take arrays or objects nested deeper than {0} levels", MAXIMUM_DEPTH);
+            throw Exceptions.newIllegalArgumentException("Scripts do not accept arrays or objects nested deeper than {0} levels", MAXIMUM_DEPTH);
         }
     }
 

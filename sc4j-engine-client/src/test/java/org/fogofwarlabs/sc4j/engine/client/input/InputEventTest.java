@@ -88,15 +88,15 @@ final class InputEventTest {
         TextComposition composition = new TextComposition("\uD55C", 0, 1, 1);
         InputEvent changed = InputEvent.createCompositionChanged(composition);
         InputEvent committed = InputEvent.createCompositionCommitted("\uD55C\uAE00");
-        InputEvent canceled = InputEvent.createCompositionCanceled();
+        InputEvent cancelled = InputEvent.createCompositionCancelled();
 
         Assertions.assertSame(composition, changed.findComposition());
         Assertions.assertEquals("", changed.getText());
         Assertions.assertNull(committed.findComposition());
         Assertions.assertEquals("\uD55C\uAE00", committed.getText());
-        Assertions.assertEquals(InputEvent.Type.COMPOSITION_CANCELED, canceled.getType());
+        Assertions.assertEquals(InputEvent.Type.COMPOSITION_CANCELLED, cancelled.getType());
 
-        for (InputEvent event : List.of(changed, committed, canceled)) {
+        for (InputEvent event : List.of(changed, committed, cancelled)) {
             Assertions.assertTrue(event.isCompositionEvent());
             Assertions.assertFalse(event.hasPosition());
             Assertions.assertFalse(event.isKeyEvent());

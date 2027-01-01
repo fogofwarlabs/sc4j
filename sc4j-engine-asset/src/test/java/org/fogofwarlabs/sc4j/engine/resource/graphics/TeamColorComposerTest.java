@@ -23,10 +23,10 @@ final class TeamColorComposerTest {
 
     @Test
     void compose_argb_should_mix_the_masked_pixels_of_a_frame_and_clear_transparent_ones() throws IOException {
-        SpriteLayout layout = SpriteLayout.builder(2, 1, 3, 1)
-                                          .addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0))
-                                          .addFrame(new SpriteFrame(0, 0, 2, 1, 1, 0))
-                                          .build();
+        SpriteLayout layout = new SpriteLayout.Builder(2, 1, 3, 1)
+                .addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0))
+                .addFrame(new SpriteFrame(0, 0, 2, 1, 1, 0))
+                .build();
         PixelStorage color = PixelStorage.ofRgba(3, 1, new int[]{0xFF000000, 0x80204060, 0x00FFFFFF});
         PixelStorage mask = PixelStorage.ofAlpha(3, 1, new byte[]{0, (byte) HALF_MASK, (byte) 255});
         SpriteSheet sheet = new SpriteSheet(layout, List.of(SheetLayer.of(LayerRoles.COLOR, color), SheetLayer.of(LayerRoles.TEAM_MASK, mask)));
@@ -39,7 +39,7 @@ final class TeamColorComposerTest {
 
     @Test
     void compose_argb_should_refuse_a_colour_layer_of_palette_indices() {
-        SpriteLayout layout = SpriteLayout.builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).build();
+        SpriteLayout layout = new SpriteLayout.Builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).build();
         SpriteSheet sheet = new SpriteSheet(layout, List.of(SheetLayer.of(LayerRoles.COLOR, PixelStorage.ofIndexed(1, 1, new byte[]{1}))));
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> TeamColorComposer.composeArgb(sheet, 0, RED_TEAM << 8 | 0xFF, new int[1], 0));
@@ -47,7 +47,7 @@ final class TeamColorComposerTest {
 
     @Test
     void compose_argb_should_sample_a_mask_of_another_resolution_at_the_nearest_texel() throws IOException {
-        SpriteLayout layout = SpriteLayout.builder(2, 2, 4, 2).addFrame(new SpriteFrame(0, 0, 2, 2, 1, 0)).build();
+        SpriteLayout layout = new SpriteLayout.Builder(2, 2, 4, 2).addFrame(new SpriteFrame(0, 0, 2, 2, 1, 0)).build();
         int[] colors = new int[8];
 
         Arrays.fill(colors, 0xFF204060);

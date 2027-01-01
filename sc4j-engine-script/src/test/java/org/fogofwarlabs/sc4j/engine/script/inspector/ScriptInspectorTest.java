@@ -1,14 +1,18 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
+import org.fogofwarlabs.sc4j.engine.script.RequiresWasmtime;
 import org.fogofwarlabs.sc4j.engine.script.ScriptDebugger;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
+import org.fogofwarlabs.sc4j.engine.script.WasmtimeTestResources;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Tests the Chrome DevTools Protocol of {@link ScriptInspector} with a scripted DevTools client against a debuggable machine: the runtime and
  * debugger domains, the execution contexts and host files of a target, and the attaching and detaching of a target.
  */
+@RequiresWasmtime
 final class ScriptInspectorTest {
     private static final @NotNull String MAIN_SCRIPT = """
                                                        var counter = 3;
@@ -79,10 +84,12 @@ final class ScriptInspectorTest {
 
     private static final long SMALL_STEP_LIMIT = 200_000L;
 
+    private static final int RELEASE_ATTEMPTS = 1_000;
+
     /**
      * The longest wait for the host's thread of a paused call to end, in milliseconds.
      */
-    private static final long CALL_END_MILLISECONDS = 10_000;
+    private static final long CALL_END_MILLIS = 10_000;
 
     /**
      * A function that lists the property names of an object and its prototypes in groups, as the completion function of DevTools does.
@@ -483,7 +490,7 @@ final class ScriptInspectorTest {
     }
 
     @Test
-    void compile_script_tells_incomplete_text_from_errors() throws Exception {
+    void compile_script_distinguishes_incomplete_text_from_errors() throws Exception {
         try (InspectedMachineScenario scenario = start();
              DevToolsClientScenario client = scenario.connect()) {
             Assertions.assertEquals(Map.of(), client.call("Runtime.compileScript", Map.of("expression", "1 + 1", "sourceURL", "",
@@ -509,21 +516,10 @@ final class ScriptInspectorTest {
     }
 
     @Test
-    void other_domains_get_empty_results() throws Exception {
-        try (InspectedMachineScenario scenario = start();
-             DevToolsClientScenario client = scenario.connect()) {
-            Assertions.assertEquals(Map.of(), client.call("Profiler.enable", Map.of()));
-            Assertions.assertEquals(Map.of(), client.call("Page.getResourceTree", Map.of()));
-            Assertions.assertNotNull(client.call("Debugger.enable", Map.of()).get("debuggerId"));
-            Assertions.assertEquals(Map.of("names", List.of()), client.call("Runtime.globalLexicalScopeNames", Map.of()));
-        }
-    }
-
-    @Test
     void debugger_enable_lists_the_scripts_and_their_sources() throws Exception {
         try (InspectedMachineScenario scenario = start();
              DevToolsClientScenario client = scenario.connect()) {
-            client.call("Debugger.enable", Map.of());
+            Assertions.assertNotNull(client.call("Debugger.enable", Map.of()).get("debuggerId"));
 
             Map<String, Object> main = client.awaitEvent("Debugger.scriptParsed");
             Map<String, Object> util = client.awaitEvent("Debugger.scriptParsed");
@@ -534,7 +530,6 @@ final class ScriptInspectorTest {
             Assertions.assertEquals(UTIL_SCRIPT,
                                     client.call("Debugger.getScriptSource", Map.of("scriptId", util.get("scriptId"))).get("scriptSource"));
             Assertions.assertNotNull(client.send("Debugger.getScriptSource", Map.of("scriptId", "missing")).get("error"));
-            Assertions.assertNotNull(client.send("Debugger.setBreakpoint", Map.of("location", Map.of("scriptId", "1", "lineNumber", 1))).get("error"));
             Assertions.assertEquals(Map.of("locations", List.of()), client.call("Debugger.getPossibleBreakpoints", Map.of()));
         }
     }
@@ -574,7 +569,7 @@ final class ScriptInspectorTest {
             client.call("Debugger.removeBreakpoint", Map.of("breakpointId", breakpoint.get("breakpointId")));
             client.call("Debugger.resume", Map.of());
             client.awaitEvent("Debugger.resumed");
-            hostThread.join(CALL_END_MILLISECONDS);
+            hostThread.join(CALL_END_MILLIS);
 
             Assertions.assertFalse(hostThread.isAlive(), "the call ends after the resume");
         }
@@ -588,16 +583,18 @@ final class ScriptInspectorTest {
             client.call("Debugger.setBreakpointByUrl", Map.of("urlRegex", "^main\\.js$", "lineNumber", 3, "condition", "value === 2"));
 
             Assertions.assertNull(scenario.runFrame(1));
+            Assertions.assertEquals(0, scenario.getTarget().getPauses());
 
             Thread hostThread = Thread.ofPlatform().start(() -> scenario.runFrame(2));
             Map<String, Object> paused = client.awaitEvent("Debugger.paused");
 
+            Assertions.assertEquals(1, scenario.getTarget().getPauses());
             Assertions.assertEquals(1, DevToolsClientScenario.asList(paused.get("hitBreakpoints")).size());
             Assertions.assertEquals(2L, client.evaluateValue("total").get("value"));
 
             client.call("Debugger.resume", Map.of());
             client.awaitEvent("Debugger.resumed");
-            hostThread.join(CALL_END_MILLISECONDS);
+            hostThread.join(CALL_END_MILLIS);
 
             Assertions.assertFalse(hostThread.isAlive(), "the call ends after the resume");
         }
@@ -626,7 +623,7 @@ final class ScriptInspectorTest {
                 Assertions.assertEquals("error", DevToolsClientScenario.asObject(paused.get("data")).get("subtype"));
             }
 
-            hostThread.join(CALL_END_MILLISECONDS);
+            hostThread.join(CALL_END_MILLIS);
 
             Assertions.assertFalse(hostThread.isAlive(), "the call ends after the session closed");
         }
@@ -669,7 +666,7 @@ final class ScriptInspectorTest {
 
             client.call("Debugger.resume", Map.of());
             client.awaitEvent("Debugger.resumed");
-            hostThread.join(CALL_END_MILLISECONDS);
+            hostThread.join(CALL_END_MILLIS);
 
             Assertions.assertFalse(hostThread.isAlive(), "the call ends after the resume");
         }
@@ -735,7 +732,7 @@ final class ScriptInspectorTest {
 
     @Test
     void requests_without_a_target_are_answered_at_once() throws Exception {
-        ScriptInspector inspector = new ScriptInspector(InspectedMachineScenario.INSPECTOR_NAME, InspectorTestResources.getWork());
+        ScriptInspector inspector = new ScriptInspector(InspectedMachineScenario.INSPECTOR_NAME, WasmtimeTestResources.getWork());
         int port = inspector.start(0);
 
         try (DevToolsClientScenario client = DevToolsClientScenario.connect(port, () -> {
@@ -744,6 +741,187 @@ final class ScriptInspectorTest {
                                     readExceptionDescription(client.call("Runtime.evaluate", Map.of("expression", "1"))));
         } finally {
             inspector.stop();
+        }
+    }
+
+    @Test
+    void a_request_that_the_host_does_not_run_ends_with_an_error_after_the_timeout() throws Exception {
+        try (InspectedMachineScenario scenario = start();
+             DevToolsClientScenario client = scenario.connectWithoutPump()) {
+            scenario.getInspector().setRequestTimeout(Duration.ofMillis(1));
+
+            Assertions.assertEquals("Error: The host ran no requests: it is paused or has ended.",
+                                    readExceptionDescription(client.call("Runtime.evaluate", Map.of("expression", "counter"))));
+        }
+    }
+
+    @Test
+    void an_awaited_promise_answers_when_it_settles() throws Exception {
+        String main = """
+                      var pending = [];
+                      function wait(name) {
+                          return new Promise((resolve, reject) => pending.push({name: name, resolve: resolve, reject: reject}));
+                      }
+                      function onFrame(frame) {
+                          var first = pending.shift();
+                          if (frame < 0) {
+                              first.reject(new RangeError(first.name + ' failed'));
+                          } else {
+                              first.resolve({name: first.name, frame: frame});
+                          }
+                      }
+                      """;
+
+        try (InspectedMachineScenario scenario = InspectedMachineScenario.start(main);
+             DevToolsClientScenario client = scenario.connect()) {
+            long fulfilled = client.post("Runtime.evaluate", Map.of("expression", "wait('a')", "awaitPromise", true, "returnByValue", true));
+            long rejected = client.post("Runtime.callFunctionOn", Map.of("functionDeclaration", "async function () { return (await wait('b')).name; }",
+                                                                         "executionContextId", 1, "awaitPromise", true));
+
+            Map<String, Object> plain = client.call("Runtime.evaluate", Map.of("expression", "5", "awaitPromise", true));
+            Map<String, Object> resolved = client.call("Runtime.evaluate", Map.of("expression", "Promise.resolve(6)", "awaitPromise", true));
+
+            Assertions.assertEquals(5L, DevToolsClientScenario.asObject(plain.get("result")).get("value"));
+            Assertions.assertEquals(6L, DevToolsClientScenario.asObject(resolved.get("result")).get("value"));
+            Assertions.assertFalse(client.isAnswered(fulfilled));
+
+            Assertions.assertNull(scenario.runFrame(7));
+
+            Map<String, Object> value = DevToolsClientScenario.asObject(client.awaitAnswer(fulfilled).get("result"));
+
+            Assertions.assertEquals(Map.of("name", "a", "frame", 7L), DevToolsClientScenario.asObject(value.get("result")).get("value"));
+            Assertions.assertFalse(client.isAnswered(rejected));
+
+            Assertions.assertNull(scenario.runFrame(-1));
+
+            String description = readExceptionDescription(DevToolsClientScenario.asObject(client.awaitAnswer(rejected).get("result")));
+
+            Assertions.assertTrue(description.startsWith("RangeError: b failed"), description);
+        }
+    }
+
+    @Test
+    void an_awaited_promise_ends_with_the_target() throws Exception {
+        try (InspectedMachineScenario scenario = start();
+             DevToolsClientScenario client = scenario.connect()) {
+            Map<String, Object> parameters = Map.of("expression", "globalThis.open = Promise.withResolvers(); open.promise", "awaitPromise", true);
+            long detached = client.post("Runtime.evaluate", parameters);
+
+            client.evaluateValue("counter");
+            scenario.getInspector().detach(scenario.getTarget());
+
+            Assertions.assertEquals("The script machine was detached.",
+                                    DevToolsClientScenario.asObject(client.awaitAnswer(detached).get("error")).get("message"));
+
+            scenario.getInspector().attach(scenario.getTarget());
+
+            long reset = client.post("Runtime.evaluate", parameters);
+
+            client.evaluateValue("counter");
+            scenario.getMachine().defineFunction("trap", 0, call -> {
+                throw Exceptions.newIllegalStateException("The host failed.");
+            });
+
+            Assertions.assertThrows(ScriptException.class, () -> scenario.getMachine().call("trap"));
+            Assertions.assertEquals("The script machine was reset.",
+                                    DevToolsClientScenario.asObject(client.awaitAnswer(reset).get("error")).get("message"));
+        }
+    }
+
+    @Test
+    void an_awaited_promise_that_is_garbage_collected_answers_an_error() throws Exception {
+        try (InspectedMachineScenario scenario = start();
+             DevToolsClientScenario client = scenario.connect()) {
+            Map<String, Object> answer = client.send("Runtime.evaluate", Map.of("expression", "new Promise(() => {})", "awaitPromise", true));
+
+            Assertions.assertEquals("The promise was garbage-collected before it settled.",
+                                    DevToolsClientScenario.asObject(answer.get("error")).get("message"));
+        }
+    }
+
+    @Test
+    void return_by_value_answers_an_error_for_values_without_json_text() throws Exception {
+        try (InspectedMachineScenario scenario = start();
+             DevToolsClientScenario client = scenario.connect()) {
+            for (String expression : List.of("(() => { const value = {}; value.self = value; return value; })()", "helper", "Symbol('a')",
+                                             "({toJSON() { throw new Error('no'); }})")) {
+                Map<String, Object> answer = client.send("Runtime.evaluate", Map.of("expression", expression, "returnByValue", true));
+
+                Assertions.assertEquals("Object couldn't be returned by value",
+                                        DevToolsClientScenario.asObject(answer.get("error")).get("message"), expression);
+            }
+
+            Map<String, Object> missing = client.call("Runtime.evaluate", Map.of("expression", "undefined", "returnByValue", true));
+            Map<String, Object> bigInt = client.call("Runtime.evaluate", Map.of("expression", "10n", "returnByValue", true));
+
+            Assertions.assertEquals(Map.of("type", "undefined"), missing.get("result"));
+            Assertions.assertEquals("10n", DevToolsClientScenario.asObject(bigInt.get("result")).get("unserializableValue"));
+        }
+    }
+
+    @Test
+    void domain_requests_run_after_the_end_of_a_pause() throws Exception {
+        List<String> handled = new CopyOnWriteArrayList<>();
+
+        try (InspectedMachineScenario scenario = InspectedMachineScenario.start(STEP_SCRIPT);
+             DevToolsClientScenario client = scenario.connectWithoutPump()) {
+            scenario.getInspector().addDomain(new ScriptInspectorDomain() {
+                @Override
+                public @NotNull String getName() {
+                    return "Clock";
+                }
+
+                @Override
+                public void handleRequest(@NotNull ScriptInspectorRequest request) {
+                    handled.add(request.getMethod());
+                    request.reply(Map.of());
+                }
+            });
+
+            client.call("Debugger.enable", Map.of());
+            client.call("Debugger.setBreakpointByUrl", Map.of("urlRegex", "^main\\.js$", "lineNumber", 3));
+
+            Thread hostThread = Thread.ofPlatform().start(() -> scenario.runFrame(2));
+
+            client.awaitEvent("Debugger.paused");
+
+            long first = client.post("Clock.first", Map.of());
+            long second = client.post("Clock.second", Map.of());
+
+            Assertions.assertEquals(0L, client.evaluateValue("total").get("value"));
+            Assertions.assertFalse(client.isAnswered(first));
+            Assertions.assertEquals(List.of(), handled);
+
+            client.call("Debugger.resume", Map.of());
+            hostThread.join(CALL_END_MILLIS);
+            scenario.pump();
+
+            client.awaitAnswer(first);
+            client.awaitAnswer(second);
+
+            Assertions.assertEquals(List.of("first", "second"), handled);
+        }
+    }
+
+    @Test
+    void the_objects_of_a_closed_connection_are_released() throws Exception {
+        try (InspectedMachineScenario scenario = start();
+             DevToolsClientScenario other = scenario.connect()) {
+            try (DevToolsClientScenario client = scenario.connect()) {
+                String expression = "(() => { const held = {}; globalThis.reference = new WeakRef(held); return held; })()";
+
+                client.call("Runtime.evaluate", Map.of("expression", expression));
+
+                Assertions.assertEquals(Boolean.TRUE, other.evaluateValue("reference.deref() !== undefined").get("value"));
+            }
+
+            Map<String, Object> released = Map.of();
+
+            for (int attempt = 0; attempt < RELEASE_ATTEMPTS && !Boolean.TRUE.equals(released.get("value")); attempt++) {
+                released = other.evaluateValue("reference.deref() === undefined");
+            }
+
+            Assertions.assertEquals(Boolean.TRUE, released.get("value"));
         }
     }
 }

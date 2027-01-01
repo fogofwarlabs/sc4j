@@ -27,7 +27,7 @@ public enum TransferFailure {
     /**
      * The peer cancelled the upload, or withdrew the payload.
      */
-    CANCELED_BY_PEER,
+    CANCELLED_BY_PEER,
     /**
      * The service was closed.
      */

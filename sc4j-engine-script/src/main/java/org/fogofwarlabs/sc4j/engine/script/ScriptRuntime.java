@@ -25,12 +25,13 @@ import java.util.Arrays;
  * ({@link ScriptMachineSettings#isDebuggable()}) compiles at the first such machine.
  * <p>
  * Opening a runtime loads the library and loads or compiles the build. A mod opens one in its {@code load} and closes it in its
- * {@code close} after every machine it created; a tool or a test does the same around its work. Machines of one runtime share the compiled
- * code; the runtime refuses to close while one of its machines is open. A runtime is thread-safe.
+ * {@code close}; a tool or a test does the same around its work. Machines of one runtime share the compiled code. A closed runtime creates no
+ * machine; its open machines keep running, and the compiled code and the engine are freed when the last of them closes. A runtime is
+ * thread-safe.
  */
 public final class ScriptRuntime implements AutoCloseable {
     /**
-     * The system property that names the folder of the wasmtime library ({@link #open()}).
+     * The system property that names the folder of the wasmtime library ({@link #open(WorkScope)}).
      */
     private static final @NotNull String LIBRARY_PATH_PROPERTY = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
     /**
@@ -255,18 +256,21 @@ public final class ScriptRuntime implements AutoCloseable {
     }
 
     /**
-     * Counts a machine of this runtime as closed.
+     * Counts a machine of this runtime as closed. The last machine of a closed runtime frees the compiled code and the engine.
      */
     void releaseMachine() {
         synchronized (this.lock) {
             this.openMachineCount--;
+
+            if (this.closed && this.openMachineCount == 0) {
+                this.freeEngine();
+            }
         }
     }
 
     /**
-     * Frees the compiled code and the engine.
-     *
-     * @throws IllegalStateException if a machine of the runtime is open
+     * Closes the runtime: it creates no machine afterwards. The compiled code and the engine are freed at once, or, while machines of the
+     * runtime are open, when the last of them closes. Does nothing if the runtime is closed.
      */
     @Override
     public void close() {
@@ -275,18 +279,23 @@ public final class ScriptRuntime implements AutoCloseable {
                 return;
             }
 
-            if (this.openMachineCount > 0) {
-                throw Exceptions.newIllegalStateException("The script runtime has {0} open machines", this.openMachineCount);
-            }
-
             this.closed = true;
 
-            if (this.debugModule != null) {
-                this.debugModule.close();
+            if (this.openMachineCount == 0) {
+                this.freeEngine();
             }
-
-            this.module.close();
-            this.engine.close();
         }
+    }
+
+    /**
+     * Frees the compiled code and the engine. The caller holds the lock.
+     */
+    private void freeEngine() {
+        if (this.debugModule != null) {
+            this.debugModule.close();
+        }
+
+        this.module.close();
+        this.engine.close();
     }
 }

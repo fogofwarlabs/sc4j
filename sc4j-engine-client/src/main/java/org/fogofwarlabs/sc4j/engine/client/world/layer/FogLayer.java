@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * The tiles' shades are one {@link CellFieldTexture} over the map ({@link #writeSight}), created at the first drawing. By default each tile is
  * one texel shown as a sharp tile, without smoothing or fade; {@link #setTexelsPerCell}, {@link #setSmoothingPasses},
- * {@link #setFadeMilliseconds} and {@link #setSampling} make the fog soft. A fading shade moves on the frame time ({@link #update}); the first
+ * {@link #setFadeMillis} and {@link #setSampling} make the fog soft. A fading shade moves on the frame time ({@link #update}); the first
  * drawing, a new viewed player and a jump of the game's time show the fog at once.
  */
 public final class FogLayer implements WorldLayer, AutoCloseable {
@@ -100,7 +100,7 @@ public final class FogLayer implements WorldLayer, AutoCloseable {
 
     private int texelsPerCell;
     private int smoothingPasses;
-    private long fadeMilliseconds;
+    private long fadeMillis;
     private @NotNull TextureSampling sampling;
 
     private @Nullable CellFieldTexture field;
@@ -136,10 +136,10 @@ public final class FogLayer implements WorldLayer, AutoCloseable {
         this.unexploredColor = unexploredColor;
         this.fogColor        = fogColor;
 
-        this.texelsPerCell    = 1;
-        this.smoothingPasses  = 0;
-        this.fadeMilliseconds = 0;
-        this.sampling         = TextureSampling.NEAREST;
+        this.texelsPerCell   = 1;
+        this.smoothingPasses = 0;
+        this.fadeMillis      = 0;
+        this.sampling        = TextureSampling.NEAREST;
 
         this.field         = null;
         this.sampledPlayer = null;
@@ -205,25 +205,25 @@ public final class FogLayer implements WorldLayer, AutoCloseable {
     /**
      * @return the time a tile's shade takes to move from in sight to unexplored in milliseconds, {@code 0} by default
      */
-    public long getFadeMilliseconds() {
-        return this.fadeMilliseconds;
+    public long getFadeMillis() {
+        return this.fadeMillis;
     }
 
     /**
-     * Sets the time a tile's shade takes to move from in sight to unexplored ({@link CellFieldTexture#setFadeMilliseconds}).
+     * Sets the time a tile's shade takes to move from in sight to unexplored ({@link CellFieldTexture#setFadeMillis}).
      *
-     * @param fadeMilliseconds the time in milliseconds, {@code 0} to change at once
+     * @param fadeMillis the time in milliseconds, {@code 0} to change at once
      * @throws IllegalArgumentException if the time is negative
      */
-    public void setFadeMilliseconds(long fadeMilliseconds) {
-        if (fadeMilliseconds < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid fade time: {0}", fadeMilliseconds);
+    public void setFadeMillis(long fadeMillis) {
+        if (fadeMillis < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid fade time: {0}", fadeMillis);
         }
 
-        this.fadeMilliseconds = fadeMilliseconds;
+        this.fadeMillis = fadeMillis;
 
         if (this.field != null) {
-            this.field.setFadeMilliseconds(fadeMilliseconds);
+            this.field.setFadeMillis(fadeMillis);
         }
     }
 
@@ -259,7 +259,7 @@ public final class FogLayer implements WorldLayer, AutoCloseable {
         this.jumped = this.jumped || time.hasJumped();
 
         if (this.field != null) {
-            this.field.update(time.getMilliseconds());
+            this.field.update(time.getMillis());
         }
     }
 
@@ -314,7 +314,7 @@ public final class FogLayer implements WorldLayer, AutoCloseable {
                                                         createPainter(this.fogColor, this.unexploredColor));
 
         created.setSmoothingPasses(this.smoothingPasses);
-        created.setFadeMilliseconds(this.fadeMilliseconds);
+        created.setFadeMillis(this.fadeMillis);
         created.setSampling(this.sampling);
 
         this.field = created;

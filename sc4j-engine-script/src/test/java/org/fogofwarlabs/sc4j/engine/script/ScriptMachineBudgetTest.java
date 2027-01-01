@@ -51,7 +51,7 @@ final class ScriptMachineBudgetTest {
     private static final @NotNull String OK_RESULT = "ok 2 [{\"i\":0},{\"i\":1}]";
 
     private static @NotNull ScriptMachine createMachine(boolean recoveryPointPerCall) throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
         ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).setRecoveryPointPerCall(recoveryPointPerCall).build());
 
         try {
@@ -227,7 +227,7 @@ final class ScriptMachineBudgetTest {
 
     @Test
     void out_of_memory_is_not_caught_by_the_script_or_through_a_host_function() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).setMemoryLimit(SMALL_MEMORY_LIMIT).build())) {
             machine.evaluate("budget.js", BUDGET_SCRIPT);

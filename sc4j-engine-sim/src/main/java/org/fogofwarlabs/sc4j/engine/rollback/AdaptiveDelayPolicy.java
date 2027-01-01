@@ -494,7 +494,7 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         long work = captureWork + this.rates.computeRollbackWork(costModel.computeRollbackWork(interval, predictedTicks));
         long frame = costModel.computeRollbackFrame(interval, predictedTicks);
 
-        long tickNanos = context.getTickRate().toNanoseconds(1L);
+        long tickNanos = context.getTickRate().toNanos(1L);
         long budget = tickNanos * this.budgetPercent / PERCENT;
         long recovery = tickNanos * Math.min(this.recoveryPercent, this.budgetPercent) / PERCENT;
         long frameLimit = costModel.computeFrameLimit(tickNanos);

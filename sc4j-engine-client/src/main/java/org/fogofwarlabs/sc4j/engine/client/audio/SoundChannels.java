@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
  * Created with its voices by {@link AudioMixer#createChannels}.
  */
 public final class SoundChannels implements AudioBus.Member {
-    private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
     /**
      * Creates the voices of the channels and releases the created ones if one fails.
@@ -140,7 +140,7 @@ public final class SoundChannels implements AudioBus.Member {
             return Long.MAX_VALUE;
         }
 
-        long length = buffer.getFrameCount() * NANOSECONDS_PER_SECOND / buffer.getSampleRate();
+        long length = buffer.getFrameCount() * NANOS_PER_SECOND / buffer.getSampleRate();
 
         return Math.max(0L, length - (this.mixer.getTime() - this.startTimes[channel]));
     }
@@ -339,16 +339,16 @@ public final class SoundChannels implements AudioBus.Member {
     /**
      * Advances the fades of the sounds that hold their channels.
      *
-     * @param nowMilliseconds the frame clock in milliseconds
+     * @param nowMillis the frame clock in milliseconds
      * @return {@code true} if a fade goes on, {@code false} otherwise
      */
-    private boolean advanceFades(long nowMilliseconds) {
+    private boolean advanceFades(long nowMillis) {
         boolean fading = false;
 
         for (int channel = 0; channel < this.sounds.length && !this.closed; channel++) {
             PlayingSound sound = this.sounds[channel];
 
-            if (sound != null && sound.advanceFade(nowMilliseconds)) {
+            if (sound != null && sound.advanceFade(nowMillis)) {
                 fading = true;
             }
         }

@@ -30,7 +30,7 @@ final class FogLayerTest {
     private static final int TICKS = 4;
     private static final int RAIDER_SLOT = 1;
     private static final int SOFT_TEXELS_PER_CELL = 4;
-    private static final long FADE_MILLISECONDS = 360;
+    private static final long FADE_MILLIS = 360;
 
     private static final int CELL_SIZE = 32;
     private static final int ISOMETRIC_CELL_WIDTH = 64;
@@ -104,7 +104,7 @@ final class FogLayerTest {
             int visible = 0;
 
             FogLayer.writeSight(view, local, field, false);
-            field.setFadeMilliseconds(FADE_MILLISECONDS);
+            field.setFadeMillis(FADE_MILLIS);
             FogLayer.writeSight(view, raider, field, true);
 
             for (int row = 0; row < tiles.getRowCount(); row++) {
@@ -171,7 +171,7 @@ final class FogLayerTest {
         FrameTime frame = new FrameTime();
 
         try (FogLayer layer = new FogLayer(canvas, view)) {
-            layer.setFadeMilliseconds(FADE_MILLISECONDS);
+            layer.setFadeMillis(FADE_MILLIS);
             layer.draw(viewport);
 
             int[] start = drawFresh(view, viewport);
@@ -189,7 +189,7 @@ final class FogLayerTest {
 
             Assertions.assertArrayEquals(start, findShown(canvas), "a sight change only sets the targets");
 
-            frame.setMilliseconds(FADE_MILLISECONDS);
+            frame.setMillis(FADE_MILLIS);
             layer.update(frame);
             layer.draw(viewport);
 
@@ -208,7 +208,7 @@ final class FogLayerTest {
         Assertions.assertNotNull(local);
 
         try (FogLayer layer = new FogLayer(canvas, view)) {
-            layer.setFadeMilliseconds(FADE_MILLISECONDS);
+            layer.setFadeMillis(FADE_MILLIS);
             view.setViewedPlayer(local);
             layer.draw(viewport);
             view.setViewedPlayer(null);
@@ -231,7 +231,7 @@ final class FogLayerTest {
         FrameTime frame = new FrameTime();
 
         try (FogLayer layer = new FogLayer(canvas, view)) {
-            layer.setFadeMilliseconds(FADE_MILLISECONDS);
+            layer.setFadeMillis(FADE_MILLIS);
             layer.draw(viewport);
             skirmish.runTicks(TICKS);
             frame.setJumped(true);
@@ -254,7 +254,7 @@ final class FogLayerTest {
             layer.draw(viewport);
             layer.setTexelsPerCell(SOFT_TEXELS_PER_CELL);
             layer.setSmoothingPasses(1);
-            layer.setFadeMilliseconds(FADE_MILLISECONDS);
+            layer.setFadeMillis(FADE_MILLIS);
             layer.setSampling(TextureSampling.LINEAR);
 
             Assertions.assertEquals(1, canvas.getReleasedTextures().size(), "a new texel count drops the texture");
@@ -266,7 +266,7 @@ final class FogLayerTest {
             Assertions.assertEquals(2, canvas.getUploadedTextures().size());
             Assertions.assertEquals(tiles.getColumnCount() * SOFT_TEXELS_PER_CELL, texture.getWidth());
             Assertions.assertEquals(TextureSampling.LINEAR, texture.getSampling());
-            Assertions.assertEquals(FADE_MILLISECONDS, layer.getFadeMilliseconds());
+            Assertions.assertEquals(FADE_MILLIS, layer.getFadeMillis());
             Assertions.assertThrows(IllegalArgumentException.class, () -> layer.setTexelsPerCell(0));
         }
     }

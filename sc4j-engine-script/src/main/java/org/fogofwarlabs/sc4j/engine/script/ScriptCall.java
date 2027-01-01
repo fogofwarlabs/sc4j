@@ -196,6 +196,6 @@ public final class ScriptCall {
     }
 
     private @NotNull ScriptException newArgumentException(int index, @NotNull String expected) {
-        return new ScriptException(ScriptErrorType.TYPE_ERROR, Exceptions.format("{0}: argument {1} is not {2}", this.functionName, index, expected));
+        return ScriptException.newTypeError("{0}: argument {1} is not {2}", this.functionName, index, expected);
     }
 }

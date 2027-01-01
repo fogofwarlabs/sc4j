@@ -123,7 +123,7 @@ final class UnitLayerTest {
         GameView view = world.getView();
         UnitView mine = view.getUnitView(world.spawnUnit(ShapeWorldScenario.NEUTRAL_SLOT, world.getScenario().getGoldMine(), MINE_X, MINE_Y));
         RecordingCanvas canvas = world.getCanvas();
-        Theme theme = Theme.builder().set(WorldStyles.RESOURCE_COLOR, THEME_RESOURCE_COLOR).build();
+        Theme theme = new Theme.Builder().set(WorldStyles.RESOURCE_COLOR, THEME_RESOURCE_COLOR).build();
         UnitLayer layer = new UnitLayer(canvas, view);
 
         layer.setTheme(theme);

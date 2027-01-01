@@ -11,9 +11,10 @@ import java.io.IOException;
 /**
  * Switches the scenes of a client: it holds the current scene and the scene requested next.
  * <p>
- * A switch opens the next scene first. If it fails to open, the current scene stays and the listener hears of the failure; otherwise the left
- * scene is closed unless it is the retained scene, the next one becomes current and the running drag of the {@link PointerCapture} is cancelled.
- * A requested scene ({@link #replace}) is switched to when the client applies it ({@link #applyPendingScene}), after its transition if it has one.
+ * A switch opens the next scene first. If it fails to open, the current scene stays and the listener is called with the failure; otherwise the
+ * left scene is closed unless it is the retained scene, the next one becomes current and the running drag of the {@link PointerCapture} is
+ * cancelled. A requested scene ({@link #replace}) is switched to when the client applies it ({@link #applyPendingScene}), after its transition if
+ * it has one.
  * <p>
  * A covering scene ({@link #cover}) is the current scene until it is taken off ({@link #uncover}). The covered scene stays open, keeps the running
  * pointer drag and is neither updated nor drawn; the switches act on it with the same rules.
@@ -26,11 +27,21 @@ import java.io.IOException;
  */
 public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     /**
-     * Hears the switches of a {@link SceneSwitcher}.
+     * Receives the switches of a {@link SceneSwitcher}.
      *
      * @param <T> the type of the scenes
      */
     public interface Listener<T> {
+        /**
+         * Called before the switcher opens a scene. {@link #onSwitched} or {@link #onCoveredSwitched} follows if the scene opens, and
+         * {@link #onOpenFailed} if it does not; a first scene that does not open is only reported by the exception of
+         * {@link SceneSwitcher#start}. The default does nothing.
+         *
+         * @param scene the scene that is opened next
+         */
+        default void onOpening(@NotNull T scene) {
+        }
+
         /**
          * Called after a scene became current. A covering scene ({@link SceneSwitcher#cover}) becomes current with the covered scene as the left
          * scene; when it is taken off ({@link SceneSwitcher#uncover}), the covered scene becomes current again.
@@ -155,6 +166,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
             throw Exceptions.newIllegalStateException("The scene switcher was started already.");
         }
 
+        this.listener.onOpening(first);
         first.open(this.context);
 
         this.scene = first;
@@ -163,9 +175,10 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
 
     /**
      * Switches to a scene at once: opens it, cancels the running pointer drag if the scene is another one, closes the left scene unless it is
-     * retained or the same, and makes it current. If the scene fails to open, the current scene stays and the listener hears of the failure.
+     * retained or the same, and makes it current. If the scene fails to open, the current scene stays and {@link Listener#onOpenFailed} is
+     * called.
      * <p>
-     * While there is a covering scene, the switch replaces the covered scene and the listener hears {@link Listener#onCoveredSwitched}.
+     * While there is a covering scene, the switch replaces the covered scene and {@link Listener#onCoveredSwitched} is called.
      *
      * @param next the next scene
      * @return {@code true} if the scene became the current or covered scene, {@code false} if it failed to open
@@ -261,9 +274,9 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
 
     /**
      * Covers the current scene with a scene until {@link #uncover}: opens the covering scene and makes it current. The covered scene stays open
-     * and keeps the running pointer drag; it is neither updated nor drawn, and the switches act on it. The covering scene takes the input and
-     * hands events on to the covered scene itself. If the scene fails to open, the current scene stays uncovered and the listener hears of the
-     * failure.
+     * and keeps the running pointer drag; it is neither updated nor drawn, and the switches act on it. The covering scene receives the input
+     * and passes events to the covered scene itself. If the scene fails to open, the current scene stays uncovered and
+     * {@link Listener#onOpenFailed} is called.
      * <p>
      * While the covering scene opens, the covered scene is still current ({@link #findScene}) and {@link #findCoveredScene} returns {@code null}.
      *
@@ -326,7 +339,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Hands an input event to the current scene.
+     * Passes an input event to the current scene.
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise
@@ -358,12 +371,14 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Opens a scene; the listener hears of a failure.
+     * Opens a scene. Calls {@link Listener#onOpening} before the scene opens and {@link Listener#onOpenFailed} if it fails to open.
      *
      * @param next the scene
      * @return {@code true} if the scene opened, {@code false} if it failed to open
      */
     private boolean openScene(@NotNull T next) {
+        this.listener.onOpening(next);
+
         try {
             next.open(this.context);
         } catch (IOException | RuntimeException exception) {

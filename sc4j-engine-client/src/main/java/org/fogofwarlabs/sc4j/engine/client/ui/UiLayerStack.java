@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -63,16 +65,27 @@ public final class UiLayerStack {
 
     private final @NotNull List<@NotNull UiLayer> layers;
     private final @NotNull PointerCapture pointerCapture;
+    private final @NotNull TextClipboard clipboard;
 
     private float surfaceWidth;
     private float surfaceHeight;
 
     /**
-     * Creates an empty {@link UiLayerStack} instance.
+     * Creates an empty {@link UiLayerStack} instance with a clipboard that holds no text.
      */
     public UiLayerStack() {
+        this(new WindowClipboard(() -> null));
+    }
+
+    /**
+     * Creates an empty {@link UiLayerStack} instance.
+     *
+     * @param clipboard the clipboard of the layers it opens
+     */
+    public UiLayerStack(@NotNull TextClipboard clipboard) {
         this.layers         = new ArrayList<>();
         this.pointerCapture = new PointerCapture();
+        this.clipboard      = clipboard;
 
         this.surfaceWidth  = 0;
         this.surfaceHeight = 0;
@@ -142,6 +155,13 @@ public final class UiLayerStack {
     }
 
     /**
+     * @return the clipboard of the layers it opens
+     */
+    public @NotNull TextClipboard getClipboard() {
+        return this.clipboard;
+    }
+
+    /**
      * @return the smallest surface width every open layer of the surface fits
      */
     public int getMinimumWidth() {
@@ -173,8 +193,8 @@ public final class UiLayerStack {
 
 
     /**
-     * Opens a layer over the others and places it on the last surface or in its space; a layer already open moves to the top. A modal layer
-     * cancels the running pointer drag.
+     * Opens a layer over the others, sets its clipboard and places it on the last surface or in its space; a layer already open moves to the top.
+     * A modal layer cancels the running pointer drag.
      *
      * @param layer the layer
      */
@@ -185,6 +205,7 @@ public final class UiLayerStack {
 
         this.layers.remove(layer);
         this.layers.addFirst(layer);
+        layer.setClipboard(this.clipboard);
         this.placeLayer(layer);
     }
 
@@ -276,7 +297,7 @@ public final class UiLayerStack {
                  CHARACTER_TYPED,
                  COMPOSITION_CHANGED,
                  COMPOSITION_COMMITTED,
-                 COMPOSITION_CANCELED -> this.routeKey(event);
+                 COMPOSITION_CANCELLED -> this.routeKey(event);
         };
     }
 

@@ -8,6 +8,8 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
@@ -19,7 +21,7 @@ import java.util.function.LongSupplier;
 
 /**
  * Records a running game for the engine replay format as the {@link TickRecorder} of the game's simulation
- * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setRecorder}): every tick once and every command at the tick it runs. Every
+ * ({@link Simulation#setRecorder}): every tick once and every command at the tick it runs. Every
  * {@link #getCheckpointInterval() checkpoint interval} ticks it keeps the tick's shared state hash. {@link #createReplay()} returns the replay
  * recorded so far.
  * <p>
@@ -27,7 +29,7 @@ import java.util.function.LongSupplier;
  * command's payload when the command runs. It is used on the game's thread; only {@link #createReplay()} may be called from any thread, also while a
  * tick runs.
  */
-public final class ReplayRecorder implements TickRecorder {
+public final class ReplayRecorder implements TickRecorder, StatePart {
     /**
      * Guards the commands, the checkpoints and the end tick, which the game's thread writes and any thread reads for a replay.
      */
@@ -116,7 +118,7 @@ public final class ReplayRecorder implements TickRecorder {
      * Keeps the state hash of a checkpoint tick.
      *
      * @param tick     the tick, the next unrecorded one
-     * @param tickHash supplies the shared state hash before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()})
+     * @param tickHash supplies the shared state hash before the tick's commands ({@link Simulation#computeSharedTickHash()})
      * @throws IllegalStateException if the tick is not the next unrecorded one
      */
     @Override
@@ -183,6 +185,31 @@ public final class ReplayRecorder implements TickRecorder {
         synchronized (this.lock) {
             this.commands.add(recorded);
         }
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the recorded ticks with their commands and checkpoints. The restore drops those recorded since.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        List<RecordedCommand> savedCommands = List.copyOf(this.commands);
+        List<StateCheckpoint> savedCheckpoints = List.copyOf(this.checkpoints);
+        int savedEnd = this.endTick;
+
+        return () -> {
+            synchronized (this.lock) {
+                this.commands.clear();
+                this.commands.addAll(savedCommands);
+                this.checkpoints.clear();
+                this.checkpoints.addAll(savedCheckpoints);
+
+                this.endTick = savedEnd;
+            }
+        };
     }
 
     /**

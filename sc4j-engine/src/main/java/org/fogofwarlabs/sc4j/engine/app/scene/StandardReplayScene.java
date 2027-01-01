@@ -294,10 +294,10 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
      * seek as a jump in the screen's frame time ({@link GameScreen#setPaused}, {@link GameScreen#reportTimeJump}), then runs the ticks of the
      * seek or plays the ticks the time allows at the playback speed, then centers the camera on the followed unit ({@link CameraFollow#update}).
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param elapsedMillis the time since the last update in milliseconds
      */
     @Override
-    protected void updateSession(long elapsedMilliseconds) {
+    protected void updateSession(long elapsedMillis) {
         ReplayPlayer playing = this.getPlayer();
 
         if (this.restarted) {
@@ -314,7 +314,7 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
             shown.reportTimeJump();
         }
 
-        playing.update(elapsedMilliseconds);
+        playing.update(elapsedMillis);
 
         CameraFollow following = this.follow;
 

@@ -9,8 +9,9 @@ import java.nio.file.Path;
 /**
  * Describes what a mod's run is asked to start: the mod's client on a window or a task ({@link ModTask}), a replay to play, a
  * game to join, the values of the launch options the mod declares for its client ({@link ModRegistration#registerLaunchOptions}), the input
- * script that feeds the client's input ({@link org.fogofwarlabs.sc4j.engine.client.input.InputScript}) and whether the client runs
- * without showing its window and without sound. What the run is given is the separate {@link ModRun}.
+ * script that feeds the client's input ({@link org.fogofwarlabs.sc4j.engine.client.input.InputScript}), the port on which an external program can
+ * control the client, and whether the client runs without showing its window and without sound. What the run is given is the separate
+ * {@link ModRun}.
  */
 public final class LaunchRequest {
     /**
@@ -27,10 +28,12 @@ public final class LaunchRequest {
         private @Nullable JoinTarget join;
         private @NotNull SettingValues options;
         private @Nullable Path inputScript;
+        private @Nullable Integer controlPort;
         private boolean hidden;
 
         /**
-         * Creates a {@link Builder} instance of a run with a shown window, without replay, game to join, launch options and input script.
+         * Creates a {@link Builder} instance of a run with a shown window, without replay, game to join, launch options, input script and control
+         * port.
          */
         public Builder() {
             this.task        = null;
@@ -38,6 +41,7 @@ public final class LaunchRequest {
             this.join        = null;
             this.options     = SettingValues.createEmpty();
             this.inputScript = null;
+            this.controlPort = null;
             this.hidden      = false;
         }
 
@@ -103,6 +107,19 @@ public final class LaunchRequest {
         }
 
         /**
+         * Sets the local port on which an external program can control the client ({@link org.fogofwarlabs.sc4j.engine.app.control.ClientControl}); a
+         * task has no client and ignores it.
+         *
+         * @param controlPort the port, {@code 0} for a free port, or {@code null} for a client without a control
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setControlPort(@Nullable Integer controlPort) {
+            this.controlPort = controlPort;
+
+            return this;
+        }
+
+        /**
          * Sets whether the client runs without showing its window and without sound; a task has neither and ignores it.
          *
          * @param hidden whether the client is hidden
@@ -120,7 +137,7 @@ public final class LaunchRequest {
          * @return the created {@link LaunchRequest} instance
          */
         public @NotNull LaunchRequest build() {
-            return new LaunchRequest(this.task, this.replay, this.join, this.options, this.inputScript, this.hidden);
+            return new LaunchRequest(this.task, this.replay, this.join, this.options, this.inputScript, this.controlPort, this.hidden);
         }
     }
 
@@ -130,6 +147,7 @@ public final class LaunchRequest {
     private final @Nullable JoinTarget join;
     private final @NotNull SettingValues options;
     private final @Nullable Path inputScript;
+    private final @Nullable Integer controlPort;
     private final boolean hidden;
 
     /**
@@ -140,15 +158,17 @@ public final class LaunchRequest {
      * @param join        the game to join, or {@code null}
      * @param options     the values of the client's launch options
      * @param inputScript the input script of the client, or {@code null}
+     * @param controlPort the control port of the client, or {@code null}
      * @param hidden      whether the client is hidden
      */
     private LaunchRequest(@Nullable String task, @Nullable ReplayRequest replay, @Nullable JoinTarget join, @NotNull SettingValues options,
-                          @Nullable Path inputScript, boolean hidden) {
+                          @Nullable Path inputScript, @Nullable Integer controlPort, boolean hidden) {
         this.task        = task;
         this.replay      = replay;
         this.join        = join;
         this.options     = options;
         this.inputScript = inputScript;
+        this.controlPort = controlPort;
         this.hidden      = hidden;
     }
 
@@ -199,6 +219,13 @@ public final class LaunchRequest {
      */
     public @Nullable Path findInputScript() {
         return this.inputScript;
+    }
+
+    /**
+     * @return the control port of the client, {@code 0} for a free port, or {@code null} if none was requested
+     */
+    public @Nullable Integer findControlPort() {
+        return this.controlPort;
     }
 
     /**

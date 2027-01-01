@@ -69,10 +69,10 @@ public final class Picture {
                                                          borderLeft, borderTop, borderRight, borderBottom, width, height);
         }
 
-        SpriteLayout layout = SpriteLayout.builder(width, height, width, height)
-                                          .setAnchor(anchorX, anchorY)
-                                          .addFrame(new SpriteFrame(0, 0, width, height, 0, 0))
-                                          .build();
+        SpriteLayout layout = new SpriteLayout.Builder(width, height, width, height)
+                .setAnchor(anchorX, anchorY)
+                .addFrame(new SpriteFrame(0, 0, width, height, 0, 0))
+                .build();
         List<SheetLayer> layers = teamMask != null
                                   ? List.of(SheetLayer.of(LayerRoles.COLOR, color), SheetLayer.of(LayerRoles.TEAM_MASK, teamMask))
                                   : List.of(SheetLayer.of(LayerRoles.COLOR, color));

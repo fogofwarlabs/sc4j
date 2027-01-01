@@ -64,7 +64,7 @@ final class WidgetFactoryRegistryTest {
 
     @Test
     void build_widget_should_fail_when_no_factory_is_bound_to_the_kind() {
-        ControlDefinition definition = ControlDefinition.builder(BANNER).build();
+        ControlDefinition definition = new ControlDefinition.Builder(BANNER).build();
         DialogBuilder builder = new DialogBuilder();
 
         IllegalStateException failure = Assertions.assertThrows(IllegalStateException.class, () -> builder.buildWidget(definition));
@@ -77,7 +77,7 @@ final class WidgetFactoryRegistryTest {
     void bind_should_replace_the_declared_factory_and_reject_a_second_binding() throws IOException {
         WidgetFactoryRegistry factories = new WidgetFactoryRegistry();
         DialogBuilder builder = new DialogBuilder(null, factories, null);
-        ControlDefinition definition = ControlDefinition.builder(ControlKinds.LABEL).build();
+        ControlDefinition definition = new ControlDefinition.Builder(ControlKinds.LABEL).build();
 
         Assertions.assertInstanceOf(Label.class, builder.buildWidget(definition));
 

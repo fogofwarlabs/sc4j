@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 final class SilentAudioDeviceTest {
     private static final int SAMPLE_RATE = 1000;
     private static final int FRAMES = 500;
-    private static final long CLIP_NANOSECONDS = 500_000_000L;
-    private static final long STEP_NANOSECONDS = 1_000_000L;
+    private static final long CLIP_NANOS = 500_000_000L;
+    private static final long STEP_NANOS = 1_000_000L;
 
     @Test
     void voice_plays_for_length_of_buffer() {
@@ -25,17 +25,17 @@ final class SilentAudioDeviceTest {
 
             voice.setBuffer(buffer);
             voice.start();
-            time[0] = CLIP_NANOSECONDS - STEP_NANOSECONDS;
+            time[0] = CLIP_NANOS - STEP_NANOS;
 
             Assertions.assertTrue(voice.isPlaying());
 
-            time[0] = CLIP_NANOSECONDS;
+            time[0] = CLIP_NANOS;
 
             Assertions.assertFalse(voice.isPlaying());
 
             voice.setLooping(true);
             voice.start();
-            time[0] = CLIP_NANOSECONDS * 3;
+            time[0] = CLIP_NANOS * 3;
 
             Assertions.assertTrue(voice.isPlaying(), "a looping voice plays on");
 
@@ -55,12 +55,12 @@ final class SilentAudioDeviceTest {
             voice.queue(new SoundClip(SAMPLE_RATE, 2, new short[FRAMES * 2]));
             voice.queue(new SoundClip(SAMPLE_RATE, 2, new short[FRAMES * 2]));
             voice.start();
-            time[0] = CLIP_NANOSECONDS;
+            time[0] = CLIP_NANOS;
 
             Assertions.assertEquals(1, voice.getPendingClipCount());
             Assertions.assertTrue(voice.isPlaying());
 
-            time[0] = CLIP_NANOSECONDS * 2;
+            time[0] = CLIP_NANOS * 2;
 
             Assertions.assertEquals(0, voice.getPendingClipCount());
             Assertions.assertFalse(voice.isPlaying(), "the queue ended after its last clip");
@@ -70,7 +70,7 @@ final class SilentAudioDeviceTest {
             Assertions.assertFalse(voice.isPlaying(), "a clip queued after the queue ran dry waits for the next start");
 
             voice.start();
-            time[0] = CLIP_NANOSECONDS * 3 - STEP_NANOSECONDS;
+            time[0] = CLIP_NANOS * 3 - STEP_NANOS;
 
             Assertions.assertTrue(voice.isPlaying());
 

@@ -1,0 +1,43 @@
+// Adds the task wasmtimeTest, which runs the tests with the tag wasmtime (@RequiresWasmtime of the test fixtures of sc4j-engine-script). The
+// tests load the wasmtime library from <folder>/lib. The folder is an extracted wasmtime C API release archive, set by the Gradle property
+// sc4j.wasmtime.dir or the environment variable SC4J_WASMTIME_DIR. The task fails if neither is set. The tasks test and check do not run
+// these tests.
+pluginManager.apply('org.fogofwarlabs.sc4j.java')
+
+def wasmtimeFolder = providers.gradleProperty('sc4j.wasmtime.dir').orElse(providers.environmentVariable('SC4J_WASMTIME_DIR'))
+def requireWasmtimeFolder = {
+    if (!wasmtimeFolder.isPresent()) {
+        throw new GradleException('Set the Gradle property sc4j.wasmtime.dir or the environment variable SC4J_WASMTIME_DIR to the folder of the ' +
+                                  'wasmtime C API release archive of this platform.')
+    }
+}
+ext.wasmtimeFolder = wasmtimeFolder
+ext.requireWasmtimeFolder = requireWasmtimeFolder
+
+pluginManager.withPlugin('java') {
+    tasks.withType(Test).configureEach {
+        systemProperty 'sc4j.wasmtime.dir', wasmtimeFolder.getOrElse('')
+        jvmArgs '--enable-native-access=ALL-UNNAMED'
+    }
+
+    tasks.named('test') {
+        useJUnitPlatform {
+            excludeTags 'wasmtime'
+        }
+    }
+
+    tasks.register('wasmtimeTest', Test) {
+        description = 'Runs the tests that run scripts on the full wasmtime library of this platform (@RequiresWasmtime).'
+        group = 'verification'
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = sourceSets.test.runtimeClasspath
+        useJUnitPlatform {
+            includeTags 'wasmtime'
+        }
+        systemProperty 'org.fogofwarlabs.sc4j.wasmtime.librarypath', wasmtimeFolder.map { folder -> new File(folder, 'lib').absolutePath }.getOrElse('')
+        doFirst {
+            requireWasmtimeFolder()
+        }
+        shouldRunAfter 'test'
+    }
+}

@@ -30,7 +30,7 @@ public final class GameSession implements AutoCloseable {
     public static final @NotNull String WORK_SCOPE_NAME = "game";
 
     /**
-     * Says where a session's commands come from.
+     * Names where a session's commands come from.
      */
     public enum Kind {
         /**
@@ -56,7 +56,10 @@ public final class GameSession implements AutoCloseable {
     private final @Nullable Player localPlayer;
     private final @Nullable CommandSink commandSink;
 
+    private final @Nullable ReplayPlayer replayPlayer;
+
     private final @Nullable SessionStatus networkStatus;
+    private final @Nullable NetworkEvents networkEvents;
 
     /**
      * Creates a {@link GameSession} instance.
@@ -65,9 +68,11 @@ public final class GameSession implements AutoCloseable {
      * @param work          the work scope of the game, which the session closes
      * @param driver        the driver of the game's simulation
      * @param commands      the command types of the game by id
-     * @param localPlayer   the player of the person at this machine, or {@code null} for a session without local player
+     * @param localPlayer   the player that this machine plays, or {@code null} for a session without local player
      * @param commandSink   the sink of the local player's commands, or {@code null} for a session without local player
+     * @param replayPlayer  the player of the replay, or {@code null} for a session without one
      * @param networkStatus the status of the network session of a network game, or {@code null} for a session without one
+     * @param networkEvents the events of a network game, or {@code null} for a session of another kind
      */
     GameSession(@NotNull Kind kind,
                 @NotNull WorkScope work,
@@ -75,7 +80,9 @@ public final class GameSession implements AutoCloseable {
                 @NotNull CommandRegistry<? extends CommandType<?>> commands,
                 @Nullable Player localPlayer,
                 @Nullable CommandSink commandSink,
-                @Nullable SessionStatus networkStatus) {
+                @Nullable ReplayPlayer replayPlayer,
+                @Nullable SessionStatus networkStatus,
+                @Nullable NetworkEvents networkEvents) {
         this.kind = kind;
         this.work = work;
 
@@ -85,7 +92,10 @@ public final class GameSession implements AutoCloseable {
         this.localPlayer = localPlayer;
         this.commandSink = commandSink;
 
+        this.replayPlayer = replayPlayer;
+
         this.networkStatus = networkStatus;
+        this.networkEvents = networkEvents;
 
         driver.setCompute(work.getCompute());
     }
@@ -147,15 +157,41 @@ public final class GameSession implements AutoCloseable {
     }
 
     /**
+     * Finds the player of the replay. The driver of the session ({@link #getDriver()}) is this player or a driver of the game around it.
+     *
+     * @return the player, or {@code null} for a session of another kind and for a replay without a {@link ReplayPlayer}
+     */
+    public @Nullable ReplayPlayer findReplayPlayer() {
+        return this.replayPlayer;
+    }
+
+    /**
      * @return the status of the network session, or {@code null} for a session without one
      */
     public @Nullable SessionStatus findNetworkStatus() {
         return this.networkStatus;
     }
 
+    /**
+     * @return the events of the network game, which call the listeners of its desyncs and departures, or {@code null} for a session of another kind
+     */
+    public @Nullable NetworkEvents findNetworkEvents() {
+        return this.networkEvents;
+    }
 
     /**
-     * Runs the next tick of the game if its driver lets it run.
+     * Checks whether another session plays the same game: both have the same driver ({@link #getDriver()}).
+     *
+     * @param other the other session
+     * @return {@code true} if both sessions play the same game, {@code false} otherwise
+     */
+    public boolean isSameGame(@NotNull GameSession other) {
+        return this.driver == other.driver;
+    }
+
+
+    /**
+     * Runs the next tick of the game if its driver allows it now ({@link SimulationDriver#runTick()}).
      *
      * @return {@code true} if a new tick ran, {@code false} otherwise
      */

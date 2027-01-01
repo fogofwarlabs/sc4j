@@ -115,7 +115,7 @@ final class ScriptDebuggerTest {
     }
 
     private static @NotNull ScriptMachine createMachine() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
         ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).setDebuggable(true).build());
 
         try {
@@ -171,7 +171,7 @@ final class ScriptDebuggerTest {
 
     @Test
     void a_machine_without_the_debug_build_has_no_debugger() throws IOException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build())) {
             Assertions.assertNull(machine.findDebugger());
@@ -389,6 +389,44 @@ final class ScriptDebuggerTest {
     }
 
     @Test
+    void a_paused_host_function_counts_as_running_within_the_pause() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine()) {
+            ScriptDebugger debugger = requireDebugger(machine);
+            RecordingListener listener = new RecordingListener(debugger);
+            List<Boolean> running = new ArrayList<>();
+
+            machine.defineFunction("hostCheck", 0, call -> {
+                running.add(machine.isRunningHostFunction());
+
+                return null;
+            });
+            machine.defineFunction("hostStop", 0, call -> machine.call("stop"));
+
+            listener.action = (current, pause) -> {
+                running.add(machine.isRunningHostFunction());
+                current.evaluate(pause.getFrames().getFirst(), "hostCheck()");
+                running.add(machine.isRunningHostFunction());
+
+                current.resume();
+            };
+
+            debugger.setListener(listener);
+            debugger.setEnabled(true);
+
+            machine.call("stop");
+
+            Assertions.assertEquals(List.of(false, true, false), running);
+
+            running.clear();
+            machine.evaluate("<test>", "hostStop()");
+            listener.checkNoFailure();
+
+            Assertions.assertEquals(List.of(true, true, true), running);
+            Assertions.assertFalse(machine.isRunningHostFunction());
+        }
+    }
+
+    @Test
     void a_pause_request_stops_a_running_loop_and_the_machine_closes_during_the_pause() throws Exception {
         ScriptMachine machine = createMachine();
         ScriptDebugger debugger = requireDebugger(machine);
@@ -500,6 +538,37 @@ final class ScriptDebuggerTest {
     }
 
     @Test
+    void typeof_of_an_absent_name_is_undefined_in_the_global_scope() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine()) {
+            ScriptDebugger debugger = requireDebugger(machine);
+            ScriptDebugValue global = debugger.getGlobalObject();
+            ScriptDebugResult read = debugger.evaluate(global, global, "absent");
+
+            Assertions.assertEquals("undefined", debugger.evaluate(global, global, "typeof absent").getValue().findPrimitive());
+            Assertions.assertTrue(read.isThrown());
+            Assertions.assertEquals("ReferenceError", read.getValue().getClassName());
+            Assertions.assertTrue(debugger.evaluate(global, global, "typeof absent.length").isThrown());
+
+            Assertions.assertFalse(debugger.evaluate(global, global, "assigned = 3").isThrown());
+            Assertions.assertEquals("number 3", debugger.evaluate(global, global, "typeof assigned + ' ' + assigned").getValue().findPrimitive());
+            Assertions.assertEquals(3.0, debugger.evaluate("assigned").getValue().findPrimitive());
+        }
+    }
+
+    @Test
+    void typeof_of_an_absent_name_throws_in_another_scope() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine()) {
+            ScriptDebugger debugger = requireDebugger(machine);
+            ScriptDebugValue scope = debugger.evaluate("({ given: 2 })").getValue();
+            ScriptDebugResult result = debugger.evaluate(scope, null, "typeof absent");
+
+            Assertions.assertEquals("number", debugger.evaluate(scope, null, "typeof given").getValue().findPrimitive());
+            Assertions.assertTrue(result.isThrown());
+            Assertions.assertEquals("ReferenceError", result.getValue().getClassName());
+        }
+    }
+
+    @Test
     void a_restored_snapshot_drops_the_values() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine()) {
             ScriptDebugger debugger = requireDebugger(machine);
@@ -512,7 +581,7 @@ final class ScriptDebuggerTest {
             Assertions.assertEquals(2.0, debugger.evaluate("1 + 1").getValue().findPrimitive());
         }
 
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine release = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
              ScriptMachine debuggable = createMachine()) {
@@ -681,7 +750,7 @@ final class ScriptDebuggerTest {
 
     @Test
     void the_debug_build_runs_the_steps_of_the_release_build() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine release = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
              ScriptMachine debuggable = createMachine()) {

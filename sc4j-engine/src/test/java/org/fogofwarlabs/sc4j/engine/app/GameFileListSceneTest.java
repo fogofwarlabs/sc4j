@@ -50,11 +50,11 @@ final class GameFileListSceneTest {
     /**
      * The tick rate of the test replays: one second per tick; a file of 14 bytes runs {@code 0:14}.
      */
-    private static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(1000);
+    private static final @NotNull TickRate TICK_RATE = TickRate.ofMillis(1000);
     /**
      * The tick rate of the described entry.
      */
-    private static final @NotNull TickRate DESCRIBED_TICK_RATE = TickRate.ofMilliseconds(50);
+    private static final @NotNull TickRate DESCRIBED_TICK_RATE = TickRate.ofMillis(50);
 
     private static final long OLDER_TIME = 1_700_000_000_000L;
     private static final long NEWER_TIME = 1_700_000_600_000L;
@@ -160,7 +160,8 @@ final class GameFileListSceneTest {
             Files.writeString(folder.resolve("c-damaged.sc4r"), MAGIC + " ", StandardCharsets.UTF_8);
             Files.writeString(folder.resolve("notes.txt"), "not a replay", StandardCharsets.UTF_8);
 
-            GameFileListScene scene = GameFileListScene.createReplayList(Theme.builder().set(Widget.FONT, font).build(), TEXTS, TICK_RATE, listener);
+            GameFileListScene scene = GameFileListScene.createReplayList(new Theme.Builder().set(Widget.FONT, font).build(), TEXTS, TICK_RATE,
+                                                                         listener);
 
             client.start(started -> scene);
             client.runFrame(0, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
@@ -200,7 +201,8 @@ final class GameFileListSceneTest {
 
             Files.writeString(folder.resolve("old.sc4r"), MAGIC + OTHER_VERSION_PREFIX + "Ford", StandardCharsets.UTF_8);
 
-            GameFileListScene scene = GameFileListScene.createReplayList(Theme.builder().set(Widget.FONT, font).build(), TEXTS, TICK_RATE, listener);
+            GameFileListScene scene = GameFileListScene.createReplayList(new Theme.Builder().set(Widget.FONT, font).build(), TEXTS, TICK_RATE,
+                                                                         listener);
 
             client.start(started -> scene);
             client.runFrame(0, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);

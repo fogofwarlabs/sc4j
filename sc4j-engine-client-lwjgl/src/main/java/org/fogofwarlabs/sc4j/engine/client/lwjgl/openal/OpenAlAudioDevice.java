@@ -39,7 +39,7 @@ public final class OpenAlAudioDevice implements AudioDevice {
      */
     private static final int NO_LOOPBACK = 0;
 
-    private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
     /**
      * Creates an {@link OpenAlAudioDevice} instance on the system's default output.
@@ -159,7 +159,7 @@ public final class OpenAlAudioDevice implements AudioDevice {
      */
     @Override
     public long getTime() {
-        return this.isLoopback() ? this.renderedFrames * NANOSECONDS_PER_SECOND / this.loopbackRate : System.nanoTime();
+        return this.isLoopback() ? this.renderedFrames * NANOS_PER_SECOND / this.loopbackRate : System.nanoTime();
     }
 
 

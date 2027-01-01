@@ -117,18 +117,18 @@ public final class AudioBus {
      * Moves the gain linearly from its current value to a target over a time, from the mixer's next update on ({@link AudioMixer#update}). A new
      * fade or {@link #setGain} replaces a running fade.
      *
-     * @param gain         the target gain, clamped to {@code 0} through {@code 1}
-     * @param milliseconds the time of the fade; {@code 0} or less sets the gain at once
+     * @param gain   the target gain, clamped to {@code 0} through {@code 1}
+     * @param millis the time of the fade; {@code 0} or less sets the gain at once
      * @throws IllegalStateException if a device operation fails
      */
-    public void fadeTo(float gain, long milliseconds) {
-        if (milliseconds <= 0) {
+    public void fadeTo(float gain, long millis) {
+        if (millis <= 0) {
             this.setGain(gain);
 
             return;
         }
 
-        this.fade = new GainFade(this.gain, Math.clamp(gain, SILENT, FULL), milliseconds);
+        this.fade = new GainFade(this.gain, Math.clamp(gain, SILENT, FULL), millis);
         this.mixer.startUpdates(this.fadeUpdate);
     }
 
@@ -165,19 +165,19 @@ public final class AudioBus {
     /**
      * Advances the fade of the gain.
      *
-     * @param nowMilliseconds the frame clock in milliseconds
+     * @param nowMillis the frame clock in milliseconds
      * @return {@code true} if the fade goes on, {@code false} otherwise
      */
-    private boolean advanceFade(long nowMilliseconds) {
+    private boolean advanceFade(long nowMillis) {
         GainFade current = this.fade;
 
         if (current == null) {
             return false;
         }
 
-        this.applyGain(current.update(nowMilliseconds));
+        this.applyGain(current.update(nowMillis));
 
-        if (current.isDone(nowMilliseconds)) {
+        if (current.isDone(nowMillis)) {
             this.fade = null;
 
             return false;

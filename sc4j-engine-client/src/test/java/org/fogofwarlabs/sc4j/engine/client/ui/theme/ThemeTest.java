@@ -22,7 +22,7 @@ final class ThemeTest {
 
     @Test
     void get_should_return_the_theme_value_else_the_key_default() {
-        Theme theme = Theme.builder().set(Widget.TEXT_COLOR, TEXT_COLOR).set(Tooltip.PADDING, PADDING).build();
+        Theme theme = new Theme.Builder().set(Widget.TEXT_COLOR, TEXT_COLOR).set(Tooltip.PADDING, PADDING).build();
 
         Assertions.assertEquals(TEXT_COLOR, theme.getColor(Widget.TEXT_COLOR));
         Assertions.assertEquals(PADDING, theme.getSize(Tooltip.PADDING));
@@ -34,7 +34,7 @@ final class ThemeTest {
 
     @Test
     void to_builder_should_derive_a_theme_and_clear_should_restore_the_default() {
-        Theme base = Theme.builder().set(Widget.TEXT_COLOR, TEXT_COLOR).set(GAME_COLOR, TEXT_COLOR).build();
+        Theme base = new Theme.Builder().set(Widget.TEXT_COLOR, TEXT_COLOR).set(GAME_COLOR, TEXT_COLOR).build();
         Theme derived = base.toBuilder().clear(Widget.TEXT_COLOR).build();
 
         Assertions.assertEquals(TEXT_COLOR, base.getColor(Widget.TEXT_COLOR), "a derived theme leaves its base");
@@ -45,7 +45,7 @@ final class ThemeTest {
     @Test
     void theme_table_chooses_the_theme_of_a_faction() throws IOException {
         SkirmishScenario scenario = new SkirmishSessionScenario().getScenario();
-        Theme wardens = Theme.builder().set(Widget.TEXT_COLOR, TEXT_COLOR).build();
+        Theme wardens = new Theme.Builder().set(Widget.TEXT_COLOR, TEXT_COLOR).build();
         ThemeTable table = new ThemeTable(Theme.EMPTY);
 
         table.setFactionTheme(scenario.getWardens(), wardens);

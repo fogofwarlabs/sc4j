@@ -32,8 +32,8 @@ import java.util.stream.Stream;
  * followed player kept over the new screen of a restart, and a game menu without save.
  */
 final class StandardReplaySceneTest {
-    private static final long PLAYED_MILLISECONDS = 4000;
-    private static final long FRAME_MILLISECONDS = 1000;
+    private static final long PLAYED_MILLIS = 4000;
+    private static final long FRAME_MILLIS = 1000;
     private static final int SEEK_FRAME_LIMIT = 100;
     private static final float HALF = 0.5f;
 
@@ -41,7 +41,7 @@ final class StandardReplaySceneTest {
     private static final @NotNull String BACK_TIME = "0:01";
 
     /**
-     * Plays a game in the default game scene for {@value #PLAYED_MILLISECONDS} milliseconds and leaves it, which stores its replay.
+     * Plays a game in the default game scene for {@value #PLAYED_MILLIS} milliseconds and leaves it, which stores its replay.
      *
      * @param storage the folder of the test install
      * @return the stored replay file
@@ -50,7 +50,7 @@ final class StandardReplaySceneTest {
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
             StandardGameScene scene = scenario.startGame();
 
-            for (long time = FRAME_MILLISECONDS; time <= PLAYED_MILLISECONDS; time += FRAME_MILLISECONDS) {
+            for (long time = FRAME_MILLIS; time <= PLAYED_MILLIS; time += FRAME_MILLIS) {
                 scenario.runFrame(time);
             }
 
@@ -242,7 +242,7 @@ final class StandardReplaySceneTest {
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
             scenario.startReplay(replay);
             scenario.press(Key.ESCAPE);
-            scenario.runFrame(FRAME_MILLISECONDS);
+            scenario.runFrame(FRAME_MILLIS);
 
             UiLayer menu = scenario.getClient().getLayers().findTop();
 

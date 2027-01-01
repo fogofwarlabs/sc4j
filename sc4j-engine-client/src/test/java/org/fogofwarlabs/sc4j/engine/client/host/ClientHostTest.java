@@ -153,7 +153,7 @@ final class ClientHostTest {
     @BeforeEach
     void createHost() {
         this.host   = new HeadlessPlatform().createHost();
-        this.window = this.host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+        this.window = this.host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).build());
     }
 
     @AfterEach
@@ -201,7 +201,7 @@ final class ClientHostTest {
         Assertions.assertEquals(0, application.unguardedCalls);
         Assertions.assertFalse(NoWaitSection.isActive());
         Assertions.assertThrows(IOException.class,
-                                () -> this.host.run(this.host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build()),
+                                () -> this.host.run(this.host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).build()),
                                                     new FailingApplication()));
         Assertions.assertFalse(NoWaitSection.isActive(), "a failed frame ends the section too");
     }

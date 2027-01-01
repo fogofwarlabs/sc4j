@@ -36,17 +36,17 @@ import org.jetbrains.annotations.NotNull;
  * Motion: {@value #DIRECTION_COUNT} directions per turn; a unit within {@value #BRAKING_CHECK_DISTANCE} world units of its waypoint brakes for a
  * turn that takes longer than {@value #BRAKING_MARGIN_PERCENT} percent of the way left.
  * <p>
- * The example's games run {@value #TICK_MILLISECONDS} milliseconds per tick at normal speed ({@link #TICK_RATE}).
+ * The example's games run {@value #TICK_MILLIS} milliseconds per tick at normal speed ({@link #TICK_RATE}).
  */
 public final class ExampleRules {
     /**
      * The nominal duration of one tick of the example's games, in milliseconds.
      */
-    public static final int TICK_MILLISECONDS = 50;
+    public static final int TICK_MILLIS = 50;
     /**
      * The tick rate of the example's games.
      */
-    public static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(TICK_MILLISECONDS);
+    public static final @NotNull TickRate TICK_RATE = TickRate.ofMillis(TICK_MILLIS);
 
     /**
      * The number of entries a producer's queue holds.

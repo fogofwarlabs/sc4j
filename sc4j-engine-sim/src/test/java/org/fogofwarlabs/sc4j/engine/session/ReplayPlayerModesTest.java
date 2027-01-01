@@ -656,7 +656,7 @@ final class ReplayPlayerModesTest {
         Assertions.assertFalse(player.isSeeking(), "the seek ends at its target");
         Assertions.assertEquals(ReplayPlayer.NO_SEEK_TARGET, player.getSeekTarget());
         Assertions.assertEquals(List.of("0>1", "0>2", "0>3"), log.events);
-        Assertions.assertEquals(0, player.update(game.getDefinition().getTickRate().getMilliseconds()), "the paused playback runs no tick");
+        Assertions.assertEquals(0, player.update(game.getDefinition().getTickRate().getMillis()), "the paused playback runs no tick");
 
         player.setSeekBudget(Long.MAX_VALUE);
         player.requestSeek(1);
@@ -762,10 +762,10 @@ final class ReplayPlayerModesTest {
     void update_should_stop_at_the_first_tick_the_gate_refuses() {
         Game game = createGame(true);
         ReplayPlayer player = new ReplayPlayer(game, new GameTimeInputs(), END_TICK);
-        int tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
+        int tickMillis = game.getDefinition().getTickRate().getMillis();
         int[] asked = {0};
 
-        Assertions.assertEquals(PLAYED_TICKS, player.update(tickMilliseconds * PAUSED_TICKS, () -> asked[0]++ < PLAYED_TICKS));
+        Assertions.assertEquals(PLAYED_TICKS, player.update(tickMillis * PAUSED_TICKS, () -> asked[0]++ < PLAYED_TICKS));
         Assertions.assertEquals(PLAYED_TICKS, player.getTick());
         Assertions.assertEquals(PLAYED_TICKS + 1, asked[0], "the gate is asked before each tick");
         Assertions.assertEquals(1, player.update(0), "the pacer keeps the time of the refused tick");
@@ -776,12 +776,12 @@ final class ReplayPlayerModesTest {
         Game game = createGame(false);
         GameTimeInputs inputs = new GameTimeInputs();
         ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS, SNAPSHOT_INTERVAL);
-        int tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
+        int tickMillis = game.getDefinition().getTickRate().getMillis();
         int[] asked = {0};
 
         player.setPaused(true);
 
-        int ran = player.update(tickMilliseconds * END_TICK, () -> {
+        int ran = player.update(tickMillis * END_TICK, () -> {
             asked[0]++;
 
             if (asked[0] > PAUSED_TICKS) {
@@ -841,12 +841,12 @@ final class ReplayPlayerModesTest {
     void a_viewer_pause_runs_no_tick() {
         Game game = createGame(true);
         ReplayPlayer player = new ReplayPlayer(game, new GameTimeInputs(), END_TICK);
-        int tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
+        int tickMillis = game.getDefinition().getTickRate().getMillis();
 
         player.setPaused(true);
 
         Assertions.assertEquals(ReplayPlayer.PauseMode.NO_TICKS, player.getPauseMode());
-        Assertions.assertEquals(0, player.update(tickMilliseconds * PAUSED_TICKS));
+        Assertions.assertEquals(0, player.update(tickMillis * PAUSED_TICKS));
         Assertions.assertEquals(0, player.getTick());
     }
 
@@ -856,18 +856,18 @@ final class ReplayPlayerModesTest {
         GameTimeInputs inputs = new GameTimeInputs();
         Simulation simulation = new Simulation(game);
         CounterSystem counter = game.getSystem(KEY);
-        int tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
+        int tickMillis = game.getDefinition().getTickRate().getMillis();
 
         simulation.setupTick();
 
         ReplayPlayer player = new ReplayPlayer(simulation, inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS, SNAPSHOT_INTERVAL);
 
         Assertions.assertEquals(1, counter.setupPhases, "the setup tick ran through the player's simulation");
-        Assertions.assertEquals(PLAYED_TICKS, player.update(tickMilliseconds * PLAYED_TICKS));
+        Assertions.assertEquals(PLAYED_TICKS, player.update(tickMillis * PLAYED_TICKS));
 
         player.setPaused(true);
 
-        Assertions.assertEquals(PAUSED_TICKS, player.update(tickMilliseconds * PAUSED_TICKS));
+        Assertions.assertEquals(PAUSED_TICKS, player.update(tickMillis * PAUSED_TICKS));
         Assertions.assertEquals(PLAYED_TICKS + PAUSED_TICKS, player.getTick(), "paused ticks count");
         Assertions.assertEquals(PLAYED_TICKS, game.getClock().getGameTime(), "paused ticks do not advance the game");
         Assertions.assertEquals(PAUSED_TICKS, counter.heldCommands, "the inputs act while paused");

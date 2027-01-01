@@ -2,9 +2,9 @@
 
 **English** | [한국어](operator.ko.md)
 
-How to run a node that other players join the network through: the launcher's node on a desktop that stays on, or the headless node `sc4j-beaconlink-node` on a server. Every SC4J is a Beacon.Link peer; there is no central server. Wire details: [protocol reference](protocol.md).
+How to run a node that other players join the network through: the launcher's node on a desktop that stays on, or the headless node `sc4j-beaconlink-node` on a server. There is no central server.
 
-A node is a running SC4J program in the network as the user sees it: the launcher's node, a headless node, an entry of the node list. A peer is a participant as the protocol sees it (a node, or a game's embedded peer), or the other end of a connection: peer key, full peer, learned peers.
+The [protocol reference](protocol.md) has the wire details and defines the terms node, peer, full peer, leaf and home node ([Roles](protocol.md#roles)).
 
 ## What a full peer does
 
@@ -21,7 +21,7 @@ A full peer carries no traffic of games it is not part of and relays no channel 
 
 ## Serve players from the launcher
 
-Every open launcher runs the computer's node, signed in or not. The node is a full peer once its self-test passes.
+While a launcher is open, it runs the computer's node, signed in or not. The node is a full peer once its self-test passes.
 
 1. Launcher, Settings, Beacon.Link: turn on "Help other players connect", set the UDP port (default 7455), click Apply.
 2. Router: with "Open ports on the router (UPnP)" on, nothing to do when the router opens the port (log line `port mapping by ...`). Otherwise forward UDP (not TCP) 7455 to this computer and give it a fixed LAN address (DHCP reservation).
@@ -46,7 +46,7 @@ The distribution holds:
 | Path | Content |
 |---|---|
 | `bin/sc4j-beaconlink-node`, `bin/sc4j-beaconlink-node.bat` | start scripts |
-| `lib/` | node, peer library, protocol and base; no engine, mod or graphics |
+| `lib/` | node, peer library, protocol, port mapping, network layer and base; no engine, mod or graphics |
 | `docs/` | `operator.md`, `operator.ko.md`, `protocol.md`, `protocol.ko.md` |
 | `LICENSE`, `NOTICE`, `licenses/` | licences |
 
@@ -114,10 +114,9 @@ journalctl -u sc4j-node -f                         # or /var/lib/sc4j-node/logs/
 
 ## Fix "No external access"
 
-- Check the port mapping log lines, the forward and the firewall rule.
+- Check the port mapping log lines, the forward and the firewall rule; on a headless node the forward, the firewall and the bind address.
 - An external IP in 100.64.0.0/10, or one that differs from the router's WAN address, is behind carrier-grade NAT: this computer cannot be a full peer.
 - With a dynamic IP, use a dynamic DNS name as the seed address.
-- On a headless node, `Not reachable: the probe of a dial-back to ... did not arrive.` means the same: check the forward, the firewall and the bind address.
 
 ## Reference
 
@@ -159,15 +158,7 @@ journalctl -u sc4j-node -f                         # or /var/lib/sc4j-node/logs/
 | "Nodes ... \| Known ..." | node counts |
 | "Node runs in another launcher" | another launcher of the install holds the node |
 
-**Files** in `<install>/userdata/beaconlink/` ([formats](protocol.md#files)):
-
-| File | Content |
-|---|---|
-| `node.json` | role `automatic` or `off`, port, port mapping |
-| `peer.key` | the node's key |
-| `node.lock` | held by the launcher that runs the node |
-| `peers.json` | learned peers |
-| `nodes.json` | the user's node list (Nodes button of the panel); until saved, `<install>/launcher/seeds.json` stands in |
+**Files** in `<install>/userdata/beaconlink/` ([contents and formats](protocol.md#files)): `node.json`, `peer.key`, `node.lock`, `peers.json`, and `nodes.json`, the node list of the panel's Nodes button.
 
 ### Launcher and game log lines
 
@@ -181,7 +172,7 @@ All lines start with `BEACON.LINK:`; the launcher also logs `LAUNCHER: firewall 
 | `port mapping at <router> skipped: mapped address <a> differs from observed <b> (another NAT outside, or not on the route)` | the mapping is released |
 | `port mapping at <router> skipped: mapped address <a> is not public (another NAT outside)` | the mapping is released |
 | `port mapping by <protocol> at <router> renewed`, `released`, `lost: ...` | lease events |
-| `network connectivity DIRECT (observed ...), inbound needs the firewall to allow SC4J` | direct connections are likely to work if the firewall allows them |
+| `network connectivity <value> (observed ...)` | the session's `OPEN`, `DIRECT` or `RESTRICTED` ([meanings](protocol.md#registration-and-observed-address)); with `DIRECT`, direct connections are likely to work if the firewall allows them |
 | `firewall allows <program>`, `firewall has no inbound rule for <program>`, `firewall blocks <program>` | Windows firewall state of `<program>`: `SC4J.exe` for the launcher, the Java runtime for a game |
 
 ### Headless node command line
@@ -203,7 +194,7 @@ sc4j-beaconlink-node --state <dir> --bind <ip>:<port> [--peer <host>:<port>]...
 | `1` | run failure, such as an address that cannot be bound or a state folder that cannot be written |
 | `2` | command line error |
 
-The node runs like the launcher's node, with the default limits, until it is stopped. At stop it merges its learned peers into `peers.json` and logs its counts.
+The node runs like the launcher's node, with the default limits, until it is stopped.
 
 | Environment variable | Meaning |
 |---|---|
@@ -229,7 +220,7 @@ The node writes nothing outside this folder and the cache folder.
 | `Network state: CONNECTED` | a peer answered; a first seed (`0 seeds`) logs it when the first peer arrives |
 | `Network state: NO_NODE_REACHABLE` | no node answered within 30 s |
 | `Reachable: an unrequested hello arrived from ...`, `Reachable: an unrequested probe arrived from ...` | the node is a full peer |
-| `Not reachable: the probe of a dial-back to ... did not arrive.` | check the forward, the firewall and the bind address |
+| `Not reachable: the probe of a dial-back to ... did not arrive.` | the self-test failed ([what to check](#fix-no-external-access)) |
 | `Node counts: handled ..., dropped ...` | every hour ([Counters](#counters)) |
 | `Peer <key> stops: handled ..., dropped ...` | at stop |
 | `Graylisted the peer <key> at <address> for <time> ms.` | a peer reached its penalty limit ([Limits](#limits)) |
@@ -261,7 +252,7 @@ A proved address is graylisted as a whole IP address (all ports): players behind
 
 ### Counters
 
-The node logs drop counts every hour and at stop; a dropped datagram is never answered. Counters: `OVERSIZE`, `ADDRESS_RATE`, `MALFORMED`, `UNEXPECTED_REPLY`, `OWN_KEY`, `OUTSIDE_WINDOW`, `KEY_RATE`, `FORGED`, `REPLAYED`, `REPLAY_SOURCE_FULL`, `REPLAY_CACHE_FULL`, `UNPADDED`, `NOT_A_PEER`, `INVALID_PROOF`, `INVALID_ENTRY`, `UNREQUESTED_PROBE`, `NOT_IN_TOPIC`, `INVALID_RECORD`, `COORDINATE_OUTLIER`, `GRAYLISTED`, `DEFECT` ([meanings](protocol.md#at-a-peer)).
+The node logs drop counts every hour and at stop; a dropped datagram is never answered. The [protocol reference](protocol.md#at-a-peer) explains every counter.
 
 | Counter | What to do |
 |---|---|
@@ -279,4 +270,3 @@ Dial-back probes are normal: the node sends small `PROBE` datagrams for other pe
 - A node sees its registered players' addresses, display names, keys and mod fingerprints, the signed public records of its topics, and the sender, target and size of the whispers it relays, not their text.
 - Signals between players are signed, not encrypted, and carry channel offers (ephemeral keys, address candidates).
 - Game traffic never passes the node; players who play together see each other's addresses.
-- The launcher tells players this in the help of "Help other players connect" and in the "Beacon.Link privacy" part of its About dialog.

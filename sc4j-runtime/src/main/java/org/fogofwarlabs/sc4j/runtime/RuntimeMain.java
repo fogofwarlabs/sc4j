@@ -15,7 +15,7 @@ public final class RuntimeMain {
      */
     public static void main(@NotNull String @NotNull [] arguments) {
         ConsoleOutputUtils.install();
-        System.exit(RuntimeSession.runProcess(arguments));
+        System.exit(RuntimeSession.runProcess(ProgramArgumentUtils.restore(RuntimeMain.class, arguments)));
     }
 
 

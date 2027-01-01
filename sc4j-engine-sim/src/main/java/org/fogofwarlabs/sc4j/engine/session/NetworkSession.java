@@ -32,6 +32,11 @@ public interface NetworkSession extends SimulationDriver, SessionStatus {
      */
     @NotNull HashExchange getHashExchange();
 
+    /**
+     * @return the events of the network game, whose listeners the session calls for each desync it detects and each departure it takes from its transport
+     */
+    @NotNull NetworkEvents getEvents();
+
 
     /**
      * Brings the game up to date without running a new tick: takes the arrived inputs and runs the rollback ticks within the session's budget.

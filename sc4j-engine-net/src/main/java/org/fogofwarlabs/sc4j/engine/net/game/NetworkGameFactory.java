@@ -6,8 +6,6 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
-import org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener;
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy;
 import org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
@@ -30,8 +28,8 @@ import org.jetbrains.annotations.Nullable;
  * ({@link #createGame}), the game and message links (for example with added latency to try a game under bad network conditions), the
  * transport's timing with its waiting times, the delay policy, the prediction and the snapshot interval of a tick-stamped session, the
  * policy of the waiting state's countdown, the pacer of the game's new ticks and the recorder of the game's ticks. The desyncs and departures
- * go to the network game's listeners ({@link NetworkGame#addDesyncListener}, {@link NetworkGame#addDepartureListener}). Every method has the
- * engine default, so a mod overrides only where it differs ({@link #defaults()} for none).
+ * go to the network game's listeners ({@link NetworkGame#getEvents()}). Every method has the engine default, so a mod overrides only where it
+ * differs ({@link #defaults()} for none).
  * <p>
  * Three methods replace one layer of the engine defaults and keep the others:
  * <ul>
@@ -42,8 +40,8 @@ import org.jetbrains.annotations.Nullable;
  *     default a new simulation of the game and none; a game whose simulation exists before its session or whose tick has phases of its own
  *     keeps the engine's sessions.</li>
  *     <li>{@link #createSession}: the session, by default the one the start's rules name with this factory's policy, prediction and snapshot
- *     interval and the network game's receivers of desyncs and departures ({@link NetworkGameStart#createNetworkSession}); a game with its
- *     own session keeps the transport, the messages, the start barrier, the departures and the statistics.</li>
+ *     interval and the events of the network game ({@link NetworkGameStart#createNetworkSession}); a game with its own session keeps
+ *     the transport, the messages, the start barrier, the departures and the statistics.</li>
  * </ul>
  * The lobby is replaced through the game's {@link GameStartSource}.
  *
@@ -154,23 +152,22 @@ public interface NetworkGameFactory<A> {
     /**
      * Creates this machine's session of the game over its simulation and transport.
      *
-     * @param simulation        the simulation of this machine's game ({@link #createSimulation}), without inputs
-     * @param start             the started game
-     * @param transport         this machine's transport ({@link #createTransport})
-     * @param commands          the command types of the game by id
-     * @param desyncListener    the receiver of detected desyncs, which hands them to the network game's listeners
-     * @param departureListener the receiver of the transport's departures, which hands them to the network game's listeners
+     * @param simulation the simulation of this machine's game ({@link #createSimulation}), without inputs
+     * @param start      the started game
+     * @param transport  this machine's transport ({@link #createTransport})
+     * @param commands   the command types of the game by id
+     * @param events     the events of the network game ({@link NetworkGame#getEvents()}), which the created session returns ({@link NetworkSession#getEvents()})
      * @return the created session
      * @implSpec The session the start's rules name ({@link NetworkGameStart#createNetworkSession}), with {@link #getInputsWrapper()},
-     *         {@link #createDelayPolicy()}, {@link #getPrediction()}, {@link #getSnapshotIntervalSetting()} and the two receivers; the history
-     *         of {@link #findStateHashHistory()}, if any, is attached to it ({@link StateHashHistory#attach}).
+     *         {@link #createDelayPolicy()}, {@link #getPrediction()}, {@link #getSnapshotIntervalSetting()} and the events; the history of
+     *         {@link #findStateHashHistory()}, if any, is attached to it ({@link StateHashHistory#attach}).
      */
     default @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<A> start,
                                                   @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                  @NotNull DesyncListener desyncListener, @NotNull PeerDepartureListener departureListener) {
+                                                  @NotNull NetworkEvents events) {
         NetworkSession session = start.createNetworkSession(simulation, this.getInputsWrapper(), transport, commands,
                                                             this.createDelayPolicy(), this.getPrediction(), this.getSnapshotIntervalSetting(),
-                                                            desyncListener, departureListener);
+                                                            events);
         StateHashHistory history = this.findStateHashHistory();
 
         if (history != null) {

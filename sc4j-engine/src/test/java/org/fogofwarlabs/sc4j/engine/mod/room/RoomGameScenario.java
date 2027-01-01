@@ -127,12 +127,12 @@ public final class RoomGameScenario implements ModGames {
 
         @Override
         public @NotNull TickRate read(@NotNull CommandInput input) throws IOException {
-            return TickRate.ofMilliseconds(input.readUnsignedShort());
+            return TickRate.ofMillis(input.readUnsignedShort());
         }
 
         @Override
         public void write(@NotNull TickRate command, @NotNull CommandOutput output) {
-            output.writeShort(command.getMilliseconds());
+            output.writeShort(command.getMillis());
         }
 
         @Override

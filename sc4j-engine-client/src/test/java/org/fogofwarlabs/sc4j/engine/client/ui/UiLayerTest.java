@@ -5,8 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -58,32 +57,7 @@ final class UiLayerTest {
     private static final float INSIDE_RECORDER = 10;
     private static final float OFF_RECORDER = 150;
 
-    private static final @NotNull Theme THEME = Theme.builder().set(Widget.FONT, new EmptyFont()).build();
-
-    /**
-     * Measures and draws nothing.
-     */
-    private static final class EmptyFont implements Font {
-        @Override
-        public int getLineHeight() {
-            return ROW_HEIGHT;
-        }
-
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return 0;
-        }
-
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x;
-        }
-    }
+    private static final @NotNull Theme THEME = new Theme.Builder().set(Widget.FONT, new FixedFontFixture(0, ROW_HEIGHT)).build();
 
     /**
      * Records the ids of the activated, changed and hovered widgets and the cancels of a layer, bound to every widget of its controller.
@@ -223,8 +197,8 @@ final class UiLayerTest {
         }
 
         @Override
-        protected void onPressCanceled() {
-            this.events.add(this.isPressed() ? "canceled while held" : "canceled");
+        protected void onPressCancelled() {
+            this.events.add(this.isPressed() ? "cancelled while held" : "cancelled");
         }
 
         @Override
@@ -713,7 +687,7 @@ final class UiLayerTest {
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         layer.pressAt(OFF_RECORDER, OFF_RECORDER);
 
-        Assertions.assertEquals(List.of("pressed", "canceled", "pressed", "canceled", "pressed", "canceled"), recorder.events,
+        Assertions.assertEquals(List.of("pressed", "cancelled", "pressed", "cancelled", "pressed", "cancelled"), recorder.events,
                                 "a cancel and each new press after a lost release");
 
         recorder.events.clear();
@@ -729,7 +703,7 @@ final class UiLayerTest {
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         layer.remove(recorder);
 
-        Assertions.assertEquals(List.of("pressed", "canceled", "pressed", "canceled", "pressed", "canceled"), recorder.events,
+        Assertions.assertEquals(List.of("pressed", "cancelled", "pressed", "cancelled", "pressed", "cancelled"), recorder.events,
                                 "hiding the widget, the layer leaving its stack and removing the widget");
         Assertions.assertFalse(recorder.isPressed());
         Assertions.assertEquals(List.of(), listener.activated);

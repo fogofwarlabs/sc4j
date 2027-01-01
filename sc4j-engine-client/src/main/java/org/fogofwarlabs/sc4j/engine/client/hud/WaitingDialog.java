@@ -44,10 +44,10 @@ public final class WaitingDialog extends UiLayer {
     private static final float BUTTON_MARGIN = 6;
     private static final float MINIMUM_BUTTON_WIDTH = 96;
     private static final float HALF_DIVISOR = 2;
-    private static final long MILLISECONDS_PER_SECOND = 1000L;
+    private static final long MILLIS_PER_SECOND = 1000L;
 
     private static int toSeconds(long countdownMillis) {
-        return countdownMillis < 0L ? HIDDEN : (int) Math.ceilDiv(countdownMillis, MILLISECONDS_PER_SECOND);
+        return countdownMillis < 0L ? HIDDEN : (int) Math.ceilDiv(countdownMillis, MILLIS_PER_SECOND);
     }
 
 

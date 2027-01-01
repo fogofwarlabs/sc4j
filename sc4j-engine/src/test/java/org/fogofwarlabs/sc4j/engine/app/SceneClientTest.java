@@ -241,7 +241,7 @@ final class SceneClientTest {
                     return this.showing;
                 }
                 case COMPOSITION_COMMITTED -> this.events.add("committed " + event.getText());
-                case COMPOSITION_CANCELED -> this.events.add("canceled");
+                case COMPOSITION_CANCELLED -> this.events.add("cancelled");
                 case FILES_DROPPED -> {
                     List<String> names = event.getFiles().stream().map(LocalFile::getName).toList();
 
@@ -785,6 +785,32 @@ final class SceneClientTest {
     }
 
     @Test
+    void a_hidden_and_a_controlled_client_do_not_clip_the_pointer(@TempDir @NotNull Path storage) throws ManifestException, ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        PointerClip dragClip = PointerClip.of(CLIP_LEFT, CLIP_TOP, CLIP_RIGHT, CLIP_BOTTOM);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of())) {
+            try (SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+                Assertions.assertTrue(client.canClipPointer());
+            }
+
+            for (LaunchRequest request : List.of(new LaunchRequest.Builder().setHidden(true).build(),
+                                                 new LaunchRequest.Builder().setControlPort(0).build())) {
+                try (SceneClient client = ClientLaunchScenario.createClient(host, request, canvas)) {
+                    HeadlessHostWindow window = (HeadlessHostWindow) client.getDisplay().getWindow();
+
+                    client.start(started -> new DraggingScene(new ClippedDrag(dragClip)));
+                    client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+                    client.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, POINTER_X, POINTER_Y, false));
+
+                    Assertions.assertFalse(client.canClipPointer());
+                    Assertions.assertNull(window.findPointerClip());
+                }
+            }
+        }
+    }
+
+    @Test
     void closing_the_client_gives_the_window_its_own_clip_back(@TempDir @NotNull Path storage) throws ManifestException, ModException, IOException {
         ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
         PointerClip dragClip = PointerClip.of(CLIP_LEFT, CLIP_TOP, CLIP_RIGHT, CLIP_BOTTOM);
@@ -862,20 +888,29 @@ final class SceneClientTest {
             Assertions.assertEquals(FrameContext.GAME, display.getFrameContext());
             Assertions.assertEquals(GAME_FRAME_LIMIT, display.getAppliedFrameLimit());
 
+            display.setDisplayModeOverride(DisplayMode.WINDOWED);
             display.setVsyncOverride(VsyncMode.OFF);
             display.setFrameLimitOverride(0);
+            display.setDisplayMode(DisplayMode.BORDERLESS);
             display.setVsync(VsyncMode.ADAPTIVE);
 
+            Assertions.assertEquals(DisplayMode.WINDOWED, window.findDisplayMode(), "the override stays over a changed setting");
+            Assertions.assertEquals(DisplayMode.WINDOWED, display.findDisplayModeOverride());
+            Assertions.assertEquals(DisplayMode.WINDOWED, display.getAppliedDisplayMode());
             Assertions.assertEquals(VsyncMode.OFF, window.findVsync(), "the override stays over a changed setting");
             Assertions.assertEquals(VsyncMode.OFF, display.getAppliedVsync());
             Assertions.assertEquals(0, display.getAppliedFrameLimit());
+            Assertions.assertEquals(DisplayMode.BORDERLESS, settings.get(EngineSettings.WINDOW_MODE));
             Assertions.assertEquals(VsyncMode.ADAPTIVE, settings.get(EngineSettings.VSYNC));
             Assertions.assertEquals(GAME_FRAME_LIMIT, settings.get(EngineSettings.GAME_FRAME_LIMIT));
             Assertions.assertThrows(IllegalArgumentException.class, () -> display.setFrameLimitOverride(-1));
 
+            display.setDisplayModeOverride(null);
             display.setVsyncOverride(null);
             display.setFrameLimitOverride(null);
 
+            Assertions.assertEquals(DisplayMode.BORDERLESS, window.findDisplayMode());
+            Assertions.assertEquals(DisplayMode.BORDERLESS, display.getAppliedDisplayMode());
             Assertions.assertEquals(VsyncMode.ADAPTIVE, window.findVsync());
             Assertions.assertEquals(GAME_FRAME_LIMIT, display.getAppliedFrameLimit());
         }
@@ -1030,7 +1065,7 @@ final class SceneClientTest {
         }
 
         Assertions.assertFalse(method.isEnabled(), "the closed client disables text input");
-        Assertions.assertEquals(List.of("changed " + COMPOSED, "changed " + COMPOSED, "committed " + COMPOSED, "canceled",
+        Assertions.assertEquals(List.of("changed " + COMPOSED, "changed " + COMPOSED, "committed " + COMPOSED, "cancelled",
                                         "dropped [game.rep] at " + (int) POINTER_X + "," + (int) POINTER_Y), events);
     }
 
@@ -1100,7 +1135,7 @@ final class SceneClientTest {
 
             client.runFrame(FRAME_TIME, 0, 0);
 
-            Assertions.assertFalse(saved.isDone() || denied.isDone(), "a frame without drawing is no picture");
+            Assertions.assertFalse(saved.isDone() || denied.isDone(), "a frame that is not drawn completes no capture");
 
             client.runFrame(FRAME_TIME * 2, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
@@ -1114,6 +1149,75 @@ final class SceneClientTest {
         }
 
         Assertions.assertFalse(Files.exists(directory.resolve("frame.png")));
+    }
+
+    @Test
+    void capture_frame_should_return_the_png_of_the_next_drawn_frame(@TempDir @NotNull Path directory) throws ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        CompletableFuture<byte[]> undrawn;
+
+        try (ModHost host = ClientLaunchScenario.openHost(directory, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new RecordingScene("menu", RED, new ArrayList<>()));
+
+            CompletableFuture<byte[]> captured = client.captureFrame();
+
+            client.runFrame(FRAME_TIME, 0, 0);
+
+            Assertions.assertFalse(captured.isDone(), "a frame that is not drawn completes no capture");
+
+            client.runFrame(FRAME_TIME * 2, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+
+            PixelStorage picture = PictureCodecs.STANDARD.read(captured.join());
+
+            Assertions.assertEquals(ClientLaunchScenario.WIDTH, picture.getWidth());
+            Assertions.assertEquals(ClientLaunchScenario.HEIGHT, picture.getHeight());
+
+            undrawn = client.captureFrame();
+        }
+
+        Assertions.assertTrue(undrawn.isCancelled());
+    }
+
+    @Test
+    void capture_frame_should_cancel_the_picture_when_the_frame_cannot_be_read(@TempDir @NotNull Path directory) throws ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        CompletableFuture<byte[]> unread;
+
+        try (ModHost host = ClientLaunchScenario.openHost(directory, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new RecordingScene("menu", RED, new ArrayList<>()));
+
+            unread = client.captureFrame();
+
+            // The canvas has a fixed size, so a larger framebuffer cannot be read.
+            Assertions.assertThrows(IndexOutOfBoundsException.class,
+                                    () -> client.runFrame(FRAME_TIME, ClientLaunchScenario.WIDTH * 2, ClientLaunchScenario.HEIGHT));
+        }
+
+        Assertions.assertTrue(unread.isCancelled());
+    }
+
+    @Test
+    void the_input_script_and_the_injected_input_share_the_held_keys(@TempDir @NotNull Path storage) throws ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new SquareScene(0, 0));
+            client.runInputScript(InputScript.parse(List.of("keydown a")));
+            client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+            Assertions.assertTrue(client.isKeyDown(Key.A));
+
+            client.getInjectedInput().pressKey(Key.B, 0);
+
+            Assertions.assertTrue(client.isKeyDown(Key.B));
+
+            client.getInjectedInput().releaseAll();
+
+            Assertions.assertFalse(client.isKeyDown(Key.A) || client.isKeyDown(Key.B));
+        }
     }
 
     @Test

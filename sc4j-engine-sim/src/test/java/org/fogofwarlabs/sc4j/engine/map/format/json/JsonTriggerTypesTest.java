@@ -254,7 +254,7 @@ final class JsonTriggerTypesTest {
 
     @Test
     void trigger_types_read_the_data_of_the_map_extensions() throws IOException {
-        JsonTriggerFields fields = this.createFields("{}");
+        JsonTriggerFieldReader fields = this.createFields("{}");
         JsonTriggerFieldWriter writer = new JsonTriggerFieldWriter("test", JsonTriggerTypes.STANDARD, this.map);
         DataKey<Integer> missing = DataKey.of("test:missing", Integer.class);
 
@@ -308,11 +308,11 @@ final class JsonTriggerTypesTest {
         return true;
     }
 
-    private @NotNull JsonTriggerFields createFields(@NotNull String json) throws IOException {
+    private @NotNull JsonTriggerFieldReader createFields(@NotNull String json) throws IOException {
         return this.createFields(json, JsonTriggerTypes.STANDARD);
     }
 
-    private @NotNull JsonTriggerFields createFields(@NotNull String json, @NotNull JsonTriggerTypes triggerTypes) throws IOException {
+    private @NotNull JsonTriggerFieldReader createFields(@NotNull String json, @NotNull JsonTriggerTypes triggerTypes) throws IOException {
         JsonObjectReader object = JsonObjectReader.parse(json.getBytes(StandardCharsets.UTF_8), "test");
         PropertyReadContext types = new PropertyReadContext() {
             @Override
@@ -321,6 +321,6 @@ final class JsonTriggerTypesTest {
             }
         };
 
-        return new JsonTriggerFields(object, types, triggerTypes, this.map);
+        return new JsonTriggerFieldReader(object, types, triggerTypes, this.map);
     }
 }

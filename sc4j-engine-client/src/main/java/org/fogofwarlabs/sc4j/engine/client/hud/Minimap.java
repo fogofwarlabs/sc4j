@@ -401,17 +401,17 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     /**
      * Lets time pass for what the minimap animates: moves the pings one frame on per ping frame interval.
      *
-     * @param milliseconds the time since the last frame
+     * @param millis the time since the last frame
      */
     @Override
-    public void update(long milliseconds) {
+    public void update(long millis) {
         if (!this.pings.isAnyActive()) {
             this.pingTime = 0;
 
             return;
         }
 
-        this.pingTime += Math.max(0, milliseconds);
+        this.pingTime += Math.max(0, millis);
 
         while (this.pingTime >= this.pingFrameInterval) {
             this.pingTime -= this.pingFrameInterval;

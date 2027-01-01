@@ -121,7 +121,7 @@ final class OverlayTransferTest {
             this.scenario.pollAll();
 
             for (TransferService<LinkParticipant> service : services) {
-                service.update();
+                service.poll();
             }
 
             frame.run();

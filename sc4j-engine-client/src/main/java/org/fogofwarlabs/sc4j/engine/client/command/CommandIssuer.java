@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,9 +15,9 @@ import org.jetbrains.annotations.Nullable;
  * ({@link #submit}). The engine default is {@link StandardCommandIssuer}.
  * <p>
  * An issuer without a player (an observer or a replay viewer) issues nothing. Its listeners ({@link #addListener}) hear the submitted commands and
- * the refused actions.
+ * the refused actions. Its saved values ({@link #saveValues}) hold the pending action.
  */
-public interface CommandIssuer {
+public interface CommandIssuer extends StatePart {
     /**
      * Receives the commands an issuer submits and the actions it refuses, for feedback such as order marks, sounds and messages.
      */

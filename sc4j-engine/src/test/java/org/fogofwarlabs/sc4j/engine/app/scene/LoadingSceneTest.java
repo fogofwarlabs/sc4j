@@ -44,7 +44,7 @@ final class LoadingSceneTest {
         }
 
         @Override
-        public float advance(long budgetNanoseconds) {
+        public float advance(long budgetNanos) {
             this.advances++;
 
             return (float) this.advances / TASK_STEPS;
@@ -140,20 +140,20 @@ final class LoadingSceneTest {
 
             int updates = covered.updates;
 
-            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertEquals(1, covered.preparations, "the first frame prepares the covered scene");
             Assertions.assertEquals(1, task.advances, "the loading scene advances the task once a frame");
             Assertions.assertSame(loading, scenario.getScene());
 
-            scenario.runFrame(2 * GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(2 * GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertTrue(task.isFinished());
             Assertions.assertEquals(1, covered.preparations, "the covered scene is not prepared while its task runs");
             Assertions.assertSame(loading, scenario.getScene(), "the frame of the last step shows the loading scene");
             Assertions.assertEquals(updates, covered.updates, "the covered scene waits while its task runs");
 
-            scenario.runFrame(3 * GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(3 * GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertEquals(2, covered.preparations, "the covered scene is prepared again once its task finished");
             Assertions.assertSame(covered, scenario.getScene(), "the loading scene takes itself off once the scene queues no more");
@@ -173,16 +173,16 @@ final class LoadingSceneTest {
             scenario.getClient().start(started -> covered);
             scenario.runFrame(0);
             scenario.getClient().getScenes().cover(loading);
-            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.TICK_MILLIS);
             scenario.getClient().getScenes().switchTo(replacement);
-            scenario.runFrame(2 * GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(2 * GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertTrue(task.cancelled, "the task of the replaced scene is cancelled");
             Assertions.assertEquals(1, task.advances, "the task of the replaced scene runs no more");
             Assertions.assertEquals(1, replacementTask.advances, "the scene in its place is prepared and loads");
 
             for (int step = 0; step < TASK_STEPS; step++) {
-                scenario.runFrame((3 + step) * GameSceneScenario.TICK_MILLISECONDS);
+                scenario.runFrame((3 + step) * GameSceneScenario.TICK_MILLIS);
             }
 
             Assertions.assertSame(replacement, scenario.getScene(), "the loading scene uncovers the scene that replaced the covered one");
@@ -201,7 +201,7 @@ final class LoadingSceneTest {
             Assertions.assertFalse(loading.getLoading().isLoading(), "a scene that has its game queues none");
 
             scenario.getClient().getScenes().cover(loading);
-            scenario.runFrame(GameSceneScenario.LOADING_FRAMES * GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.LOADING_FRAMES * GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertSame(scene, scenario.getScene(), "the loading scene uncovers a game that has nothing to load in its first frame");
             Assertions.assertSame(game, scene.findGame(), "the running game goes on");
@@ -217,7 +217,7 @@ final class LoadingSceneTest {
             scenario.getClient().start(started -> new PreparedScene(task));
             scenario.runFrame(0);
             scenario.getClient().getScenes().cover(loading);
-            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.TICK_MILLIS);
             scenario.getClient().getScenes().close();
 
             Assertions.assertTrue(task.cancelled, "the loading scene cancels the task that still runs");

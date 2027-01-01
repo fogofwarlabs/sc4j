@@ -11,7 +11,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Holds the rules of a network game, fixed at its start and the same on every machine: the {@link SessionKind}, the longest input delay, the
+ * Holds the rules of a network game, fixed at its start and the same on every machine: the {@link InputExchange}, the longest input delay, the
  * allowed input modes, the most ticks a machine runs ahead of its confirmed ticks and the ticks between two state hashes.
  * <ul>
  *     <li>A turn-based game ({@link #turnBased}) runs on its {@link TurnSchedule}: the delay is the latency of its turns, the mode is
@@ -46,7 +46,7 @@ public final class SessionRules {
      * @return the created {@link SessionRules} instance
      */
     public static @NotNull SessionRules turnBased(@NotNull TurnSchedule schedule) {
-        return new SessionRules(SessionKind.TURN_BASED, schedule, schedule.getLatencyTurns() * schedule.getTicksPerTurn(),
+        return new SessionRules(InputExchange.TURN_BASED, schedule, schedule.getLatencyTurns() * schedule.getTicksPerTurn(),
                                 EnumSet.of(InputMode.DELAY), 0, schedule.getTicksPerTurn());
     }
 
@@ -69,11 +69,11 @@ public final class SessionRules {
             );
         }
 
-        return new SessionRules(SessionKind.TICK_STAMPED, null, maximumDelay, EnumSet.copyOf(allowedModes), maximumRollbackTicks, hashInterval);
+        return new SessionRules(InputExchange.TICK_STAMPED, null, maximumDelay, EnumSet.copyOf(allowedModes), maximumRollbackTicks, hashInterval);
     }
 
 
-    private final @NotNull SessionKind kind;
+    private final @NotNull InputExchange inputExchange;
     private final @Nullable TurnSchedule turnSchedule;
 
     private final int maximumDelay;
@@ -82,10 +82,10 @@ public final class SessionRules {
 
     private final @NotNull HashSchedule hashSchedule;
 
-    private SessionRules(@NotNull SessionKind kind, @Nullable TurnSchedule turnSchedule, int maximumDelay, @NotNull EnumSet<InputMode> allowedModes,
-                         int maximumRollbackTicks, int hashInterval) {
-        this.kind         = kind;
-        this.turnSchedule = turnSchedule;
+    private SessionRules(@NotNull InputExchange inputExchange, @Nullable TurnSchedule turnSchedule,
+                         int maximumDelay, @NotNull EnumSet<InputMode> allowedModes, int maximumRollbackTicks, int hashInterval) {
+        this.inputExchange = inputExchange;
+        this.turnSchedule  = turnSchedule;
 
         this.maximumDelay         = maximumDelay;
         this.allowedModes         = Collections.unmodifiableSet(allowedModes);
@@ -97,8 +97,8 @@ public final class SessionRules {
     /**
      * @return how the participants exchange their inputs
      */
-    public @NotNull SessionKind getKind() {
-        return this.kind;
+    public @NotNull InputExchange getInputExchange() {
+        return this.inputExchange;
     }
 
     /**
@@ -159,7 +159,7 @@ public final class SessionRules {
      */
     @Override
     public @NotNull String toString() {
-        return "SessionRules[" + this.kind + ", delay up to " + this.maximumDelay + ", modes " + this.allowedModes + ", " +
+        return "SessionRules[" + this.inputExchange + ", delay up to " + this.maximumDelay + ", modes " + this.allowedModes + ", " +
                this.maximumRollbackTicks + " ticks ahead, " + this.hashSchedule + "]";
     }
 }

@@ -4,43 +4,43 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
  * Decides which passes of a frame loop draw and present. While the throttle is active, a pass presents only when the present interval
- * ({@link #getPresentIntervalMilliseconds}) passed since the previous presented pass; the other passes run input and simulation only.
+ * ({@link #getPresentIntervalMillis}) passed since the previous presented pass; the other passes run input and simulation only.
  * While the throttle is inactive every pass presents.
  */
 public final class PresentThrottle {
-    private static final int MILLISECONDS_PER_SECOND = 1000;
+    private static final int MILLIS_PER_SECOND = 1000;
 
-    private final int drawIntervalMilliseconds;
+    private final int drawIntervalMillis;
 
     private int frameRateLimit;
 
     private boolean active;
-    private long lastPresentMilliseconds;
+    private long lastPresentMillis;
 
     /**
      * Creates an inactive {@link PresentThrottle} instance.
      *
-     * @param drawIntervalMilliseconds the shortest time between two presented passes while the throttle is active, in milliseconds
+     * @param drawIntervalMillis the shortest time between two presented passes while the throttle is active, in milliseconds
      * @throws IllegalArgumentException if the interval is not positive
      */
-    public PresentThrottle(int drawIntervalMilliseconds) {
-        if (drawIntervalMilliseconds <= 0) {
-            throw Exceptions.newIllegalArgumentException("The draw interval must be positive: {0}", drawIntervalMilliseconds);
+    public PresentThrottle(int drawIntervalMillis) {
+        if (drawIntervalMillis <= 0) {
+            throw Exceptions.newIllegalArgumentException("The draw interval must be positive: {0}", drawIntervalMillis);
         }
 
-        this.drawIntervalMilliseconds = drawIntervalMilliseconds;
+        this.drawIntervalMillis = drawIntervalMillis;
 
         this.frameRateLimit = 0;
 
-        this.active                  = false;
-        this.lastPresentMilliseconds = 0;
+        this.active            = false;
+        this.lastPresentMillis = 0;
     }
 
     /**
      * @return the shortest time between two presented passes while the throttle is active, in milliseconds
      */
-    public int getDrawIntervalMilliseconds() {
-        return this.drawIntervalMilliseconds;
+    public int getDrawIntervalMillis() {
+        return this.drawIntervalMillis;
     }
 
     /**
@@ -70,10 +70,10 @@ public final class PresentThrottle {
      *
      * @return the present interval in milliseconds
      */
-    public int getPresentIntervalMilliseconds() {
+    public int getPresentIntervalMillis() {
         int limit = this.frameRateLimit;
 
-        return limit == 0 ? this.drawIntervalMilliseconds : Math.max(this.drawIntervalMilliseconds, Math.ceilDiv(MILLISECONDS_PER_SECOND, limit));
+        return limit == 0 ? this.drawIntervalMillis : Math.max(this.drawIntervalMillis, Math.ceilDiv(MILLIS_PER_SECOND, limit));
     }
 
     /**
@@ -86,16 +86,16 @@ public final class PresentThrottle {
     /**
      * Activates or deactivates the throttle; a change starts the present interval at the given time, a call without change does nothing.
      *
-     * @param active              whether passes present only at the present interval
-     * @param currentMilliseconds the host clock in milliseconds
+     * @param active        whether passes present only at the present interval
+     * @param currentMillis the host clock in milliseconds
      */
-    public void setActive(boolean active, long currentMilliseconds) {
+    public void setActive(boolean active, long currentMillis) {
         if (active == this.active) {
             return;
         }
 
-        this.active                  = active;
-        this.lastPresentMilliseconds = currentMilliseconds;
+        this.active            = active;
+        this.lastPresentMillis = currentMillis;
     }
 
 
@@ -103,19 +103,19 @@ public final class PresentThrottle {
      * Tests whether the current pass presents and, when it does, starts the next present interval. A pass presents while the throttle is
      * inactive or when the present interval passed since the previous presented pass.
      *
-     * @param currentMilliseconds the host clock in milliseconds
+     * @param currentMillis the host clock in milliseconds
      * @return {@code true} if the current pass presents, {@code false} otherwise
      */
-    public boolean takePresentDue(long currentMilliseconds) {
+    public boolean takePresentDue(long currentMillis) {
         if (!this.active) {
             return true;
         }
 
-        if (currentMilliseconds - this.lastPresentMilliseconds < this.getPresentIntervalMilliseconds()) {
+        if (currentMillis - this.lastPresentMillis < this.getPresentIntervalMillis()) {
             return false;
         }
 
-        this.lastPresentMilliseconds = currentMilliseconds;
+        this.lastPresentMillis = currentMillis;
 
         return true;
     }

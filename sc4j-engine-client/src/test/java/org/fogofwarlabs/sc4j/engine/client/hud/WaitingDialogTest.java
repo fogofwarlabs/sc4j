@@ -11,8 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -20,10 +19,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.session.GameSession;
-import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
-import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
-import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
+import org.fogofwarlabs.sc4j.engine.session.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -43,11 +39,11 @@ final class WaitingDialogTest {
     private static final int HEIGHT = 600;
     private static final int LINE_HEIGHT = 6;
     private static final float CHARACTER_WIDTH = 5;
-    private static final long OVERDUE_MILLISECONDS = 2000;
-    private static final long DROP_REQUEST_MILLISECONDS = 5000;
-    private static final long DROP_MILLISECONDS = 10000;
-    private static final long LATER_MILLISECONDS = 3500;
-    private static final long DROPPABLE_MILLISECONDS = 6000;
+    private static final long OVERDUE_MILLIS = 2000;
+    private static final long DROP_REQUEST_MILLIS = 5000;
+    private static final long DROP_MILLIS = 10000;
+    private static final long LATER_MILLIS = 3500;
+    private static final long DROPPABLE_MILLIS = 6000;
     private static final int DROP_REQUEST_SECONDS = 2;
     private static final int DROP_SECONDS = 4;
     private static final int REMOTE_SLOT = 0;
@@ -61,7 +57,7 @@ final class WaitingDialogTest {
         private final @NotNull WaitingPeers waiting;
 
         private StalledTransport() {
-            this.waiting = new WaitingPeers(new WaitingTimes(OVERDUE_MILLISECONDS, DROP_REQUEST_MILLISECONDS, DROP_MILLISECONDS));
+            this.waiting = new WaitingPeers(new WaitingTimes(OVERDUE_MILLIS, DROP_REQUEST_MILLIS, DROP_MILLIS));
         }
 
         @Override
@@ -118,33 +114,8 @@ final class WaitingDialogTest {
          * @param area the area whose press ended
          */
         @Override
-        public void onPressCanceled(@NotNull HudArea area) {
+        public void onPressCancelled(@NotNull HudArea area) {
             this.cancelCount++;
-        }
-    }
-
-    /**
-     * Measures {@value #CHARACTER_WIDTH} per character and draws nothing.
-     */
-    private static final class FixedFont implements Font {
-        @Override
-        public int getLineHeight() {
-            return LINE_HEIGHT;
-        }
-
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return text.length() * CHARACTER_WIDTH;
-        }
-
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x + this.measure(text, style);
         }
     }
 
@@ -158,7 +129,7 @@ final class WaitingDialogTest {
 
         LockstepPeer local = new LockstepPeer(0);
         SessionRoster roster = SessionRoster.of(List.of(local, remote), List.of(localPlayer, game.getPlayer(REMOTE_SLOT)), local);
-        LockstepSession lockstep = new LockstepSession(game, transport, commands, roster, new TurnSchedule(1, 1), null, null);
+        LockstepSession lockstep = new LockstepSession(game, transport, commands, roster, new TurnSchedule(1, 1), new NetworkEvents());
 
         return SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, localPlayer);
     }
@@ -169,7 +140,7 @@ final class WaitingDialogTest {
     private static @NotNull GameScreen createScreenOfDialog(@NotNull GameSession session, @NotNull SkirmishSessionScenario skirmish,
                                                             @NotNull Canvas canvas, @NotNull UiLayerStack layers,
                                                             @NotNull List<@NotNull WaitingDialog> created) {
-        return new GameScreen.Builder(session, skirmish.getView(), canvas, layers, new FixedFont(), new SquareProjection(),
+        return new GameScreen.Builder(session, skirmish.getView(), canvas, layers, new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT), new SquareProjection(),
                                       type -> type.getId().getName(), Locale.ENGLISH)
                 .setWaitingDialog(context -> {
                     SessionStatus network = context.getSession().findNetworkStatus();
@@ -199,6 +170,23 @@ final class WaitingDialogTest {
     }
 
     @Test
+    void a_screen_can_show_a_network_session_without_a_waiting_dialog() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = createNetworkSession(skirmish, new StalledTransport(), new LockstepPeer(1));
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+
+        try (GameScreen screen = new GameScreen.Builder(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT),
+                                                        new SquareProjection(), type -> type.getId().getName(), Locale.ENGLISH)
+                .setWaitingDialog(context -> Assertions.fail("The factory of the dialog is not called."))
+                .setWaitingDialogShown(false)
+                .build()) {
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            Assertions.assertNull(screen.findWaitingDialog());
+        }
+    }
+
+    @Test
     void waiting_dialog_shows_the_overdue_players_and_drops_them_on_a_press_once_allowed() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         LockstepPeer remote = new LockstepPeer(1);
@@ -209,8 +197,8 @@ final class WaitingDialogTest {
         UiLayerStack layers = new UiLayerStack();
 
         try (GameScreen localScreen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas,
-                                                                           new UiLayerStack(), new FixedFont());
-             GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, layers, new FixedFont())) {
+                                                                           new UiLayerStack(), new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT));
+             GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, layers, new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT))) {
             WaitingDialog dialog = screen.findWaitingDialog();
 
             Assertions.assertNull(localScreen.findWaitingDialog(), "a local game has no waiting dialog");
@@ -225,7 +213,7 @@ final class WaitingDialogTest {
             Assertions.assertFalse(layers.contains(dialog));
             Assertions.assertEquals(0, dialog.getWidth());
 
-            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLIS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isWaiting());
@@ -257,7 +245,7 @@ final class WaitingDialogTest {
             Assertions.assertEquals(0, listener.pressCount, "the disabled drop button presses nothing");
             Assertions.assertEquals(List.of(), transport.findWaitingState().takeDueDrops());
 
-            transport.findWaitingState().update(List.of(remote), DROPPABLE_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), DROPPABLE_MILLIS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.getDropButton().isEnabled());
@@ -284,7 +272,7 @@ final class WaitingDialogTest {
         GameSession session = createNetworkSession(skirmish, transport, remote);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFont())) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT))) {
             WaitingDialog dialog = screen.findWaitingDialog();
             Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().findMinimapDisplay());
             Camera camera = screen.getCamera();
@@ -292,7 +280,7 @@ final class WaitingDialogTest {
             Assertions.assertNotNull(dialog);
 
             transport.findWaitingState().update(List.of(remote), 0);
-            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLIS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isWaiting());
@@ -337,7 +325,7 @@ final class WaitingDialogTest {
         HudArea area = new HudArea(HudHitShape.RECTANGLE, presses);
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
-                                                                      layers, new FixedFont())) {
+                                                                      layers, new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT))) {
             WaitingDialog dialog = screen.findWaitingDialog();
             HudLayer hud = screen.getHud();
 
@@ -357,7 +345,7 @@ final class WaitingDialogTest {
             Assertions.assertTrue(area.isPressed());
 
             transport.findWaitingState().update(List.of(remote), 0);
-            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLIS);
             screen.layOut(WIDTH, HEIGHT);
 
             Assertions.assertTrue(layers.contains(dialog));
@@ -387,7 +375,7 @@ final class WaitingDialogTest {
             Assertions.assertSame(shown, screen.findWaitingDialog());
 
             transport.findWaitingState().update(List.of(remote), 0);
-            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLIS);
             screen.layOut(WIDTH, HEIGHT);
 
             Assertions.assertTrue(layers.contains(shown), "the screen shows the game's dialog while the session waits");

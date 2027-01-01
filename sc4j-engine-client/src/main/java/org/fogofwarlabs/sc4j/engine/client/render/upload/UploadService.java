@@ -43,8 +43,8 @@ public final class UploadService implements AutoCloseable {
     private static final int MINIMUM_PREPARATIONS = 2;
     private static final int RESERVED_THREADS = 1;
 
-    private static final long COMMIT_THREAD_WAIT_MILLISECONDS = 50;
-    private static final long FENCE_WAIT_MILLISECONDS = 1;
+    private static final long COMMIT_THREAD_WAIT_MILLIS = 50;
+    private static final long FENCE_WAIT_MILLIS = 1;
 
     /**
      * Holds the uploads one commit of the commit thread made and the fence after them; without a fence the batch is published once the
@@ -133,9 +133,9 @@ public final class UploadService implements AutoCloseable {
 
     private long committedCount;
     private long failedCount;
-    private long frameBudgetNanoseconds;
-    private long frameCommitNanoseconds;
-    private long commitNanoseconds;
+    private long frameBudgetNanos;
+    private long frameCommitNanos;
+    private long commitNanos;
 
     private boolean closed;
 
@@ -170,11 +170,11 @@ public final class UploadService implements AutoCloseable {
         this.commitThreadTried     = false;
         this.commitThreadEndLogged = false;
 
-        this.committedCount         = 0;
-        this.failedCount            = 0;
-        this.frameBudgetNanoseconds = settings.getFrameCommitBudget().toNanos();
-        this.frameCommitNanoseconds = 0;
-        this.commitNanoseconds      = 0;
+        this.committedCount   = 0;
+        this.failedCount      = 0;
+        this.frameBudgetNanos = settings.getFrameCommitBudget().toNanos();
+        this.frameCommitNanos = 0;
+        this.commitNanos      = 0;
 
         this.closed = false;
     }
@@ -207,7 +207,7 @@ public final class UploadService implements AutoCloseable {
         synchronized (this.lock) {
             return new UploadStatistics(this.queuedCount, this.preparingCount, this.preparedCount, this.stagedBytes,
                                         this.committedCount, this.failedCount,
-                                        this.frameCommitNanoseconds, this.commitNanoseconds);
+                                        this.frameCommitNanos, this.commitNanos);
         }
     }
 
@@ -225,7 +225,7 @@ public final class UploadService implements AutoCloseable {
      */
     public boolean hasCommitBudget() {
         synchronized (this.lock) {
-            return this.frameCommitNanoseconds < this.frameBudgetNanoseconds;
+            return this.frameCommitNanos < this.frameBudgetNanos;
         }
     }
 
@@ -270,16 +270,16 @@ public final class UploadService implements AutoCloseable {
      * a commit thread, commits prepared uploads in priority order until their time reaches the budget. The budget is the frame's budget for
      * {@link #hasCommitBudget()}, and the commits of {@link #commitNow} count toward it.
      *
-     * @param budgetNanoseconds the render-thread commit time of this frame in nanoseconds
+     * @param budgetNanos the render-thread commit time of this frame in nanoseconds
      * @return {@code true} if no upload is left queued, being prepared or waiting for its commit or publication, {@code false} otherwise
      */
-    public boolean commitOnRenderThread(long budgetNanoseconds) {
+    public boolean commitOnRenderThread(long budgetNanos) {
         this.startCommitThread();
         this.publishFenced();
 
         synchronized (this.lock) {
-            this.frameBudgetNanoseconds = budgetNanoseconds;
-            this.frameCommitNanoseconds = 0;
+            this.frameBudgetNanos = budgetNanos;
+            this.frameCommitNanos = 0;
 
             this.logCommitThreadEnd();
         }
@@ -287,7 +287,7 @@ public final class UploadService implements AutoCloseable {
         if (!this.hasCommitThread()) {
             long started = System.nanoTime();
 
-            while (System.nanoTime() - started < budgetNanoseconds) {
+            while (System.nanoTime() - started < budgetNanos) {
                 PendingUpload<?> next;
 
                 synchronized (this.lock) {
@@ -425,7 +425,7 @@ public final class UploadService implements AutoCloseable {
 
                     try {
                         // An upload the commit thread took waits for its fence, which signals without a notification.
-                        this.lock.wait(upload.claimed ? FENCE_WAIT_MILLISECONDS : 0);
+                        this.lock.wait(upload.claimed ? FENCE_WAIT_MILLIS : 0);
                     } catch (InterruptedException exception) {
                         interrupted = true;
                     }
@@ -726,8 +726,8 @@ public final class UploadService implements AutoCloseable {
         synchronized (this.lock) {
             this.dropStaging(upload);
 
-            this.frameCommitNanoseconds += elapsed;
-            this.commitNanoseconds += elapsed;
+            this.frameCommitNanos += elapsed;
+            this.commitNanos += elapsed;
 
             discarded = this.publish(upload, result, failure);
 
@@ -904,7 +904,7 @@ public final class UploadService implements AutoCloseable {
         synchronized (this.lock) {
             while (!this.closed && !this.isCommitStopRequested() && this.neededPrepared.isEmpty() && this.preloadPrepared.isEmpty()) {
                 try {
-                    this.lock.wait(COMMIT_THREAD_WAIT_MILLISECONDS);
+                    this.lock.wait(COMMIT_THREAD_WAIT_MILLIS);
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
 
@@ -953,7 +953,7 @@ public final class UploadService implements AutoCloseable {
         synchronized (this.lock) {
             this.dropStaging(upload);
 
-            this.commitNanoseconds += System.nanoTime() - started;
+            this.commitNanos += System.nanoTime() - started;
 
             upload.committed     = result;
             upload.commitFailure = failure;

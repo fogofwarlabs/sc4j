@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -75,8 +76,7 @@ public final class LockstepSession implements NetworkSession {
                 }
             }
 
-            Arrays.fill(session.dueTurns, false);
-            session.prepared = false;
+            session.clearPrepared();
         }
     }
 
@@ -91,31 +91,30 @@ public final class LockstepSession implements NetworkSession {
     private final @NotNull HashExchange hashes;
     private final @NotNull Simulation simulation;
     private final @NotNull DepartureLog departures;
+    private final @NotNull NetworkEvents events;
 
     private final @NotNull CommandTurn @NotNull [] receivedTurns;
     private final boolean @NotNull [] dueTurns;
 
-    private int hashedTick;
     private boolean prepared;
 
     /**
      * Creates a {@link LockstepSession} instance of this machine's game before its first tick, with a new simulation of the game and the
      * session's inputs unwrapped ({@link SessionInputsWrapper#NONE}).
      *
-     * @param game              the game of this machine
-     * @param transport         the transport of the session's participants
-     * @param commands          the command types of the game by id, which decode the received turns
-     * @param roster            the participants in the transport's execution order, the local one included
-     * @param schedule          the turn timing
-     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them ({@link #getDepartures()})
+     * @param game      the game of this machine
+     * @param transport the transport of the session's participants
+     * @param commands  the command types of the game by id, which decode the received turns
+     * @param roster    the participants in the transport's execution order, the local one included
+     * @param schedule  the turn timing
+     * @param events    the events of the network game, which call the listeners of the desyncs and departures
      */
     public LockstepSession(@NotNull Game game,
                            @NotNull LockstepTransport transport,
                            @NotNull CommandRegistry<? extends CommandType<?>> commands,
                            @NotNull SessionRoster roster, @NotNull TurnSchedule schedule,
-                           @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
-        this(new Simulation(game), SessionInputsWrapper.NONE, transport, commands, roster, schedule, desyncListener, departureListener);
+                           @NotNull NetworkEvents events) {
+        this(new Simulation(game), SessionInputsWrapper.NONE, transport, commands, roster, schedule, events);
     }
 
     /**
@@ -123,21 +122,20 @@ public final class LockstepSession implements NetworkSession {
      * without inputs ({@link Simulation#Simulation(Game)}) and may have run the game's setup ticks; the session sets its inputs to the session's
      * inputs wrapped by the wrapper ({@link SessionInputsWrapper#wrap}).
      *
-     * @param simulation        the simulation of this machine's game, created without inputs
-     * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs
-     * @param transport         the transport of the session's participants
-     * @param commands          the command types of the game by id, which decode the received turns
-     * @param roster            the participants in the transport's execution order, the local one included
-     * @param schedule          the turn timing
-     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them ({@link #getDepartures()})
+     * @param simulation the simulation of this machine's game, created without inputs
+     * @param wrapper    the wrapper of the session's inputs into the inputs the simulation runs
+     * @param transport  the transport of the session's participants
+     * @param commands   the command types of the game by id, which decode the received turns
+     * @param roster     the participants in the transport's execution order, the local one included
+     * @param schedule   the turn timing
+     * @param events     the events of the network game, which call the listeners of the desyncs and departures
      * @throws IllegalStateException if the simulation is bound to its inputs already or ran a regular tick
      */
     public LockstepSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
                            @NotNull LockstepTransport transport,
                            @NotNull CommandRegistry<? extends CommandType<?>> commands,
                            @NotNull SessionRoster roster, @NotNull TurnSchedule schedule,
-                           @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
+                           @NotNull NetworkEvents events) {
         this.transport = transport;
         this.commands  = commands;
         this.roster    = roster;
@@ -147,9 +145,10 @@ public final class LockstepSession implements NetworkSession {
         this.outgoing   = new CommandTurnWriter(roster.getLocal().findPlayer());
         this.exchange   = new TurnExchange(transport, this.outgoing);
         this.hashes     = new HashExchange(roster, this.rules.getHashSchedule(), schedule.getLatencyTurns() + HASH_HISTORY_MARGIN,
-                                           this.outgoing, desyncListener);
+                                           this.outgoing, events);
         this.simulation = simulation;
-        this.departures = new DepartureLog(roster, simulation, departureListener);
+        this.departures = new DepartureLog(roster, simulation, events);
+        this.events     = events;
 
         this.receivedTurns = new CommandTurn[roster.getCount()];
         this.dueTurns      = new boolean[roster.getCount()];
@@ -160,10 +159,14 @@ public final class LockstepSession implements NetworkSession {
             this.receivedTurns[index] = new CommandTurn(participant.getPeer(), participant.findPlayer());
         }
 
-        this.hashedTick = 0;
-        this.prepared   = false;
+        this.prepared = false;
 
         simulation.setInputs(wrapper.wrap(new TurnInputs()));
+
+        simulation.addStatePart(() -> this.exchange.saveTurns(schedule.getLatencyTurns()));
+        simulation.addStatePart(this.outgoing);
+        simulation.addStatePart(this.hashes);
+        simulation.addStatePart(() -> this::clearPrepared);
     }
 
     /**
@@ -214,7 +217,15 @@ public final class LockstepSession implements NetworkSession {
     }
 
     /**
-     * @return the departures the session took from its transport so far, in their order
+     * @return the events of the network game, whose listeners the session calls for each desync it detects and each departure it takes from its transport
+     */
+    @Override
+    public @NotNull NetworkEvents getEvents() {
+        return this.events;
+    }
+
+    /**
+     * @return the departures the session took from its transport so far, in their order, including a drop of the local participant by the others
      */
     @Override
     public @NotNull List<@NotNull PeerDeparture> getDepartures() {
@@ -265,13 +276,12 @@ public final class LockstepSession implements NetworkSession {
         int tick = this.simulation.getTick();
 
         if (this.schedule.isTurnTick(tick)) {
-            if (this.hashes.isHashTick(tick) && tick != this.hashedTick) {
+            if (this.hashes.isHashTick(tick) && tick != this.hashes.getLatestTick()) {
                 this.hashes.record(tick, this.simulation.computeSharedTickHash(), tick);
-                this.hashedTick = tick;
             }
 
             List<PeerTurn> turns = this.exchange.exchange(this.schedule.getLatencyTurns());
-            List<PeerDeparture> taken = this.transport.takeDepartures();
+            List<PeerDeparture> taken = this.exchange.takeDepartures();
 
             for (int index = 0; index < taken.size(); index++) {
                 PeerDeparture departure = taken.get(index);
@@ -325,6 +335,26 @@ public final class LockstepSession implements NetworkSession {
     }
 
     /**
+     * Saves the current state of the game and of everything the driver keeps beside it, between two ticks.
+     * <p>
+     * The state includes the turns in transit, the queued commands and the exchanged state hashes. Every participant must save at the same tick, and
+     * every participant must restore at the same tick, before one of them runs the next one. The next tick runs once every turn sent before the
+     * restore arrived. Otherwise the state hashes of the turns show a desync or the participants wait for each other. A state cannot be restored
+     * after a participant departed.
+     *
+     * @return the created {@link SimulationState} instance
+     * @throws IllegalStateException if the next tick is prepared, the game cannot snapshot, a tick failed, or the recorder saves no state
+     */
+    @Override
+    public @NotNull SimulationState saveState() {
+        if (this.prepared) {
+            throw Exceptions.newIllegalStateException("The state of a game is saved between two ticks.");
+        }
+
+        return this.simulation.saveState();
+    }
+
+    /**
      * Brings the game up to date without running a new tick: a turn-based session has nothing to run again.
      *
      * @return {@code true}
@@ -372,6 +402,33 @@ public final class LockstepSession implements NetworkSession {
         }
 
         this.dueTurns[index] = true;
+        this.checkHashTick(decoded, tick);
         this.hashes.check(decoded, tick);
+    }
+
+    /**
+     * Reports a desync if the participant is not at the same turn step: the tick of its state hash lies after the tick about to run or before the
+     * tick of an earlier received one.
+     */
+    private void checkHashTick(@NotNull CommandTurn turn, int tick) {
+        if (!turn.hasStateHash()) {
+            return;
+        }
+
+        int hashTick = turn.getHashTick();
+        int previous = this.hashes.getReceivedTick(turn.getPeer());
+
+        if (hashTick < previous || hashTick > tick && hashTick != previous) {
+            this.hashes.getDesyncMonitor().report(SyncMismatch.ofNoLocalValue(turn.getPeer(), hashTick, turn.getStateHash()), tick);
+        }
+    }
+
+    /**
+     * Ends the preparation of a tick, after its inputs were handed over or the game went back to a saved state.
+     */
+    private void clearPrepared() {
+        Arrays.fill(this.dueTurns, false);
+
+        this.prepared = false;
     }
 }

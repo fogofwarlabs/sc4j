@@ -869,8 +869,8 @@ public abstract sealed class RoomChange {
     }
 
     /**
-     * Lets a member join the room: it takes the first open slot, or observes if no slot is open. The host makes it for a guest it accepts; no
-     * member requests it.
+     * Lets a member join the room: it takes the first open slot, or observes if no slot is open. The host makes it for itself when the room
+     * opens and for a guest it accepts; no member requests it.
      */
     public static final class Join extends RoomChange {
         Join() {

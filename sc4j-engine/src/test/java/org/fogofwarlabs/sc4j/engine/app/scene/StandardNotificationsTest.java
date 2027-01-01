@@ -197,7 +197,7 @@ final class StandardNotificationsTest {
             GameSceneScenario.RecordingLook look = scenario.getLook();
             AppTexts texts = scenario.getStandard().getTexts();
             int interval = (int) driver.game.getDefinition().getTickRate()
-                                            .toTicks(StandardNotifications.ATTACK_INTERVAL_MILLISECONDS * MICROSECONDS_PER_MILLISECOND);
+                                            .toTicks(StandardNotifications.ATTACK_INTERVAL_MILLIS * MICROSECONDS_PER_MILLISECOND);
 
             driver.runTick();
 

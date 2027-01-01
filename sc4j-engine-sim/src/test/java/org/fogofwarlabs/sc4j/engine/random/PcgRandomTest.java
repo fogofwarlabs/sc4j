@@ -84,6 +84,31 @@ final class PcgRandomTest {
     }
 
     @Test
+    void next_bits_should_join_the_high_bits_of_as_many_values_as_the_count_needs() {
+        PcgRandom values = createActive(42L, 54L);
+        long first = values.next();
+        long second = values.next();
+        long third = values.next();
+        PcgRandom random = createActive(42L, 54L);
+        RandomState start = random.saveState();
+        RandomState end = values.saveState();
+
+        Assertions.assertEquals(first << 31 | second, random.nextBits(62));
+        Assertions.assertEquals(third >>> 26, random.nextBits(5));
+        Assertions.assertEquals(end, random.saveState(), "each value is drawn once");
+
+        random.restoreState(start);
+
+        Assertions.assertEquals(first << 21 | second >>> 10, random.nextBits(52));
+
+        random.restoreState(start);
+
+        Assertions.assertEquals(first << 33 | second << 2 | third >>> 29, random.nextBits(Long.SIZE));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> random.nextBits(0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> random.nextBits(Long.SIZE + 1));
+    }
+
+    @Test
     void restore_state_should_reproduce_the_draws_and_keep_the_gate() {
         PcgRandom random = createActive(99L, PcgRandom.DEFAULT_STREAM);
 

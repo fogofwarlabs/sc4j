@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.script;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,12 +12,50 @@ import java.io.Serial;
  * {@code TypeError}, and the error message its own message, such as {@code x is not a function}.
  * <p>
  * Thrown by a host function, it becomes an error in the calling script: of the type that its error name names ({@link ScriptErrorType}) with
- * its error message, or an {@code Error} with its message for any other name or none. A host creates one with a message and an error type;
- * the machine alone creates those with a script stack and its subclasses, which report what only the machine knows.
+ * its error message, or an {@code Error} with its message for any other name or none. A host creates one with a message and an error type
+ * ({@link #newError}, {@link #newTypeError}, {@link #newRangeError}); only the machine creates instances with a script stack and instances of the
+ * subclasses.
+ * <p>
+ * A host function throws it for a call that the function itself refuses, such as one with an invalid argument. Code that does not declare
+ * checked exceptions, and a refusal whose error has properties, use the unchecked {@link ScriptRefusalException}.
  */
 public class ScriptException extends Exception {
     @Serial
     private static final long serialVersionUID = 1L;
+
+    /**
+     * Creates a {@link ScriptException} instance that a host function throws as an {@code Error} with a formatted message.
+     *
+     * @param message   the message format
+     * @param arguments the arguments used to format the message
+     * @return the created {@link ScriptException} instance
+     */
+    public static @NotNull ScriptException newError(@NotNull String message, @Nullable Object @NotNull ... arguments) {
+        return new ScriptException(ScriptErrorType.ERROR, Exceptions.format(message, arguments));
+    }
+
+    /**
+     * Creates a {@link ScriptException} instance that a host function throws as a {@code TypeError} with a formatted message.
+     *
+     * @param message   the message format
+     * @param arguments the arguments used to format the message
+     * @return the created {@link ScriptException} instance
+     */
+    public static @NotNull ScriptException newTypeError(@NotNull String message, @Nullable Object @NotNull ... arguments) {
+        return new ScriptException(ScriptErrorType.TYPE_ERROR, Exceptions.format(message, arguments));
+    }
+
+    /**
+     * Creates a {@link ScriptException} instance that a host function throws as a {@code RangeError} with a formatted message.
+     *
+     * @param message   the message format
+     * @param arguments the arguments used to format the message
+     * @return the created {@link ScriptException} instance
+     */
+    public static @NotNull ScriptException newRangeError(@NotNull String message, @Nullable Object @NotNull ... arguments) {
+        return new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format(message, arguments));
+    }
+
 
     private final @Nullable String errorName;
     private final @Nullable String errorMessage;
@@ -85,7 +124,7 @@ public class ScriptException extends Exception {
     }
 
     /**
-     * @return the script stack of the thrown error (its {@code stack} property), or {@code null} if it has none
+     * @return the script stack of the thrown error (its {@code stack} property), whose frames {@link ScriptStackFrame#parse} reads, or {@code null} if it has none
      */
     public @Nullable String findScriptStack() {
         return this.scriptStack;

@@ -38,7 +38,7 @@ final class VisualSpriteTest {
     private CanvasPoolScenario residency;
 
     private @NotNull DetailSet<ResidentSheet> createSheets(int frameCount) {
-        SpriteLayout.Builder layout = SpriteLayout.builder(1, 1, frameCount, 1);
+        SpriteLayout.Builder layout = new SpriteLayout.Builder(1, 1, frameCount, 1);
 
         for (int frame = 0; frame < frameCount; frame++) {
             layout.addFrame(new SpriteFrame(0, 0, 1, 1, frame, 0));

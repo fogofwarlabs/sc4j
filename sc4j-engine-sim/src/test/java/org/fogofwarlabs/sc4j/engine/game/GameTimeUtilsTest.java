@@ -9,7 +9,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  * Tests the game time of ticks: minutes and seconds, hours from one hour on, and the tick read back from a game time.
  */
 final class GameTimeUtilsTest {
-    private static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(50);
+    private static final @NotNull TickRate TICK_RATE = TickRate.ofMillis(50);
 
     @ParameterizedTest
     @CsvSource({"0, 0:00", "19, 0:00", "20, 0:01", "4760, 3:58", "72000, 1:00:00", "74400, 1:02:00"})

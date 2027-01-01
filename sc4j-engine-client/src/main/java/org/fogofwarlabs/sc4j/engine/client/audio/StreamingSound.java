@@ -16,7 +16,7 @@ import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Plays a {@link SoundStream} on one {@link StreamVoice} of a bus, such as a music track, without decoding it whole. The decoder's threads
- * decode the stream in parts of {@value #CHUNK_MILLISECONDS} milliseconds, one part at a time, up to {@value #QUEUED_CHUNKS} parts ahead of
+ * decode the stream in parts of {@value #CHUNK_MILLIS} milliseconds, one part at a time, up to {@value #QUEUED_CHUNKS} parts ahead of
  * the voice; the mixer's update ({@link AudioMixer#update}) queues the decoded parts on the voice on the client thread and resumes a voice
  * whose queue ran dry. A looping sound starts the stream again at its end.
  * <p>
@@ -28,14 +28,14 @@ public final class StreamingSound implements AudioBus.Member {
     /**
      * The length of one decoded part in milliseconds.
      */
-    public static final long CHUNK_MILLISECONDS = 250;
+    public static final long CHUNK_MILLIS = 250;
     /**
      * The number of decoded parts the sound keeps ahead of the voice.
      */
     public static final int QUEUED_CHUNKS = 4;
 
     private static final @NotNull Logger LOGGER = Logger.of(StreamingSound.class);
-    private static final long MILLISECONDS_PER_SECOND = 1000;
+    private static final long MILLIS_PER_SECOND = 1000;
     private static final float FULL = 1.0f;
     private static final float CENTER = 0.0f;
 
@@ -99,7 +99,7 @@ public final class StreamingSound implements AudioBus.Member {
         this.stream      = stream;
         this.decoder     = decoder;
         this.decodeTask  = this::decodeChunk;
-        this.chunkFrames = Math.max(1, (int) (stream.getSampleRate() * CHUNK_MILLISECONDS / MILLISECONDS_PER_SECOND));
+        this.chunkFrames = Math.max(1, (int) (stream.getSampleRate() * CHUNK_MILLIS / MILLIS_PER_SECOND));
         this.chunk       = new short[this.chunkFrames * stream.getChannelCount()];
         this.decoded     = new ConcurrentLinkedQueue<>();
         this.lock        = new Object();
@@ -244,18 +244,18 @@ public final class StreamingSound implements AudioBus.Member {
      * Moves the sound's own gain linearly from its current value to a target over a time, from the mixer's next update on
      * ({@link AudioMixer#update}). A new fade or {@link #setGain} replaces a running fade; a closed sound takes the target gain at once.
      *
-     * @param gain         the target gain
-     * @param milliseconds the time of the fade; {@code 0} or less sets the gain at once
+     * @param gain   the target gain
+     * @param millis the time of the fade; {@code 0} or less sets the gain at once
      * @throws IllegalStateException if the device fails
      */
-    public void fadeTo(float gain, long milliseconds) {
-        if (milliseconds <= 0 || this.isClosed()) {
+    public void fadeTo(float gain, long millis) {
+        if (millis <= 0 || this.isClosed()) {
             this.setGain(gain);
 
             return;
         }
 
-        this.fade = new GainFade(this.gain, gain, milliseconds);
+        this.fade = new GainFade(this.gain, gain, millis);
     }
 
     /**
@@ -272,21 +272,21 @@ public final class StreamingSound implements AudioBus.Member {
      * Advances the fade, queues the decoded parts on the voice, resumes a started voice whose queue ran dry, hands the next part to the decoder
      * and closes the sound at its end.
      *
-     * @param nowMilliseconds the frame clock in milliseconds, {@link Long#MIN_VALUE} to leave the fade as it is
+     * @param nowMillis the frame clock in milliseconds, {@link Long#MIN_VALUE} to leave the fade as it is
      * @return {@code true} if the sound needs the next update, {@code false} once it is closed
      * @throws IllegalStateException if the device fails
      */
-    private boolean feed(long nowMilliseconds) {
+    private boolean feed(long nowMillis) {
         if (this.isClosed()) {
             return false;
         }
 
         GainFade current = this.fade;
 
-        if (current != null && nowMilliseconds != Long.MIN_VALUE) {
-            this.applyGain(current.update(nowMilliseconds));
+        if (current != null && nowMillis != Long.MIN_VALUE) {
+            this.applyGain(current.update(nowMillis));
 
-            if (current.isDone(nowMilliseconds) && this.fade == current) {
+            if (current.isDone(nowMillis) && this.fade == current) {
                 this.fade = null;
             }
         }

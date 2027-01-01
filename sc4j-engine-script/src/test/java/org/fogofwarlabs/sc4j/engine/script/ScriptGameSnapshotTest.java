@@ -253,7 +253,7 @@ final class ScriptGameSnapshotTest {
 
     @Test
     void game_snapshot_carries_the_script_into_another_game() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
         ScriptMachineSettings settings = new ScriptMachineSettings.Builder(SEED).build();
 
         try (ScriptMachine firstMachine = runtime.createMachine(settings);
@@ -287,7 +287,7 @@ final class ScriptGameSnapshotTest {
 
     @Test
     void game_snapshot_rolls_the_script_back() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build())) {
             Game game = createGame(machine);
@@ -309,7 +309,7 @@ final class ScriptGameSnapshotTest {
 
     @Test
     void game_snapshot_of_the_release_build_is_refused_by_the_debug_build() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine release = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
              ScriptMachine debuggable = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).setDebuggable(true).build())) {

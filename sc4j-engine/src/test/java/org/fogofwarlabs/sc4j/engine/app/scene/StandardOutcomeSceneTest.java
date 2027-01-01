@@ -72,19 +72,19 @@ final class StandardOutcomeSceneTest {
             scenario.getClient().start(started -> menu);
             scenario.runFrame(time);
             scenario.click(menu.getLayer(), StandardMenuScene.START_ID);
-            time += GameSceneScenario.TICK_MILLISECONDS;
+            time += GameSceneScenario.TICK_MILLIS;
             scenario.runFrame(time);
 
             SkirmishSetupScene setup = Assertions.assertInstanceOf(SkirmishSetupScene.class, scenario.getScene());
 
             scenario.click(setup.getLayer(), SkirmishSetupScene.START_ID);
-            time += GameSceneScenario.TICK_MILLISECONDS;
+            time += GameSceneScenario.TICK_MILLIS;
             scenario.runFrame(time);
 
             StandardLoadingScene loading = Assertions.assertInstanceOf(StandardLoadingScene.class, scenario.getScene());
 
             for (int frame = 0; frame < GameSceneScenario.LOADING_FRAMES; frame++) {
-                time += GameSceneScenario.TICK_MILLISECONDS;
+                time += GameSceneScenario.TICK_MILLIS;
                 scenario.runFrame(time);
             }
 
@@ -97,13 +97,13 @@ final class StandardOutcomeSceneTest {
                                     "the loading scene draws the picture of the person's faction");
 
             decide(game, PlayerOutcome.VICTORY, PlayerOutcome.DEFEAT);
-            time += GameSceneScenario.TICK_MILLISECONDS;
+            time += GameSceneScenario.TICK_MILLIS;
             scenario.runFrame(time);
 
             Assertions.assertTrue(scene.isDecided());
             Assertions.assertTrue(scene.isLeft(), "the decided game ends its session");
 
-            time += GameSceneScenario.TICK_MILLISECONDS;
+            time += GameSceneScenario.TICK_MILLIS;
             scenario.runFrame(time);
 
             StandardOutcomeScene outcome = Assertions.assertInstanceOf(StandardOutcomeScene.class, scenario.getScene());
@@ -118,7 +118,7 @@ final class StandardOutcomeSceneTest {
             Assertions.assertEquals(List.of(PlayerOutcome.VICTORY), look.getOutcomePictures(), "the outcome scene draws the look's picture");
 
             scenario.press(Key.ENTER);
-            time += GameSceneScenario.TICK_MILLISECONDS;
+            time += GameSceneScenario.TICK_MILLIS;
             scenario.runFrame(time);
 
             Assertions.assertSame(menu, scenario.getScene(), "continue returns to the main menu");

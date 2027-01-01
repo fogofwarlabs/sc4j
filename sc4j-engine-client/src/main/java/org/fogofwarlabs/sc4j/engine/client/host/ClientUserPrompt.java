@@ -28,7 +28,7 @@ public final class ClientUserPrompt implements UserPrompt {
     /**
      * The longest wait of a question for a frame that makes the window step aside.
      */
-    private static final long FRAME_WAIT_MILLISECONDS = 500;
+    private static final long FRAME_WAIT_MILLIS = 500;
 
     private final @NotNull UserPrompt prompt;
     private final @NotNull Executor executor;
@@ -139,7 +139,7 @@ public final class ClientUserPrompt implements UserPrompt {
         this.openQuestionCount.incrementAndGet();
 
         if (this.updated) {
-            ready.completeOnTimeout(null, FRAME_WAIT_MILLISECONDS, TimeUnit.MILLISECONDS);
+            ready.completeOnTimeout(null, FRAME_WAIT_MILLIS, TimeUnit.MILLISECONDS);
             this.waitingQuestions.add(ready);
         } else {
             ready.complete(null);

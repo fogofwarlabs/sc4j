@@ -180,7 +180,7 @@ final class KeyRouter {
         return switch (event.getType()) {
             case COMPOSITION_CHANGED -> composition != null && current.handleCompositionChanged(composition);
             case COMPOSITION_COMMITTED -> current.handleCompositionCommitted(event.getText());
-            case COMPOSITION_CANCELED -> current.handleCompositionCanceled();
+            case COMPOSITION_CANCELLED -> current.handleCompositionCancelled();
             default -> false;
         };
     }

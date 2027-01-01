@@ -128,6 +128,7 @@ public final class RollbackSession implements NetworkSession {
     private final @NotNull Timeline timeline;
     private final @NotNull DepartureLog departures;
     private final @NotNull HashExchange hashes;
+    private final @NotNull NetworkEvents events;
     private final @NotNull InputHistory history;
     private final @NotNull LocalInputStamper stamper;
     private final @NotNull TimeSync timeSync;
@@ -154,15 +155,14 @@ public final class RollbackSession implements NetworkSession {
      * Creates a {@link RollbackSession} instance of this machine's game before its first tick, over a new simulation of the game with unwrapped
      * inputs ({@link SessionInputsWrapper#NONE}).
      *
-     * @param game              the game of this machine
-     * @param transport         the transport of the session's participants
-     * @param commands          the command types of the game by id, which decode the received inputs
-     * @param roster            the participants in the transport's execution order, the local one included
-     * @param rules             the session's rules, tick-stamped
-     * @param policy            the choice of the local delay and mode
-     * @param prediction        the prediction of the missing remote inputs
-     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them ({@link #getDepartures()})
+     * @param game       the game of this machine
+     * @param transport  the transport of the session's participants
+     * @param commands   the command types of the game by id, which decode the received inputs
+     * @param roster     the participants in the transport's execution order, the local one included
+     * @param rules      the session's rules, tick-stamped
+     * @param policy     the choice of the local delay and mode
+     * @param prediction the prediction of the missing remote inputs
+     * @param events     the events of the network game, which call the listeners of the desyncs and departures
      * @throws IllegalArgumentException if the rules are not tick-stamped, the roster does not match the transport's participants, or the game cannot snapshot and the rules do not allow {@link InputMode#DELAY}
      * @throws UncheckedIOException     if the rules allow {@link InputMode#ROLLBACK} and the game's start state does not restore
      */
@@ -171,9 +171,8 @@ public final class RollbackSession implements NetworkSession {
                            @NotNull CommandRegistry<? extends CommandType<?>> commands,
                            @NotNull SessionRoster roster, @NotNull SessionRules rules,
                            @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
-                           @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
-        this(new Simulation(game), SessionInputsWrapper.NONE, transport, commands, roster, rules, policy, prediction,
-             desyncListener, departureListener);
+                           @NotNull NetworkEvents events) {
+        this(new Simulation(game), SessionInputsWrapper.NONE, transport, commands, roster, rules, policy, prediction, events);
     }
 
     /**
@@ -182,16 +181,15 @@ public final class RollbackSession implements NetworkSession {
      * session runs every tick with its inputs wrapped once by the wrapper ({@link SessionInputsWrapper#wrap}), with a chosen snapshot interval
      * that starts at {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL} ({@link AdaptiveSnapshotInterval}).
      *
-     * @param simulation        the simulation of this machine's game, created without inputs
-     * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs
-     * @param transport         the transport of the session's participants
-     * @param commands          the command types of the game by id, which decode the received inputs
-     * @param roster            the participants in the transport's execution order, the local one included
-     * @param rules             the session's rules, tick-stamped
-     * @param policy            the choice of the local delay and mode
-     * @param prediction        the prediction of the missing remote inputs
-     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them ({@link #getDepartures()})
+     * @param simulation the simulation of this machine's game, created without inputs
+     * @param wrapper    the wrapper of the session's inputs into the inputs the simulation runs
+     * @param transport  the transport of the session's participants
+     * @param commands   the command types of the game by id, which decode the received inputs
+     * @param roster     the participants in the transport's execution order, the local one included
+     * @param rules      the session's rules, tick-stamped
+     * @param policy     the choice of the local delay and mode
+     * @param prediction the prediction of the missing remote inputs
+     * @param events     the events of the network game, which call the listeners of the desyncs and departures
      * @throws IllegalArgumentException if the rules are not tick-stamped, the roster does not match the transport's participants, or the game cannot snapshot and the rules do not allow {@link InputMode#DELAY}
      * @throws IllegalStateException    if the simulation is bound to its inputs already or ran a regular tick
      * @throws UncheckedIOException     if the rules allow {@link InputMode#ROLLBACK} and the game's start state does not restore
@@ -201,13 +199,13 @@ public final class RollbackSession implements NetworkSession {
                            @NotNull CommandRegistry<? extends CommandType<?>> commands,
                            @NotNull SessionRoster roster, @NotNull SessionRules rules,
                            @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
-                           @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
+                           @NotNull NetworkEvents events) {
         Game game = simulation.getGame();
         boolean canSnapshot = game.canSnapshot();
         int depth = rules.getMaximumRollbackTicks();
         int rollbackTicks = computeRollbackTicks(rules, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
 
-        if (rules.getKind() != SessionKind.TICK_STAMPED) {
+        if (rules.getInputExchange() != InputExchange.TICK_STAMPED) {
             throw Exceptions.newIllegalArgumentException("A rollback session runs tick-stamped rules, not {0}.", rules);
         }
 
@@ -231,10 +229,11 @@ public final class RollbackSession implements NetworkSession {
 
         this.outgoing   = new CommandTurnWriter(roster.getLocal().findPlayer());
         this.timeline   = timeline;
-        this.departures = new DepartureLog(roster, simulation, departureListener);
+        this.departures = new DepartureLog(roster, simulation, events);
         this.hashes     = new HashExchange(roster, rules.getHashSchedule(),
                                            (rules.getMaximumDelay() + depth) / rules.getHashInterval() + HASH_HISTORY_MARGIN, this.outgoing,
-                                           desyncListener);
+                                           events);
+        this.events     = events;
         this.history    = new InputHistory(roster, commands, prediction, rollbackTicks + SLOT_MARGIN);
         this.stamper    = new LocalInputStamper(transport, this.outgoing, commands, roster.getLocal(), rules, canSnapshot, policy,
                                                 new DelayContext(rules, costModel, this.clock.getTickRate(),
@@ -301,6 +300,16 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
+     * Returns the number of ticks the game ran. It does not change while the driver goes back and runs earlier ticks again.
+     *
+     * @return the number of ticks
+     */
+    @Override
+    public int getPresentTick() {
+        return this.timeline.getPresentTick();
+    }
+
+    /**
      * @return the exchange of the confirmed state hashes, with the desync detection of the received ones
      */
     @Override
@@ -309,7 +318,15 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the departures the session took from its transport so far, in their order
+     * @return the events of the network game, whose listeners the session calls for each desync it detects and each departure it takes from its transport
+     */
+    @Override
+    public @NotNull NetworkEvents getEvents() {
+        return this.events;
+    }
+
+    /**
+     * @return the departures the session took from its transport so far, in their order, including a drop of the local participant by the others
      */
     @Override
     public @NotNull List<@NotNull PeerDeparture> getDepartures() {
@@ -523,14 +540,28 @@ public final class RollbackSession implements NetworkSession {
 
     /**
      * Brings the game up to date without running a new tick: takes the confirmed ticks and the arrived inputs, rolls back to the first tick
-     * that ran with a wrong prediction and runs up to the present again within the re-simulation budget.
+     * that ran with a wrong prediction and runs up to the present again within the re-simulation budget. If the others dropped this machine, reports
+     * its departure once and changes nothing else.
      *
      * @return {@code true} if the game reached the present, {@code false} if the session left, or the re-simulation continues at the next call
      * @throws UncheckedIOException if a received input is not an input of the engine format with commands of the game, or a snapshot does not restore
      */
     @Override
     public boolean update() {
-        if (this.left || this.transport.findLocalDeparture() != null) {
+        if (this.left) {
+            return false;
+        }
+
+        PeerDeparture localDeparture = this.transport.findLocalDeparture();
+
+        if (localDeparture != null) {
+            if (!this.departures.hasDeparted(localDeparture.getPeer())) {
+                int tick = this.timeline.getTick();
+
+                LOGGER.info("ROLLBACK: {0} at tick {1}.", localDeparture, tick);
+                this.departures.report(localDeparture, tick);
+            }
+
             return false;
         }
 

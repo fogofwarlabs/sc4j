@@ -8,7 +8,7 @@
 
 API는 1.1절 모듈의 main 클래스에 있는 모든 `public` 또는 `protected` 클래스, 인터페이스, 생성자, 메서드, 필드(상수 값 포함)와 1.2절의 배포되는 테스트 픽스처입니다. 2절의 내부 요소는 빠집니다.
 
-API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc이 있고, `javadoc`은 경고 없이 실행됩니다. javadoc 경고가 있으면 빌드가 실패합니다.
+API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc이 있고, `javadoc` 경고가 있으면 빌드가 실패합니다.
 
 ### 1.1 모듈
 
@@ -17,11 +17,12 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 | `sc4j-base` | 예외, 로깅, 바이너리, JSON, 텍스트 도우미, 파일과 폴더(`base.file`), 권한과 파일 창(`base.permission`, `base.prompt`), 버전, 세션 정체성, 작업 서비스와 스레드, 레지스트리의 고정 슬롯 테이블 | `sc4j-base/api/sc4j-base.api` |
 | `sc4j-install` | 설치 폴더 구조, 모드, 런처, Beacon.Link, 번역의 파일, 개발 설치본, 설치 기록 | `sc4j-install/api/sc4j-install.api` |
 | `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 검증, 타입이 있는 설정(`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`)과 엔진 설정, 엔진 API 버전, 릴리즈 상태 | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
+| `sc4j-mod-check` | 2.2절의 모드 검사: `ModChecker`, 모드가 쓸 수 있는 것(`ModAccess`), 클래스 파일의 요약과 테이블 | `sc4j-mod-check/api/sc4j-mod-check.api` |
 | `sc4j-engine-core` | 고정소수점과 정수 연산, 플레이어와 플레이어 집합 | `sc4j-engine-core/api/sc4j-engine-core.api` |
 | `sc4j-engine-asset` | 리소스 모델(그래픽, 오디오, 텍스트), 타입이 있는 리소스 제공자(`ResourceType<T>`, `ResourceLoader<T>`, `ResourceProvider`), 표준 데이터 팩 리소스(`PackSource`, `PackManifest`, `PackAssets`) | `sc4j-engine-asset/api/sc4j-engine-asset.api` |
 | `sc4j-engine-sim` | 게임, 유닛과 그 생명주기, 플레이어 관계와 게임 결과, 엔티티 풀과 열, 상태 해시와 스냅샷, 지형, 맵 격자, 기본 시스템, 콘텐츠 식별자와 id와 레지스트리, 콘텐츠 테이블, 애니메이션 프로그램, 명령, 커맨드, 컴퓨터 플레이어, 트리거, 팩 콘텐츠와 애니메이션 리더, 맵, 락스텝, 네트워크 세션, 롤백과 타임라인, 리플레이, 저장 게임 | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
 | `sc4j-net` | 시뮬레이션 없는 네트워크 계층: 데이터그램 링크와 포트, 게임 네트워크 계약, 로컬 네트워크, 방, 모드 자신의 소켓(`net.access`), 방 키 태그, 신뢰 스트림, 페이로드 전송, 방 디렉터리 | `sc4j-net/api/sc4j-net.api` |
-| `sc4j-net-nat` | 포트 매핑(PCP, NAT-PMP, UPnP)과 들어오는 연결의 방화벽 확인 | `sc4j-net-nat/api/sc4j-net-nat.api` |
+| `sc4j-net-nat` | 포트 매핑(PCP, NAT-PMP, UPnP), 들어오는 연결의 방화벽 규칙 확인과 프로그램 허용 요청 | `sc4j-net-nat/api/sc4j-net-nat.api` |
 | `sc4j-runtime-link` | 런타임 명령줄과 종료 코드, 런처와 그 런타임 사이의 런처 링크 | `sc4j-runtime-link/api/sc4j-runtime-link.api` |
 | `sc4j-beaconlink-api` | Beacon.Link 인터페이스(세션, 방, 채널, 오버레이 네트워크와 방 디렉터리)와 커뮤니티 인터페이스 | `sc4j-beaconlink-api/api/sc4j-beaconlink-api.api` |
 | `sc4j-beaconlink-chat` | 채널 채팅 프레젠터와 텍스트 키로 된 커뮤니티 텍스트(`CommunityText`), 그 카탈로그 | `sc4j-beaconlink-chat/api/sc4j-beaconlink-chat.api` |
@@ -29,14 +30,16 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 | `sc4j-engine-client` | 클라이언트 플랫폼 계약과 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, 텍스트, UI 툴킷(위젯, 레이어, 테마, 대화 상자 정의), HUD, 커맨드 카드, 콘솔, 커서, 카메라, 월드 뷰, 오디오, 동영상 | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | 데스크톱 클라이언트 플랫폼 `LwjglPlatform`(GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows 부가 기능). 구현은 내부 요소입니다 | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
-| `sc4j-engine-script` | 스크립트 호스트(WebAssembly로 빌드한 QuickJS)와 그 인스펙터. wasmtime 바인딩은 내부 요소입니다 | `sc4j-engine-script/api/sc4j-engine-script.api` |
-| `sc4j-engine` | 모드 API(`engine.mod`), 모드 호스트(`engine.mod.host`), 기본 태스크(`engine.mod.task`), 모드 정체성(`engine.mod.identity`), 클라이언트 셸과 저장된 게임 목록(`engine.app`), 설정 폼(`engine.app.form`), 엔진 기본 클라이언트와 씬(`engine.app.scene`), 위젯 없는 로비 부품(`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
+| `sc4j-engine-script` | 스크립트 호스트(WebAssembly로 빌드한 QuickJS)와 그 인스펙터(`engine.script.inspector`), 스크립트 콘솔(`engine.script.console`). wasmtime 바인딩은 내부 요소입니다 | `sc4j-engine-script/api/sc4j-engine-script.api` |
+| `sc4j-engine` | 모드 API(`engine.mod`), 모드 호스트(`engine.mod.host`), 기본 태스크(`engine.mod.task`), 모드 정체성(`engine.mod.identity`), 클라이언트 셸과 저장된 게임 목록(`engine.app`), Chrome DevTools Protocol을 통한 클라이언트 제어(`engine.app.control`), 설정 폼(`engine.app.form`), 엔진 기본 클라이언트와 씬(`engine.app.scene`), 위젯 없는 로비 부품(`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | GitHub 릴리즈, 릴리즈 버전, 새 릴리즈 확인, 모드 카탈로그 | `sc4j-catalog/api/sc4j-catalog.api` |
 | `sc4j-translate` | `ModContext.getTranslator()`의 번역 계약: 번역기, 요청, 맥락과 용어집 항목, 번역, 상태, 우선순위 | `sc4j-translate/api/sc4j-translate.api` |
 
 모드 플러그인이 `sc4j-engine`을 더하고, 이것이 모드가 쓸 수 있는 모든 모듈을 노출합니다([모드 제작 가이드 4.2절](mod-guide.ko.md#42-모드-플러그인-태스크와-설정)). 모드는 `sc4j-base`, `sc4j-mod-manifest`, `sc4j-engine-core`, `sc4j-engine-asset`, `sc4j-engine-sim`, `sc4j-engine-net`, `sc4j-engine-client`, `sc4j-engine-script`, `sc4j-engine`, `sc4j-net`, `sc4j-beaconlink-api`, `sc4j-beaconlink-chat`, `sc4j-translate`를 쓸 수 있습니다. 표의 다른 모듈은 런처, 런타임, Beacon.Link 노드, 도구, 테스트를 위한 API이며 모드에는 닫혀 있습니다(2.2절).
 
-런타임은 이 표의 모든 모듈의 패키지를 자기에게서만 불러오므로, 모드 jar는 그 클래스를 바꾸거나 넓힐 수 없습니다(`ModClassLoader`). 모드의 클래스를 불러오기 전에 모듈 `sc4j-mod-check`의 모드 검사가 jar의 클래스 파일을 읽고, 모드에 닫힌 것을 쓰면 모드를 거부합니다. 이 모듈 자체는 API가 아닙니다.
+모드가 쓸 수 있는 패키지는 런타임에서만 불러옵니다. 모드 jar는 그 클래스를 바꾸거나 그 패키지에 클래스를 더할 수 없습니다. 다른 모듈과 런타임 라이브러리의 클래스는 모드에게는 없는 것입니다(`ModClassLoader`).
+
+[클라이언트 제어](client-control.ko.md)의 메서드, 이벤트, 스크립트 객체 `control`은 `sc4j-engine` API의 일부이며 엔진 버전과 함께 바뀝니다. 별도의 버전 번호는 없습니다.
 
 ### 1.2 배포되는 테스트 픽스처
 
@@ -46,13 +49,14 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 |---|---|
 | `sc4j-base` | `DirectWorkService`, `ThreadCreationCheck` |
 | `sc4j-install` | `FakeInstallationRecords` |
-| `sc4j-mod-manifest` | `TestJarUtils` |
+| `sc4j-mod-manifest` | `EverydayModScenario`, `TestJarUtils`, `TestSourceUtils` |
 | `sc4j-net` | `LossyDatagramEndpoint`, `ManualNetworkClock` |
 | `sc4j-net-nat` | `GatewayScenario` |
 | `sc4j-beaconlink-api` | `RecordingBeaconLink`, `RecordingCommunitySession` |
 | `sc4j-beaconlink-protocol` | `ManualProtocolClock` |
 | `sc4j-beaconlink` | `ClientScenario`와 루프백 NAT 에뮬레이터(`LoopbackNat`, `LoopbackHosts`, `NatEndpoint`, `NatType`) |
-| `sc4j-engine` | `TestModHost` |
+| `sc4j-engine` | `NetworkGameTaskScenario`, `TestModHost` |
+| `sc4j-engine-script` | `DevToolsClientScenario`, `RequiresWasmtime`, `WasmtimeTestResources` |
 
 `sc4j-beaconlink-protocol`과 `sc4j-beaconlink`는 테스트 픽스처만 API입니다. 다른 모듈은 테스트 픽스처를 배포하지 않습니다.
 
@@ -94,7 +98,7 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 
 ### 2.2 모드에 닫힌 요소
 
-모드는 사용자에게 묻거나 모드 자신의 폴더에 머무는 엔진 멤버를 통해서만 파일, 네트워크, 다른 프로그램을 씁니다([모드 제작 가이드 2.17절](mod-guide.ko.md#217-파일-네트워크-권한)). 나머지는 모드 검사(`ModChecker`, `sc4j-mod-check`의 패키지 `check`)가 모두 거부합니다:
+모드는 사용자에게 묻거나 모드 자신의 폴더에 머무는 엔진 멤버를 통해서만 파일, 네트워크, 다른 프로그램을 씁니다([모드 제작 가이드 2.17절](mod-guide.ko.md#217-파일-네트워크-권한)). 모드의 클래스를 불러오기 전에 모드 검사(`ModChecker`, `sc4j-mod-check`의 패키지 `check`)가 jar의 클래스 파일을 읽고, 그 밖의 것을 쓰는 모드를 거부합니다:
 
 | 대상 | 모드에 열린 것 |
 |---|---|
@@ -208,9 +212,9 @@ SC4J 버전은 0.x이고 엔진 API 버전은 `0.MINOR`입니다. 0.x에서는 �
 | `apiCheck` | main 클래스가 `api/<module>.api`와 다르면 실패하고(파일이 없으면 빈 목록), 클래스마다 지운 줄(`-`)과 추가한 줄(`+`)을 출력 |
 | `testFixturesApiCheck` | 테스트 픽스처와 `api/<module>-test-fixtures.api`에 대해 같은 일을 함 |
 | `checkOutside` | 모드가 쓸 수 있고 바깥에 닿는데 표시가 없는 멤버, 닫힌 타입을 내주는 열린 멤버, 캐스트하면 열리는 닫힌 객체가 있으면 실패(2.2절) |
-| `layerCheck` | 패키지가 더 높은 계층의 패키지를 임포트하면 실패 |
+| `layerCheck` | `sc4j-engine-sim`의 패키지가 더 높은 계층(`layers.txt`)의 패키지를 임포트하고 그 임포트가 `layers-known.txt`에 없으면 실패 |
 
-`check`(따라서 `build`)는 1.1절의 모든 모듈에 `apiCheck`를, 1.2절의 모든 모듈에 `testFixturesApiCheck`와 `testFixturesJavadoc`을 실행하고, `checkOutside`와 `layerCheck`를 엔진에 한 번 실행합니다.
+`check`(따라서 `build`)는 1.1절의 모든 모듈에 `apiCheck`를, 1.2절의 모든 모듈에 `testFixturesApiCheck`와 `testFixturesJavadoc`을, `sc4j-engine-sim`에 `layerCheck`를, 엔진 전체에 `checkOutside`를 한 번 실행합니다.
 
 1. Javadoc과 함께 변경합니다.
 2. `gradlew apiDump testFixturesApiDump` 또는 `gradlew :<module>:apiDump`(`:<module>:testFixturesApiDump`)를 실행합니다.

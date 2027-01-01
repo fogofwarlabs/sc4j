@@ -19,10 +19,10 @@ final class StandardParticleSystemTest {
     private static final long SEED = 7;
     private static final int VIEW_SIZE = 200;
 
-    private static @NotNull FrameTime createTime(long milliseconds, int gameTicks, boolean paused, boolean jumped) {
+    private static @NotNull FrameTime createTime(long millis, int gameTicks, boolean paused, boolean jumped) {
         FrameTime time = new FrameTime();
 
-        time.setMilliseconds(milliseconds);
+        time.setMillis(millis);
         time.setGameTicks(gameTicks);
         time.setPaused(paused);
         time.setJumped(jumped);
@@ -137,7 +137,7 @@ final class StandardParticleSystemTest {
         StandardParticleEmitter emitter = particles.createEmitter(dot, 1);
         ParticleBuffer buffer = emitter.getParticles();
 
-        particles.setHoldMilliseconds(400);
+        particles.setHoldMillis(400);
         emitter.emit(1);
 
         particles.update(createTime(100, 1, false, false));

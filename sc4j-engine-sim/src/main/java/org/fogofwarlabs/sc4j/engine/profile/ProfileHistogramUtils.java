@@ -26,16 +26,16 @@ final class ProfileHistogramUtils {
     /**
      * Returns the bucket of a duration.
      *
-     * @param nanoseconds the duration in nanoseconds
+     * @param nanos the duration in nanoseconds
      * @return the index of its bucket, from {@code 0} to {@link #BUCKETS} minus one
      */
-    static int toBucket(long nanoseconds) {
-        if (nanoseconds < 1L << MINIMUM_EXPONENT) {
+    static int toBucket(long nanos) {
+        if (nanos < 1L << MINIMUM_EXPONENT) {
             return 0;
         }
 
-        int exponent = Long.SIZE - 1 - Long.numberOfLeadingZeros(nanoseconds);
-        int subBucket = (int) (nanoseconds >>> exponent - SUB_BUCKET_BITS) - SUB_BUCKETS;
+        int exponent = Long.SIZE - 1 - Long.numberOfLeadingZeros(nanos);
+        int subBucket = (int) (nanos >>> exponent - SUB_BUCKET_BITS) - SUB_BUCKETS;
 
         return Math.min(1 + (exponent - MINIMUM_EXPONENT) * SUB_BUCKETS + subBucket, BUCKETS - 1);
     }

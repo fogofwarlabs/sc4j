@@ -28,7 +28,7 @@ import java.util.Locale;
 public final class RunScreen {
     private static final @NotNull DateTimeFormatter START_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final @NotNull String LINE_SEPARATOR = "\n";
-    private static final double MILLISECONDS_PER_SECOND = 1000.0;
+    private static final double MILLIS_PER_SECOND = 1000.0;
     private static final @NotNull String DURATION_FORMAT = "%.1f";
     /**
      * The number of lines the log may hold beyond the run's output capacity before it is cut back to the kept output.
@@ -163,7 +163,7 @@ public final class RunScreen {
         RunReport report = shown.findReport();
         LocalTime startTime = LocalTime.ofInstant(shown.getStartTime(), ZoneId.systemDefault()).truncatedTo(ChronoUnit.SECONDS);
         String processText = process == null ? "" : this.texts.format("run.process", process.getPid());
-        String duration = String.format(Locale.ROOT, DURATION_FORMAT, shown.getDuration(Instant.now()).toMillis() / MILLISECONDS_PER_SECOND);
+        String duration = String.format(Locale.ROOT, DURATION_FORMAT, shown.getDuration(Instant.now()).toMillis() / MILLIS_PER_SECOND);
         String captionText = this.texts.format("run.caption", shown.getModId(), shown.getModVersion(), START_TIME_FORMAT.format(startTime), duration,
                                                processText);
         Label caption = LabelUtils.createLabel(captionText, "text-caption");

@@ -129,7 +129,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             window.setVsync(VsyncMode.OFF);
 
@@ -148,7 +148,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             CountingApplication application = new CountingApplication(window, true);
 
             host.run(window, application);
@@ -163,7 +163,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             window.setPointerMode(PointerMode.HIDDEN);
             window.setYielding(true);
@@ -181,7 +181,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             window.requestClose();
             window.cancelCloseRequest();
@@ -195,7 +195,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             window.setVsync(VsyncMode.OFF);
 
@@ -213,8 +213,8 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
-            GlfwHostWindow other = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow other = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             window.getGraphicsDevice();
             other.getGraphicsDevice();
@@ -229,7 +229,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             List<InputEvent> events = new ArrayList<>();
             WindowInput input = window.createInput(events::add);
 
@@ -253,7 +253,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).setHidden(true).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).setHidden(true).build());
 
             window.setDisplayMode(DisplayMode.FULLSCREEN, WIDTH, HEIGHT);
             window.show();
@@ -269,7 +269,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             Assertions.assertEquals(WIDTH, window.getWidth());
             Assertions.assertEquals(HEIGHT, window.getHeight());
@@ -313,7 +313,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             GraphicsDevice device = window.getGraphicsDevice();
             SharedGraphicsContext shared = device.createSharedContext();
             Texture[] uploaded = new Texture[1];

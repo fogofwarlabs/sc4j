@@ -294,7 +294,7 @@ final class GlCanvasTest {
                  Texture texture = canvas.uploadTexture(1, 1, new int[]{MASKED_PIXEL_ARGB}, TextureSampling.PICTURE);
                  Texture mask = canvas.uploadTexture(1, 1, new int[]{HALF_WEIGHT_MASK_ARGB}, TextureSampling.PICTURE)) {
                 ByteBuffer pixel = ByteBuffer.allocate(RGBA_BYTES);
-                SpriteLayout layout = SpriteLayout.builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).build();
+                SpriteLayout layout = new SpriteLayout.Builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).build();
                 SpriteMaterial material = StandardMaterials.teamColor(TeamColorRule.ADD);
                 SpriteDraw draw = new SpriteDraw();
 
@@ -324,7 +324,7 @@ final class GlCanvasTest {
                  RenderTarget target = device.createRenderTarget();
                  Texture texture = canvas.uploadTexture(1, 1, new int[]{MASKED_PIXEL_ARGB}, TextureSampling.PICTURE)) {
                 ByteBuffer pixel = ByteBuffer.allocate(RGBA_BYTES);
-                SpriteLayout layout = SpriteLayout.builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).build();
+                SpriteLayout layout = new SpriteLayout.Builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).build();
                 SpriteDraw draw = new SpriteDraw();
 
                 draw.setTextures(new SheetTextures(layout, Map.of(LayerRoles.COLOR, texture)));
@@ -357,7 +357,7 @@ final class GlCanvasTest {
                 PaletteTexture palette = pool.track(PaletteTexture.source(createEdgePalette())).acquire(MissAction.WAIT);
                 ByteBuffer texels = ByteBuffer.allocateDirect(2).put(0, (byte) 0).put(1, (byte) EDGE_INDEX);
                 ByteBuffer pixel = ByteBuffer.allocate(RGBA_BYTES);
-                SpriteLayout layout = SpriteLayout.builder(2, 1, 2, 1).addFrame(new SpriteFrame(0, 0, 2, 1, 0, 0)).build();
+                SpriteLayout layout = new SpriteLayout.Builder(2, 1, 2, 1).addFrame(new SpriteFrame(0, 0, 2, 1, 0, 0)).build();
                 SpriteDraw draw = new SpriteDraw();
 
                 Assertions.assertNotNull(palette);

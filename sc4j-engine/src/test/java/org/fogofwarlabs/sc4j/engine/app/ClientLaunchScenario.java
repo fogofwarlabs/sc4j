@@ -240,7 +240,19 @@ public final class ClientLaunchScenario {
      * @return the created {@link SceneClient} instance
      */
     public static @NotNull SceneClient createClient(@NotNull ModHost host, @NotNull ImageCanvas canvas) {
-        return new SceneClient(host.getRun(), LaunchRequest.CLIENT, canvas, new AudioMixer(new SilentAudioDevice(System::currentTimeMillis)));
+        return createClient(host, LaunchRequest.CLIENT, canvas);
+    }
+
+    /**
+     * Creates a {@link SceneClient} instance of a launch request on an image canvas of {@link #WIDTH} by {@link #HEIGHT} with a silent audio mixer.
+     *
+     * @param host    the host of the mod
+     * @param request the launch request
+     * @param canvas  the canvas
+     * @return the created {@link SceneClient} instance
+     */
+    public static @NotNull SceneClient createClient(@NotNull ModHost host, @NotNull LaunchRequest request, @NotNull ImageCanvas canvas) {
+        return new SceneClient(host.getRun(), request, canvas, new AudioMixer(new SilentAudioDevice(System::currentTimeMillis)));
     }
 
     /**

@@ -23,7 +23,7 @@ import java.util.List;
  * engine's options popup, replay list and, through the engine loading scene, replay scene, which return to the title.
  */
 final class ExampleClientFactoryTest {
-    private static final long UPDATE_MILLISECONDS = 1000;
+    private static final long UPDATE_MILLIS = 1000;
     private static final int FRAME_INTERVAL = 50;
     private static final int TICK_LIMIT = 40000;
     private static final int LOADING_FRAME_LIMIT = 10;
@@ -42,7 +42,7 @@ final class ExampleClientFactoryTest {
         watch.getPacer().setSpeed(SimulationPacer.DEFAULT_SPEED_STEPS.getLast());
 
         for (int update = 0; watch.findOutcomePopup() == null && game.getClock().getGameTime() < TICK_LIMIT; update++) {
-            scenario.runUpdate(UPDATE_MILLISECONDS);
+            scenario.runUpdate(UPDATE_MILLIS);
 
             if (update % FRAME_INTERVAL == 0) {
                 scenario.runFrame();

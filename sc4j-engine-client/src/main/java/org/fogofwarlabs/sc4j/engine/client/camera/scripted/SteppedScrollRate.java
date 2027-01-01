@@ -84,26 +84,26 @@ public final class SteppedScrollRate implements ScrollRate {
     /**
      * Reads the distance of an update of key scrolling: the table step of the key speed row.
      *
-     * @param step         the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
-     * @param milliseconds the time of the update in milliseconds
-     * @param zoom         the camera's screen pixels per projected pixel
+     * @param step   the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
+     * @param millis the time of the update in milliseconds
+     * @param zoom   the camera's screen pixels per projected pixel
      * @return the distance on each moving axis in projected pixels
      */
     @Override
-    public float getKeyDistance(int step, long milliseconds, float zoom) {
+    public float getKeyDistance(int step, long millis, float zoom) {
         return this.steps.getStep(Math.clamp(this.keySpeed, 0, this.steps.getSpeedCount() - 1), step);
     }
 
     /**
      * Reads the distance of an update of edge scrolling: the table step of the edge speed row.
      *
-     * @param step         the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
-     * @param milliseconds the time of the update in milliseconds
-     * @param zoom         the camera's screen pixels per projected pixel
+     * @param step   the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
+     * @param millis the time of the update in milliseconds
+     * @param zoom   the camera's screen pixels per projected pixel
      * @return the distance on each moving axis in projected pixels
      */
     @Override
-    public float getEdgeDistance(int step, long milliseconds, float zoom) {
+    public float getEdgeDistance(int step, long millis, float zoom) {
         return this.steps.getStep(Math.clamp(this.edgeSpeed, 0, this.steps.getSpeedCount() - 1), step);
     }
 }

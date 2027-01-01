@@ -104,7 +104,7 @@ final class ImageCanvasTest {
     }
 
     private static @NotNull SheetTextures createTextures(int width, @NotNull Map<@NotNull LayerRole, @NotNull Texture> textures) {
-        SpriteLayout layout = SpriteLayout.builder(width, 1, width, 1).addFrame(new SpriteFrame(0, 0, width, 1, 0, 0)).build();
+        SpriteLayout layout = new SpriteLayout.Builder(width, 1, width, 1).addFrame(new SpriteFrame(0, 0, width, 1, 0, 0)).build();
 
         return new SheetTextures(layout, textures);
     }

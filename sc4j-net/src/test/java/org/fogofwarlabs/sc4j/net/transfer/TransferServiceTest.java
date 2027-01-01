@@ -56,8 +56,8 @@ final class TransferServiceTest {
     private static final long RESUMED_NETWORK_SEED = 4L;
     private static final long WITHDRAWN_PAYLOAD_SEED = 5L;
     private static final long WITHDRAWN_NETWORK_SEED = 6L;
-    private static final long CANCELED_PAYLOAD_SEED = 7L;
-    private static final long CANCELED_NETWORK_SEED = 8L;
+    private static final long CANCELLED_PAYLOAD_SEED = 7L;
+    private static final long CANCELLED_NETWORK_SEED = 8L;
     private static final long LIMITED_PAYLOAD_SEED = 11L;
     private static final long LIMITED_NETWORK_SEED = 12L;
 
@@ -86,7 +86,7 @@ final class TransferServiceTest {
             network.advance(FRAME_MILLIS);
 
             for (TransferService<?> service : services) {
-                service.update();
+                service.poll();
             }
         }
     }
@@ -189,7 +189,7 @@ final class TransferServiceTest {
             offer.withdraw();
             run(network, download::isDone, holder, requester);
 
-            Assertions.assertEquals(TransferFailure.CANCELED_BY_PEER, download.findFailure());
+            Assertions.assertEquals(TransferFailure.CANCELLED_BY_PEER, download.findFailure());
             Assertions.assertEquals(0, holder.getUploadCount());
             Assertions.assertTrue(holder.getOffers().isEmpty());
         }
@@ -243,8 +243,8 @@ final class TransferServiceTest {
 
     @Test
     void cancel_ends_the_upload_and_a_silent_peer_times_out(@TempDir @NotNull Path folder) throws IOException {
-        Path source = Files.write(folder.resolve("source"), createPayload(STREAMED_PAYLOAD, CANCELED_PAYLOAD_SEED));
-        MemoryTransferNetwork network = new MemoryTransferNetwork(CANCELED_NETWORK_SEED);
+        Path source = Files.write(folder.resolve("source"), createPayload(STREAMED_PAYLOAD, CANCELLED_PAYLOAD_SEED));
+        MemoryTransferNetwork network = new MemoryTransferNetwork(CANCELLED_NETWORK_SEED);
 
         network.setDelay(STEADY_DELAY_MILLIS, 0);
 
@@ -254,13 +254,13 @@ final class TransferServiceTest {
              FileTransferSink output = FileTransferSink.open(LocalFile.of(folder.resolve("target")))) {
             holder.offer(KEY, input);
 
-            TransferDownload<String> canceled = requester.request(HOLDER, KEY, output);
+            TransferDownload<String> cancelled = requester.request(HOLDER, KEY, output);
 
-            run(network, () -> canceled.getReceivedBytes() > 0, holder, requester);
-            canceled.cancel();
+            run(network, () -> cancelled.getReceivedBytes() > 0, holder, requester);
+            cancelled.cancel();
             run(network, () -> holder.getUploadCount() == 0, holder, requester);
 
-            Assertions.assertEquals(TransferState.CANCELED, canceled.getState());
+            Assertions.assertEquals(TransferState.CANCELLED, cancelled.getState());
 
             TransferDownload<String> silent = requester.request(HOLDER, KEY, output);
 

@@ -9,11 +9,9 @@ import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.hud.ResourceDisplay;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.RecordingCanvas;
@@ -47,63 +45,13 @@ final class ViewedPlayerTest {
     private static final int HEIGHT = 600;
     private static final int LINE_HEIGHT = 6;
     private static final int TICKS = 4;
-    private static final long UPDATE_MILLISECONDS = 16;
+    private static final long UPDATE_MILLIS = 16;
 
     private static final int RAIDER_SLOT = 1;
     private static final int HIDDEN_X = 896;
     private static final int HIDDEN_Y = 1088;
     private static final int LOOKOUT_DISTANCE = 128;
     private static final int PICK_OFFSET = 4;
-
-    /**
-     * Measures nothing and draws nothing.
-     */
-    private static final class EmptyFont implements Font {
-        /**
-         * @return the distance between the tops of two lines in font units (times the style's scale on the canvas)
-         */
-        @Override
-        public int getLineHeight() {
-            return LINE_HEIGHT;
-        }
-
-        /**
-         * @return the style of the forms without one: the font's own colour codes and kerning at one canvas unit per font unit
-         */
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-
-        /**
-         * Measures how far the pen moves over a line in a style.
-         *
-         * @param text  the line, without line breaks
-         * @param style the style: its colour codes do not advance, its kerning and scale apply
-         * @return the advance of the line in canvas units
-         */
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return 0;
-        }
-
-        /**
-         * Draws a line in a style. The pen starts at {@code x} and moves by each advance times the style's scale, in canvas units.
-         *
-         * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
-         * @param text   the line, without line breaks
-         * @param x      the left edge of the pen in canvas units
-         * @param y      the line top in canvas units
-         * @param color  the packed {@code 0xRRGGBBAA} colour the line starts in
-         * @param style  the style of the line
-         * @return the pen position after the line
-         */
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x;
-        }
-    }
 
     /**
      * A unit layer that draws nothing and holds the sighting memory set on it.
@@ -123,7 +71,7 @@ final class ViewedPlayerTest {
 
     private static @NotNull GameScreen createScreen(@NotNull SkirmishSessionScenario skirmish, SightingMemory.@NotNull Builder memory,
                                                     @NotNull WorldLayer unitLayer) {
-        return new GameScreen.Builder(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(), new EmptyFont(),
+        return new GameScreen.Builder(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT),
                                       new SquareProjection(), type -> type.getId().getName(), Locale.ENGLISH)
                 .setUnitLayer(unitLayer)
                 .setSightingMemory(memory)
@@ -152,28 +100,28 @@ final class ViewedPlayerTest {
         skirmish.runTicks(TICKS);
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(),
-                                                                      new EmptyFont())) {
+                                                                      new FixedFontFixture(0, LINE_HEIGHT))) {
             ResourceDisplay resources = screen.getHud().findResourceDisplay();
 
             Assertions.assertNotNull(local);
             Assertions.assertNotNull(resources);
 
             screen.setPlayerNames(player -> "Player " + player.getIndex());
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             Assertions.assertSame(local, view.findViewedPlayer(), "the view starts with the local player's sight");
             Assertions.assertFalse(rules.isListable(barracks), "a unit out of the local player's sight is not listed");
             Assertions.assertSame(local, resources.findViewedPlayer());
 
             view.setViewedPlayer(raider);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             Assertions.assertSame(local, view.findLocalPlayer(), "the local player stays");
             Assertions.assertTrue(rules.isListable(barracks), "the viewed player's sight lists its own unit");
             Assertions.assertSame(raider, resources.findViewedPlayer(), "the resource display follows the viewed player");
 
             view.setViewedPlayer(null);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             Assertions.assertTrue(rules.isListable(barracks), "without viewed player every unit is seen");
             Assertions.assertNull(resources.findViewedPlayer());
@@ -192,7 +140,7 @@ final class ViewedPlayerTest {
 
         skirmish.runTicks(TICKS);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, canvas, new UiLayerStack(), new EmptyFont())) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, canvas, new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
             screen.draw(surface);
 
             fogTextures = canvas.getUploadedTextures().stream()
@@ -204,7 +152,7 @@ final class ViewedPlayerTest {
             int uploaded = canvas.getUploadedTextures().size();
 
             view.setViewedPlayer(session.getGame().getPlayer(RAIDER_SLOT));
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
             screen.draw(surface);
 
             Assertions.assertEquals(uploaded, canvas.getUploadedTextures().size(), "the new sight is written into the same textures");
@@ -264,7 +212,7 @@ final class ViewedPlayerTest {
             Assertions.assertEquals(seenY, target.getY());
 
             view.setViewedPlayer(raider);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             SightingMemory followed = screen.findSightingMemory();
 
@@ -274,7 +222,7 @@ final class ViewedPlayerTest {
             Assertions.assertSame(followed, unitLayer.memory, "the layers draw the memory of the new viewed player");
 
             view.setViewedPlayer(null);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             Assertions.assertNull(screen.findSightingMemory(), "a view of everything keeps no memory");
             Assertions.assertNull(unitLayer.memory);
@@ -322,7 +270,7 @@ final class ViewedPlayerTest {
 
             simulation.restore(unseen, false);
             skirmish.getView().setViewedPlayer(raider);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
             simulation.restore(remembered, false);
 
             SightingMemory followed = screen.findSightingMemory();

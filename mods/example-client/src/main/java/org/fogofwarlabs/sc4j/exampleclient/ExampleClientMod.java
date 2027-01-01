@@ -49,7 +49,7 @@ public final class ExampleClientMod implements Mod {
     /**
      * The nominal duration of one tick, in milliseconds.
      */
-    public static final int TICK_MILLISECONDS = 50;
+    public static final int TICK_MILLIS = 50;
 
     /**
      * The ore every player starts with.
@@ -141,7 +141,7 @@ public final class ExampleClientMod implements Mod {
                 .setStartResources(ResourceCost.of(ore, START_ORE))
                 .build();
 
-        builder.setTickRate(TickRate.ofMilliseconds(TICK_MILLISECONDS))
+        builder.setTickRate(TickRate.ofMillis(TICK_MILLIS))
                .setMaps(maps);
 
         new StandardRuleset(settings).define(builder);

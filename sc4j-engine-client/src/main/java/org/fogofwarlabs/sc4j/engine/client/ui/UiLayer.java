@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
@@ -97,6 +99,7 @@ public class UiLayer extends Container {
     private final @NotNull KeyRouter keyRouter;
 
     private @NotNull Theme theme;
+    private @NotNull TextClipboard clipboard;
 
     private @Nullable Widget hovered;
     private @Nullable Widget pressed;
@@ -105,7 +108,7 @@ public class UiLayer extends Container {
 
     /**
      * Creates an empty {@link UiLayer} instance at the origin with the fixed placement, a controller without bindings, the hover kept while a
-     * press is held and {@link MoveRouting#PRESS_HOLDER}.
+     * press is held, {@link MoveRouting#PRESS_HOLDER} and a clipboard that holds no text.
      *
      * @param name  the layer name, its widget name ({@link #findName}), for diagnostics
      * @param theme the theme its widgets draw in
@@ -127,7 +130,8 @@ public class UiLayer extends Container {
         this.controller = new LayerController(this);
         this.keyRouter  = new KeyRouter(this);
 
-        this.theme = theme;
+        this.theme     = theme;
+        this.clipboard = new WindowClipboard(() -> null);
 
         this.hovered     = null;
         this.pressed     = null;
@@ -269,6 +273,23 @@ public class UiLayer extends Container {
      */
     public final void setTheme(@NotNull Theme theme) {
         this.theme = theme;
+    }
+
+    /**
+     * @return the clipboard its text inputs cut to, copy to and paste from
+     */
+    public final @NotNull TextClipboard getClipboard() {
+        return this.clipboard;
+    }
+
+    /**
+     * Sets the clipboard its text inputs cut to, copy to and paste from. A stack sets its own when the layer opens
+     * ({@link UiLayerStack#getClipboard}).
+     *
+     * @param clipboard the clipboard
+     */
+    public final void setClipboard(@NotNull TextClipboard clipboard) {
+        this.clipboard = clipboard;
     }
 
     /**
@@ -643,7 +664,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Ends the held press without a release: nothing activates and the widget hears the cancel ({@link Widget#onPressCanceled}).
+     * Ends the held press without a release: nothing activates and the widget hears the cancel ({@link Widget#onPressCancelled}).
      * <p>
      * The press is also cancelled by a new press of the layer, a left press elsewhere on its stack, the pressed widget being hidden or leaving
      * the layer, and the layer leaving its stack.
@@ -655,7 +676,7 @@ public class UiLayer extends Container {
 
         if (widget != null) {
             widget.setPressed(false);
-            widget.onPressCanceled();
+            widget.onPressCancelled();
         }
     }
 
@@ -830,7 +851,7 @@ public class UiLayer extends Container {
 
                     yield steps != 0 && this.handleWheel(steps);
                 }
-                case COMPOSITION_CHANGED, COMPOSITION_COMMITTED, COMPOSITION_CANCELED -> this.handleComposition(event);
+                case COMPOSITION_CHANGED, COMPOSITION_COMMITTED, COMPOSITION_CANCELLED -> this.handleComposition(event);
                 case FILES_DROPPED -> {
                     Widget target = this.findWidgetAt(x, y);
                     Widget solid = this.findSolidAt(x, y);

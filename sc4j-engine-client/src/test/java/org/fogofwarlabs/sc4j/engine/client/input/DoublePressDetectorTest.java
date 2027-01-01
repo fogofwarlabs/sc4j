@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.input;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -75,5 +76,28 @@ final class DoublePressDetectorTest {
         Assertions.assertFalse(detector.press(PointerButton.LEFT, START + SHORT_DELAY, X, Y), "the shorter interval has passed");
         Assertions.assertTrue(detector.press(PointerButton.LEFT, START + SHORT_DELAY + 1, X, Y));
         Assertions.assertThrows(IllegalArgumentException.class, () -> detector.setTimeLimit(0));
+    }
+
+    @Test
+    void saved_presses_should_keep_their_age_at_a_later_time() {
+        DoublePressDetector detector = new DoublePressDetector();
+        long[] time = {START};
+
+        Assertions.assertFalse(detector.press(PointerButton.LEFT, START, X, Y));
+
+        time[0] = START + SHORT_DELAY;
+
+        StatePart.SavedValues saved = detector.savePresses(() -> time[0]);
+
+        for (int count = 0; count < 2; count++) {
+            time[0] += DoublePressDetector.DEFAULT_TIME_LIMIT * 2;
+
+            Assertions.assertFalse(detector.press(PointerButton.RIGHT, time[0], X * 2, Y));
+
+            saved.restore();
+
+            Assertions.assertFalse(detector.press(PointerButton.RIGHT, time[0], X, Y), "a press after the save is dropped");
+            Assertions.assertTrue(detector.press(PointerButton.LEFT, time[0] + SHORT_DELAY, X, Y), "the press before the save pairs");
+        }
     }
 }

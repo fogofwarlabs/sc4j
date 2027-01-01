@@ -35,7 +35,7 @@ final class GlfwInputTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             List<InputEvent> events = new ArrayList<>();
             DoublePressDetector doublePresses = new DoublePressDetector();
             GlfwInput input = new GlfwInput(window, events::add, doublePresses, () -> PRESS_TIME);

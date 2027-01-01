@@ -145,7 +145,7 @@ public final class RoomSessionFactory {
      * @param roomName  the room's name in the directory, ignored without a directory
      * @return the created {@link RoomSession} instance
      * @throws IOException              if the room's map cannot be read
-     * @throws IllegalArgumentException if the room has members or this machine does not have its map, or the room does not fit the directory
+     * @throws IllegalArgumentException if the room has members, this machine does not have its map, the rules refuse the join of the host, or the room does not fit the directory
      * @throws IllegalStateException    if the network's lobby or transfer port is open already, or the directory cannot publish the room
      */
     public <A> @NotNull RoomSession<A> host(@NotNull GameNetwork<A> network, @NotNull RoomRules rules, @NotNull RoomState room,

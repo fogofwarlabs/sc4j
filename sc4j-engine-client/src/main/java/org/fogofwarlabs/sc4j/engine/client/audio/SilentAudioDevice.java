@@ -17,7 +17,7 @@ import java.util.function.LongSupplier;
  * clips one after the other from the time it started; a clip queued after the queue ran dry waits for the next start.
  */
 public final class SilentAudioDevice implements AudioDevice {
-    private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
     /**
      * Samples held without output.
@@ -329,7 +329,7 @@ public final class SilentAudioDevice implements AudioDevice {
      * @return its length in nanoseconds
      */
     private static long getDuration(@NotNull SilentBuffer buffer) {
-        return buffer.frameCount * NANOSECONDS_PER_SECOND / buffer.sampleRate;
+        return buffer.frameCount * NANOS_PER_SECOND / buffer.sampleRate;
     }
 
     /**

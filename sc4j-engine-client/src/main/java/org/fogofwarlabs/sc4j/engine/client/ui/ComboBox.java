@@ -299,7 +299,7 @@ public class ComboBox extends TextWidget {
      * Called when the layer drops the press of the widget without a release: the press of an open list closes it.
      */
     @Override
-    protected void onPressCanceled() {
+    protected void onPressCancelled() {
         if (this.listPressed) {
             this.model.setOpen(false);
         }

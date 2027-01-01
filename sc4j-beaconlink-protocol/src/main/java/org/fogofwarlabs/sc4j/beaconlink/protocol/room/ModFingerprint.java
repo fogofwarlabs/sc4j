@@ -10,8 +10,8 @@ import java.util.Arrays;
 import java.util.HexFormat;
 
 /**
- * Identifies what a room runs, as opaque bytes: the client writes the engine's mod identity in its wire form, and a room is listed only for
- * clients with equal bytes. Nodes compare fingerprints and never interpret them. On the wire: the length (one byte, {@code 1} to
+ * Identifies what a room runs, as opaque bytes: the client writes the engine's mod identity in its wire form, and a client joins only a room
+ * with equal bytes. Nodes compare fingerprints and never interpret them. On the wire: the length (one byte, {@code 1} to
  * {@value #MAXIMUM_LENGTH}) and the bytes.
  */
 public final class ModFingerprint {

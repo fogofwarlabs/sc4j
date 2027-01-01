@@ -144,7 +144,7 @@ public final class HeadlessTextInputMethod implements TextInputMethod {
             return false;
         }
 
-        receiver.onCompositionCanceled();
+        receiver.onCompositionCancelled();
 
         return true;
     }

@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
@@ -31,10 +32,12 @@ import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
@@ -44,6 +47,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
+import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
@@ -90,7 +94,7 @@ final class GameSceneScenario implements AutoCloseable {
     /**
      * The duration of one tick of the games in milliseconds.
      */
-    static final long TICK_MILLISECONDS = 50;
+    static final long TICK_MILLIS = 50;
     /**
      * The frames after the first drawn frame of a loading scene until the scene of a local game shows: the frame that prepares it, the frame
      * that creates the game and the frame that opens the scene.
@@ -361,10 +365,10 @@ final class GameSceneScenario implements AutoCloseable {
         }
 
         @Override
-        protected void updateSession(long elapsedMilliseconds) {
+        protected void updateSession(long elapsedMillis) {
             GameSession playing = this.getSession();
 
-            this.pacer.update(elapsedMilliseconds, playing::runTick);
+            this.pacer.update(elapsedMillis, playing::runTick);
         }
 
         @Override
@@ -415,7 +419,7 @@ final class GameSceneScenario implements AutoCloseable {
         }
 
         @Override
-        protected void updateSession(long elapsedMilliseconds) {
+        protected void updateSession(long elapsedMillis) {
             // The test runs the ticks.
         }
 
@@ -454,6 +458,7 @@ final class GameSceneScenario implements AutoCloseable {
     private final @NotNull RecordingLook look;
     private final @NotNull StandardClient standard;
     private final @NotNull List<@NotNull RoomSession<?>> rooms;
+    private @NotNull NetworkGameSettings networkSettings;
 
     /**
      * Creates a {@link GameSceneScenario} instance: boots the test mod with the engine replay and save formats in a folder and opens an offscreen
@@ -464,6 +469,18 @@ final class GameSceneScenario implements AutoCloseable {
      * @throws ModException if the mod cannot be booted
      */
     GameSceneScenario(@NotNull Path storage) throws IOException, ModException {
+        this(storage, LaunchRequest.CLIENT);
+    }
+
+    /**
+     * Creates a {@link GameSceneScenario} instance whose client has a launch request, for example one with a control port.
+     *
+     * @param storage the folder of the test install; the replays of its games and the map of its rooms are stored in it
+     * @param request the launch request
+     * @throws IOException  if the map cannot be read or the storage folder cannot be created
+     * @throws ModException if the mod cannot be booted
+     */
+    GameSceneScenario(@NotNull Path storage, @NotNull LaunchRequest request) throws IOException, ModException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         Path mapFolder = Files.createDirectories(storage.resolve(MAP_FOLDER));
         SkirmishScenario skirmish = new SkirmishScenario();
@@ -481,10 +498,12 @@ final class GameSceneScenario implements AutoCloseable {
         this.host     = ClientLaunchScenario.openHost(storage, List.of(new EngineReplayFormat(createdIdentity, created.commands, created.setupCodec)),
                                                       List.of(new EngineSaveFormat(createdIdentity, created.setupCodec)));
         this.font     = ClientLaunchScenario.createFont(canvas);
-        this.client   = ClientLaunchScenario.createClient(this.host, canvas);
+        this.client   = ClientLaunchScenario.createClient(this.host, request, canvas);
         this.look     = new RecordingLook(this.font, skirmish.getKeeper());
         this.standard = new StandardClient(this.client, created, this.look);
         this.rooms    = new ArrayList<>();
+
+        this.networkSettings = new NetworkGameSettings(created.definition.getTickRate());
     }
 
     /**
@@ -513,6 +532,15 @@ final class GameSceneScenario implements AutoCloseable {
      */
     @NotNull StandardClient getStandard() {
         return this.standard;
+    }
+
+    /**
+     * Sets the waiting times of the network games whose rooms are hosted or joined after the call. The default is {@link WaitingTimes#STANDARD}.
+     *
+     * @param times the waiting times
+     */
+    void setWaitingTimes(@NotNull WaitingTimes times) {
+        this.networkSettings = this.networkSettings.withTimeouts(new TransportTimeouts(TransportTimeouts.DEFAULT_RESEND_MILLIS, times));
     }
 
     /**
@@ -584,7 +612,7 @@ final class GameSceneScenario implements AutoCloseable {
 
         this.client.start(started -> scene);
         this.runFrame(0);
-        this.runFrame(TICK_MILLISECONDS);
+        this.runFrame(TICK_MILLIS);
 
         return scene;
     }
@@ -634,7 +662,7 @@ final class GameSceneScenario implements AutoCloseable {
      */
     <A> @NotNull RoomSession<A> hostRoom(@NotNull GameNetwork<A> network, @NotNull String name) throws IOException {
         ModRoomRules rules = new ModRoomRules(this.games);
-        NetworkGameSettings settings = this.createNetworkSettings();
+        NetworkGameSettings settings = this.networkSettings;
         RoomState room = rules.createRoom(this.games.map, ROOM_CAPACITY, settings.createTurnBasedRules(settings.getDefaultTurnRate()));
         RoomSession<A> created = this.standard.createRoomSessionFactory(settings).host(network, rules, room, name, NO_PASSWORD, null, name);
 
@@ -653,15 +681,11 @@ final class GameSceneScenario implements AutoCloseable {
      * @return the created {@link RoomSession} instance
      */
     <A> @NotNull RoomSession<A> joinRoom(@NotNull GameNetwork<A> network, @NotNull RoomJoin<A> join, @NotNull String name) {
-        RoomSession<A> created = this.standard.createRoomSessionFactory(this.createNetworkSettings()).join(network, join, name);
+        RoomSession<A> created = this.standard.createRoomSessionFactory(this.networkSettings).join(network, join, name);
 
         this.rooms.add(created);
 
         return created;
-    }
-
-    private @NotNull NetworkGameSettings createNetworkSettings() {
-        return new NetworkGameSettings(this.games.definition.getTickRate());
     }
 
     /**
@@ -760,6 +784,16 @@ final class GameSceneScenario implements AutoCloseable {
      * @return the lines, the oldest first
      */
     @NotNull List<@NotNull String> getMessages(@NotNull SessionScene scene) {
+        return this.getStyledMessages(scene).stream().map(StyledText::getText).toList();
+    }
+
+    /**
+     * Returns the message lines of a session scene's console with their colours.
+     *
+     * @param scene the open scene
+     * @return the lines, the oldest first
+     */
+    @NotNull List<@NotNull StyledText> getStyledMessages(@NotNull SessionScene scene) {
         MessagePanel messages = Assertions.assertInstanceOf(MessagePanel.class, scene.getScreen().getHud().findMessageDisplay());
 
         return messages.getConsole().getLines();

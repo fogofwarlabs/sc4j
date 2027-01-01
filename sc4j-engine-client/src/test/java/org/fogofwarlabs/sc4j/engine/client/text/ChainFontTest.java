@@ -268,9 +268,9 @@ final class ChainFontTest {
 
     @Test
     void measure_should_kern_neighbours_of_one_source_and_skip_codes() {
-        TextStyle colored = TextStyle.builder().setColors(GREEN_CODE_HOOK).build();
-        TextStyle unkerned = TextStyle.builder().setKerning(false).build();
-        TextStyle scaled = TextStyle.builder().setScale(STYLE_SCALE).build();
+        TextStyle colored = new TextStyle.Builder().setColors(GREEN_CODE_HOOK).build();
+        TextStyle unkerned = new TextStyle.Builder().setKerning(false).build();
+        TextStyle scaled = new TextStyle.Builder().setScale(STYLE_SCALE).build();
 
         try (ChainFont font = new ChainFont.Builder().addSource(createLatinFont(), SIZE).addSource(createHangulFont(), SIZE).build()) {
             Assertions.assertEquals((LATIN_ADVANCE * 2 + KERNING) * SOURCE_SCALE, font.measure("AB"), TOLERANCE);
@@ -287,7 +287,7 @@ final class ChainFontTest {
     void draw_should_place_glyphs_on_the_baseline_at_the_framebuffer_scale() {
         RecordingCanvas recording = new RecordingCanvas(PIXEL_SCALE);
         FakeFont latin = createLatinFont();
-        TextStyle style = TextStyle.builder().setColors(GREEN_CODE_HOOK).build();
+        TextStyle style = new TextStyle.Builder().setColors(GREEN_CODE_HOOK).build();
 
         try (ChainFont font = new ChainFont.Builder().addSource(latin, SIZE).build()) {
             float pen = font.draw(recording.canvas, "A \u0001A", TEXT_LEFT, TEXT_TOP, RED, style);
@@ -314,7 +314,7 @@ final class ChainFontTest {
 
         try (ChainFont font = new ChainFont.Builder().addSource(latin, SIZE).build()) {
             font.draw(recording.canvas, "AA", 0, 0, RED);
-            font.draw(recording.canvas, "A", 0, 0, RED, TextStyle.builder().setScale(STYLE_SCALE).build());
+            font.draw(recording.canvas, "A", 0, 0, RED, new TextStyle.Builder().setScale(STYLE_SCALE).build());
 
             Assertions.assertEquals(2, recording.textures.size());
             Assertions.assertEquals(SOURCE_SCALE * STYLE_SCALE, latin.rendered.getLast()[1], TOLERANCE);
@@ -346,7 +346,7 @@ final class ChainFontTest {
     @Test
     void draw_should_snap_glyph_edges_to_whole_pixels() {
         RecordingCanvas recording = new RecordingCanvas(PIXEL_SCALE);
-        TextStyle snapped = TextStyle.builder().setPixelSnapped(true).build();
+        TextStyle snapped = new TextStyle.Builder().setPixelSnapped(true).build();
 
         try (ChainFont font = new ChainFont.Builder().addSource(createLatinFont(), SIZE).build()) {
             float pen = font.draw(recording.canvas, "A", FRACTIONAL_LEFT, TEXT_TOP, RED, snapped);

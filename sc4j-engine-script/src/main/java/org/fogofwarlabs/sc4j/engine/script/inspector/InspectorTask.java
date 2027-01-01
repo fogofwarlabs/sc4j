@@ -1,94 +1,21 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
-import org.jetbrains.annotations.NotNull;
-
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Represents a request of a DevTools session that runs on the host's thread between the calls of the machine or within a pause of the
- * debugger. The thread that runs it and the session's timeout each claim the task before they answer it; exactly one claim succeeds.
+ * Represents a task of the queue of a {@link ScriptInspector}. A task of the script machine runs between the calls of the attached target's
+ * machine or within a pause of its debugger; a task of an added domain runs between the calls only, also while no target is attached.
  */
-final class InspectorTask {
-    private final @NotNull InspectorSession session;
-    private final long requestId;
-    private final @NotNull String method;
-    private final @NotNull Map<String, Object> parameters;
-
-    private final long createdNanoseconds;
-
-    private final @NotNull AtomicBoolean claimed;
+interface InspectorTask {
+    /**
+     * @return {@code true} if the task runs in the script machine, {@code false} otherwise
+     */
+    boolean isScriptTask();
 
     /**
-     * Creates an {@link InspectorTask} instance that is not claimed.
+     * Runs the task.
      *
-     * @param session            the session of the request
-     * @param requestId          the id of the request
-     * @param method             the method of the request
-     * @param parameters         the parameters of the request
-     * @param createdNanoseconds the time the request arrived, from {@link System#nanoTime()}
+     * @param target the attached target, or {@code null} if a task of an added domain runs while none is attached
      */
-    InspectorTask(@NotNull InspectorSession session, long requestId, @NotNull String method, @NotNull Map<String, Object> parameters,
-                  long createdNanoseconds) {
-        this.session    = session;
-        this.requestId  = requestId;
-        this.method     = method;
-        this.parameters = parameters;
-
-        this.createdNanoseconds = createdNanoseconds;
-
-        this.claimed = new AtomicBoolean(false);
-    }
-
-    /**
-     * @return the session of the request
-     */
-    @NotNull InspectorSession getSession() {
-        return this.session;
-    }
-
-    /**
-     * @return the id of the request
-     */
-    long getRequestId() {
-        return this.requestId;
-    }
-
-    /**
-     * @return the method of the request
-     */
-    @NotNull String getMethod() {
-        return this.method;
-    }
-
-    /**
-     * @return the parameters of the request
-     */
-    @NotNull Map<String, Object> getParameters() {
-        return this.parameters;
-    }
-
-    /**
-     * @return the time the request arrived, from {@link System#nanoTime()}
-     */
-    long getCreatedNanoseconds() {
-        return this.createdNanoseconds;
-    }
-
-    /**
-     * @return {@code true} if the task was claimed, {@code false} otherwise
-     */
-    boolean isClaimed() {
-        return this.claimed.get();
-    }
-
-
-    /**
-     * Claims the task for its answer.
-     *
-     * @return {@code true} if the caller claimed it, {@code false} otherwise
-     */
-    boolean claim() {
-        return this.claimed.compareAndSet(false, true);
-    }
+    void run(@Nullable InspectedTarget target);
 }

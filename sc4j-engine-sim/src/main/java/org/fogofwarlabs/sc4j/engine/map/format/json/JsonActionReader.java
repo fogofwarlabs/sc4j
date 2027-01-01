@@ -17,5 +17,5 @@ public interface JsonActionReader {
      * @return the action
      * @throws IOException if a field is missing or invalid
      */
-    @NotNull TriggerAction read(@NotNull JsonTriggerFields fields) throws IOException;
+    @NotNull TriggerAction read(@NotNull JsonTriggerFieldReader fields) throws IOException;
 }

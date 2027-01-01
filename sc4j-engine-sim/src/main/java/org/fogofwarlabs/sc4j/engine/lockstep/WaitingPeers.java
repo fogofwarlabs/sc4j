@@ -222,13 +222,6 @@ public final class WaitingPeers implements WaitingState {
     }
 
     /**
-     * Ends the waiting after a receive that took every turn.
-     */
-    public void clear() {
-        this.waiting.clear();
-    }
-
-    /**
      * Requests the drop of an overdue participant; the transport drops it at its next receive.
      *
      * @param peer the participant
@@ -245,6 +238,14 @@ public final class WaitingPeers implements WaitingState {
         entry.dropRequested = true;
 
         return true;
+    }
+
+    /**
+     * Ends the wait. A participant whose turn the next receive misses is awaited from that receive on.
+     */
+    @Override
+    public void clear() {
+        this.waiting.clear();
     }
 
     /**

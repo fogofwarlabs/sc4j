@@ -521,6 +521,8 @@ final class InspectorDebugger implements ScriptDebugListener {
             return;
         }
 
+        current.getTarget().onPaused();
+
         int count = ++this.pauseCount;
         List<String> frameIds = new ArrayList<>();
 
@@ -548,7 +550,7 @@ final class InspectorDebugger implements ScriptDebugListener {
             return;
         }
 
-        this.inspector.runTasks(current);
+        this.inspector.runScriptTasks(current);
     }
 
     /**

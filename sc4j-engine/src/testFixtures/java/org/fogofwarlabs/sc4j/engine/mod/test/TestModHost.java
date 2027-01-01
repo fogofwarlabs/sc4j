@@ -62,10 +62,10 @@ public final class TestModHost {
      * @return the created {@link ModHostOptions.Builder} instance, open for more options
      */
     public static @NotNull ModHostOptions.Builder createOptions(@NotNull Path folder) {
-        return ModHostOptions.builder(InstallLayout.of(folder.toAbsolutePath().normalize()))
-                             .setInstallationRecords(InstallationRecords.NONE)
-                             .setLocale(LOCALE)
-                             .setClientPlatform(new HeadlessPlatform());
+        return new ModHostOptions.Builder(InstallLayout.of(folder.toAbsolutePath().normalize()))
+                .setInstallationRecords(InstallationRecords.NONE)
+                .setLocale(LOCALE)
+                .setClientPlatform(new HeadlessPlatform());
     }
 
     /**

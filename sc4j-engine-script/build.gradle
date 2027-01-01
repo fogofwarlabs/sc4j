@@ -1,44 +1,20 @@
 plugins {
     id 'java-library'
+    // Test fixtures for other modules: RequiresWasmtime, WasmtimeTestResources and DevToolsClientScenario, a client of the script inspector.
+    id 'java-test-fixtures'
     id 'org.fogofwarlabs.sc4j.java'
+    // The task wasmtimeTest, which runs the tests with @RequiresWasmtime.
+    id 'org.fogofwarlabs.sc4j.wasmtime-test'
 }
 
 // The engine script host: QuickJS compiled to WebAssembly (the own build of src/main/c, kept as the resource quickjs.wasm), run on wasmtime
-// through the Java FFM API. It knows no game; a script machine takes part in the state snapshots and state hashes of sc4j-engine-sim.
+// through the Java FFM API. It is independent of a game; the state snapshots and state hashes of sc4j-engine-sim include the script machines.
 dependencies {
     api project(':sc4j-base')
     api project(':sc4j-engine-sim')
-}
 
-// The wasmtime tests (@RequiresWasmtime, tag wasmtime) load the full wasmtime library of this platform from <folder>/lib, the folder of an
-// extracted wasmtime C API release archive named by the Gradle property sc4j.wasmtime.dir or the environment variable SC4J_WASMTIME_DIR. They
-// run only in wasmtimeTest, never in test or check, and fail without the folder.
-def wasmtimeFolder = providers.gradleProperty('sc4j.wasmtime.dir').orElse(providers.environmentVariable('SC4J_WASMTIME_DIR'))
-def wasmtimeLibraryName = System.mapLibraryName('wasmtime')
-def requireWasmtimeFolder = {
-    if (!wasmtimeFolder.isPresent()) {
-        throw new GradleException('Set the Gradle property sc4j.wasmtime.dir or the environment variable SC4J_WASMTIME_DIR to the folder of the ' +
-                                  'wasmtime C API release archive of this platform.')
-    }
-}
-
-tasks.withType(Test).configureEach {
-    systemProperty 'sc4j.wasmtime.dir', wasmtimeFolder.getOrElse('')
-    jvmArgs '--enable-native-access=ALL-UNNAMED'
-}
-
-def wasmtimeTest = tasks.register('wasmtimeTest', Test) {
-    description = 'Runs the tests that run scripts on the full wasmtime library of this platform (@RequiresWasmtime).'
-    group = 'verification'
-    testClassesDirs = sourceSets.test.output.classesDirs
-    classpath = sourceSets.test.runtimeClasspath
-    useJUnitPlatform {
-        includeTags 'wasmtime'
-    }
-    doFirst {
-        requireWasmtimeFolder()
-    }
-    shouldRunAfter 'test'
+    testFixturesApi platform("org.junit:junit-bom:5.11.4")
+    testFixturesApi "org.junit.jupiter:junit-jupiter-api"
 }
 
 // The upstream sources in src/main/c/quickjs-ng are the files of the quickjs-ng release 0.18.0 that the build uses, unchanged, from
@@ -332,6 +308,7 @@ configurations {
 
 def quickJsArtifact = layout.buildDirectory.file('quickjs-artifact/quickjs.cwasm')
 def scriptNativesFolder = layout.buildDirectory.dir('script-natives')
+def wasmtimeLibraryName = System.mapLibraryName('wasmtime')
 def wasmtimeLibrary = wasmtimeFolder.map { folder -> new File(folder, 'lib/' + wasmtimeLibraryName) }
 // The target triple of this platform, whose baseline CPU features the artifact uses, so that it loads on every CPU of the platform.
 def precompileSystems = [windows: 'pc-windows-msvc', linux: 'unknown-linux-gnu', macos: 'apple-darwin']
@@ -446,9 +423,6 @@ scriptNativesClassifiers.each { classifier ->
 }
 
 tasks.named('test', Test) {
-    options {
-        excludeTags 'wasmtime'
-    }
     filter {
         excludeTestsMatching precompiledTestClass
     }
@@ -468,5 +442,5 @@ tasks.register('precompiledTest', Test) {
     doFirst {
         requireWasmtimeFolder()
     }
-    shouldRunAfter 'test', wasmtimeTest
+    shouldRunAfter 'test', 'wasmtimeTest'
 }

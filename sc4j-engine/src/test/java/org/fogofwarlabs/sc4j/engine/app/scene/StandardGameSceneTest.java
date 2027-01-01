@@ -161,7 +161,7 @@ final class StandardGameSceneTest {
             }
 
             select(scene, keep);
-            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.TICK_MILLIS);
 
             ProductionQueuePanel panel = Assertions.assertInstanceOf(ProductionQueuePanel.class, scene.getScreen().getHud().findQueueDisplay());
             float[] second = findSlot(scene.getScreen(), panel, 1);
@@ -169,7 +169,7 @@ final class StandardGameSceneTest {
             Assertions.assertNotNull(panel.findCancelAction(), "the panel cancels through the command card");
 
             scenario.click(second[0], second[1]);
-            scenario.runFrame(2 * GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(2 * GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertEquals(QUEUED_KEEPERS - 1, production.getQueueLength(keep), "the pressed entry is cancelled");
             Assertions.assertTrue(scenario.getLook().getSounds().contains(ClientSound.CLICK), "the press clicks");
@@ -186,7 +186,7 @@ final class StandardGameSceneTest {
 
             game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(GameSceneScenario.PERSON_SLOT), content.getGold(), 0);
             select(scene, keep);
-            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.TICK_MILLIS);
             scenario.press(GameSceneScenario.KEEPER_KEY);
 
             Assertions.assertTrue(scenario.getMessages(scene).contains(GOLD_REFUSAL), "the refusal shows as a message");
@@ -203,12 +203,12 @@ final class StandardGameSceneTest {
             Unit keep = scenario.findUnit(scene, GameSceneScenario.PERSON_SLOT, scenario.getContent().getKeep());
 
             select(scene, keep);
-            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertTrue(readCommandLabels(scene).contains(new HudTexts(Locale.ENGLISH).get(HudText.COMMAND_RALLY)));
 
             scenario.getClient().getRun().getContext().setLocale(Locale.KOREAN);
-            scenario.runFrame(2 * GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(2 * GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertEquals(Locale.KOREAN, scene.getScreen().getTexts().getLocale(), "the HUD texts follow the run's locale");
             Assertions.assertTrue(readCommandLabels(scene).contains(new HudTexts(Locale.KOREAN).get(HudText.COMMAND_RALLY)),
@@ -223,7 +223,7 @@ final class StandardGameSceneTest {
             StandardGameScene scene = scenario.startGame();
 
             scenario.press(Key.ESCAPE);
-            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.TICK_MILLIS);
 
             UiLayer menu = scenario.getClient().getLayers().findTop();
 
@@ -231,7 +231,7 @@ final class StandardGameSceneTest {
             Assertions.assertTrue(scene.getPacer().isPaused(), "the open menu pauses the game");
 
             scenario.click(menu, SessionScene.OPTIONS_ID);
-            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            scenario.runFrame(GameSceneScenario.TICK_MILLIS);
 
             UiLayer popup = scenario.getClient().getLayers().findTop();
 
@@ -254,11 +254,11 @@ final class StandardGameSceneTest {
             StandardMenuScene mainMenu = scenario.addMenu();
             StandardGameScene scene = scenario.startGame();
             GameSession session = scene.getSession();
-            long time = GameSceneScenario.TICK_MILLISECONDS;
+            long time = GameSceneScenario.TICK_MILLIS;
 
             runTicks(session, SAVE_TICK - session.getGame().getClock().getTick());
             scenario.press(Key.ESCAPE);
-            time += GameSceneScenario.TICK_MILLISECONDS;
+            time += GameSceneScenario.TICK_MILLIS;
             scenario.runFrame(time);
 
             UiLayer menu = scenario.getClient().getLayers().findTop();
@@ -274,7 +274,7 @@ final class StandardGameSceneTest {
             Assertions.assertFalse(scenario.getClient().getLayers().contains(menu), "saving closes the menu");
 
             scene.leave();
-            time += GameSceneScenario.TICK_MILLISECONDS;
+            time += GameSceneScenario.TICK_MILLIS;
             scenario.runFrame(time);
             Assertions.assertSame(mainMenu, scenario.getScene());
 
@@ -282,7 +282,7 @@ final class StandardGameSceneTest {
             byte[] replayContents = Files.readAllBytes(replay);
 
             scenario.click(mainMenu.getLayer(), StandardMenuScene.LOAD_ID);
-            time += GameSceneScenario.TICK_MILLISECONDS;
+            time += GameSceneScenario.TICK_MILLIS;
             scenario.runFrame(time);
 
             GameFileListScene saves = Assertions.assertInstanceOf(GameFileListScene.class, scenario.getScene());
@@ -291,13 +291,13 @@ final class StandardGameSceneTest {
                                     saves.getEntries().stream().map(entry -> entry.getFile().getName()).toList());
 
             scenario.press(Key.ENTER);
-            time += GameSceneScenario.TICK_MILLISECONDS;
+            time += GameSceneScenario.TICK_MILLIS;
             scenario.runFrame(time);
 
             StandardLoadingScene loading = Assertions.assertInstanceOf(StandardLoadingScene.class, scenario.getScene());
 
             for (int frame = 0; frame < GameSceneScenario.LOADING_FRAMES; frame++) {
-                time += GameSceneScenario.TICK_MILLISECONDS;
+                time += GameSceneScenario.TICK_MILLIS;
                 scenario.runFrame(time);
             }
 
@@ -312,7 +312,7 @@ final class StandardGameSceneTest {
             Assertions.assertArrayEquals(expected, runTicks(resumed, LATER_TICK_COUNT));
 
             loaded.leave();
-            time += GameSceneScenario.TICK_MILLISECONDS;
+            time += GameSceneScenario.TICK_MILLIS;
             scenario.runFrame(time);
 
             Assertions.assertEquals(STORED_REPLAYS, listFiles(scenario.getReplaysDirectory()).size(), "the loaded game stores a replay of its own");

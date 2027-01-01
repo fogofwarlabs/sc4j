@@ -1,5 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.model;
 
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 /**
  * Names the editing keys of a {@link TextEditModel}, beside the typed characters.
  */
@@ -27,5 +31,23 @@ public enum TextEditKey {
     /**
      * Moves the caret to the end.
      */
-    END
+    END;
+
+    /**
+     * Returns the editing key of a key.
+     *
+     * @param key the key
+     * @return the editing key, or {@code null} if the key is none
+     */
+    public static @Nullable TextEditKey ofKey(@NotNull Key key) {
+        return switch (key) {
+            case BACKSPACE -> BACKSPACE;
+            case DELETE -> DELETE;
+            case LEFT -> LEFT;
+            case RIGHT -> RIGHT;
+            case HOME -> HOME;
+            case END -> END;
+            default -> null;
+        };
+    }
 }

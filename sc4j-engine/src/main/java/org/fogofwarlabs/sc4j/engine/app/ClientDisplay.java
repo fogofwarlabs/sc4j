@@ -24,9 +24,10 @@ import org.jetbrains.annotations.Nullable;
  * saved with the run's settings ({@link ModRun#saveChangedSettings}).
  * <p>
  * The frame limit in effect is the one of the current scene's frame context ({@link #getFrameContext}, set by the client each frame from
- * {@link ClientScene#getFrameContext}). A scene may override the vertical sync and the frame limit for a while ({@link #setVsyncOverride},
- * {@link #setFrameLimitOverride}), for example to throttle its drawing or to draw unpaced during a load: an override applies at once, leaves
- * the saved settings as they are and stays until it is lifted with {@code null}. The values in effect are {@link #getAppliedVsync} and
+ * {@link ClientScene#getFrameContext}). A mod or a scene may override the display mode, the vertical sync and the frame limit
+ * ({@link #setDisplayModeOverride}, {@link #setVsyncOverride}, {@link #setFrameLimitOverride}), for example to open a run in a window, to
+ * throttle its drawing or to draw unpaced during a load: an override applies at once, does not change the saved settings and stays until it
+ * is lifted with {@code null}. The values in effect are {@link #getAppliedDisplayMode}, {@link #getAppliedVsync} and
  * {@link #getAppliedFrameLimit}.
  */
 public final class ClientDisplay implements AutoCloseable {
@@ -49,7 +50,7 @@ public final class ClientDisplay implements AutoCloseable {
     @OpenToMods("The window of the game itself.")
     public static @NotNull ClientDisplay createOffscreen(@NotNull ClientPlatform platform, @NotNull SettingValues settings, int width, int height) {
         ClientHost host = platform.createHost();
-        HostWindow window = host.createWindow(WindowSettings.builder(OFFSCREEN_TITLE, width, height).build());
+        HostWindow window = host.createWindow(new WindowSettings.Builder(OFFSCREEN_TITLE, width, height).build());
 
         return new ClientDisplay(window, settings, host);
     }
@@ -62,6 +63,7 @@ public final class ClientDisplay implements AutoCloseable {
     private final @Nullable ClientHost ownedHost;
 
     private @NotNull FrameContext frameContext;
+    private @Nullable DisplayMode displayModeOverride;
     private @Nullable VsyncMode vsyncOverride;
     private @Nullable Integer frameLimitOverride;
 
@@ -86,9 +88,10 @@ public final class ClientDisplay implements AutoCloseable {
 
         this.ownedHost = ownedHost;
 
-        this.frameContext       = FrameContext.MENU;
-        this.vsyncOverride      = null;
-        this.frameLimitOverride = null;
+        this.frameContext        = FrameContext.MENU;
+        this.displayModeOverride = null;
+        this.vsyncOverride       = null;
+        this.frameLimitOverride  = null;
 
         this.sizing = false;
 
@@ -105,19 +108,48 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     /**
-     * @return how the window occupies the screen
+     * @return how the window occupies the screen by the saved settings
      */
     public @NotNull DisplayMode getDisplayMode() {
         return this.settings.get(EngineSettings.WINDOW_MODE);
     }
 
     /**
-     * Sets how the window occupies the screen; the window takes it at once.
+     * Sets how the window occupies the screen by the saved settings; without an override the window takes it at once.
      *
      * @param mode the display mode
      */
     public void setDisplayMode(@NotNull DisplayMode mode) {
         this.settings.set(EngineSettings.WINDOW_MODE, mode);
+    }
+
+    /**
+     * @return the display mode set in place of the saved one, or {@code null} without an override
+     */
+    public @Nullable DisplayMode findDisplayModeOverride() {
+        return this.displayModeOverride;
+    }
+
+    /**
+     * Sets a display mode in place of the saved one, or lifts it; the window takes the mode in effect at once. The saved settings do not
+     * change.
+     *
+     * @param mode the display mode, or {@code null} to return to the saved one
+     */
+    @OpenToMods("The window of the game itself.")
+    public void setDisplayModeOverride(@Nullable DisplayMode mode) {
+        this.displayModeOverride = mode;
+
+        this.applyDisplayMode();
+    }
+
+    /**
+     * @return how the window occupies the screen in effect: the override, otherwise the saved display mode
+     */
+    public @NotNull DisplayMode getAppliedDisplayMode() {
+        DisplayMode override = this.displayModeOverride;
+
+        return override != null ? override : this.getDisplayMode();
     }
 
     /**
@@ -172,7 +204,7 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     /**
-     * @return the vertical sync a scene set in place of the saved one, or {@code null} without an override
+     * @return the vertical sync set in place of the saved one, or {@code null} without an override
      */
     public @Nullable VsyncMode findVsyncOverride() {
         return this.vsyncOverride;
@@ -237,7 +269,7 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     /**
-     * @return the frame limit a scene set in place of the saved ones, or {@code null} without an override
+     * @return the frame limit set in place of the saved ones, or {@code null} without an override
      */
     public @Nullable Integer findFrameLimitOverride() {
         return this.frameLimitOverride;
@@ -279,7 +311,7 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     private void applyDisplayMode() {
-        this.window.setDisplayMode(this.getDisplayMode(), this.getWindowWidth(), this.getWindowHeight());
+        this.window.setDisplayMode(this.getAppliedDisplayMode(), this.getWindowWidth(), this.getWindowHeight());
     }
 
     private void applyVsync() {

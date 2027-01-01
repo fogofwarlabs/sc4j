@@ -13,7 +13,7 @@ import java.util.Arrays;
  */
 final class CellFieldTextureTest {
     private static final int CANVAS_SIZE = 64;
-    private static final long FADE_MILLISECONDS = 100;
+    private static final long FADE_MILLIS = 100;
     private static final float DELTA = 0.0001f;
 
     private static final int COLUMNS = 4;
@@ -85,17 +85,17 @@ final class CellFieldTextureTest {
         RecordingCanvas canvas = new RecordingCanvas(CANVAS_SIZE, CANVAS_SIZE);
 
         try (CellFieldTexture field = new CellFieldTexture(canvas, 2, 1, 1, new RecordingPainter(2, 1))) {
-            field.setFadeMilliseconds(FADE_MILLISECONDS);
+            field.setFadeMillis(FADE_MILLIS);
             field.setTarget(0, 0, 1);
 
             Assertions.assertEquals(0, field.getValue(0, 0));
             Assertions.assertEquals(1, field.getTarget(0, 0));
 
-            field.update(FADE_MILLISECONDS / 2);
+            field.update(FADE_MILLIS / 2);
 
             Assertions.assertEquals(0.5f, field.getValue(0, 0), DELTA, "half the fade time moves half the way");
 
-            field.update(FADE_MILLISECONDS);
+            field.update(FADE_MILLIS);
 
             Assertions.assertEquals(1, field.getValue(0, 0), "the value stops at its target");
 
@@ -103,7 +103,7 @@ final class CellFieldTextureTest {
 
             Assertions.assertEquals(1, field.getValue(1, 0), "a set value is clamped and taken at once");
 
-            field.setFadeMilliseconds(0);
+            field.setFadeMillis(0);
             field.setTarget(0, 0, 0);
 
             Assertions.assertEquals(0, field.getValue(0, 0), "without a fade time the target is taken at once");

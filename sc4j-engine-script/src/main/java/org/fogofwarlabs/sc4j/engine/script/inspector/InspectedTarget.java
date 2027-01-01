@@ -165,7 +165,7 @@ final class InspectedTarget {
     }
 
     /**
-     * Tells whether a file belongs to the host's own code ({@link ScriptInspectorTarget#isHostFile}).
+     * Checks whether a file belongs to the host's own code ({@link ScriptInspectorTarget#isHostFile}).
      *
      * @param fileName the file name
      * @return {@code true} if the file is of the host's own code, {@code false} otherwise

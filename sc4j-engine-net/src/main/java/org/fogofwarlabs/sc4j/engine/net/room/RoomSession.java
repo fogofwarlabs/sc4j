@@ -203,16 +203,16 @@ public final class RoomSession<A> implements Closeable {
      * machine is ready, until the game is over. Before every machine is ready it only carries out the network's work and removes the machines
      * that have not reported they are ready the settings' ready drop time after this machine did.
      *
-     * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
+     * @param elapsedMillis the time since the last call in milliseconds, a negative time counts as none
      * @return the new ticks that ran
      * @throws UncheckedIOException if the network fails
      */
-    public int runDueTicks(long elapsedMilliseconds) {
+    public int runDueTicks(long elapsedMillis) {
         if (this.awaitReady()) {
             return 0;
         }
 
-        return this.game.runDueTicks(elapsedMilliseconds, this::runUndecidedTick);
+        return this.game.runDueTicks(elapsedMillis, this::runUndecidedTick);
     }
 
     /**

@@ -6,9 +6,11 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileLibrary;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -33,7 +35,8 @@ import java.util.List;
  * The run's settings ({@link ModContext#getSettings()}: the mod's pre-run settings and the engine's) and its options may change while it runs,
  * for example on the mod's options screen. The engine saves what changed in the mod's files by itself ({@link #saveChangedSettings}): the
  * client after each frame and the mod host when the run ends, so a mod only changes the values; {@link #saveSettings} saves both files at once,
- * for a mod that needs them on disk before a step of its own.
+ * for a mod that needs them on disk before a step of its own. The values of typed settings ({@link ModHostOptions#getTypedSettings()}) are not
+ * saved.
  */
 public final class ModRun {
     private final @NotNull ModContext context;
@@ -48,6 +51,7 @@ public final class ModRun {
 
     private final @NotNull SettingValues options;
     private final @NotNull SettingValueStore settingsStore;
+    private final @NotNull SettingsSchema savedSettings;
     private final @NotNull SettingValuesFile optionsFile;
 
     private final @NotNull ModServices services;
@@ -67,6 +71,7 @@ public final class ModRun {
      * @param saveFormats      the formats of the mod's saved games in registration order, copied
      * @param options          the values of the mod's in-game options
      * @param settingsStore    where the run's settings are saved: the mod's settings file and the shared one
+     * @param savedSettings    the settings whose values are saved; the settings files keep their stored values of all other settings
      * @param optionsFile      where the run's options are saved
      * @param services         the services of the run
      */
@@ -74,7 +79,8 @@ public final class ModRun {
     public ModRun(@NotNull ModContext context, @NotNull ModIdentity identity,
                   @NotNull GameDefinition gameDefinition, @Nullable ModPlaybackGames games, @Nullable ResourceProvider resourceProvider,
                   @NotNull List<@NotNull GameFileFormat<?>> replayFormats, @NotNull List<@NotNull GameFileFormat<?>> saveFormats,
-                  @NotNull SettingValues options, @NotNull SettingValueStore settingsStore, @NotNull SettingValuesFile optionsFile,
+                  @NotNull SettingValues options, @NotNull SettingValueStore settingsStore, @NotNull SettingsSchema savedSettings,
+                  @NotNull SettingValuesFile optionsFile,
                   @NotNull ModServices services) {
         this.context  = context;
         this.identity = identity;
@@ -88,6 +94,7 @@ public final class ModRun {
 
         this.options       = options;
         this.settingsStore = settingsStore;
+        this.savedSettings = savedSettings;
         this.optionsFile   = optionsFile;
 
         this.services = services;
@@ -257,7 +264,7 @@ public final class ModRun {
         this.savedSettingsChanges = this.context.getSettings().getChangeCount();
 
         try {
-            this.settingsStore.write(this.context.getSettings().toSavedValues());
+            this.settingsStore.write(this.savedSettings, this.context.getSettings().toSavedValues());
         } catch (SettingValuesException exception) {
             throw Exceptions.newIOException(exception, "The shared settings file is not valid: {0}", exception.getMessage());
         }

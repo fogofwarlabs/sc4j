@@ -145,9 +145,9 @@ public final class HudArea extends Widget {
      * Called when the layer drops the press of the widget without a release: the press handler hears it.
      */
     @Override
-    protected void onPressCanceled() {
+    protected void onPressCancelled() {
         if (this.pressHandler != null) {
-            this.pressHandler.onPressCanceled(this);
+            this.pressHandler.onPressCancelled(this);
         }
     }
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
+import org.fogofwarlabs.sc4j.base.exception.FailureTextUtils;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
@@ -80,7 +81,7 @@ import java.util.function.Supplier;
  * <p>
  * A failure ends the run with its {@link RuntimeExitCode}: command line and settings errors with {@link RuntimeExitCode#CONFIGURATION_ERROR},
  * a mod that cannot be loaded or validated, or that refuses the run, with {@link RuntimeExitCode#MOD_FAILURE}, and a failure while the mod
- * runs with {@link RuntimeExitCode#RUN_FAILURE}. A tool that runs to its end gives the process its own exit status ({@link #getToolStatus()}).
+ * runs with {@link RuntimeExitCode#RUN_FAILURE}. A tool that runs to its end sets the exit status of the process ({@link #getToolStatus()}).
  */
 public final class RuntimeSession {
     private static final @NotNull Logger LOGGER = Logger.of(RuntimeSession.class);
@@ -179,7 +180,7 @@ public final class RuntimeSession {
         } catch (IOException exception) {
             throw createFilesFailure(exception);
         } catch (SettingValuesException exception) {
-            throw createSettingsFailure(source);
+            throw createSettingsFailure(source, exception);
         }
     }
 
@@ -188,9 +189,9 @@ public final class RuntimeSession {
                                      "The settings files or the storage folder cannot be used: {0}", exception.getMessage());
     }
 
-    private static @NotNull SessionFailure createSettingsFailure(@NotNull JarModSource source) {
+    private static @NotNull SessionFailure createSettingsFailure(@NotNull JarModSource source, @NotNull SettingValuesException exception) {
         return SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null,
-                                     "The saved settings of {0} are missing or invalid.", source.getManifest().getId());
+                                     "The settings of {0} are missing or invalid: {1}", source.getManifest().getId(), exception.getMessage());
     }
 
     private static void launch(@NotNull ModHost host, @NotNull LaunchRequest request) throws SessionFailure {
@@ -208,7 +209,7 @@ public final class RuntimeSession {
             InputScript.load(inputScript);
         } catch (IOException exception) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
-                                        "The input script cannot be read: {0} ({1})", inputScript, exception.getMessage());
+                                        "The input script cannot be read: {0} ({1})", inputScript, FailureTextUtils.describe(exception));
         } catch (IllegalArgumentException exception) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null,
                                         "The input script {0} has a malformed step: {1}", inputScript, exception.getMessage());
@@ -229,7 +230,7 @@ public final class RuntimeSession {
             request = ReplayRequest.find(LocalFile.of(replay, permissions), replayFormats);
         } catch (IOException exception) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
-                                        "The replay cannot be read: {0} ({1})", replay, exception.getMessage());
+                                        "The replay cannot be read: {0} ({1})", replay, FailureTextUtils.describe(exception));
         }
 
         if (request == null) {
@@ -374,23 +375,24 @@ public final class RuntimeSession {
                                  ? RuntimeStarter.unavailable()
                                  : new ModRuntimeStarter(ModRuntimeStarter.findCurrentProgram(install), install, modJar, modLayout, permissions,
                                                          this.commandLine);
-        ModHostOptions options = ModHostOptions.builder(install)
-                                               .setModLayout(modLayout)
-                                               .setPermissions(permissions)
-                                               .setUserPrompt(prompt)
-                                               .setLocale(language != null ? language : Locale.getDefault())
-                                               .setArguments(this.commandLine.getModArguments())
-                                               .setArgumentsTyped(!this.commandLine.isStartedByMod())
-                                               .setTranslator(this.openTranslator(install, work))
-                                               .setRuntimeStarter(starter)
-                                               .setWork(work)
-                                               .setParentClassLoader(this.modParent)
-                                               .setBeaconLinkFactory(beaconLinkSetup == null
-                                                                     ? null
-                                                                     : identity -> this.createBeaconLink(beaconLinkSetup, identity, work))
-                                               .setReleaseStatus(toolId == null ? this.createReleaseStatus(work) : null)
-                                               .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder(), work))
-                                               .build();
+        ModHostOptions options = new ModHostOptions.Builder(install)
+                .setModLayout(modLayout)
+                .setPermissions(permissions)
+                .setUserPrompt(prompt)
+                .setLocale(language != null ? language : Locale.getDefault())
+                .setTypedSettings(this.commandLine.getTypedSettings())
+                .setArguments(this.commandLine.getModArguments())
+                .setArgumentsTyped(!this.commandLine.isStartedByMod())
+                .setTranslator(this.openTranslator(install, work))
+                .setRuntimeStarter(starter)
+                .setWork(work)
+                .setParentClassLoader(this.modParent)
+                .setBeaconLinkFactory(beaconLinkSetup == null
+                                      ? null
+                                      : identity -> this.createBeaconLink(beaconLinkSetup, identity, work))
+                .setReleaseStatus(toolId == null ? this.createReleaseStatus(work) : null)
+                .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder(), work))
+                .build();
 
         if (toolId != null) {
             this.runTool(source, options, toolId);
@@ -413,7 +415,7 @@ public final class RuntimeSession {
         } catch (IOException exception) {
             throw createFilesFailure(exception);
         } catch (SettingValuesException exception) {
-            throw createSettingsFailure(source);
+            throw createSettingsFailure(source, exception);
         } catch (RuntimeException | Error exception) {
             throw SessionFailure.create(RuntimeExitCode.RUN_FAILURE, exception, "The tool {0} failed: {1}", toolId, exception.toString());
         }
@@ -423,7 +425,7 @@ public final class RuntimeSession {
 
     /**
      * Creates the launch request of the command line: the task or the client, the replay in the mod's format it is in, the game to
-     * join, and for a client run the launch option values from the mod arguments and the checked input script.
+     * join, and for a client run the launch option values from the mod arguments, the checked input script and the control port.
      */
     private @NotNull LaunchRequest createLaunchRequest(@NotNull ModHost host, @NotNull PermissionStore permissions) throws SessionFailure {
         Path replay = this.commandLine.findReplay();
@@ -455,6 +457,7 @@ public final class RuntimeSession {
                                           .setJoin(join)
                                           .setOptions(options)
                                           .setInputScript(inputScript)
+                                          .setControlPort(this.commandLine.findControlPort())
                                           .setHidden(this.commandLine.isHidden())
                                           .build();
     }
@@ -485,7 +488,7 @@ public final class RuntimeSession {
 
     /**
      * Creates the work service of the process once the log files are open; a shutdown step closes it after everything opened later and before
-     * the log files. A JVM that shuts down before the run ends, such as on Ctrl+C, closes it too and so waits for the durable tasks.
+     * the log files. A JVM that shuts down before the run ends, such as on Ctrl+C, closes it too after the durable tasks finished.
      *
      * @return the root scope of the process's work service
      */
@@ -592,7 +595,7 @@ public final class RuntimeSession {
 
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof PermissionDeniedException denied) {
-                LOGGER.error("RUNTIME FAILURE: a run without the launcher asks nobody, allow it with {0} \"{1}\"",
+                LOGGER.error("RUNTIME FAILURE: a run without the launcher cannot ask the user, allow it with {0} \"{1}\"",
                              RuntimeArguments.ALLOW_OPTION, RuntimeArguments.describePermission(denied.getPermission()));
 
                 return;

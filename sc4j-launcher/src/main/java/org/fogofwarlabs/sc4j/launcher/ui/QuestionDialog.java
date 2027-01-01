@@ -25,11 +25,11 @@ import java.util.Set;
  * bar shows the title. The refusing button has the focus and answers Enter and Escape. What the mod wrote lies in a scroll area of limited
  * height, so that the buttons are always on the screen.
  * <p>
- * No button and no key does anything before {@link #start} and for {@value #DELAY_MILLISECONDS} milliseconds after it, since a click or key
+ * No button and no key does anything before {@link #start} and for {@value #DELAY_MILLIS} milliseconds after it, since a click or key
  * meant for the game may still come. A key held down since then stays without effect until it is released.
  */
 public final class QuestionDialog {
-    private static final long DELAY_MILLISECONDS = 700;
+    private static final long DELAY_MILLIS = 700;
 
     private static final double WIDTH = 480;
     private static final double MAXIMUM_QUESTION_HEIGHT = 280;
@@ -158,7 +158,7 @@ public final class QuestionDialog {
      * Starts the delay, after which the buttons and keys work. Called when the window is on the screen.
      */
     public void start() {
-        PauseTransition delay = new PauseTransition(Duration.millis(DELAY_MILLISECONDS));
+        PauseTransition delay = new PauseTransition(Duration.millis(DELAY_MILLIS));
 
         delay.setOnFinished(event -> {
             this.ready = true;

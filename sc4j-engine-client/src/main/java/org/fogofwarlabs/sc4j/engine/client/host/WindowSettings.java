@@ -28,7 +28,14 @@ public final class WindowSettings {
         private boolean scaledToMonitor;
         private boolean hidden;
 
-        private Builder(@NotNull String title, int width, int height) {
+        /**
+         * Creates a {@link Builder} instance for a window.
+         *
+         * @param title  the window title
+         * @param width  the client area width in screen coordinates
+         * @param height the client area height in screen coordinates
+         */
+        public Builder(@NotNull String title, int width, int height) {
             this.title  = title;
             this.width  = width;
             this.height = height;
@@ -107,19 +114,6 @@ public final class WindowSettings {
             return new WindowSettings(this);
         }
     }
-
-    /**
-     * Creates a {@link Builder} instance for a window.
-     *
-     * @param title  the window title
-     * @param width  the client area width in screen coordinates
-     * @param height the client area height in screen coordinates
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder(@NotNull String title, int width, int height) {
-        return new Builder(title, width, height);
-    }
-
 
     private final @NotNull String title;
     private final int width;

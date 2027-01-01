@@ -105,7 +105,7 @@ public class CellFieldTexture implements AutoCloseable {
     private final @NotNull TexelPainter painter;
 
     private int smoothingPasses;
-    private long fadeMilliseconds;
+    private long fadeMillis;
 
     private final float @NotNull [] targets;
     private final float @NotNull [] values;
@@ -147,8 +147,8 @@ public class CellFieldTexture implements AutoCloseable {
         this.texelRows     = rowCount * texelsPerCell;
         this.painter       = painter;
 
-        this.smoothingPasses  = 0;
-        this.fadeMilliseconds = 0;
+        this.smoothingPasses = 0;
+        this.fadeMillis      = 0;
 
         this.targets  = new float[cellCount];
         this.values   = new float[cellCount];
@@ -217,22 +217,22 @@ public class CellFieldTexture implements AutoCloseable {
     /**
      * @return the time a value takes to move from {@code 0} to {@code 1} in milliseconds, {@code 0} if it moves at once
      */
-    public long getFadeMilliseconds() {
-        return this.fadeMilliseconds;
+    public long getFadeMillis() {
+        return this.fadeMillis;
     }
 
     /**
      * Sets the time a value takes to move from {@code 0} to {@code 1}.
      *
-     * @param fadeMilliseconds the time in milliseconds, {@code 0} to move at once
+     * @param fadeMillis the time in milliseconds, {@code 0} to move at once
      * @throws IllegalArgumentException if the time is negative
      */
-    public void setFadeMilliseconds(long fadeMilliseconds) {
-        if (fadeMilliseconds < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid fade time: {0}", fadeMilliseconds);
+    public void setFadeMillis(long fadeMillis) {
+        if (fadeMillis < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid fade time: {0}", fadeMillis);
         }
 
-        this.fadeMilliseconds = fadeMilliseconds;
+        this.fadeMillis = fadeMillis;
     }
 
     /**
@@ -271,7 +271,7 @@ public class CellFieldTexture implements AutoCloseable {
      * @param target the target, clamped to {@code 0} to {@code 1}
      */
     public void setTarget(int column, int row, float target) {
-        if (this.fadeMilliseconds == 0) {
+        if (this.fadeMillis == 0) {
             this.setValue(column, row, target);
 
             return;
@@ -321,14 +321,14 @@ public class CellFieldTexture implements AutoCloseable {
     /**
      * Moves every value to its target by the share of the fade time that passed.
      *
-     * @param milliseconds the time since the last update in milliseconds
+     * @param millis the time since the last update in milliseconds
      */
-    public void update(long milliseconds) {
-        if (!this.fading || milliseconds <= 0) {
+    public void update(long millis) {
+        if (!this.fading || millis <= 0) {
             return;
         }
 
-        float step = this.fadeMilliseconds > 0 ? (float) milliseconds / this.fadeMilliseconds : 1;
+        float step = this.fadeMillis > 0 ? (float) millis / this.fadeMillis : 1;
         boolean moving = false;
 
         for (int row = 0; row < this.rowCount; row++) {
