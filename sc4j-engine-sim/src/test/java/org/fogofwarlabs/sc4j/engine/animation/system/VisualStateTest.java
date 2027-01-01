@@ -57,29 +57,29 @@ final class VisualStateTest {
         runner.start(state, unit, scenario.getSet(), AnimationKind.IDLE);
         runner.update(state, unit);
 
-        Assertions.assertSame(scenario.getVisualType(), state.getVisualType(unit));
+        Assertions.assertSame(scenario.getVisualType(), state.findVisualType(unit));
         Assertions.assertEquals(SHOWN_FRAME, state.getFrame(unit));
-        Assertions.assertSame(scenario.getSet(), state.getAnimationSet(unit));
-        Assertions.assertSame(AnimationKind.IDLE, state.getAnimationKind(unit));
-        Assertions.assertSame(scenario.getProgram(), state.getProgram(unit));
+        Assertions.assertSame(scenario.getSet(), state.findAnimationSet(unit));
+        Assertions.assertSame(AnimationKind.IDLE, state.findAnimationKind(unit));
+        Assertions.assertSame(scenario.getProgram(), state.findProgram(unit));
         Assertions.assertEquals(2, state.getPosition(unit));
         Assertions.assertEquals(1, state.getWait(unit));
         Assertions.assertTrue(state.isRunning(unit));
 
         state.setVisualType(unit, scenario.getOtherVisualType());
 
-        Assertions.assertSame(scenario.getOtherVisualType(), state.getVisualType(unit));
+        Assertions.assertSame(scenario.getOtherVisualType(), state.findVisualType(unit));
         Assertions.assertEquals(0, state.getFrame(unit));
-        Assertions.assertNull(state.getAnimationSet(unit));
-        Assertions.assertNull(state.getAnimationKind(unit));
-        Assertions.assertNull(state.getProgram(unit));
+        Assertions.assertNull(state.findAnimationSet(unit));
+        Assertions.assertNull(state.findAnimationKind(unit));
+        Assertions.assertNull(state.findProgram(unit));
         Assertions.assertEquals(0, state.getPosition(unit));
         Assertions.assertEquals(0, state.getWait(unit));
         Assertions.assertFalse(state.isRunning(unit));
 
         state.setVisualType(unit, null);
 
-        Assertions.assertNull(state.getVisualType(unit));
+        Assertions.assertNull(state.findVisualType(unit));
     }
 
     @Test
@@ -93,10 +93,10 @@ final class VisualStateTest {
         state.start(unit, scenario.getSet(), AnimationKind.IDLE, scenario.getProgram(), 1);
         state.setVisualTypeKeepingAnimation(unit, scenario.getOtherVisualType());
 
-        Assertions.assertSame(scenario.getOtherVisualType(), state.getVisualType(unit));
+        Assertions.assertSame(scenario.getOtherVisualType(), state.findVisualType(unit));
         Assertions.assertEquals(SHOWN_FRAME, state.getFrame(unit));
-        Assertions.assertSame(AnimationKind.IDLE, state.getAnimationKind(unit));
-        Assertions.assertSame(scenario.getProgram(), state.getProgram(unit));
+        Assertions.assertSame(AnimationKind.IDLE, state.findAnimationKind(unit));
+        Assertions.assertSame(scenario.getProgram(), state.findProgram(unit));
         Assertions.assertEquals(1, state.getPosition(unit));
         Assertions.assertTrue(state.isRunning(unit));
     }
@@ -148,7 +148,7 @@ final class VisualStateTest {
 
         state.startRaw(unit, TypeRegistry.NO_INDEX, RAW_KIND, RAW_PROGRAM, 0, false);
 
-        Assertions.assertNull(state.getAnimationSet(unit));
+        Assertions.assertNull(state.findAnimationSet(unit));
         Assertions.assertEquals(0, state.getPosition(unit));
         Assertions.assertEquals(0, state.getCallDepth(unit));
     }
@@ -205,7 +205,7 @@ final class VisualStateTest {
         Assertions.assertEquals(1, state.getCallDepth(unit));
         Assertions.assertEquals(RAW_POSITION, state.getCallEntry(unit, 0));
         Assertions.assertTrue(state.isRunning(unit));
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> state.getProgram(unit), "a raw program is no library index");
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> state.findProgram(unit), "a raw program is no library index");
 
         state.setRunning(unit, false);
 
@@ -277,9 +277,9 @@ final class VisualStateTest {
 
         Assertions.assertSame(ColumnReset.ON_ALLOCATE, state.getColumns().getReset());
         Assertions.assertSame(unit, reused);
-        Assertions.assertNull(state.getVisualType(reused));
+        Assertions.assertNull(state.findVisualType(reused));
         Assertions.assertEquals(0, state.getFrame(reused));
-        Assertions.assertNull(state.getAnimationKind(reused));
+        Assertions.assertNull(state.findAnimationKind(reused));
         Assertions.assertFalse(state.isRunning(reused));
     }
 
@@ -314,8 +314,8 @@ final class VisualStateTest {
         snapshot.restore(game);
 
         Assertions.assertEquals(capturedHash, game.computeStateHash());
-        Assertions.assertSame(scenario.getVisualType(), state.getVisualType(second));
-        Assertions.assertSame(AnimationKind.IDLE, state.getAnimationKind(second));
+        Assertions.assertSame(scenario.getVisualType(), state.findVisualType(second));
+        Assertions.assertSame(AnimationKind.IDLE, state.findAnimationKind(second));
         Assertions.assertTrue(state.isRunning(second));
         Assertions.assertEquals(capturedFrame, state.getFrame(first));
         Assertions.assertEquals(capturedPosition, state.getPosition(first));
@@ -348,9 +348,9 @@ final class VisualStateTest {
         listedState.setVisualType(listedUnit, scenario.getOtherVisualType());
         listedState.startRaw(listedUnit, RAW_SET, RAW_KIND, RAW_PROGRAM, RAW_POSITION, false);
 
-        Assertions.assertSame(scenario.getVisualType(), sharingState.getVisualType(sharingUnit));
-        Assertions.assertSame(scenario.getProgram(), sharingState.getProgram(sharingUnit));
-        Assertions.assertSame(scenario.getOtherVisualType(), listedState.getVisualType(listedUnit));
+        Assertions.assertSame(scenario.getVisualType(), sharingState.findVisualType(sharingUnit));
+        Assertions.assertSame(scenario.getProgram(), sharingState.findProgram(sharingUnit));
+        Assertions.assertSame(scenario.getOtherVisualType(), listedState.findVisualType(listedUnit));
         Assertions.assertEquals(RAW_POSITION, listedState.getPosition(listedUnit));
         Assertions.assertTrue(listedState.isRunning(listedUnit));
         Assertions.assertThrows(IllegalArgumentException.class, () -> listedState.setVisualType(listedUnit, scenario.getVisualType()));

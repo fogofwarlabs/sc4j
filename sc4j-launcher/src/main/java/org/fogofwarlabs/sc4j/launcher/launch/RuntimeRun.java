@@ -22,6 +22,7 @@ public final class RuntimeRun {
     private final @NotNull String modName;
     private final @NotNull String modId;
     private final @NotNull String modVersion;
+    private final @NotNull String modOrigin;
 
     private final @NotNull RuntimeCommandLine commandLine;
     private final @NotNull String settingsText;
@@ -41,15 +42,17 @@ public final class RuntimeRun {
      * @param modName      the mod's display name
      * @param modId        the mod id
      * @param modVersion   the mod version
+     * @param modOrigin    the repository the mod was installed from, or the jar name of a mod put in by hand
      * @param commandLine  the command line of the run
      * @param settingsText the contents of the settings value file the run reads
      * @param startTime    the start time of the run
      */
-    public RuntimeRun(@NotNull String modName, @NotNull String modId, @NotNull String modVersion, @NotNull RuntimeCommandLine commandLine,
-                      @NotNull String settingsText, @NotNull Instant startTime) {
+    public RuntimeRun(@NotNull String modName, @NotNull String modId, @NotNull String modVersion, @NotNull String modOrigin,
+                      @NotNull RuntimeCommandLine commandLine, @NotNull String settingsText, @NotNull Instant startTime) {
         this.modName    = modName;
         this.modId      = modId;
         this.modVersion = modVersion;
+        this.modOrigin  = modOrigin;
 
         this.commandLine  = commandLine;
         this.settingsText = settingsText;
@@ -86,6 +89,13 @@ public final class RuntimeRun {
     }
 
     /**
+     * @return the repository the mod was installed from, or the jar name of a mod put in by hand
+     */
+    public @NotNull String getModOrigin() {
+        return this.modOrigin;
+    }
+
+    /**
      * @return the command line of the run
      */
     public @NotNull RuntimeCommandLine getCommandLine() {
@@ -116,7 +126,7 @@ public final class RuntimeRun {
     /**
      * @return the runtime process, or {@code null} if it has not started or could not be started
      */
-    public @Nullable RuntimeProcess getProcess() {
+    public @Nullable RuntimeProcess findProcess() {
         return this.process;
     }
 
@@ -132,14 +142,14 @@ public final class RuntimeRun {
     /**
      * @return the report of the ended run, or {@code null} while it runs or if it could not be started
      */
-    public @Nullable RunReport getReport() {
+    public @Nullable RunReport findReport() {
         return this.report;
     }
 
     /**
      * @return the reason the runtime could not be started, or {@code null} if it started
      */
-    public @Nullable String getStartFailure() {
+    public @Nullable String findStartFailure() {
         return this.startFailure;
     }
 
@@ -170,7 +180,7 @@ public final class RuntimeRun {
     }
 
     /**
-     * Records the end of the run and creates its report ({@link #getReport()}).
+     * Records the end of the run and creates its report ({@link #findReport()}).
      *
      * @param status  the process exit status
      * @param endTime the end time of the process

@@ -841,7 +841,7 @@ public final class Timeline {
         }
 
         long captureNanos = Math.min(this.capturedNanos, this.costs.getCaptureNanos());
-        long shareNanos = Math.max(1L, game.getClock().getTickRate().toNanoseconds(1L) * this.captureSamplePercent / PERCENT);
+        long shareNanos = Math.max(1L, game.getClock().getTickRate().toNanos(1L) * this.captureSamplePercent / PERCENT);
 
         return Math.max(this.captureSampleTicks, (captureNanos + shareNanos - 1L) / shareNanos);
     }

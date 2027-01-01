@@ -33,7 +33,7 @@ final class ComputeLaneTest {
     private final @NotNull WorkService service;
 
     ComputeLaneTest() {
-        this.service = WorkService.create(WorkSettings.builder().setComputeThreads(COMPUTE_THREADS).build());
+        this.service = WorkService.create(new WorkSettings.Builder().setComputeThreads(COMPUTE_THREADS).build());
     }
 
     @AfterEach

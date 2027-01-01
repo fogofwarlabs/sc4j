@@ -32,7 +32,7 @@ public interface EconomySystem extends GameSystem {
     /**
      * The key of the economy system.
      */
-    @NotNull SystemKey<EconomySystem> KEY = SystemKey.of("economy", EconomySystem.class);
+    @NotNull SystemKey<EconomySystem> KEY = SystemKey.of("economy", EconomySystem.class, UnlimitedEconomy::new);
     /**
      * The capacity limit of a capacity without limit.
      */

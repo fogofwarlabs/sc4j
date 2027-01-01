@@ -222,7 +222,7 @@ public class Button extends TextWidget {
     /**
      * @return the icon the button shows instead of its text, or {@code null}
      */
-    public final @Nullable Icon getIcon() {
+    public final @Nullable Icon findIcon() {
         return this.icon;
     }
 
@@ -302,7 +302,7 @@ public class Button extends TextWidget {
     @Override
     public boolean activate() {
         Listener current = this.listener;
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
 
         if (current != null) {
             current.onActivated(this, layer != null ? layer.getModifiers() : 0);

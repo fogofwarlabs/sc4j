@@ -27,7 +27,7 @@ public final class NodeEntryCheck {
     /**
      * @return the entry the fields make, or {@code null} if there is a problem
      */
-    public @Nullable ConfiguredNode getNode() {
+    public @Nullable ConfiguredNode findNode() {
         return this.node;
     }
 

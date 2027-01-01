@@ -80,9 +80,9 @@ public final class Conversations {
      * @return {@code true} if the entry is another player's line in a channel, {@code false} otherwise
      */
     static boolean isOtherLine(@NotNull ChatEntryView entry, @NotNull FriendCode self) {
-        FriendCode author = entry.getPlayer();
+        FriendCode author = entry.findPlayer();
 
-        return entry.getChannel() != null && (entry.getKind() == ChatEntryKind.SAY || entry.getKind() == ChatEntryKind.EMOTE) && author != null &&
+        return entry.findChannel() != null && (entry.getKind() == ChatEntryKind.SAY || entry.getKind() == ChatEntryKind.EMOTE) && author != null &&
                !author.equals(self);
     }
 
@@ -232,7 +232,7 @@ public final class Conversations {
         int unread = 0;
 
         for (int index = read == null ? 0 : entries.lastIndexOf(read) + 1; index < entries.size(); index++) {
-            if (channel.equals(entries.get(index).getChannel()) && isNewOtherLine(entries.get(index), this.session.getFriendCode())) {
+            if (channel.equals(entries.get(index).findChannel()) && isNewOtherLine(entries.get(index), this.session.getFriendCode())) {
                 unread++;
             }
         }
@@ -249,7 +249,7 @@ public final class Conversations {
         List<ChatEntryView> entries = this.session.getChatEntries();
 
         for (int index = entries.size() - 1; index >= 0; index--) {
-            if (channel.equals(entries.get(index).getChannel())) {
+            if (channel.equals(entries.get(index).findChannel())) {
                 if (this.lastReadLines.put(channel, entries.get(index)) != entries.get(index)) {
                     this.notifyRead();
                 }

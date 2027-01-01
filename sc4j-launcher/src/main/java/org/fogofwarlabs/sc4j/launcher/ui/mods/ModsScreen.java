@@ -159,16 +159,17 @@ public final class ModsScreen {
      * @param entry the mod
      * @return the form, or {@code null} for a mod without a valid manifest
      */
-    public @Nullable SettingsForm getForm(@NotNull ModEntry entry) {
-        ModManifest manifest = entry.getManifest();
+    public @Nullable SettingsForm findForm(@NotNull ModEntry entry) {
+        ModManifest manifest = entry.findManifest();
 
         if (manifest == null) {
             return null;
         }
 
+        SettingsSchema schema = manifest.getLauncherSettings().withLocale(this.texts.getLocale()).withPlaceChecks();
+
         return this.forms.computeIfAbsent(entry.getJarName(),
-                                          jarName -> SettingsForm.create(manifest.getLauncherSettings().withLocale(this.texts.getLocale()),
-                                                                         this.readSavedValues(manifest), this.sharedFields));
+                                          jarName -> SettingsForm.create(schema, this.readSavedValues(manifest), this.sharedFields));
     }
 
     private @NotNull Map<@NotNull String, ?> readSavedValues(@NotNull ModManifest manifest) {
@@ -184,7 +185,7 @@ public final class ModsScreen {
      * Saves the values of a mod's settings form, as the user entered them.
      */
     private void saveForm(@NotNull ModEntry entry) {
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
         SettingsForm form = this.forms.get(entry.getJarName());
 
         if (manifest == null || form == null) {
@@ -199,7 +200,7 @@ public final class ModsScreen {
     }
 
     private void showDetail(@NotNull ModEntry entry) {
-        SettingsForm form = this.getForm(entry);
+        SettingsForm form = this.findForm(entry);
         ModDetailView view = new ModDetailView(entry, this.updates.get(entry.getJarName()), form, this.texts, this.art, this.running,
                                                () -> this.saveForm(entry), this.actions);
 

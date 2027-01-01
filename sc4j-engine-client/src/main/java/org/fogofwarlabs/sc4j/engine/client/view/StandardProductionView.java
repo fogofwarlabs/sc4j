@@ -44,7 +44,7 @@ public class StandardProductionView implements ProductionView {
      */
     @Override
     public boolean isPresent() {
-        return this.unit.getOwner() != null && this.production.getQueueCapacity(this.unit) > 0;
+        return this.unit.findOwner() != null && this.production.getQueueCapacity(this.unit) > 0;
     }
 
     /**

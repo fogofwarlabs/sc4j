@@ -29,11 +29,13 @@ public final class WorkSettings {
         private @NotNull Duration stopTimeout;
 
         /**
-         * Creates a {@link Builder} instance with the defaults of a computer.
-         *
-         * @param processors the processors of the computer
+         * Creates a {@link Builder} instance with the defaults of this computer: the background threads half the processors, at least
+         * {@value WorkSettings#MINIMUM_BACKGROUND_THREADS} and at most {@value WorkSettings#MAXIMUM_BACKGROUND_THREADS}, the compute threads one
+         * less than the processors, at least {@code 1}, and the stop timeout {@link WorkSettings#DEFAULT_STOP_TIMEOUT}.
          */
-        private Builder(int processors) {
+        public Builder() {
+            int processors = Runtime.getRuntime().availableProcessors();
+
             this.backgroundThreads = Math.clamp(processors / BACKGROUND_DIVISOR, MINIMUM_BACKGROUND_THREADS, MAXIMUM_BACKGROUND_THREADS);
             this.computeThreads    = Math.max(1, processors - 1);
 
@@ -102,23 +104,12 @@ public final class WorkSettings {
     }
 
     /**
-     * Creates a {@link Builder} instance with the defaults of this computer: the background threads half the processors, at least
-     * {@value #MINIMUM_BACKGROUND_THREADS} and at most {@value #MAXIMUM_BACKGROUND_THREADS}, the compute threads one less than the processors,
-     * at least {@code 1}, and the stop timeout {@link #DEFAULT_STOP_TIMEOUT}.
-     *
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder() {
-        return new Builder(Runtime.getRuntime().availableProcessors());
-    }
-
-    /**
-     * Creates a {@link WorkSettings} instance with the defaults of this computer ({@link #builder()}).
+     * Creates a {@link WorkSettings} instance with the defaults of this computer ({@link Builder#Builder()}).
      *
      * @return the created {@link WorkSettings} instance
      */
     public static @NotNull WorkSettings createDefault() {
-        return builder().build();
+        return new Builder().build();
     }
 
 

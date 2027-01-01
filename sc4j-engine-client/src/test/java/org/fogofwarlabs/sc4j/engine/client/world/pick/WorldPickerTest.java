@@ -44,7 +44,7 @@ final class WorldPickerTest {
         CommandTarget target = picker.pick(GROUND_X, GROUND_Y);
 
         Assertions.assertNotNull(target);
-        Assertions.assertSame(keep, target.getUnit(), "the order picks the keep anywhere");
+        Assertions.assertSame(keep, target.findUnit(), "the order picks the keep anywhere");
         Assertions.assertNull(new WorldPicker(view, camera, (x, y) -> null).pickUnit(KEEP_X, KEEP_Y), "an order that picks nothing");
         Assertions.assertSame(keep, new WorldPicker(view, camera).pickUnit(KEEP_X, KEEP_Y), "the default order is the view's");
     }

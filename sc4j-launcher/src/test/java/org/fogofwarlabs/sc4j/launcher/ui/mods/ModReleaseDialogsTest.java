@@ -16,8 +16,10 @@ import org.fogofwarlabs.sc4j.catalog.mods.ModIndex;
 import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.PermissionsFile;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
+import org.fogofwarlabs.sc4j.launcher.catalog.ModCodeChecker;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
@@ -95,6 +97,10 @@ final class ModReleaseDialogsTest {
             this.shell   = shell;
             this.dialogs = dialogs;
         }
+    }
+
+    private static @NotNull ModInstaller createInstaller(@NotNull InstallLayout install, @NotNull ReleaseClient client) {
+        return new ModInstaller(install, client, new ModCodeChecker(install), new PermissionsFile(install.getLauncherFiles().getPermissionsFile()));
     }
 
     private static @NotNull WorkService service;
@@ -196,14 +202,14 @@ final class ModReleaseDialogsTest {
         String engine = EngineVersion.CURRENT.toString();
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, server.createClient());
+            ModInstaller installer = createInstaller(install, server.createClient());
 
             server.addCheckedRelease(REPOSITORY, TAG, Map.of(JAR, createJar(directory, "1.0.0", engine)));
             server.addCheckedRelease(REPOSITORY, NEWER_TAG, Map.of(JAR, createJar(directory, "1.1.0", engine)));
 
             ModRelease latest = ModRelease.find(installer.getClient(), ReleaseRepository.of("owner", "my-mod"), JAR);
 
-            installer.install(latest, installer.download(latest, share -> {
+            installer.install(latest, installer.download(latest, scanCatalog(install), null, share -> {
             }), scanCatalog(install), null);
 
             ModEntry entry = scanCatalog(install).findByJarName(JAR);
@@ -282,7 +288,7 @@ final class ModReleaseDialogsTest {
                                          @NotNull InstallLayout install, @NotNull List<@NotNull String> changed) throws Exception {
         ReleaseClient client = server.createClient();
         ModIndex index = new ModIndex(client, server.addFile("mods.json", CATALOG.getBytes(StandardCharsets.UTF_8)));
-        ModInstaller installer = new ModInstaller(install, client);
+        ModInstaller installer = createInstaller(install, client);
 
         return LauncherFxScenario.run(() -> {
             LauncherShell shell = new LauncherShell(texts, install, 1, section -> {

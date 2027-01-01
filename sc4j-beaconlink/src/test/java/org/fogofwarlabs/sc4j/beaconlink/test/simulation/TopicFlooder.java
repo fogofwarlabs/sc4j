@@ -122,7 +122,7 @@ public final class TopicFlooder implements SimulatedNetwork.Endpoint {
      */
     @Override
     public void receive(byte @NotNull [] datagram, @NotNull InetSocketAddress source) {
-        Envelope envelope = Envelope.decode(datagram, datagram.length).getEnvelope();
+        Envelope envelope = Envelope.decode(datagram, datagram.length).findEnvelope();
         DatagramSink output = this.sink;
 
         if (envelope == null || !source.equals(this.victim) || output == null) {

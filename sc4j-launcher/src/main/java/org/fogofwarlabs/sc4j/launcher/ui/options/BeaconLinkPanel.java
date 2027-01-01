@@ -184,7 +184,7 @@ final class BeaconLinkPanel {
     }
 
     private void showStatus() {
-        this.showStatus(this.runner.getStatus(), this.runner.isHeldElsewhere(), this.runner.getProblem());
+        this.showStatus(this.runner.findStatus(), this.runner.isHeldElsewhere(), this.runner.findProblem());
     }
 
     /**
@@ -213,7 +213,7 @@ final class BeaconLinkPanel {
         }
 
         BeaconLinkNodeStatus node = status.getNode();
-        PortMappingState mappingState = node.getPortMappingState();
+        PortMappingState mappingState = node.findPortMappingState();
         boolean automatic = status.getSettings().getRole() == NodeRole.AUTOMATIC;
 
         setText(this.state, this.texts.describeBootstrapState(node.getBootstrapState()), getTone(node.getBootstrapState()));
@@ -227,7 +227,7 @@ final class BeaconLinkPanel {
             return;
         }
 
-        InetSocketAddress observed = node.getObservedAddress();
+        InetSocketAddress observed = node.findObservedAddress();
         String observedText = observed == null ? this.texts.get("beaconlink.observed.unknown") : LauncherTexts.describeAddress(observed);
 
         setText(this.reachability, this.texts.describeReachability(node.getReachability(), node.getLocalAddress().getPort()),
@@ -235,7 +235,7 @@ final class BeaconLinkPanel {
         this.addresses.setText(this.texts.format("beaconlink.addresses", LauncherTexts.describeAddress(node.getLocalAddress()), observedText));
 
         if (mappingState != null) {
-            this.portMapping.setText(this.texts.describePortMapping(mappingState, node.getPortMapping()));
+            this.portMapping.setText(this.texts.describePortMapping(mappingState, node.findPortMapping()));
         }
     }
 

@@ -19,7 +19,7 @@ import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettings;
 import org.fogofwarlabs.sc4j.launcher.settings.WindowState;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherRelease;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -152,6 +152,7 @@ public final class LauncherController {
     private final @NotNull InstalledMods mods;
     private final @NotNull LauncherUpdates updates;
     private final @NotNull RunControl runs;
+    private final @NotNull RunPrompts prompts;
 
     private @Nullable Account account;
     private @Nullable LauncherSessionView session;
@@ -181,14 +182,18 @@ public final class LauncherController {
 
         this.settingsProblem = null;
         this.settings        = this.readSettings();
-        this.texts           = LauncherTexts.of(UiLanguage.select(this.settings.getLanguage(), Locale.getDefault()));
+        this.texts           = LauncherTexts.of(UiLanguage.select(this.settings.findLanguage(), Locale.getDefault()));
 
         this.nodesProblem = null;
         this.nodes        = this.readNodes();
 
-        this.mods    = new InstalledMods(this, services, uiExecutor, this.settings.getLastMod());
+        this.mods    = new InstalledMods(this, services, uiExecutor, this.settings.findLastMod());
         this.updates = new LauncherUpdates(this, services, uiExecutor);
         this.runs    = new RunControl(this, services, uiExecutor);
+        this.prompts = new RunPrompts(services.getInstall(), services.getPermissionsFile(), () -> PromptRequester.of(this.runs.findRun()),
+                                      services.getShowDocument(), uiExecutor);
+
+        services.registerUserPrompt(this.prompts);
 
         this.account = null;
         this.session = null;
@@ -203,7 +208,7 @@ public final class LauncherController {
         this.updateCheckTimer = null;
 
         this.services.getTranslation().setDevice(this.settings.getTranslationDevice());
-        this.services.getTranslation().choose(this.settings.getTranslationPreset());
+        this.services.getTranslation().choose(this.settings.findTranslationPreset());
     }
 
     /**
@@ -246,7 +251,7 @@ public final class LauncherController {
     /**
      * @return the error message of the last settings read or save, or {@code null} if it succeeded
      */
-    public @Nullable String getSettingsProblem() {
+    public @Nullable String findSettingsProblem() {
         return this.settingsProblem;
     }
 
@@ -260,7 +265,7 @@ public final class LauncherController {
     /**
      * @return the problem of the node list read, or {@code null} if it was read
      */
-    public @Nullable NodeListProblem getNodesProblem() {
+    public @Nullable NodeListProblem findNodesProblem() {
         return this.nodesProblem;
     }
 
@@ -279,6 +284,13 @@ public final class LauncherController {
     }
 
     /**
+     * @return the questions of the running mod
+     */
+    public @NotNull RunPrompts getPrompts() {
+        return this.prompts;
+    }
+
+    /**
      * @return the runs of the mods
      */
     public @NotNull RunControl getRuns() {
@@ -288,7 +300,7 @@ public final class LauncherController {
     /**
      * @return the logged-in account, or {@code null} on the login step
      */
-    public @Nullable Account getAccount() {
+    public @Nullable Account findAccount() {
         return this.account;
     }
 
@@ -304,7 +316,7 @@ public final class LauncherController {
     /**
      * @return the session of the logged-in account, or {@code null} on the login step
      */
-    public @Nullable LauncherSessionView getSession() {
+    public @Nullable LauncherSessionView findSession() {
         return this.session;
     }
 
@@ -430,8 +442,8 @@ public final class LauncherController {
 
     /**
      * Runs the start checks of the launcher: reads the last update failure, removes leftover downloads and update files, and checks in the
-     * background for a newer launcher version ({@link LauncherUpdater#isAutomaticCheckAllowed}) and newer mod releases. Called once after the
-     * launcher starts.
+     * background the code of the mods ({@link InstalledMods#checkCode}), for a newer launcher version
+     * ({@link LauncherUpdater#isAutomaticCheckAllowed}) and for newer mod releases. Called once after the launcher starts.
      * <p>
      * The update checks fail quietly and repeat every {@link #UPDATE_CHECK_PERIOD} until {@link #stopChecks}.
      */
@@ -440,6 +452,7 @@ public final class LauncherController {
 
         this.updates.cleanUp();
         this.listener.onNoticesChanged();
+        this.mods.checkCode();
         this.runAutomaticChecks();
 
         this.updateCheckTimer = lane.scheduleRepeating(UPDATE_CHECK_LABEL, UPDATE_CHECK_TICK, UPDATE_CHECK_TICK,
@@ -547,7 +560,7 @@ public final class LauncherController {
      * @param window the window state
      */
     public void saveWindow(@NotNull WindowState window) {
-        this.changeSettings(this.settings.withWindow(window).withLastMod(this.mods.getSelectedJar()));
+        this.changeSettings(this.settings.withWindow(window).withLastMod(this.mods.findSelectedJar()));
     }
 
     /**
@@ -614,7 +627,7 @@ public final class LauncherController {
     private @NotNull List<@NotNull ConfiguredNode> readNodes() {
         NodeListReading reading = this.services.getNodesFile().selectExistingOr(this.services.getSeedsFile()).read();
 
-        this.nodesProblem = reading.getProblem();
+        this.nodesProblem = reading.findProblem();
 
         return reading.getNodes();
     }

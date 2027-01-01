@@ -20,7 +20,8 @@ import java.util.stream.Stream;
  * outside the work service ({@code org.fogofwarlabs.sc4j.base.work}).
  * <p>
  * The checked sources are the {@code .java} files under the source folders of the root, given as paths relative to the root whose folder names
- * may be glob patterns, such as {@code *} for every module folder, except those whose relative path starts with an allowed prefix.
+ * may be glob patterns, such as {@code *} for every module folder, except those whose relative path starts with an allowed prefix. A thread handed to
+ * {@link Runtime#addShutdownHook} at once does not count: only the JVM starts it.
  */
 public final class ThreadCreationCheck {
     private static final @NotNull String JAVA_SUFFIX = ".java";
@@ -28,11 +29,11 @@ public final class ThreadCreationCheck {
     private static final @NotNull String GLOB_SYNTAX = "glob:";
 
     private static final @NotNull Pattern THREAD_CREATION = Pattern.compile(
-            "new\\s+(java\\.lang\\.)?Thread\\s*\\(" +
+            "(?<!\\baddShutdownHook\\()new\\s+(java\\.lang\\.)?Thread\\s*\\(" +
             "|\\bextends\\s+(java\\.lang\\.)?Thread\\b(?!\\s*\\.)" +
             "|new\\s+java\\.util\\.Timer\\s*\\(" +
             "|\\bHttpClient\\s*\\.\\s*newHttpClient\\s*\\(" +
-            "|\\bThread\\s*\\.\\s*(ofPlatform|ofVirtual|startVirtualThread)\\b" +
+            "|(?<!\\baddShutdownHook\\()\\bThread\\s*\\.\\s*(ofPlatform|ofVirtual|startVirtualThread)\\b" +
             "|\\bExecutors\\s*\\." +
             "|new\\s+(ForkJoinPool|ThreadPoolExecutor|ScheduledThreadPoolExecutor)\\b" +
             "|\\bForkJoinPool\\s*\\.\\s*commonPool\\b" +

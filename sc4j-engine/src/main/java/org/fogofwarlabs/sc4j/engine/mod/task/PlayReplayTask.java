@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod.task;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -11,8 +12,6 @@ import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -31,7 +30,7 @@ import java.util.function.BooleanSupplier;
  * --outcome <file>       writes the ticks and every player's outcome
  *}
  */
-public final class PlayReplayTask implements HeadlessTask {
+public final class PlayReplayTask implements ModTask {
     /**
      * The name of the task.
      */
@@ -48,7 +47,8 @@ public final class PlayReplayTask implements HeadlessTask {
 
     private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(TICK_HASHES_OPTION, OUTCOME_OPTION);
 
-    private static @NotNull ReplayPlayer createPlayer(@NotNull ModPlaybackGames games, @NotNull GamePlayback replay, @NotNull Path file) throws ModException, IOException {
+    private static @NotNull ReplayPlayer createPlayer(@NotNull ModPlaybackGames games, @NotNull GamePlayback replay,
+                                                      @NotNull LocalFile file) throws ModException, IOException {
         try {
             return replay.createPlayer(games, ReplayPlayer.FORWARD_ONLY);
         } catch (IllegalArgumentException exception) {
@@ -83,19 +83,19 @@ public final class PlayReplayTask implements HeadlessTask {
      */
     @Override
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
-        TaskArguments arguments = TaskArguments.parse(NAME, run.getContext().getArguments(), VALUE_OPTIONS, Set.of());
+        ProgramOptions options = run.getContext().getArguments().parseOptions(NAME, VALUE_OPTIONS, Set.of());
         ModPlaybackGames games = run.requirePlaybackGames();
-        ReplayRequest replayRequest = request.getReplay();
+        ReplayRequest replayRequest = request.findReplay();
 
         if (replayRequest == null) {
             throw ModException.create("The task {0} plays the replay of --replay; none is given.", NAME);
         }
 
-        Path file = replayRequest.getFile();
+        LocalFile file = replayRequest.getFile();
         List<Long> tickHashes = new ArrayList<>();
 
         try {
-            GamePlayback replay = replayRequest.getFormat().readPlayback(Files.readAllBytes(file));
+            GamePlayback replay = replayRequest.getFormat().readPlayback(file.readAllBytes());
 
             if (replay == null) {
                 throw ModException.create("The task {0} plays replays of a format that plays games back, not {1}.", NAME,
@@ -117,8 +117,8 @@ public final class PlayReplayTask implements HeadlessTask {
 
                 profile.endSession();
 
-                TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
-                TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), simulation.getGame());
+                TaskOutputUtils.writeTickHashes(options.findSaveFile(TICK_HASHES_OPTION), tickHashes);
+                TaskOutputUtils.writeOutcome(options.findSaveFile(OUTCOME_OPTION), simulation.getGame());
 
                 if (player.getMismatchCount() > 0) {
                     throw ModException.create("The replay {0} does not reproduce its game: {1} state hash checkpoints differ.", file,

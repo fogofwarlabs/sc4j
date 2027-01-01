@@ -74,7 +74,7 @@ public final class SettingKey<T> {
     /**
      * @return the Java type of the elements of a list setting's value, or {@code null} for a setting of another type
      */
-    public @Nullable Class<?> getElementType() {
+    public @Nullable Class<?> findElementType() {
         return this.elementType;
     }
 

@@ -228,7 +228,7 @@ public final class GlfwKeyCodes {
      * @param code the GLFW mouse button, any value
      * @return the button, or {@code null} if GLFW names no button by the code
      */
-    public @Nullable PointerButton getButton(int code) {
+    public @Nullable PointerButton findButton(int code) {
         return code >= 0 && code < BUTTONS.length ? BUTTONS[code] : null;
     }
 

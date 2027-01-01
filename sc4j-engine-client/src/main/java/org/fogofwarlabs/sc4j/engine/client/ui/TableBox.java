@@ -133,7 +133,7 @@ public final class TableBox extends ListWidget<TableRow> {
             TableRow shown = model.getItem(row);
             float rowTop = rowsTop + (row - firstRow) * this.rowHeight;
             int color = this.isEnabled() ? shown.getColor() : theme.getColor(DISABLED_TEXT_COLOR);
-            LatencyClass latency = shown.getLatency();
+            LatencyClass latency = shown.findLatency();
 
             if (row == model.getSelection()) {
                 FieldSkinUtils.drawSelection(canvas, theme, x, rowTop, width, this.rowHeight);

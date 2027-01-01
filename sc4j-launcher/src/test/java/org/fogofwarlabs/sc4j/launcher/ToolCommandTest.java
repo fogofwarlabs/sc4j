@@ -1,12 +1,17 @@
 package org.fogofwarlabs.sc4j.launcher;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand;
+import org.fogofwarlabs.sc4j.launcher.testmod.ClosedMod;
+import org.fogofwarlabs.sc4j.launcher.testmod.CodeModUtils;
+import org.fogofwarlabs.sc4j.launcher.testmod.OpenMod;
 import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -23,14 +28,18 @@ import java.util.List;
 
 /**
  * Tests the launcher command {@code tool} of {@link ToolCommand}: the tool lists of the mods, the refusal of an unknown mod or tool and of a
- * mod with an error, the command of a tool, and a tool run in a Java process of its own with its arguments and exit status.
+ * mod with an error, the options before the mod id, the command of a tool, and a tool run in a Java process of its own with its arguments and
+ * exit status.
  */
 final class ToolCommandTest {
     private static final @NotNull String MANIFEST = """
                                                     {"format": 1, "id": "%s", "name": {"en": "Example"}, "version": "1.0.0", "engine": "%s",
                                                      "entry": "org.example.ExampleMod", "tools": %s}
                                                     """;
-    private static final @NotNull String ECHO_TOOLS = "[{\"id\": \"echo\", \"description\": {\"en\": \"Writes its arguments.\"}}, {\"id\": \"other\"}]";
+    private static final @NotNull String ECHO_TOOLS = """
+                                                      [{"id": "echo", "entry": "org.example.EchoTool", "description": {"en": "Writes its arguments."}},
+                                                       {"id": "other", "entry": "org.example.OtherTool"}]
+                                                      """;
     private static final @NotNull String LAUNCH_TEXT = """
                                                        -XX:-UsePerfData
                                                        -Djava.io.tmpdir=${APP_HOME}/.cache/tmp
@@ -126,8 +135,8 @@ final class ToolCommandTest {
 
         writeRuntime(install);
 
-        RuntimeCommand command = ToolCommand.createCommand(install, "my-mod", jar, new ModToolEntry("script", null), List.of("check", "my folder"),
-                                                           root.resolve("java"), true);
+        RuntimeCommand command = ToolCommand.createCommand(install, "my-mod", jar, new ModToolEntry("script", "org.example.ScriptTool", null), List.of(),
+                                                           List.of("check", "my folder"), root.resolve("java"), true);
 
         Assertions.assertEquals(List.of(java.toString(),
                                         "-XX:-UsePerfData", "-Djava.io.tmpdir=" + runtime + "/.cache/tmp", "-cp", runtime + "/lib/*", "main.Main",
@@ -138,8 +147,49 @@ final class ToolCommandTest {
                                         "--log", userData.resolve("logs").resolve("my-mod").toString(),
                                         "--tool", "script", "--", "check", "my folder"),
                                 command.toArguments());
-        Assertions.assertNull(command.getWorkingDirectory());
+        Assertions.assertNull(command.findWorkingDirectory());
         Assertions.assertEquals(Path.of(runtime + "/.cache/tmp"), command.findTemporaryDirectory());
+    }
+
+    @Test
+    void run_should_pass_the_options_before_the_mod_id_and_no_others(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+        Output ran = new Output();
+        List<RuntimeCommand> started = new ArrayList<>();
+        List<String> arguments = List.of("--allow", "read-folder=maps", "example", "echo", "--allow", "all");
+
+        writeMod(install, "example.jar", "example", EngineVersion.CURRENT.toString(), ECHO_TOOLS);
+        writeRuntime(install);
+
+        ran.run(install, arguments, command -> {
+            started.add(command);
+
+            return 0;
+        });
+
+        RuntimeArguments passed = RuntimeArguments.parse(started.getFirst().getArguments().toArray(String[]::new));
+
+        Assertions.assertEquals(List.of(Permission.ofReadFolder(Path.of("maps").toAbsolutePath().toString())), passed.getAllowed());
+        Assertions.assertFalse(passed.isEverythingAllowed());
+        Assertions.assertEquals(List.of("--allow", "all"), passed.getModArguments());
+        Assertions.assertFalse(passed.isStartedByMod());
+    }
+
+    @Test
+    void run_should_refuse_a_wrong_option_and_a_mod_with_closed_code(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+        Output wrongOption = new Output();
+        Output closed = new Output();
+
+        CodeModUtils.writeRuntime(install);
+        CodeModUtils.writeMod(install, "open", OpenMod.class);
+        CodeModUtils.writeMod(install, "closed", ClosedMod.class);
+
+        Assertions.assertEquals(USAGE_STATUS,
+                                wrongOption.run(install, List.of("--allow", "everything", "open", "run"), ToolCommandTest::refuseStart));
+        Assertions.assertTrue(wrongOption.getErrors().contains("everything"), wrongOption.getErrors());
+        Assertions.assertEquals(FAILURE_STATUS, closed.run(install, List.of("closed", "run"), ToolCommandTest::refuseStart));
+        Assertions.assertTrue(closed.getErrors().contains("code.refused"), closed.getErrors());
     }
 
     @Test
@@ -167,17 +217,20 @@ final class ToolCommandTest {
         Output unknownMod = new Output();
         Output unknownTool = new Output();
         Output broken = new Output();
+        Output brokenList = new Output();
 
         writeMod(install, "example.jar", "example", EngineVersion.CURRENT.toString(), ECHO_TOOLS);
-        writeMod(install, "future.jar", "future", "99.0", ECHO_TOOLS);
+        writeMod(install, "future.jar", "future", "99.0", "[{\"id\": \"echo\"}]");
 
         Assertions.assertEquals(USAGE_STATUS, unknownMod.run(install, List.of("missing", "echo"), ToolCommandTest::refuseStart));
         Assertions.assertEquals(USAGE_STATUS, unknownTool.run(install, List.of("example", "missing"), ToolCommandTest::refuseStart));
         Assertions.assertEquals(FAILURE_STATUS, broken.run(install, List.of("future", "echo"), ToolCommandTest::refuseStart));
+        Assertions.assertEquals(FAILURE_STATUS, brokenList.run(install, List.of("future"), ToolCommandTest::refuseStart));
         Assertions.assertTrue(unknownMod.getErrors().startsWith("No mod missing is installed in "), unknownMod.getErrors());
         Assertions.assertTrue(unknownTool.getErrors().startsWith("The mod example has no tool missing."), unknownTool.getErrors());
         Assertions.assertTrue(unknownTool.getErrors().contains("example              echo"), unknownTool.getErrors());
         Assertions.assertTrue(broken.getErrors().contains("engine.unsupported"), broken.getErrors());
+        Assertions.assertEquals(broken.getErrors(), brokenList.getErrors());
     }
 
     @Test

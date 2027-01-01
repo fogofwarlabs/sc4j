@@ -55,7 +55,7 @@ public final class CollisionShapeProperty extends TypeProperty<CollisionShape> {
      * @return {@link CollisionShape#POINT}
      */
     @Override
-    public @NotNull CollisionShape getDefaultValue() {
+    public @NotNull CollisionShape findDefaultValue() {
         return CollisionShape.POINT;
     }
 

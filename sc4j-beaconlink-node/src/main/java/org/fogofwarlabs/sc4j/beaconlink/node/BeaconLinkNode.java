@@ -206,7 +206,7 @@ public final class BeaconLinkNode implements Closeable {
         try {
             this.bootstrap.run(this.socket, this.clock, () -> {
                 PortMapper mapper = this.portMapper;
-                InetSocketAddress observed = peer.getObservedAddress();
+                InetSocketAddress observed = peer.findObservedAddress();
 
                 if (this.work.isClosed()) {
                     this.socket.stop();
@@ -233,9 +233,9 @@ public final class BeaconLinkNode implements Closeable {
         MeshPeer peer = this.socket.getPeer();
         PortMapper mapper = this.portMapper;
 
-        return new BeaconLinkNodeStatus(this.localAddress, peer.getObservedAddress(), peer.getReachability(), this.bootstrap.getState(),
+        return new BeaconLinkNodeStatus(this.localAddress, peer.findObservedAddress(), peer.getReachability(), this.bootstrap.getState(),
                                         this.liveNodes.size(), this.bootstrap.getKnownNodes().getPeerCount(),
-                                        mapper == null ? null : mapper.getState(), mapper == null ? null : mapper.getMapping());
+                                        mapper == null ? null : mapper.getState(), mapper == null ? null : mapper.findMapping());
     }
 
 

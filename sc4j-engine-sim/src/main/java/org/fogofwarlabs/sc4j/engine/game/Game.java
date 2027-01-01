@@ -57,6 +57,8 @@ import java.util.Map;
  * ({@link EventBus#closeRegistration()}). Each step over systems, event listener factories or entity kinds follows registration order.
  * A game that builds its own map attaches it during creation ({@link #attachMap}).
  * <p>
+ * Whoever creates a game closes it after its last tick ({@link #close()}), which closes the systems that hold resources outside the game.
+ * <p>
  * The player relations start from the setup: the players of the slots a person or a computer plays ({@link ControllerKind#isPlaying()})
  * are allies with shared vision within a team and enemies across teams and for a slot without team ({@link Team#NONE}); every other pair is
  * neutral. The same players are the participants of the game outcome.
@@ -86,7 +88,7 @@ import java.util.Map;
  * The game also keeps the per-tick machine inputs ({@link #getMachineInputs()}) and the local action journal, which its
  * {@link Simulation} drives across restores.
  */
-public final class Game implements SnapshotSubject {
+public final class Game implements SnapshotSubject, AutoCloseable {
     /**
      * The number of state hash parts before the pools, the terrain included: clock, random, content, relations, outcome, events and terrain
      * ({@link #computeSharedStateHashBreakdown()}).
@@ -173,6 +175,7 @@ public final class Game implements SnapshotSubject {
      */
     private static final class PoolColumns implements ColumnRegistrar {
         private final @NotNull ContentDefinition content;
+        private final int playerCount;
 
         private final @NotNull List<@NotNull EntityKind<?>> kinds;
         private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
@@ -180,10 +183,12 @@ public final class Game implements SnapshotSubject {
         /**
          * Creates a {@link PoolColumns} instance with the columns of the definition.
          *
-         * @param definition the definition of the new game
+         * @param definition  the definition of the new game
+         * @param playerCount the number of players of the new game
          */
-        PoolColumns(@NotNull GameDefinition definition) {
-            this.content = definition.getContentDefinition();
+        PoolColumns(@NotNull GameDefinition definition, int playerCount) {
+            this.content     = definition.getContentDefinition();
+            this.playerCount = playerCount;
 
             this.kinds   = definition.getEntityKinds();
             this.columns = new ArrayList<>(this.kinds.size());
@@ -199,6 +204,14 @@ public final class Game implements SnapshotSubject {
         @Override
         public @NotNull ContentDefinition getContentDefinition() {
             return this.content;
+        }
+
+        /**
+         * @return the number of players of the game
+         */
+        @Override
+        public int getPlayerCount() {
+            return this.playerCount;
         }
 
         /**
@@ -333,7 +346,7 @@ public final class Game implements SnapshotSubject {
      * ({@link #addStateContributor}).
      * <p>
      * A failure after the attach began closes every attached system that implements {@link AutoCloseable}, the failing one
-     * included, in reverse attach order; close failures are added as suppressed. A created game closes none of its systems.
+     * included, in reverse attach order; close failures are added as suppressed. The caller closes a created game ({@link #close()}).
      *
      * @param definition the definition the mod registered
      * @param setup      the inputs of this game
@@ -368,11 +381,14 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Closes an attached system once if it implements {@link AutoCloseable}. A close failure is added to {@code failure} as suppressed.
+     * Closes an attached system once if it implements {@link AutoCloseable}.
+     *
+     * @return the failure of the closes so far: {@code failure} with a close failure added as suppressed, or the close failure if there was none
      */
-    private static void closeAttachedSystem(@NotNull GameSystem attached, @NotNull List<@NotNull GameSystem> closed, @NotNull Throwable failure) {
+    private static @Nullable Throwable closeAttachedSystem(@NotNull GameSystem attached, @NotNull List<@NotNull GameSystem> closed,
+                                                           @Nullable Throwable failure) {
         if (!(attached instanceof AutoCloseable closeable) || closed.stream().anyMatch(other -> other == attached)) {
-            return;
+            return failure;
         }
 
         closed.add(attached);
@@ -384,8 +400,14 @@ public final class Game implements SnapshotSubject {
                 Thread.currentThread().interrupt();
             }
 
+            if (failure == null) {
+                return closeFailure;
+            }
+
             failure.addSuppressed(closeFailure);
         }
+
+        return failure;
     }
 
     /**
@@ -463,6 +485,7 @@ public final class Game implements SnapshotSubject {
 
     private boolean creating;
     private boolean attaching;
+    private boolean closed;
 
     private Game(@NotNull GameDefinition definition, @NotNull GameSetup setup) {
         this.definition     = definition;
@@ -502,7 +525,7 @@ public final class Game implements SnapshotSubject {
         this.terrain    = this.map != null ? this.createTerrain(this.map) : null;
         this.unitBounds = definition.getUnitBounds().create(this);
 
-        PoolColumns columns = new PoolColumns(definition);
+        PoolColumns columns = new PoolColumns(definition, setup.getPlayerCount());
 
         for (int index = 0; index < this.systems.getCount(); index++) {
             this.systems.get(index).declareColumns(columns);
@@ -540,6 +563,7 @@ public final class Game implements SnapshotSubject {
 
         this.creating  = true;
         this.attaching = true;
+        this.closed    = false;
 
         this.namedParts.add(this.unitLifecycle);
         this.partNames.add(LIFECYCLE_HASH_PART);
@@ -717,15 +741,19 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Closes every attached system that implements {@link AutoCloseable}, in reverse attach order and each object once. Close failures are
-     * added to {@code failure} as suppressed.
+     * Closes every attached system that implements {@link AutoCloseable}, in reverse attach order and each object once.
+     *
+     * @return {@code failure} with the close failures added as suppressed, or the first close failure if there was none, else {@code null}
      */
-    private void closeAttachedSystems(@NotNull Throwable failure) {
-        List<GameSystem> closed = new ArrayList<>();
+    private @Nullable Throwable closeAttachedSystems(@Nullable Throwable failure) {
+        List<GameSystem> closedSystems = new ArrayList<>();
+        Throwable result = failure;
 
         for (int index = this.systems.getAttachedCount() - 1; index >= 0; index--) {
-            closeAttachedSystem(this.systems.get(index), closed, failure);
+            result = closeAttachedSystem(this.systems.get(index), closedSystems, result);
         }
+
+        return result;
     }
 
     /**
@@ -977,19 +1005,20 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * @return the systems in registration order
+     * @return the systems: the registered ones in registration order, and the defaults looked up so far
      */
     public @NotNull SystemSet getSystems() {
         return this.systems;
     }
 
     /**
-     * Returns a system the mod registered, for use in {@link GameSystem#attach} rather than per tick.
+     * Returns the system of a key, for use in {@link GameSystem#attach} rather than per tick: the one the mod registered, else the key's default
+     * ({@link SystemKey#hasDefault()}).
      *
      * @param <S> the system type
      * @param key the key of the system
      * @return the system
-     * @throws IllegalStateException if the mod registered no system under the key
+     * @throws IllegalStateException if the mod registered no system under the key and the key has no default
      */
     public <S extends GameSystem> @NotNull S getSystem(@NotNull SystemKey<S> key) {
         S system = this.systems.find(key);
@@ -1002,24 +1031,24 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Finds a system the mod may have registered.
+     * Finds the system of a key: the one the mod registered, else the key's default.
      *
      * @param <S> the system type
      * @param key the key of the system
-     * @return the system, or {@code null} if the mod registered no system under the key
+     * @return the system, or {@code null} if the mod registered no system under the key and the key has no default
      */
     public <S extends GameSystem> @Nullable S findSystem(@NotNull SystemKey<S> key) {
         return this.systems.find(key);
     }
 
     /**
-     * Checks whether the mod registered a system.
+     * Checks whether the game has a system for a key.
      *
      * @param key the key of the system
-     * @return {@code true} if the key is registered, {@code false} otherwise
+     * @return {@code true} if the mod registered a system under the key or the key has a default, {@code false} otherwise
      */
     public boolean hasSystem(@NotNull SystemKey<?> key) {
-        return this.systems.find(key) != null;
+        return this.systems.contains(key);
     }
 
     /**
@@ -1752,5 +1781,37 @@ public final class Game implements SnapshotSubject {
         }
 
         this.tickRunner.onRestore(this.clock.getTick());
+    }
+
+    /**
+     * Closes every system that implements {@link AutoCloseable}, in reverse attach order and each object once. The caller runs no tick
+     * afterwards; the state stays readable as far as the systems keep it. A second close does nothing.
+     * <p>
+     * A system that fails to close does not keep the others open: the first failure is thrown after all of them, the later ones added as
+     * suppressed.
+     *
+     * @throws IllegalStateException if the first failure is a checked exception; a runtime exception or an error is thrown as it is
+     */
+    @Override
+    public void close() {
+        if (this.closed) {
+            return;
+        }
+
+        this.closed = true;
+
+        Throwable failure = this.closeAttachedSystems(null);
+
+        if (failure instanceof RuntimeException exception) {
+            throw exception;
+        }
+
+        if (failure instanceof Error error) {
+            throw error;
+        }
+
+        if (failure != null) {
+            throw Exceptions.newIllegalStateException(failure, "A system of the game failed to close.");
+        }
     }
 }

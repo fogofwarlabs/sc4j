@@ -82,7 +82,7 @@ final class NodeSession implements LinkNode, RequestOwner {
         this.address    = address;
         this.learned    = learned;
 
-        this.key             = configured.getKey();
+        this.key             = configured.findKey();
         this.state           = address == null ? LinkNodeState.UNRESOLVED : LinkNodeState.CONNECTING;
         this.observedAddress = null;
         this.coordinate      = null;
@@ -117,14 +117,14 @@ final class NodeSession implements LinkNode, RequestOwner {
      * @return the source address the node last observed for the session, or {@code null} if it never answered
      */
     @Override
-    public @Nullable InetSocketAddress getObservedAddress() {
+    public @Nullable InetSocketAddress findObservedAddress() {
         return this.observedAddress;
     }
 
     /**
      * @return the node's network coordinate and its error from its last answer that carried them, or {@code null} before one came
      */
-    @Nullable CoordinateReport getCoordinate() {
+    @Nullable CoordinateReport findCoordinate() {
         return this.coordinate;
     }
 
@@ -140,21 +140,21 @@ final class NodeSession implements LinkNode, RequestOwner {
     /**
      * @return the node's resolved address, or {@code null} if its host cannot be resolved
      */
-    @Nullable InetSocketAddress getSocketAddress() {
+    @Nullable InetSocketAddress findSocketAddress() {
         return this.address;
     }
 
     /**
      * @return the node's key: pinned by the list, or taken from its first answer; {@code null} before it answered
      */
-    @Nullable IdentityKey getKey() {
+    @Nullable IdentityKey findKey() {
         return this.key;
     }
 
     /**
      * @return the node's key and resolved address, or {@code null} before the node answered or if its host cannot be resolved
      */
-    @Nullable NodeEndpoint getEndpoint() {
+    @Nullable NodeEndpoint findEndpoint() {
         IdentityKey known = this.key;
         InetSocketAddress resolved = this.address;
 

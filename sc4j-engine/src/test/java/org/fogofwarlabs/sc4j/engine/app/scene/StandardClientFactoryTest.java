@@ -20,13 +20,15 @@ import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -42,7 +44,6 @@ final class StandardClientFactoryTest {
 
     private static final @NotNull MapReference MAP = new MapReference("empty", 0L, new byte[0]);
 
-    private static final int ANY_PORT = 0;
 
     /**
      * Offers one map whose setup has two computer slots, and creates its games without content.
@@ -121,8 +122,8 @@ final class StandardClientFactoryTest {
             client.runFrame(4, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
             client.runFrame(5, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
-            StandardGameScene scene = Assertions.assertInstanceOf(StandardGameScene.class, client.getScenes().getScene());
-            Game game = scene.getGame();
+            StandardGameScene scene = Assertions.assertInstanceOf(StandardGameScene.class, client.getScenes().findScene());
+            Game game = scene.findGame();
 
             Assertions.assertNotNull(game);
 
@@ -141,18 +142,21 @@ final class StandardClientFactoryTest {
             StandardMenuScene menu = scenario.requireScene(StandardMenuScene.class);
 
             scenario.click(menu.getLayer(), StandardMenuScene.NETWORK_ID);
-            Assertions.assertInstanceOf(LanScene.class, scenario.getClient().getScenes().getPendingScene());
+            Assertions.assertInstanceOf(LanScene.class, scenario.getClient().getScenes().findPendingScene());
         }
     }
 
-    @Test
-    void a_join_launch_should_start_in_the_room_at_its_address(@TempDir @NotNull Path storage) throws IOException, ModException {
+    @ParameterizedTest
+    @ValueSource(strings = {LanClientScenario.LOOPBACK, "localhost"})
+    void a_join_launch_should_start_in_the_room_at_its_address(@NotNull String hostName, @TempDir @NotNull Path storage) throws IOException,
+                                                                                                                                ModException {
         try (LanClientScenario host = new LanClientScenario(storage.resolve("host"), true)) {
-            host.start(host.createLanScene(ANY_PORT).host(host.getMap()));
+            host.start(host.createLanScene(LanClientScenario.ANY_PORT).host(host.getMap()));
 
             RoomScene hostRoom = host.requireScene(RoomScene.class);
-            InetSocketAddress address = Assertions.assertInstanceOf(InetSocketAddress.class, hostRoom.getSession().getNetwork().getLocalAddress());
-            LaunchRequest request = new LaunchRequest.Builder().setJoin(JoinTarget.ofAddress(address)).build();
+            NetworkAddress address = Assertions.assertInstanceOf(NetworkAddress.class, hostRoom.getSession().getNetwork().getLocalAddress());
+            JoinTarget join = JoinTarget.parse(hostName + ":" + address.getPort()).lookUp();
+            LaunchRequest request = new LaunchRequest.Builder().setJoin(join).build();
 
             try (LanClientScenario joiner = new LanClientScenario(storage.resolve("joiner"), false, request)) {
                 joiner.startDefaultClient();
@@ -160,13 +164,13 @@ final class StandardClientFactoryTest {
                 RoomScene joinerRoom = joiner.requireScene(RoomScene.class);
 
                 LanClientScenario.runUntil("the launch joins the room", () -> {
-                    RoomMember local = joinerRoom.getSession().getLobby().getLocalMember();
+                    RoomMember local = joinerRoom.getSession().getLobby().findLocalMember();
 
-                    return local != null && hostRoom.getSession().getLobby().getRoom() != null;
+                    return local != null && hostRoom.getSession().getLobby().findRoom() != null;
                 }, host, joiner);
 
                 joiner.click(joinerRoom.getLayer(), RoomScene.LEAVE_ID);
-                Assertions.assertInstanceOf(LanScene.class, joiner.getClient().getScenes().getPendingScene(), "Leave asks for the room list");
+                Assertions.assertInstanceOf(LanScene.class, joiner.getClient().getScenes().findPendingScene(), "Leave asks for the room list");
             }
         }
     }

@@ -39,7 +39,7 @@ public interface ResearchSystem extends GameSystem {
     /**
      * The key of the research system.
      */
-    @NotNull SystemKey<ResearchSystem> KEY = SystemKey.of("research", ResearchSystem.class);
+    @NotNull SystemKey<ResearchSystem> KEY = SystemKey.of("research", ResearchSystem.class, NoResearch::new);
 
     /**
      * Checks whether a producer researches a tech or an upgrade.
@@ -55,7 +55,7 @@ public interface ResearchSystem extends GameSystem {
      * @param producer the producing unit
      * @return the tech, or {@code null} if the producer researches no tech
      */
-    @Nullable TechType getResearchedTech(@NotNull Unit producer);
+    @Nullable TechType findResearchedTech(@NotNull Unit producer);
 
     /**
      * Returns the upgrade a producer researches the next level of.
@@ -63,7 +63,7 @@ public interface ResearchSystem extends GameSystem {
      * @param producer the producing unit
      * @return the upgrade, or {@code null} if the producer researches no upgrade
      */
-    @Nullable UpgradeType getResearchedUpgrade(@NotNull Unit producer);
+    @Nullable UpgradeType findResearchedUpgrade(@NotNull Unit producer);
 
     /**
      * Returns the ticks a producer's research still needs.

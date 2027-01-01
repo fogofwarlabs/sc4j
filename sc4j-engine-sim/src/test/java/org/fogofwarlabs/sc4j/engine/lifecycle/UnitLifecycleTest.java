@@ -83,19 +83,19 @@ final class UnitLifecycleTest {
         private void onUnitOwnerChanged(@NotNull UnitOwnerChangedEvent event) {
             Unit unit = event.getUnit();
 
-            this.calls.add(this.name + " owner " + unit.getIndex() + " " + event.getPreviousOwner() + " " + unit.getOwner());
+            this.calls.add(this.name + " owner " + unit.getIndex() + " " + event.findPreviousOwner() + " " + unit.findOwner());
         }
 
         private void onUnitTypeChanged(@NotNull UnitTypeChangedEvent event) {
             Unit unit = event.getUnit();
 
-            this.calls.add(this.name + " type " + unit.getIndex() + " " + event.getPreviousType() + " " + unit.getType());
+            this.calls.add(this.name + " type " + unit.getIndex() + " " + event.findPreviousType() + " " + unit.findType());
         }
 
         private void onUnitRemoved(@NotNull UnitRemovedEvent event) {
             Unit unit = event.getUnit();
 
-            String state = unit.getOwner() + " " + unit.getLifecycleState();
+            String state = unit.findOwner() + " " + unit.getLifecycleState();
 
             this.calls.add(this.name + " removed " + unit.getIndex() + " " + event.getCause() + " " + state);
         }
@@ -103,7 +103,7 @@ final class UnitLifecycleTest {
         private void onUnitReleased(@NotNull UnitReleasedEvent event) {
             Unit unit = event.getUnit();
 
-            this.calls.add(this.name + " released " + unit.getIndex() + " " + unit.getOwner() + " " + unit.getLifecycleState());
+            this.calls.add(this.name + " released " + unit.getIndex() + " " + unit.findOwner() + " " + unit.getLifecycleState());
         }
     }
 
@@ -132,8 +132,8 @@ final class UnitLifecycleTest {
         Unit unit = game.getUnitLifecycle().spawn(owner, this.soldier, POSITION_X, POSITION_Y);
 
         Assertions.assertNotNull(unit);
-        Assertions.assertSame(owner, unit.getOwner());
-        Assertions.assertSame(this.soldier, unit.getType());
+        Assertions.assertSame(owner, unit.findOwner());
+        Assertions.assertSame(this.soldier, unit.findType());
         Assertions.assertEquals(0, unit.getTypeIndex());
         Assertions.assertEquals(POSITION_X, unit.getPositionX());
         Assertions.assertEquals(POSITION_Y, unit.getPositionY());
@@ -209,7 +209,7 @@ final class UnitLifecycleTest {
         Assertions.assertEquals(List.of("first removed 1 death Player 0 COMPLETE", "second removed 1 death Player 0 COMPLETE",
                                         "first released 1 Player 0 COMPLETE", "second released 1 Player 0 COMPLETE"), this.calls);
         Assertions.assertSame(UnitLifecycleState.REMOVED, unit.getLifecycleState());
-        Assertions.assertNull(unit.getOwner());
+        Assertions.assertNull(unit.findOwner());
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(unit.getIndex()));
         Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
         Assertions.assertEquals(0, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.soldier));
@@ -238,10 +238,10 @@ final class UnitLifecycleTest {
         Assertions.assertEquals(List.of("first removed 1 death Player 0 COMPLETE", "second removed 1 death Player 0 COMPLETE"), this.calls);
         Assertions.assertSame(UnitLifecycleState.DYING, unit.getLifecycleState());
         Assertions.assertFalse(unit.isInGame());
-        Assertions.assertSame(owner, unit.getOwner());
-        Assertions.assertNull(units.getFirstUsed(), "no gameplay iteration sees it");
+        Assertions.assertSame(owner, unit.findOwner());
+        Assertions.assertNull(units.findFirstUsed(), "no gameplay iteration sees it");
         Assertions.assertNull(units.resolve(reference), "no reference resolves to it");
-        Assertions.assertSame(unit, units.getFirstRetired());
+        Assertions.assertSame(unit, units.findFirstRetired());
         Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
         Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.remove(unit, RemovalCause.REMOVED));
 
@@ -256,9 +256,9 @@ final class UnitLifecycleTest {
         Assertions.assertEquals(List.of("first removed 1 death Player 0 COMPLETE", "second removed 1 death Player 0 COMPLETE",
                                         "first released 1 Player 0 DYING", "second released 1 Player 0 DYING"), this.calls);
         Assertions.assertSame(UnitLifecycleState.REMOVED, unit.getLifecycleState());
-        Assertions.assertNull(unit.getOwner());
-        Assertions.assertNull(units.getFirstRetired());
-        Assertions.assertSame(unit, units.getFirstFree(), "the slot is free again");
+        Assertions.assertNull(unit.findOwner());
+        Assertions.assertNull(units.findFirstRetired());
+        Assertions.assertSame(unit, units.findFirstFree(), "the slot is free again");
     }
 
     @Test
@@ -295,7 +295,7 @@ final class UnitLifecycleTest {
         lifecycle.transfer(unit, owner);
         lifecycle.transfer(unit, newOwner);
 
-        Assertions.assertSame(newOwner, unit.getOwner());
+        Assertions.assertSame(newOwner, unit.findOwner());
         Assertions.assertEquals(List.of("first owner 1 Player 0 Player 1", "second owner 1 Player 0 Player 1"), this.calls);
         Assertions.assertEquals(0, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.soldier));
         Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, newOwner, this.soldier));
@@ -316,7 +316,7 @@ final class UnitLifecycleTest {
         this.calls.clear();
         lifecycle.transfer(unit, null);
 
-        Assertions.assertNull(unit.getOwner());
+        Assertions.assertNull(unit.findOwner());
         Assertions.assertTrue(unit.isInGame());
         Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
         Assertions.assertEquals(0, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.soldier));
@@ -395,7 +395,7 @@ final class UnitLifecycleTest {
         this.calls.clear();
         lifecycle.setType(unit, this.tower);
 
-        Assertions.assertSame(this.tower, unit.getType());
+        Assertions.assertSame(this.tower, unit.findType());
         Assertions.assertEquals(1, unit.getTypeIndex());
         Assertions.assertEquals(List.of("first type 1 test:soldier test:tower", "second type 1 test:soldier test:tower"), this.calls);
         Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
@@ -416,7 +416,7 @@ final class UnitLifecycleTest {
         this.calls.clear();
         lifecycle.setType(unit, null);
 
-        Assertions.assertNull(unit.getType());
+        Assertions.assertNull(unit.findType());
         Assertions.assertEquals(TypeRegistry.NO_INDEX, unit.getTypeIndex());
         Assertions.assertEquals(List.of("first type 1 test:soldier null", "second type 1 test:soldier null"), this.calls);
         Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
@@ -428,7 +428,7 @@ final class UnitLifecycleTest {
 
         lifecycle.setType(unit, this.tower);
 
-        Assertions.assertSame(this.tower, unit.getType());
+        Assertions.assertSame(this.tower, unit.findType());
         Assertions.assertEquals(List.of("first type 1 null test:tower", "second type 1 null test:tower"), this.calls);
         Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.tower));
     }
@@ -477,7 +477,7 @@ final class UnitLifecycleTest {
         Assertions.assertEquals(List.of("first death false", "second true", "first removed false", "second true"), answers);
         Assertions.assertEquals(List.of(), this.calls, "no removal is announced");
         Assertions.assertTrue(unit.isInGame());
-        Assertions.assertSame(owner, unit.getOwner());
+        Assertions.assertSame(owner, unit.findOwner());
         Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(unit.getIndex()));
         Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
     }
@@ -551,7 +551,7 @@ final class UnitLifecycleTest {
                                         "first released 1 Player 0 SPAWNED", "second released 1 Player 0 SPAWNED", "first spawned 1 SPAWNED",
                                         "second spawned 1 SPAWNED"), this.calls);
         Assertions.assertTrue(unit.isInGame());
-        Assertions.assertSame(owner, unit.getOwner());
+        Assertions.assertSame(owner, unit.findOwner());
         Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(unit.getIndex()));
         Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
     }
@@ -594,8 +594,8 @@ final class UnitLifecycleTest {
         Assertions.assertSame(UnitLifecycleState.REMOVED, first.getLifecycleState());
         Assertions.assertSame(UnitLifecycleState.REMOVED, second.getLifecycleState());
         Assertions.assertSame(UnitLifecycleState.DYING, kept.getLifecycleState());
-        Assertions.assertSame(kept, game.getPool(Unit.KIND).getFirstRetired());
-        Assertions.assertNull(game.getPool(Unit.KIND).getNextRetired(kept));
+        Assertions.assertSame(kept, game.getPool(Unit.KIND).findFirstRetired());
+        Assertions.assertNull(game.getPool(Unit.KIND).findNextRetired(kept));
     }
 
     @Test
@@ -651,9 +651,9 @@ final class UnitLifecycleTest {
     }
 
     private static @NotNull String toText(@NotNull DamageCredit credit) {
-        Unit attackerUnit = credit.getAttackerUnit();
+        Unit attackerUnit = credit.findAttackerUnit();
 
-        return (attackerUnit != null ? attackerUnit.getIndex() : null) + " " + credit.getAttackerPlayer() + " " + credit.getWeapon();
+        return (attackerUnit != null ? attackerUnit.getIndex() : null) + " " + credit.findAttackerPlayer() + " " + credit.findWeapon();
     }
 
     private @NotNull Game createGame() {

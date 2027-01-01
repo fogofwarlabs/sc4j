@@ -11,7 +11,7 @@ public interface ResourceView extends UnitFacet {
     /**
      * @return the kind of resource the unit holds, or {@code null} if it holds none
      */
-    @Nullable ResourceKind getHeldKind();
+    @Nullable ResourceKind findHeldKind();
 
     /**
      * @return the amount the unit holds, {@code 0} if it holds none
@@ -21,7 +21,7 @@ public interface ResourceView extends UnitFacet {
     /**
      * @return the kind of resource the unit carries, or {@code null} if it carries none
      */
-    @Nullable ResourceKind getCarriedKind();
+    @Nullable ResourceKind findCarriedKind();
 
     /**
      * @return the amount the unit carries, {@code 0} if it carries none

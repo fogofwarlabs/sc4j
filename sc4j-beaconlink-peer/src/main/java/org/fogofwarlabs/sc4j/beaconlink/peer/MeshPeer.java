@@ -268,8 +268,8 @@ public final class MeshPeer {
     /**
      * @return the peer's address as the last helper of its self-test observed it, or {@code null} if no helper accepted a dial-back yet
      */
-    public @Nullable InetSocketAddress getObservedAddress() {
-        return this.reachability.getObservedAddress();
+    public @Nullable InetSocketAddress findObservedAddress() {
+        return this.reachability.findObservedAddress();
     }
 
 
@@ -450,7 +450,7 @@ public final class MeshPeer {
             return;
         }
 
-        Envelope envelope = Envelope.decode(datagram, length).getEnvelope();
+        Envelope envelope = Envelope.decode(datagram, length).findEnvelope();
         DropReason reason = envelope == null ? DropReason.MALFORMED : this.check(envelope, source, nowMillis);
 
         if (reason != null) {

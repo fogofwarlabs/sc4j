@@ -37,7 +37,7 @@ public abstract sealed class TurnDelivery permits ResendDelivery, RedundantDeliv
     /**
      * @return the participants' timing the delivery measures, or {@code null} for a delivery that measures none
      */
-    @Nullable PeerTiming getPeerTiming() {
+    @Nullable PeerTiming findPeerTiming() {
         return null;
     }
 

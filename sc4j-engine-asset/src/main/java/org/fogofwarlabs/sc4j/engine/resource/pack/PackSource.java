@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.resource.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceInput;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 /**
  * Reads the files of an engine standard data pack, from a folder, a zip archive or the resources of a class loader. A pack path uses
@@ -20,14 +21,25 @@ import java.nio.file.Path;
  */
 public sealed interface PackSource extends ResourceFiles, Closeable permits FolderPackSource, ZipPackSource, ResourcePackSource {
     /**
-     * Opens the files of a pack folder or zip archive.
+     * Opens the files of a pack folder.
      *
-     * @param path the pack folder or zip archive
+     * @param folder the pack folder
+     * @return the opened source; the caller closes it
+     */
+    static @NotNull PackSource open(@NotNull LocalFolder folder) {
+        return new FolderPackSource(folder);
+    }
+
+    /**
+     * Opens the files of a pack in a zip archive.
+     *
+     * @param archive the zip archive, whose root is the pack root
      * @return the opened source; the caller closes it
      * @throws IOException if the archive cannot be opened
      */
-    static @NotNull PackSource open(@NotNull Path path) throws IOException {
-        return Files.isDirectory(path) ? new FolderPackSource(path) : new ZipPackSource(path);
+    @OpenToMods("Uses LocalFile of the run.")
+    static @NotNull PackSource open(@NotNull LocalFile archive) throws IOException {
+        return new ZipPackSource(archive);
     }
 
     /**
@@ -90,6 +102,7 @@ public sealed interface PackSource extends ResourceFiles, Closeable permits Fold
      * @return the file contents, in a new array the caller owns
      * @throws IOException if the path is invalid, the pack has no such file or it cannot be read
      */
+    @OpenToMods("The pack it was opened for.")
     @Override
     byte @NotNull [] read(@NotNull String path) throws IOException;
 
@@ -100,6 +113,7 @@ public sealed interface PackSource extends ResourceFiles, Closeable permits Fold
      * @return the opened file
      * @throws IOException if the path is invalid, the pack has no such file or it cannot be read
      */
+    @OpenToMods("The pack it was opened for.")
     @Override
     @NotNull ResourceInput open(@NotNull String path) throws IOException;
 }

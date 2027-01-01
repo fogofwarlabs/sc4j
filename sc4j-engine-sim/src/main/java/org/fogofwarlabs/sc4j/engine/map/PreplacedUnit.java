@@ -94,7 +94,7 @@ public final class PreplacedUnit {
     /**
      * @return the kind of the resources the unit holds, or {@code null} if the map names none
      */
-    public @Nullable ResourceKind getResourceKind() {
+    public @Nullable ResourceKind findResourceKind() {
         return this.resourceKind;
     }
 

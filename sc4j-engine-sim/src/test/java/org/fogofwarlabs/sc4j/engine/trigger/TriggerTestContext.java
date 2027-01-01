@@ -33,7 +33,7 @@ public final class TriggerTestContext implements TriggerContext {
     }
 
     @Override
-    public @Nullable Player getCurrentPlayer() {
+    public @Nullable Player findCurrentPlayer() {
         return this.currentPlayer;
     }
 

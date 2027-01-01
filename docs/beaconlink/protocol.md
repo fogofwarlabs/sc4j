@@ -100,7 +100,7 @@ A node is a running SC4J program in the network as the user sees it: the launche
 | Process | Runs |
 |---|---|
 | game | Its Beacon.Link session is a client of its seeds and learned peers, with an embedded leaf on the same socket. |
-| launcher | The computer's long-lived node on its own socket: the first launcher of an install holds `node.lock` and runs it with `peer.key`; another launcher takes it over after the first closes. |
+| launcher | The computer's node on its own socket: one launcher of an install at a time holds `node.lock` and runs the node with `peer.key`. On another socket, the Beacon.Link session of the signed-in account (presence, chat, whispers), without an embedded peer. |
 | headless node | A node on its own socket (`PeerSocket`, `PeerBootstrap.run`). |
 
 ## Envelope
@@ -196,7 +196,7 @@ The session socket carries channel datagrams (magic `BLCH`) and envelopes. With 
 |---|---|
 | reply | waiting number, from the asked node, inside the window, validly signed, with the node's key, fresh nonce. The node's key is the pinned one, or that of the node's first answer in the session; another key marks the node as answering with the wrong key. |
 | signal | from a node the session is registered at, for its own key and connection, not from its own participant, inside the window, validly signed. Only signals of channels it has or waits for and joins of rooms it holds are acted on and remembered against replay (per sender key). |
-| push (`GOSSIP`, `IHAVE`, `SEALED`) | from a node the session is registered at, with the node's key (a whisper: its sender's key), inside the window, validly signed. Records are checked as a relay checks them; a whisper's nonce is remembered under its sender. |
+| push (`GOSSIP`, `IHAVE`, `SEALED`) | from a node the session is registered at, with the node's key (a whisper: its sender's key), inside the window, validly signed. Records are checked ([Home nodes in topics](#home-nodes-in-topics)); a whisper's nonce is remembered under its sender. |
 
 Failures are dropped and counted per source; a defect is logged and the poll goes on.
 
@@ -285,7 +285,7 @@ Classes: `PeerRouting`, `RoutingTable`, `PeerLookup`, `PeerBootstrap`, `KnownNod
 
 **Proof of address and key**:
 
-- A peer greets seeds, candidates (senders of hello or lookup requests at unproved addresses), remembered peers and quiet known peers with padded `HELLO` requests, two per 5 s round.
+- A peer greets with padded `HELLO` requests. Every 5 s round it greets each seed at whose address it knows no peer, and up to two others: candidates (senders of hello or lookup requests at unproved addresses), remembered peers and quiet known peers.
 - An answer at the greeted address proves address and key; so does an answer to `FIND_PEERS`.
 - A seed without a key trusts the first validly signed answer from its address that carries the waiting random request number. A seed with a pinned key is greeted as a known peer.
 - Every card and `PEERS` entry proof is checked. An entry is used only with an IPv4 address of the same kind as the answering peer's (public, or local network and loopback).
@@ -295,7 +295,7 @@ Classes: `PeerRouting`, `RoutingTable`, `PeerLookup`, `PeerBootstrap`, `KnownNod
 - Kademlia k-buckets by common ID prefix: 8 peers per bucket and a replacement cache of 4 proved peers per bucket. Only peers whose card says reachable enter.
 - Network limits: 2 of one IPv4 /24 (IPv6 /48) per bucket, 8 of one /24 per table, 16 of one IPv4 /16 (IPv6 /32) per table; loopback unlimited.
 - A full bucket keeps its peers. A peer leaves after 2 unanswered requests in a row (lookups, or hellos after 10 minutes of silence); the newest cached peer within the limits replaces it.
-- Proved leaves and full peers without room are known outside the table (at most 256, dropped after 60 s of silence). The self-test uses them, and the topic layer while the table is empty; they are never answered to `FIND_PEERS` and never remembered.
+- Proved leaves are known outside the table (at most 256, dropped after 60 s of silence). The self-test uses them, and the topic layer while the table is empty; they are never answered to `FIND_PEERS` and never remembered. A full peer without room waits only in the replacement cache.
 
 **Lookups**:
 
@@ -343,7 +343,7 @@ Classes: `TopicKey`, `TopicSwarms`, `TopicDirectory`, `Swarm`.
 
 - Look up the storing peers over 3 disjoint paths (with an empty table, ask known peers), send each a `GET_TOPIC`, and `ANNOUNCE` with the answer's token.
 - A storing peer keeps an announcement for 10 minutes, at most 64 members per topic (a new member replaces the older of two random ones) and 2048 topics.
-- Members announce again every 4 minutes, every 30 s while their mesh is empty.
+- Members announce again every 4 minutes. A member with an empty mesh that found no storing peer looks again every 30 s.
 - Storing peers answer `GET_TOPIC` from announcements, members from the members they know: at most 16, reachable first. The token (16 bytes, as for `REGISTER`) proves the asker's address.
 
 **Mesh**:
@@ -358,12 +358,12 @@ Classes: `TopicKey`, `TopicSwarms`, `TopicDirectory`, `Swarm`.
 - Every 5 s round, the IDs taken in since the last round go to the neighbours and 6 other reachable members, and the IDs of the last two rounds to subscribed clients (`IHAVE`), who ask with `IWANT`. A new neighbour gets every ID.
 - A record ID is the first 16 bytes of SHA-256 of `BLNK record 1\0` and the record's wire form.
 
-**Record checks**, in order; every failure is counted and penalized:
+**Record checks**, in order. A failure is counted and penalized ([points](#penalties-and-graylist)); a record seen before, a stale one and one for which its store has no room are dropped without either:
 
 1. only from mesh neighbours or an asked member;
 2. record ID not seen before;
 3. topic and kind: rooms in mod topics, chat lines in channel topics, a presence in a player topic only from that player, a sign-out only in its player's own topic;
-4. sequence (stale records dropped);
+4. sequence not stale;
 5. signature;
 6. author rate per kind: rooms burst 8, then 1/s; chat lines burst 5, then 1/s, and lines dated more than 5 s ago (a backlog) from a history allowance of 32, then 1/s; presences and sign-outs together burst 16, then 1 per 5 s;
 7. the author's stamp of the display name (presences, chat lines);
@@ -372,7 +372,7 @@ Classes: `TopicKey`, `TopicSwarms`, `TopicDirectory`, `Swarm`.
 | Store | Limits |
 |---|---|
 | rooms | 512 per topic, 8 per host key, 4 per host connection; expiry at most 600 s ahead |
-| presences | 256 per topic, the newest per connection, at most 8 connections per player (a further one takes the place of the player's connection that expires first, if that one expires earlier); expiry at most 300 s ahead |
+| presences | the newest per connection, at most 8 connections per player and 256 presences per topic; past a limit a new one takes the place of the presence of the player or the topic that expires first, if that one expires earlier; expiry at most 300 s ahead |
 | chat lines | the 32 newest, dated at most 30 s ahead, kept 5 minutes |
 | sign-outs | the newest per player; expiry at most 300 s ahead, dated at most 30 s ahead |
 
@@ -400,7 +400,7 @@ Classes: `RoomAdvertisement`, `RoomDescription`, `RoomKey`.
 
 | Field | Bytes | Meaning |
 |---|---|---|
-| mod fingerprint | 1 + 1 to 192 | length byte and the mod identity's wire form: mod id, version and engine version |
+| mod fingerprint | 1 + 1 to 192 | length byte and the wire form of the host's identity (below) |
 | room name | text | at most 48 bytes, not empty |
 | host name | text | at most 48 bytes, empty for none |
 | map name | text | at most 48 bytes |
@@ -410,11 +410,13 @@ Classes: `RoomAdvertisement`, `RoomDescription`, `RoomKey`.
 | join key | 32 | private rooms only |
 | mod data | 1 + n | length byte and at most 64 bytes |
 
-- **Mod data** (`RoomDescription.getModData`, engine package `discovery`): defined and documented by the mod, carried unread by peers and clients. The engine default room rules of a mod publish one byte, the turn rate (`ModGames.createRoomRules` with `NetworkGameSettings.createTurnRateData`); the example mod uses them.
+- **Mod fingerprint** (`ModFingerprint`): the session identity (`SessionIdentity`): engine API version, mod id and mod version, each a two-byte length and modified UTF-8, then the digests of the mod's content and of its identity data, each a length byte and the digest. The launcher registers with its id and version only.
+- **Mod data** (`RoomDescription.getModData`, package `net.discovery` of `sc4j-net`): defined and documented by the mod, carried unread by peers and clients. The engine default room rules of a mod publish one byte, the turn rate (`ModGames.createRoomRules` with `NetworkGameSettings.createTurnRateData`).
 - **Room key** (`RoomKey`): host key, host connection and room number. A higher sequence replaces a lower one; a withdrawal stays until its expiry.
 - Hosts refresh every 40 s with a 120 s expiry. Peers check topic, signature, expiry and host rate, and list a topic's rooms.
 - A client lists the rooms of its own fingerprint apart from the mod's other versions (with the refusal their hosts would give) and shows each room's mod id and version.
 - A room is joinable with the client's mod identity, players below capacity and the game not started; other rooms are closed.
+- A room guest that shares no node with the host registers at the host's home nodes; they are neither learned nor remembered.
 
 **Private rooms**:
 
@@ -422,7 +424,6 @@ Classes: `RoomAdvertisement`, `RoomDescription`, `RoomKey`.
 - The room guest's offer ([Signals](#signals)) carries proof = HMAC-SHA256(key = X25519 secret of the offer's ephemeral key and the join key, `SC4J Beacon.Link room password 1` || host key || room number (4) || guest key || password UTF-8).
 - The host agrees the secret with the private half and refuses a wrong proof (`WRONG_PASSWORD`).
 - Relaying nodes know neither secret nor password; a proof fits its own offer only.
-- A room guest that shares no node with the host registers at the host's home nodes; they are neither learned nor remembered.
 
 ## Community
 
@@ -490,8 +491,8 @@ A client's first registered nodes (at most 3) take part in its topics.
 
 Message `SEALED`.
 
-- The sender seals one copy per live connection of the target, with that connection's newest presence: X25519 agreement of a fresh key pair with the whisper key; a one-time key by HKDF-SHA256 with the salt SHA-256 of `SC4J Beacon.Link whisper 1`, both player keys and both X25519 public keys; ChaCha20-Poly1305 over timestamp (8) and text (at most 255 bytes), with a zero nonce and the two player keys as associated data.
-- Each signed copy names its target connection and goes to each home node of that connection. It is resent every second, up to 4 times, until delivered or refused by all.
+- The sender seals one copy per live connection of the target, with that connection's newest presence: X25519 agreement of a fresh key pair with the whisper key; a one-time key by HKDF-SHA256 with the salt SHA-256 of `SC4J Beacon.Link whisper 1`, sender and target key, ephemeral and whisper key, and the info `whisper key`; ChaCha20-Poly1305 over timestamp (8) and text (at most 255 bytes), with a zero nonce and the two player keys as associated data.
+- Each signed copy names its target connection and goes to each home node of that connection. It is sent every second, at most 4 times, until delivered or refused by all.
 - A home node that holds that registration forwards the copy unchanged to it alone and answers `DELIVERED`, otherwise `UNKNOWN_TARGET`.
 - The whisper is delivered when one copy is (the others are still sent), and the target is not online when every copy was refused or ran out of attempts.
 - Anyone may send a whisper; address and key rates bound it, and the answer is never longer than the request.
@@ -618,7 +619,7 @@ Classes: `ChannelDatagramUtils`, `ChannelCipher`, `ChannelFrame`.
 
 - A relay frame names the other participant in wire form (40 bytes).
 - A pair without a direct path relays through the participant with direct channels to both and the lowest measured delay: A sends RELAY_FORWARD(B, sealed A->B datagram) to C, and C sends RELAY_DELIVER(A, same bytes) to B.
-- The relay cannot read or change the datagram and passes at most a budget per pair.
+- The relay cannot read or change the datagram. It passes at most 4096 datagrams at once and 2048 per second for a pair and direction, and drops the rest.
 - Peers never relay channel datagrams of games they are not part of.
 
 ### Overlay

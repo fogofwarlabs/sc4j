@@ -24,7 +24,7 @@ public interface RallyPoints extends GameSystem {
     /**
      * The key of the rally points.
      */
-    @NotNull SystemKey<RallyPoints> KEY = SystemKey.of("rally-points", RallyPoints.class);
+    @NotNull SystemKey<RallyPoints> KEY = SystemKey.of("rally-points", RallyPoints.class, NoRallyPoints::new);
 
     /**
      * Reads the rally point of a producer.

@@ -58,7 +58,7 @@ public final class ValidationProblem {
     /**
      * @return the setting's localized message for a failed check, or {@code null} when there is none
      */
-    public @Nullable LocalizedText getMessage() {
+    public @Nullable LocalizedText findMessage() {
         return this.message;
     }
 

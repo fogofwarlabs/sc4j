@@ -19,7 +19,7 @@ import org.fogofwarlabs.sc4j.launcher.session.*;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherShell;
 import org.fogofwarlabs.sc4j.launcher.ui.ThemeUtils;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.translate.ProtectedSpan;
 import org.fogofwarlabs.sc4j.translate.Translation;
 import org.fogofwarlabs.sc4j.translate.TranslationStatus;

@@ -135,7 +135,7 @@ final class SelectionLayerTest {
     void the_layer_draws_no_bars_of_damaged_units_the_local_player_does_not_see() {
         ShapeWorldScenario world = new ShapeWorldScenario(true);
         GameView view = world.getView();
-        Player local = view.getLocalPlayer();
+        Player local = view.findLocalPlayer();
         Unit seen = world.spawnUnit(ShapeWorldScenario.OWNER_SLOT, world.getScenario().getSpearman(), FIRST_X, UNIT_Y);
         Unit fogged = world.spawnUnit(ShapeWorldScenario.NEUTRAL_SLOT, world.getScenario().getSpearman(), FOGGED_X, FOGGED_Y);
         RecordingCanvas canvas = world.getCanvas();

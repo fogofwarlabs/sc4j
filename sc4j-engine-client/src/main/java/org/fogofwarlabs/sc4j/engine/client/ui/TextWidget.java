@@ -94,7 +94,7 @@ public abstract class TextWidget extends Widget {
      * @return the hotkey, or {@code null} for none
      */
     @Override
-    public final @Nullable Key getHotkey() {
+    public final @Nullable Key findHotkey() {
         return this.hotkey;
     }
 

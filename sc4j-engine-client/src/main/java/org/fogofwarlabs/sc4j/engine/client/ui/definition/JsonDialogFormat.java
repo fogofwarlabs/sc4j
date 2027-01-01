@@ -96,7 +96,7 @@ public final class JsonDialogFormat implements DialogFormat {
                 throw Exceptions.newIOException("{0}: the control name {1} is used twice.", control.getLocation(NAME_FIELD), name);
             }
 
-            ControlDefinition.Builder builder = ControlDefinition.builder(kind).setId(id).setName(name).setText(control.findText(TEXT_FIELD));
+            ControlDefinition.Builder builder = new ControlDefinition.Builder(kind).setId(id).setName(name).setText(control.findText(TEXT_FIELD));
 
             if (alignment != null) {
                 builder.setTextAlignment(readAlignment(control, alignment));

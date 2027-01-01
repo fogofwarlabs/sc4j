@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.file.GameFileEntry;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.jetbrains.annotations.NotNull;
@@ -76,7 +77,7 @@ public class StandardMenuScene implements ClientScene, GameFileListScene.Listene
         @Override
         public void onChosen(@NotNull GameFileEntry entry) {
             GameFileSummary summary = entry.getSummary();
-            StandardGameScene game = new StandardGameScene(this.standard, entry.getPath());
+            StandardGameScene game = new StandardGameScene(this.standard, entry.getFile());
 
             this.standard.getClient().getScenes().replace(new StandardLoadingScene(this.standard, summary.getMapName(), summary.getPlayers(), game));
         }
@@ -148,7 +149,7 @@ public class StandardMenuScene implements ClientScene, GameFileListScene.Listene
         LayerController controller = created.getController();
 
         created.setMargin(DIALOG_MARGIN);
-        controller.get(LOAD_ID, Button.class).setEnabled(!client.getRun().getSaveFormats().isEmpty());
+        controller.get(LOAD_ID, Button.class).setEnabled(!client.getRun().getSaves().getFormats().isEmpty());
         controller.get(BEACON_LINK_ID, Button.class).setEnabled(client.getRun().getServices().findBeaconLink() != null);
 
         services.bindSounds(created);
@@ -261,7 +262,7 @@ public class StandardMenuScene implements ClientScene, GameFileListScene.Listene
     @Override
     public void onChosen(@NotNull GameFileEntry entry) {
         GameFileSummary summary = entry.getSummary();
-        StandardReplayScene replay = new StandardReplayScene(this.standard, entry.getPath());
+        StandardReplayScene replay = new StandardReplayScene(this.standard, entry.getFile());
 
         this.standard.getClient().getScenes().replace(new StandardLoadingScene(this.standard, summary.getMapName(), summary.getPlayers(), replay));
     }

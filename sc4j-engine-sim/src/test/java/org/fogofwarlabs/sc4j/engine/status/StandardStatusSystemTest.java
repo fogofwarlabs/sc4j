@@ -366,7 +366,7 @@ final class StandardStatusSystemTest {
                 .addEventListeners((context, events) -> {
                     events.addListener(StatusAppliedEvent.TYPE, event -> this.calls.add(
                             "applied " + event.getStatus() + " " + event.getStrength() + " " + event.getTime() + " by " +
-                            (event.getSource() != null ? Integer.toString(event.getSource().getIndex()) : "none") + " after " +
+                            (event.findSource() != null ? Integer.toString(event.findSource().getIndex()) : "none") + " after " +
                             event.getPreviousStrength() + " " + event.getPreviousRemainingTime()
                     ));
                     events.addListener(StatusEndedEvent.TYPE, event -> this.calls.add("ended " + event.getStatus()));
@@ -378,7 +378,7 @@ final class StandardStatusSystemTest {
         builder.getContent().register(this.slow);
         builder.getContent().register(this.burning);
         builder.getContent().addModifier(Stat.ARMOR, (query, value) -> {
-            Unit unit = query.getUnit();
+            Unit unit = query.findUnit();
 
             return unit != null ? value + query.getGame().getSystem(StatusSystem.KEY).getStrength(unit, this.slow) : value;
         });

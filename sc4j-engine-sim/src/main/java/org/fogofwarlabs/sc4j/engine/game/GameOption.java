@@ -74,7 +74,7 @@ public final class GameOption<T> {
     /**
      * @return the value of a setup that does not set the option, or {@code null} if the option is required
      */
-    public @Nullable T getDefaultValue() {
+    public @Nullable T findDefaultValue() {
         return this.defaultValue;
     }
 

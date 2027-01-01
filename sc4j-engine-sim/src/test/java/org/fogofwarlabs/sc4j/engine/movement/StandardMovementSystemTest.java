@@ -103,13 +103,13 @@ final class StandardMovementSystemTest {
 
         @Override
         public boolean isPlaced(@NotNull Unit unit) {
-            return unit.getOwner() != null;
+            return unit.findOwner() != null;
         }
     };
 
     private static int runUntilArrived(@NotNull Game game, @NotNull Unit unit) {
         Simulation simulation = new Simulation(game);
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        MotionState motion = game.getSystem(MovementSystem.KEY).findMotionState();
 
         int maximumSpeed = 0;
 
@@ -212,7 +212,7 @@ final class StandardMovementSystemTest {
         Game game = createGame();
         Unit unit = createUnit(game, 10, 10);
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
-        MotionState motion = movement.getMotionState();
+        MotionState motion = movement.findMotionState();
 
         movement.setDestination(unit, 120, 10);
 
@@ -233,7 +233,7 @@ final class StandardMovementSystemTest {
         Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, 50, 50);
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
-        MotionState motion = movement.getMotionState();
+        MotionState motion = movement.findMotionState();
 
         movement.setDestination(unit, 50, 150);
         simulation.tick();
@@ -285,7 +285,7 @@ final class StandardMovementSystemTest {
         Unit unit = createUnit(game, 10, 10);
         CollisionSystem collision = game.getSystem(CollisionSystem.KEY);
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
-        MotionState motion = movement.getMotionState();
+        MotionState motion = movement.findMotionState();
         MutablePoint position = new MutablePoint();
 
         Assertions.assertTrue(collision.isBlocking(unit, blocker));
@@ -329,7 +329,7 @@ final class StandardMovementSystemTest {
         Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, 10, 10);
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
-        MotionState motion = movement.getMotionState();
+        MotionState motion = movement.findMotionState();
         int fixedX = motion.getFixedPositionX(unit);
 
         movement.setDestination(unit, 120, 10);
@@ -359,7 +359,7 @@ final class StandardMovementSystemTest {
         Game game = createGame();
         Unit unit = createUnit(game, 50, 50);
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
-        MotionState motion = movement.getMotionState();
+        MotionState motion = movement.findMotionState();
 
         movement.setDestination(unit, 100, 60);
         movement.translate(unit, 5, -5);
@@ -430,7 +430,7 @@ final class StandardMovementSystemTest {
         Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, TILE_SIZE + TILE_SIZE / 2, TILE_SIZE + TILE_SIZE / 2);
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
-        MotionState motion = movement.getMotionState();
+        MotionState motion = movement.findMotionState();
 
         movement.setDestination(unit, (WALL_TILE + 2) * TILE_SIZE, TILE_SIZE);
         simulation.tick();

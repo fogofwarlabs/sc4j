@@ -20,8 +20,8 @@ import org.jetbrains.annotations.NotNull;
  *     no clock and no floating point.</li>
  * </ul>
  * <p>
- * A system that holds resources outside the game implements {@link AutoCloseable}; {@link Game#create} closes it only if the creation fails
- * after the attach began. A created game closes none of its systems.
+ * A system that holds resources outside the game implements {@link AutoCloseable}. {@link Game#close()} closes it after the last tick, before the
+ * systems registered ahead of it; {@link Game#create} closes it if the creation fails after the attach began.
  * <p>
  * The interface of a system holds its contract: the state it owns, what each operation does and the events it publishes. The class description of an
  * implementation holds the rules of that implementation. An operation that changes state and that an implementation cannot carry out throws

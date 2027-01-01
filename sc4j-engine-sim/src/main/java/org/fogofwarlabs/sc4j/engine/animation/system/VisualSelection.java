@@ -26,7 +26,7 @@ public final class VisualSelection {
     /**
      * @return the visual type the entity shows, or {@code null} for none
      */
-    public @Nullable VisualType getVisualType() {
+    public @Nullable VisualType findVisualType() {
         return this.visualType;
     }
 
@@ -42,7 +42,7 @@ public final class VisualSelection {
     /**
      * @return the animation kind the entity plays, or {@code null} to leave the animation to the game ({@link AnimationSystem#play})
      */
-    public @Nullable AnimationKind getAnimationKind() {
+    public @Nullable AnimationKind findAnimationKind() {
         return this.animationKind;
     }
 

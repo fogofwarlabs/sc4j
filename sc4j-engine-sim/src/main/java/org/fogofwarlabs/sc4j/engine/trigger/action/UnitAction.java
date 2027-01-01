@@ -32,10 +32,10 @@ public abstract class UnitAction implements TriggerAction {
      * Finds the next unit in pool order that is not inside a unit.
      */
     private static @Nullable Unit findNextOutside(@NotNull EntityPool<Unit> pool, @NotNull Unit unit) {
-        Unit next = pool.getNextUsed(unit);
+        Unit next = pool.findNextUsed(unit);
 
         while (next != null && isInside(next, unit)) {
-            next = pool.getNextUsed(next);
+            next = pool.findNextUsed(next);
         }
 
         return next;
@@ -62,7 +62,7 @@ public abstract class UnitAction implements TriggerAction {
             return nextUnit;
         }
 
-        return passedUnit != null ? pool.getNextUsed(passedUnit) : pool.getFirstUsed();
+        return passedUnit != null ? pool.findNextUsed(passedUnit) : pool.findFirstUsed();
     }
 
 
@@ -115,14 +115,14 @@ public abstract class UnitAction implements TriggerAction {
         int most = this.limit == ALL_UNITS ? named : Math.min(this.limit, named);
         int applied = 0;
         long passed = EntityRef.NONE;
-        Unit unit = pool.getFirstUsed();
+        Unit unit = pool.findFirstUsed();
 
         while (unit != null && applied < most) {
             long current = pool.encodeRef(unit);
 
             if (!this.units.matches(context, table, area, unit)) {
                 passed = current;
-                unit   = pool.getNextUsed(unit);
+                unit   = pool.findNextUsed(unit);
 
                 continue;
             }
@@ -135,7 +135,7 @@ public abstract class UnitAction implements TriggerAction {
 
             if (pool.resolveEncoded(current) != null) {
                 passed = current;
-                unit   = pool.getNextUsed(unit);
+                unit   = pool.findNextUsed(unit);
             } else {
                 unit = findNextAfterRemoval(pool, next, passed);
             }

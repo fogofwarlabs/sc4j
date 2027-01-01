@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 
@@ -31,6 +32,10 @@ final class NativeLibraryUtils {
     private static final @NotNull String JAVACPP_CACHE_LIBRARIES = "org.bytedeco.javacpp.cacheLibraries";
     private static final @NotNull String LLAMA_LIBRARY_PATH = "org.fogofwarlabs.llama.librarypath";
     private static final @NotNull String WASMTIME_LIBRARY_PATH = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
+
+    private static final @NotNull List<@NotNull String> PROPERTY_NAMES = List.of(LWJGL_LIBRARY_PATH, LWJGL_EXTRACT_PATH, JAVACPP_CACHE_DIRECTORY,
+                                                                                 JAVACPP_LINK_PATH, JAVACPP_PRELOAD_PATH, JAVACPP_PATHS_FIRST,
+                                                                                 JAVACPP_CACHE_LIBRARIES, LLAMA_LIBRARY_PATH, WASMTIME_LIBRARY_PATH);
 
     private static final @NotNull String LIBRARY_FOLDER = "lib";
     private static final @NotNull String NATIVE_FOLDER = "natives";
@@ -75,6 +80,26 @@ final class NativeLibraryUtils {
         setDefault(properties, WASMTIME_LIBRARY_PATH, libraryPath);
 
         return folder;
+    }
+
+    /**
+     * Creates the JVM options that give another run the native libraries of this one.
+     *
+     * @param properties the system properties, normally {@link System#getProperties()}
+     * @return a {@code -D} option for each native library property that is set
+     */
+    static @NotNull List<@NotNull String> createOptions(@NotNull Properties properties) {
+        List<String> options = new ArrayList<>();
+
+        for (String name : PROPERTY_NAMES) {
+            String value = properties.getProperty(name);
+
+            if (value != null) {
+                options.add("-D" + name + "=" + value);
+            }
+        }
+
+        return options;
     }
 
     private static void checkLibraries(@NotNull Path folder) throws IOException {

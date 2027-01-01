@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Locale;
+
 /**
  * Names the keys of a keyboard by their position on a US layout, independent of the platform's key codes. A key the client host cannot
  * name is {@link #UNKNOWN}. Typed text arrives as characters ({@link InputEvent.Type#CHARACTER_TYPED}), not as keys.
@@ -499,6 +501,11 @@ public enum Key {
      */
     public static final int DIGIT_COUNT = 10;
 
+    private static final int DECIMAL_RADIX = 10;
+
+    private static final @NotNull String KEYPAD_SHORT_PREFIX = "KP_";
+    private static final @NotNull String KEYPAD_PREFIX = "KEYPAD_";
+
     /**
      * Returns the letter key of a Latin letter.
      *
@@ -542,6 +549,50 @@ public enum Key {
 
         for (Key key : values()) {
             if (key.getDefaultCharacter() == folded && folded != 0) {
+                return key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Finds a key by its name in an input script: the name of the constant in either case, such as {@code Q}, {@code F5} or {@code enter}. A digit
+     * names its key of the main keyboard ({@code 0} is {@link #DIGIT_0}) and {@code KP_} stands for {@code KEYPAD_}.
+     *
+     * @param name the name
+     * @return the key, or {@code null} if no key has the name; {@link #UNKNOWN} is never returned
+     */
+    public static @Nullable Key findOfName(@NotNull String name) {
+        String constant = name.toUpperCase(Locale.ROOT);
+
+        if (constant.length() == 1 && Character.isDigit(constant.charAt(0))) {
+            return ofDigit(Character.digit(constant.charAt(0), DECIMAL_RADIX));
+        }
+
+        if (constant.startsWith(KEYPAD_SHORT_PREFIX)) {
+            constant = KEYPAD_PREFIX + constant.substring(KEYPAD_SHORT_PREFIX.length());
+        }
+
+        for (Key key : values()) {
+            if (key != UNKNOWN && key.name().equals(constant)) {
+                return key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Finds the key of a DOM key code, the {@code KeyboardEvent.code} of a web browser, such as {@code KeyQ}, {@code Digit1}, {@code ArrowLeft} or
+     * {@code ShiftLeft}.
+     *
+     * @param code the code ({@link #getCode()}), in its exact case
+     * @return the key, or {@code null} if no key has the code; {@link #UNKNOWN} is never returned
+     */
+    public static @Nullable Key findOfCode(@NotNull String code) {
+        for (Key key : values()) {
+            if (key != UNKNOWN && key.getCode().equals(code)) {
                 return key;
             }
         }
@@ -618,6 +669,104 @@ public enum Key {
             case KEYPAD_MULTIPLY -> '*';
             case KEYPAD_ADD -> '+';
             default -> 0;
+        };
+    }
+
+    /**
+     * Returns the character that a press of the key types on a US layout with modifiers: the default character ({@link #getDefaultCharacter()}),
+     * a letter in upper case with {@link KeyModifier#SHIFT}. With {@link KeyModifier#CONTROL} or {@link KeyModifier#ALT} the key types none.
+     *
+     * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
+     * @return the Unicode code point, or {@code 0} if the key types none
+     */
+    public int findTypedCharacter(int modifiers) {
+        if (KeyModifier.CONTROL.isIn(modifiers) || KeyModifier.ALT.isIn(modifiers)) {
+            return 0;
+        }
+
+        int character = this.getDefaultCharacter();
+
+        return KeyModifier.SHIFT.isIn(modifiers) ? Character.toUpperCase(character) : character;
+    }
+
+    /**
+     * Returns the DOM key code of the key, the {@code KeyboardEvent.code} of a web browser, which also names a position on a US layout.
+     * {@link #WORLD_1} and {@link #F25} have no DOM key code; their codes are {@code World1} and {@code F25}.
+     *
+     * @return the code, such as {@code KeyQ} for {@link #Q}, or {@code Unidentified} for {@link #UNKNOWN}
+     */
+    public @NotNull String getCode() {
+        if (this.getLetterIndex() >= 0) {
+            return "Key" + this.name();
+        }
+
+        if (this.getDigit() >= 0) {
+            return "Digit" + this.getDigit();
+        }
+
+        if (this.getKeypadDigit() >= 0) {
+            return "Numpad" + this.getKeypadDigit();
+        }
+
+        if (this.getFunctionNumber() >= 0) {
+            return this.name();
+        }
+
+        return switch (this) {
+            case SPACE -> "Space";
+            case APOSTROPHE -> "Quote";
+            case COMMA -> "Comma";
+            case MINUS -> "Minus";
+            case PERIOD -> "Period";
+            case SLASH -> "Slash";
+            case SEMICOLON -> "Semicolon";
+            case EQUAL -> "Equal";
+            case LEFT_BRACKET -> "BracketLeft";
+            case BACKSLASH -> "Backslash";
+            case RIGHT_BRACKET -> "BracketRight";
+            case GRAVE_ACCENT -> "Backquote";
+            case WORLD_1 -> "World1";
+            case WORLD_2 -> "IntlBackslash";
+
+            case ESCAPE -> "Escape";
+            case ENTER -> "Enter";
+            case TAB -> "Tab";
+            case BACKSPACE -> "Backspace";
+            case INSERT -> "Insert";
+            case DELETE -> "Delete";
+            case RIGHT -> "ArrowRight";
+            case LEFT -> "ArrowLeft";
+            case DOWN -> "ArrowDown";
+            case UP -> "ArrowUp";
+            case PAGE_UP -> "PageUp";
+            case PAGE_DOWN -> "PageDown";
+            case HOME -> "Home";
+            case END -> "End";
+            case CAPS_LOCK -> "CapsLock";
+            case SCROLL_LOCK -> "ScrollLock";
+            case NUM_LOCK -> "NumLock";
+            case PRINT_SCREEN -> "PrintScreen";
+            case PAUSE -> "Pause";
+
+            case KEYPAD_DECIMAL -> "NumpadDecimal";
+            case KEYPAD_DIVIDE -> "NumpadDivide";
+            case KEYPAD_MULTIPLY -> "NumpadMultiply";
+            case KEYPAD_SUBTRACT -> "NumpadSubtract";
+            case KEYPAD_ADD -> "NumpadAdd";
+            case KEYPAD_ENTER -> "NumpadEnter";
+            case KEYPAD_EQUAL -> "NumpadEqual";
+
+            case LEFT_SHIFT -> "ShiftLeft";
+            case LEFT_CONTROL -> "ControlLeft";
+            case LEFT_ALT -> "AltLeft";
+            case LEFT_SUPER -> "MetaLeft";
+            case RIGHT_SHIFT -> "ShiftRight";
+            case RIGHT_CONTROL -> "ControlRight";
+            case RIGHT_ALT -> "AltRight";
+            case RIGHT_SUPER -> "MetaRight";
+            case MENU -> "ContextMenu";
+
+            default -> "Unidentified";
         };
     }
 }

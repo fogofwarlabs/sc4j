@@ -78,7 +78,7 @@ public final class IndexTranslationModel implements TranslationModel {
             String prompt = IndexTranslatePromptUtils.createPrompt(input, true);
             int promptTokens = this.generator.countPromptTokens(prompt);
 
-            if (input.getContext() != null && promptTokens + outputLimit > this.generator.getSequenceContextSize()) {
+            if (input.findContext() != null && promptTokens + outputLimit > this.generator.getSequenceContextSize()) {
                 prompt       = IndexTranslatePromptUtils.createPrompt(input, false);
                 promptTokens = this.generator.countPromptTokens(prompt);
             }

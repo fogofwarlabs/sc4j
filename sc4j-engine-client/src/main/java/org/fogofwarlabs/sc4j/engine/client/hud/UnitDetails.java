@@ -72,7 +72,7 @@ final class UnitDetails {
         Font font = shown.getFont();
         StatusBar statusBar = shown.getStatusBar();
         StringBuilder text = shown.getLineText();
-        UnitType type = unitView.getType();
+        UnitType type = unitView.findType();
         CombatView combat = unitView.find(UnitFacets.COMBAT);
         float lineHeight = font.getLineHeight() + SelectionPanel.LINE_GAP;
         float x = shown.getLeft() + SelectionPanel.PADDING;
@@ -152,7 +152,7 @@ final class UnitDetails {
         }
 
         ResearchView research = unitView.find(UnitFacets.RESEARCH);
-        ContentType researched = research != null ? research.getResearchedType() : null;
+        ContentType researched = research != null ? research.findResearchedType() : null;
 
         if (research != null && researched != null) {
             int percent = Math.round(research.getProgress() * PERCENT);
@@ -187,8 +187,8 @@ final class UnitDetails {
         Font font = shown.getFont();
         ContentNames names = shown.getNames();
         ResourceView resources = unitView.find(UnitFacets.RESOURCES);
-        ResourceKind carriedKind = resources != null ? resources.getCarriedKind() : null;
-        ResourceKind heldKind = resources != null ? resources.getHeldKind() : null;
+        ResourceKind carriedKind = resources != null ? resources.findCarriedKind() : null;
+        ResourceKind heldKind = resources != null ? resources.findHeldKind() : null;
         int statColor = theme.getColor(HudStyles.STAT_COLOR);
         float lineY = y;
 
@@ -206,9 +206,9 @@ final class UnitDetails {
         }
 
         CargoView cargo = unitView.find(UnitFacets.CARGO);
-        Player localPlayer = shown.getView().getLocalPlayer();
+        Player localPlayer = shown.getView().findLocalPlayer();
 
-        if (cargo != null && (localPlayer == null || unitView.getOwner() == localPlayer)) {
+        if (cargo != null && (localPlayer == null || unitView.findOwner() == localPlayer)) {
             this.drawPassengers(canvas, theme, cargo, x, lineY);
         }
     }

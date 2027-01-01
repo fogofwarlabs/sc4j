@@ -4,6 +4,10 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -13,12 +17,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the system registry: creation and attach in registration order, the systems a factory sees, replacement in place and lookup by key.
+ * Tests the system registry: creation and attach in registration order, the systems a factory sees, replacement in place, lookup by key and the
+ * default of a key.
  */
 final class SystemRegistryTest {
     private static final @NotNull SystemKey<RecordingSystem> FIRST = SystemKey.of("first", RecordingSystem.class);
     private static final @NotNull SystemKey<RecordingSystem> SECOND = SystemKey.of("second", RecordingSystem.class);
     private static final @NotNull SystemKey<RecordingSystem> UNREGISTERED = SystemKey.of("unregistered", RecordingSystem.class);
+
+    private static final @NotNull SystemKey<GameSystem> DEFAULTED = SystemKey.of("defaulted", GameSystem.class, PlainDefault::new);
+    private static final @NotNull SystemKey<GameSystem> CLOSING_DEFAULTED = SystemKey.of("closing defaulted", GameSystem.class,
+                                                                                         ClosingDefault::new);
+    private static final @NotNull SystemKey<GameSystem> STATEFUL_DEFAULTED = SystemKey.of("stateful defaulted", GameSystem.class,
+                                                                                          StatefulDefault::new);
 
     /**
      * Records its creation and attach in a shared log and resolves the first system when attached.
@@ -41,6 +52,52 @@ final class SystemRegistryTest {
         public void attach(@NotNull Game game) {
             this.first = game.getSystem(FIRST);
             this.log.add("attach " + this.name);
+        }
+    }
+
+    /**
+     * A default that keeps the game it was attached to and is a tick phase that does nothing.
+     */
+    private static final class PlainDefault implements GameSystem, TickPhase {
+        private @Nullable Game game;
+
+        private PlainDefault() {
+            this.game = null;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+            this.game = game;
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+        }
+    }
+
+    /**
+     * A default that wrongly holds a resource.
+     */
+    private static final class ClosingDefault implements GameSystem, AutoCloseable {
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+
+    /**
+     * A default that wrongly keeps state.
+     */
+    private static final class StatefulDefault implements GameSystem, StateHashContributor {
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         }
     }
 
@@ -118,6 +175,75 @@ final class SystemRegistryTest {
         Assertions.assertSame(systems.get(UNREGISTERED), context.require(UNREGISTERED));
         Assertions.assertSame(setup, context.getSetup());
         Assertions.assertNull(context.findMap());
+    }
+
+    @Test
+    void a_key_without_registration_should_give_one_attached_default_per_game_that_is_not_counted() {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(FIRST, context -> new RecordingSystem("first", new ArrayList<>()))
+                                                                .build();
+        Game game = Game.create(definition, createSetup());
+
+        Assertions.assertTrue(DEFAULTED.hasDefault());
+        Assertions.assertFalse(FIRST.hasDefault());
+        Assertions.assertTrue(game.hasSystem(DEFAULTED));
+
+        PlainDefault created = Assertions.assertInstanceOf(PlainDefault.class, game.getSystem(DEFAULTED));
+
+        Assertions.assertSame(game, created.game);
+        Assertions.assertSame(created, game.getSystem(DEFAULTED));
+        Assertions.assertSame(created, game.findSystem(DEFAULTED));
+        Assertions.assertNotSame(created, Game.create(definition, createSetup()).getSystem(DEFAULTED));
+        Assertions.assertEquals(1, game.getSystems().getCount());
+    }
+
+    @Test
+    void a_default_a_listener_factory_requires_should_attach_with_the_systems() {
+        List<GameSystem> required = new ArrayList<>();
+        GameDefinition definition = new GameDefinition.Builder().addEventListeners((context, events) -> required.add(context.require(DEFAULTED)))
+                                                                .build();
+        Game game = Game.create(definition, createSetup());
+
+        Assertions.assertEquals(List.of(game.getSystem(DEFAULTED)), required);
+        Assertions.assertSame(game, Assertions.assertInstanceOf(PlainDefault.class, required.getFirst()).game);
+    }
+
+    @Test
+    void a_registered_system_should_take_the_place_of_the_default() {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(DEFAULTED, context -> new RecordingSystem("own", new ArrayList<>()))
+                                                                .useSystem(FIRST, context -> new RecordingSystem("first", new ArrayList<>()))
+                                                                .build();
+        Game game = Game.create(definition, createSetup());
+
+        Assertions.assertInstanceOf(RecordingSystem.class, game.getSystem(DEFAULTED));
+        Assertions.assertEquals(2, game.getSystems().getCount());
+    }
+
+    @Test
+    void a_default_that_keeps_state_or_holds_a_resource_should_be_refused() {
+        Game game = Game.create(new GameDefinition.Builder().build(), createSetup());
+
+        Assertions.assertThrows(IllegalStateException.class, () -> game.getSystem(CLOSING_DEFAULTED));
+        Assertions.assertThrows(IllegalStateException.class, () -> game.findSystem(STATEFUL_DEFAULTED));
+    }
+
+    @Test
+    void a_tick_phase_may_name_a_key_with_a_default() {
+        Game game = Game.create(new GameDefinition.Builder().addTickPhase(DEFAULTED).build(), createSetup());
+
+        Assertions.assertSame(game.getSystem(DEFAULTED), game.getTickRunner().getPhases().get(0));
+    }
+
+    @Test
+    void a_system_factory_should_require_registered_systems_only() {
+        SystemRegistry registry = new SystemRegistry();
+
+        registry.use(FIRST, context -> {
+            Assertions.assertThrows(IllegalStateException.class, () -> context.require(DEFAULTED));
+
+            return new RecordingSystem("first", new ArrayList<>());
+        });
+
+        Assertions.assertDoesNotThrow(() -> registry.createSystems(createSetup(), null));
     }
 
     private static @NotNull GameSetup createSetup() {

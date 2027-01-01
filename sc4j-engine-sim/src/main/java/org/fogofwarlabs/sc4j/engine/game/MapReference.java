@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.InputStream;
 import java.util.Arrays;
 
 /**
@@ -41,8 +41,10 @@ public final class MapReference {
      * @return the created {@link MapReference} instance
      * @throws IOException if the file cannot be read
      */
-    public static @NotNull MapReference create(@NotNull String name, @NotNull Path file) throws IOException {
-        return new MapReference(name, Files.size(file), DigestUtils.sha256(file));
+    public static @NotNull MapReference create(@NotNull String name, @NotNull LocalFile file) throws IOException {
+        try (InputStream input = file.openInput()) {
+            return new MapReference(name, file.getSize(), DigestUtils.sha256(input));
+        }
     }
 
 

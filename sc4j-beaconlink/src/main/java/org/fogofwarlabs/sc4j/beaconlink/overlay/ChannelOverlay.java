@@ -173,7 +173,7 @@ public final class ChannelOverlay implements LinkOverlay {
      * @return the overlay's channel to the participant, or {@code null} if the participant was not added
      */
     @Override
-    public @Nullable ParticipantChannel getChannel(@NotNull LinkParticipant participant) {
+    public @Nullable ParticipantChannel findChannel(@NotNull LinkParticipant participant) {
         return this.channels.get(participant);
     }
 
@@ -334,7 +334,7 @@ public final class ChannelOverlay implements LinkOverlay {
                 continue;
             }
 
-            ChannelFailure failure = channel == null ? null : channel.getFailure();
+            ChannelFailure failure = channel == null ? null : channel.findFailure();
 
             kept.openMillis = nowMillis;
             kept.opened     = false;

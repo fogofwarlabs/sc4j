@@ -107,10 +107,10 @@ final class SettingsFormTest {
         }
 
         Assertions.assertEquals(Arrays.stream(SettingType.values()).filter(SettingType::isManifestType).toList(), types);
-        Assertions.assertNull(requireField(form, "folder").getValue());
-        Assertions.assertEquals("ko-KR", requireField(form, "locale").getValue());
-        Assertions.assertEquals(Boolean.FALSE, requireField(form, "windowed").getValue());
-        Assertions.assertEquals(60L, requireField(form, "frames").getValue());
+        Assertions.assertNull(requireField(form, "folder").findValue());
+        Assertions.assertEquals("ko-KR", requireField(form, "locale").findValue());
+        Assertions.assertEquals(Boolean.FALSE, requireField(form, "windowed").findValue());
+        Assertions.assertEquals(60L, requireField(form, "frames").findValue());
     }
 
     @Test
@@ -127,7 +127,7 @@ final class SettingsFormTest {
 
     @Test
     void failed_checks_report_the_setting_message_or_the_problem_code(@TempDir @NotNull Path directory) throws ManifestException {
-        SettingsForm form = SettingsForm.create(readSchema(), Map.of());
+        SettingsForm form = SettingsForm.create(readSchema().withPlaceChecks(), Map.of());
         FormField folder = requireField(form, "folder");
         FormField frames = requireField(form, "frames");
 
@@ -150,7 +150,7 @@ final class SettingsFormTest {
     void save_should_write_values_that_the_runtime_resolves(@TempDir @NotNull Path directory) throws ManifestException,
                                                                                                      IOException,
                                                                                                      SettingValuesException {
-        SettingsSchema schema = readSchema();
+        SettingsSchema schema = readSchema().withPlaceChecks();
         SettingsForm form = SettingsForm.create(schema, Map.of());
         SettingValuesFile file = new SettingValuesFile(directory.resolve("userdata").resolve("settings").resolve("example.json"));
 
@@ -165,7 +165,7 @@ final class SettingsFormTest {
         Map<String, Object> saved = file.read();
         SettingValues values = SettingValues.resolve(schema, saved);
 
-        Assertions.assertEquals(directory, values.get(SettingKey.of("folder", Path.class)));
+        Assertions.assertEquals(directory.toString(), values.get(SettingKey.of("folder", String.class)));
         Assertions.assertEquals(144, values.get(SettingKey.of("frames", Integer.class)));
         Assertions.assertEquals("Commander", values.get(SettingKey.of("player", String.class)));
         Assertions.assertFalse(values.get(SettingKey.of("windowed", Boolean.class)));
@@ -234,7 +234,7 @@ final class SettingsFormTest {
         secondForm.resetToDefaults();
         firstForm.save(firstStore);
 
-        Assertions.assertEquals(directory.toString(), folder.getValue());
+        Assertions.assertEquals(directory.toString(), folder.findValue());
         Assertions.assertEquals(Map.of(), firstFile.read(), "the locale at its default is not saved");
         Assertions.assertEquals(Map.of("example-game", directory.toString()), sharedFile.read());
         Assertions.assertTrue(SettingsForm.create(second.getSettings(), secondStore.read()).isValid());
@@ -246,8 +246,8 @@ final class SettingsFormTest {
 
         form.resetToDefaults();
 
-        Assertions.assertEquals("ko-KR", requireField(form, "locale").getValue());
-        Assertions.assertEquals(60L, requireField(form, "frames").getValue());
+        Assertions.assertEquals("ko-KR", requireField(form, "locale").findValue());
+        Assertions.assertEquals(60L, requireField(form, "frames").findValue());
     }
 
     @Test
@@ -271,8 +271,8 @@ final class SettingsFormTest {
         Assertions.assertEquals(List.of(SettingType.ENUM, SettingType.DECIMAL, SettingType.KEY_BINDINGS, SettingType.LIST, SettingType.PAIR,
                                         SettingType.DECIMAL_PAIR, SettingType.BOOLEAN),
                                 form.getFields().stream().map(field -> field.getDefinition().getType()).toList());
-        Assertions.assertEquals(speed.toJson(Speed.SLOW), requireField(form, "speed").getValue());
-        Assertions.assertEquals("1.0x1.0", requireField(form, "scale").getValue(), "a field holds the value in the settings value file's form");
+        Assertions.assertEquals(speed.toJson(Speed.SLOW), requireField(form, "speed").findValue());
+        Assertions.assertEquals("1.0x1.0", requireField(form, "scale").findValue(), "a field holds the value in the settings value file's form");
         Assertions.assertTrue(form.isValid());
 
         Assertions.assertTrue(requireField(form, "speed").setInput(speed.toJson(Speed.FAST)));
@@ -308,7 +308,7 @@ final class SettingsFormTest {
 
         SettingsForm form = SettingsForm.create(values);
 
-        Assertions.assertEquals("2.0x2.0", requireField(form, "scale").getValue());
+        Assertions.assertEquals("2.0x2.0", requireField(form, "scale").findValue());
         Assertions.assertTrue(requireField(form, "scale").setInput("  "));
 
         form.applyTo(values);

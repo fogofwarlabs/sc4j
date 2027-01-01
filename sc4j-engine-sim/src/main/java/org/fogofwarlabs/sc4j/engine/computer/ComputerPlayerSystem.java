@@ -31,5 +31,5 @@ public interface ComputerPlayerSystem extends GameSystem {
      * @param player the player
      * @return the controller that plays the player, or {@code null} if no computer plays it
      */
-    @Nullable ComputerController getController(@NotNull Player player);
+    @Nullable ComputerController findController(@NotNull Player player);
 }

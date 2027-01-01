@@ -64,10 +64,10 @@ final class NodePingerTest {
     void ping_should_report_a_reachable_node_with_its_version_and_the_observed_address() throws IOException {
         PeerSocket node = this.startNode();
         NodePingResult result = this.pinger.ping(List.of(createListedNode(node, null))).getFirst();
-        InetSocketAddress observed = result.getObservedAddress();
+        InetSocketAddress observed = result.findObservedAddress();
 
         Assertions.assertEquals(NodePingStatus.REACHABLE, result.getStatus());
-        Assertions.assertEquals(MeshPeer.SOFTWARE, result.getSoftware());
+        Assertions.assertEquals(MeshPeer.SOFTWARE, result.findSoftware());
         Assertions.assertNotNull(observed);
         Assertions.assertEquals(LOOPBACK, observed.getAddress());
         Assertions.assertTrue(observed.getPort() > 0);
@@ -97,7 +97,7 @@ final class NodePingerTest {
 
         Assertions.assertEquals(NodePingStatus.NOT_ANSWERING, results.get(0).getStatus());
         Assertions.assertEquals(NodePingResult.NO_ROUND_TRIP, results.get(0).getRoundTripMillis());
-        Assertions.assertNull(results.get(0).getSoftware());
+        Assertions.assertNull(results.get(0).findSoftware());
         Assertions.assertEquals(NodePingStatus.REACHABLE, results.get(1).getStatus());
         Assertions.assertTrue(elapsedMillis >= ATTEMPT_MILLIS * ATTEMPTS, Long.toString(elapsedMillis));
         Assertions.assertEquals(deadNode, results.get(0).getNode());
@@ -116,7 +116,7 @@ final class NodePingerTest {
         NodePingResult result = this.pinger.ping(List.of(responderNode)).getFirst();
 
         Assertions.assertEquals(NodePingStatus.REACHABLE, result.getStatus());
-        Assertions.assertEquals("responder", result.getSoftware());
+        Assertions.assertEquals("responder", result.findSoftware());
         Assertions.assertEquals(ANSWERED_PING, received.get());
     }
 
@@ -176,7 +176,7 @@ final class NodePingerTest {
                 packet.setLength(RECEIVE_LENGTH);
                 socket.receive(packet);
 
-                Envelope request = Envelope.decode(packet.getData(), packet.getLength()).getEnvelope();
+                Envelope request = Envelope.decode(packet.getData(), packet.getLength()).findEnvelope();
                 InetSocketAddress source = (InetSocketAddress) packet.getSocketAddress();
 
                 if (request == null || received.incrementAndGet() < ANSWERED_PING) {

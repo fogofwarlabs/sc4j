@@ -291,6 +291,7 @@ public class AwtOutlineFont implements OutlineFont {
      * @param codePoint the Unicode code point
      * @param scale     the pixels per font unit, greater than {@code 0}
      * @return the coverage image, {@link GlyphImage#EMPTY} if the glyph has no outline
+     * @throws IllegalArgumentException if a side of the image would be longer than {@link #MAXIMUM_IMAGE_EXTENT} pixels
      */
     @Override
     public @NotNull GlyphImage renderCoverage(int codePoint, float scale) {
@@ -300,6 +301,8 @@ public class AwtOutlineFont implements OutlineFont {
         if (bounds.isEmpty()) {
             return GlyphImage.EMPTY;
         }
+
+        OutlineFont.checkImageSize(bounds.getWidth(), bounds.getHeight());
 
         int left = (int) Math.floor(bounds.getMinX());
         int top = (int) Math.floor(bounds.getMinY());
@@ -340,6 +343,7 @@ public class AwtOutlineFont implements OutlineFont {
      * @param edgeValue     the value on the outline, {@code 0} to {@code 255}
      * @param distanceScale the value added per pixel of distance
      * @return the distance field image, {@link GlyphImage#EMPTY} if the glyph has no outline
+     * @throws IllegalArgumentException if a side of the image would be longer than {@link #MAXIMUM_IMAGE_EXTENT} pixels
      */
     @Override
     public @NotNull GlyphImage renderDistanceField(int codePoint, float scale, int padding, int edgeValue, float distanceScale) {
@@ -349,6 +353,8 @@ public class AwtOutlineFont implements OutlineFont {
         if (bounds.isEmpty()) {
             return GlyphImage.EMPTY;
         }
+
+        OutlineFont.checkImageSize(bounds.getWidth() + 2.0 * padding, bounds.getHeight() + 2.0 * padding);
 
         int left = (int) Math.floor(bounds.getMinX()) - padding;
         int top = (int) Math.floor(bounds.getMinY()) - padding;

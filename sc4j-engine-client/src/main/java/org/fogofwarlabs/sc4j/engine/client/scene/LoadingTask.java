@@ -17,12 +17,12 @@ public interface LoadingTask {
     boolean isFinished();
 
     /**
-     * Does up to about {@code budgetNanoseconds} of work on the render thread with the graphics context current.
+     * Does up to about {@code budgetNanos} of work on the render thread with the graphics context current.
      *
-     * @param budgetNanoseconds the time budget in nanoseconds
+     * @param budgetNanos the time budget in nanoseconds
      * @return the progress from {@code 0} to {@code 1}
      */
-    float advance(long budgetNanoseconds);
+    float advance(long budgetNanos);
 
     /**
      * Stops the task and frees its partial work; afterwards {@link #isFinished()} returns {@code true}.

@@ -15,24 +15,24 @@ public final class UploadStatistics {
     private final long committedCount;
     private final long failedCount;
 
-    private final long frameCommitNanoseconds;
-    private final long commitNanoseconds;
+    private final long frameCommitNanos;
+    private final long commitNanos;
 
     /**
      * Creates a {@link UploadStatistics} instance.
      *
-     * @param queuedCount            the uploads waiting for their preparation
-     * @param preparingCount         the uploads being prepared
-     * @param preparedCount          the uploads prepared and not yet published
-     * @param stagedBytes            the bytes admitted and staged and not yet freed
-     * @param committedCount         the uploads committed and published so far
-     * @param failedCount            the uploads failed so far
-     * @param frameCommitNanoseconds the render-thread commit time of the current frame in nanoseconds
-     * @param commitNanoseconds      the commit time of every commit so far in nanoseconds, on any thread
+     * @param queuedCount      the uploads waiting for their preparation
+     * @param preparingCount   the uploads being prepared
+     * @param preparedCount    the uploads prepared and not yet published
+     * @param stagedBytes      the bytes admitted and staged and not yet freed
+     * @param committedCount   the uploads committed and published so far
+     * @param failedCount      the uploads failed so far
+     * @param frameCommitNanos the render-thread commit time of the current frame in nanoseconds
+     * @param commitNanos      the commit time of every commit so far in nanoseconds, on any thread
      */
     public UploadStatistics(int queuedCount, int preparingCount, int preparedCount, long stagedBytes,
                             long committedCount, long failedCount,
-                            long frameCommitNanoseconds, long commitNanoseconds) {
+                            long frameCommitNanos, long commitNanos) {
         this.queuedCount    = queuedCount;
         this.preparingCount = preparingCount;
         this.preparedCount  = preparedCount;
@@ -41,8 +41,8 @@ public final class UploadStatistics {
         this.committedCount = committedCount;
         this.failedCount    = failedCount;
 
-        this.frameCommitNanoseconds = frameCommitNanoseconds;
-        this.commitNanoseconds      = commitNanoseconds;
+        this.frameCommitNanos = frameCommitNanos;
+        this.commitNanos      = commitNanos;
     }
 
     /**
@@ -90,15 +90,15 @@ public final class UploadStatistics {
     /**
      * @return the render-thread commit time of the current frame in nanoseconds
      */
-    public long getFrameCommitNanoseconds() {
-        return this.frameCommitNanoseconds;
+    public long getFrameCommitNanos() {
+        return this.frameCommitNanos;
     }
 
     /**
      * @return the commit time of every commit so far in nanoseconds, on any thread
      */
-    public long getCommitNanoseconds() {
-        return this.commitNanoseconds;
+    public long getCommitNanos() {
+        return this.commitNanos;
     }
 
 
@@ -111,6 +111,6 @@ public final class UploadStatistics {
     public @NotNull String toString() {
         return "queued " + this.queuedCount + ", preparing " + this.preparingCount + ", prepared " + this.preparedCount + ", staged " +
                this.stagedBytes + ", committed " + this.committedCount + ", failed " + this.failedCount + ", frame commit " +
-               this.frameCommitNanoseconds + " ns, commit " + this.commitNanoseconds + " ns";
+               this.frameCommitNanos + " ns, commit " + this.commitNanos + " ns";
     }
 }

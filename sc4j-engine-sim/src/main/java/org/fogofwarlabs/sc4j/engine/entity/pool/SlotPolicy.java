@@ -20,8 +20,8 @@ import org.jetbrains.annotations.NotNull;
  * keys its {@link EntityAllocator} is created with.
  * <p>
  * Link contract: the free list and its links belong to the policy. Besides hashing and snapshotting it as is, the pool reads only the first free
- * index ({@link EntityPool#getFirstFree()}, the allocation and the commit, which refuses any other slot) and the next index of a named free slot
- * ({@link EntityPool#getNextFree}). It writes the free list only through this policy, except that {@link EntityAllocator#clear()} unlinks every
+ * index ({@link EntityPool#findFirstFree()}, the allocation and the commit, which refuses any other slot) and the next index of a named free slot
+ * ({@link EntityPool#findNextFree}). It writes the free list only through this policy, except that {@link EntityAllocator#clear()} unlinks every
  * index, {@link EntityAllocator#restoreFree} links an index after the last, a growth adds unlinked indices before {@link #append}, and a
  * snapshot restore replaces the list. The commit, free, retire and release leave the slot's links to the policy, so a policy may keep another
  * list of its own in the links of allocated or retired slots. A free slot the policy does not link is not allocated until it is linked again.

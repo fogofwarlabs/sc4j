@@ -46,7 +46,7 @@ final class UnitActionTest {
         protected boolean apply(@NotNull TriggerContext context, @NotNull Unit unit) {
             this.applied.add(unit);
 
-            return unit.getType() == this.counted.getType();
+            return unit.findType() == this.counted.findType();
         }
     }
 
@@ -124,16 +124,16 @@ final class UnitActionTest {
         this.spawn(game, 1, 2);
         this.spawn(game, 0, 3);
 
-        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
-            if (unit.getOwner() == game.getPlayer(0)) {
+        for (Unit unit = game.getPool(Unit.KIND).findFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).findNextUsed(unit)) {
+            if (unit.findOwner() == game.getPlayer(0)) {
                 units.add(unit);
             }
         }
 
         Assertions.assertTrue(new TriggerTestContext(game, game.getPlayer(0)).execute(action));
         Assertions.assertEquals(units.subList(0, action.applied.size()), action.applied);
-        Assertions.assertEquals(2, action.applied.stream().filter(unit -> unit.getType() == spearman.getType()).count());
-        Assertions.assertSame(this.scenario.getArcher(), archer != null ? archer.getType() : null);
+        Assertions.assertEquals(2, action.applied.stream().filter(unit -> unit.findType() == spearman.findType()).count());
+        Assertions.assertSame(this.scenario.getArcher(), archer != null ? archer.findType() : null);
         Assertions.assertTrue(second.isInGame());
         Assertions.assertEquals(2, action.getLimit());
     }
@@ -177,11 +177,11 @@ final class UnitActionTest {
             units.add(this.spawn(game, 0, index));
         }
 
-        Unit first = game.getPool(Unit.KIND).getFirstUsed();
+        Unit first = game.getPool(Unit.KIND).findFirstUsed();
 
         Assertions.assertNotNull(first);
 
-        this.victim = game.getPool(Unit.KIND).getNextUsed(first);
+        this.victim = game.getPool(Unit.KIND).findNextUsed(first);
 
         new TriggerTestContext(game, game.getPlayer(0)).execute(new RemoveUnitsAction(createFilter(PlayerSelector.CURRENT), RemovalCause.REMOVED,
                                                                                       UnitAction.ALL_UNITS));
@@ -254,11 +254,11 @@ final class UnitActionTest {
         game.getUnitLifecycle().enterContainer(held, null);
 
         Assertions.assertTrue(context.execute(new OrderUnitsAction(createFilter(PlayerSelector.CURRENT), move, gate, UnitAction.ALL_UNITS)));
-        Assertions.assertSame(move, orders.getOrderType(first));
+        Assertions.assertSame(move, orders.findOrderType(first));
         Assertions.assertEquals(gate.getCenterX(), orders.getOrderTargetX(first));
         Assertions.assertEquals(gate.getCenterY(), orders.getOrderTargetY(first));
-        Assertions.assertNotSame(move, orders.getOrderType(other));
-        Assertions.assertNotSame(move, orders.getOrderType(held), "a unit off the map takes no order");
+        Assertions.assertNotSame(move, orders.findOrderType(other));
+        Assertions.assertNotSame(move, orders.findOrderType(held), "a unit off the map takes no order");
     }
 
     private @NotNull Unit spawn(@NotNull Game game, int player, int place) {

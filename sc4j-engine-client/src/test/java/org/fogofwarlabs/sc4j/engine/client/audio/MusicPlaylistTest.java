@@ -31,9 +31,9 @@ final class MusicPlaylistTest {
     private static final int FORMAT_CHUNK_BYTES = 16;
     private static final short PCM_FORMAT = 1;
     private static final short MONO = 1;
-    private static final long TRACK_NANOSECONDS = 100_000_000L;
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
-    private static final long FADE = MusicPlaylist.DEFAULT_FADE_MILLISECONDS;
+    private static final long TRACK_NANOS = 100_000_000L;
+    private static final long NANOS_PER_MILLI = 1_000_000L;
+    private static final long FADE = MusicPlaylist.DEFAULT_FADE_MILLIS;
     private static final float DELTA = 1e-4f;
     private static final float QUARTER = 0.25f;
     private static final float HALF = 0.5f;
@@ -183,10 +183,10 @@ final class MusicPlaylistTest {
     }
 
     private static void endTrack(@NotNull AudioMixer mixer, @NotNull MusicPlaylist music, long @NotNull [] time) {
-        time[0] += TRACK_NANOSECONDS + 1;
+        time[0] += TRACK_NANOS + 1;
 
-        mixer.update(time[0] / NANOSECONDS_PER_MILLISECOND);
-        music.update(time[0] / NANOSECONDS_PER_MILLISECOND);
+        mixer.update(time[0] / NANOS_PER_MILLI);
+        music.update(time[0] / NANOS_PER_MILLI);
     }
 
     @Test
@@ -197,9 +197,9 @@ final class MusicPlaylistTest {
              MusicPlaylist music = new MusicPlaylist(mixer, SoundCodecs.WAVE, DIRECT)) {
             music.play(tracks, List.of(FIRST, SECOND));
 
-            StreamingSound sound = music.getSound();
+            StreamingSound sound = music.findSound();
 
-            Assertions.assertEquals(FIRST, music.getTrack());
+            Assertions.assertEquals(FIRST, music.findTrack());
             Assertions.assertNotNull(sound);
             Assertions.assertTrue(sound.isPlaying());
             Assertions.assertEquals(0, sound.getGain(), DELTA, "a new list fades in");
@@ -228,12 +228,12 @@ final class MusicPlaylistTest {
             music.play(tracks, List.of(FIRST, SECOND));
             endTrack(mixer, music, time);
 
-            Assertions.assertEquals(SECOND, music.getTrack());
-            Assertions.assertEquals(1, music.getSound().getGain(), DELTA, "the tracks of a list play without a fade");
+            Assertions.assertEquals(SECOND, music.findTrack());
+            Assertions.assertEquals(1, music.findSound().getGain(), DELTA, "the tracks of a list play without a fade");
 
             endTrack(mixer, music, time);
 
-            Assertions.assertEquals(FIRST, music.getTrack(), "the list repeats");
+            Assertions.assertEquals(FIRST, music.findTrack(), "the list repeats");
             Assertions.assertEquals(List.of(FIRST, SECOND, FIRST), tracks.loads);
         }
     }
@@ -248,7 +248,7 @@ final class MusicPlaylistTest {
             music.play(tracks, List.of(FIRST, SECOND));
             endTrack(mixer, music, time);
 
-            Assertions.assertEquals(FIRST, music.getTrack());
+            Assertions.assertEquals(FIRST, music.findTrack());
             Assertions.assertEquals(List.of(FIRST, FIRST), tracks.loads);
         }
     }
@@ -262,12 +262,12 @@ final class MusicPlaylistTest {
              MusicPlaylist music = new MusicPlaylist(mixer, SoundCodecs.WAVE, DIRECT)) {
             music.play(tracks, List.of(FIRST));
 
-            StreamingSound first = music.getSound();
+            StreamingSound first = music.findSound();
 
             endTrack(mixer, music, time);
             endTrack(mixer, music, time);
 
-            Assertions.assertSame(first, music.getSound(), "a list of one track loops");
+            Assertions.assertSame(first, music.findSound(), "a list of one track loops");
             Assertions.assertTrue(first.isPlaying());
 
             mixer.update(FADE * 2);
@@ -276,7 +276,7 @@ final class MusicPlaylistTest {
 
             music.play(tracks, List.of(SECOND));
 
-            StreamingSound second = music.getSound();
+            StreamingSound second = music.findSound();
 
             mixer.update(FADE * 3);
             mixer.update(FADE * 3 + FADE / 2);
@@ -289,7 +289,7 @@ final class MusicPlaylistTest {
 
             Assertions.assertTrue(first.isClosed(), "the faded-out track is closed");
             Assertions.assertEquals(1, second.getGain(), DELTA);
-            Assertions.assertEquals(SECOND, music.getTrack());
+            Assertions.assertEquals(SECOND, music.findTrack());
         }
     }
 
@@ -299,17 +299,17 @@ final class MusicPlaylistTest {
 
         try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0L));
              MusicPlaylist music = new MusicPlaylist(mixer, SoundCodecs.WAVE, DIRECT)) {
-            music.setFadeMilliseconds(FADE / 2);
+            music.setFadeMillis(FADE / 2);
             music.play(tracks, List.of(FIRST));
             mixer.update(1);
             mixer.update(1 + FADE);
 
-            StreamingSound sound = music.getSound();
+            StreamingSound sound = music.findSound();
 
             music.play(tracks, List.of());
 
-            Assertions.assertNull(music.getTrack());
-            Assertions.assertNull(music.getSound());
+            Assertions.assertNull(music.findTrack());
+            Assertions.assertNull(music.findSound());
             Assertions.assertTrue(sound.isFading());
 
             mixer.update(FADE * 2);
@@ -329,13 +329,13 @@ final class MusicPlaylistTest {
              MusicPlaylist music = new MusicPlaylist(mixer, SoundCodecs.WAVE, DIRECT)) {
             music.play(tracks, List.of(MISSING, SECOND));
 
-            Assertions.assertEquals(SECOND, music.getTrack(), "the missing track is skipped");
+            Assertions.assertEquals(SECOND, music.findTrack(), "the missing track is skipped");
 
             music.play(tracks, List.of(MISSING));
 
-            Assertions.assertNull(music.getTrack(), "a list without playable track stops the music");
+            Assertions.assertNull(music.findTrack(), "a list without playable track stops the music");
             Assertions.assertTrue(music.getTracks().isEmpty());
-            Assertions.assertNull(music.getSound());
+            Assertions.assertNull(music.findSound());
         }
     }
 
@@ -353,7 +353,7 @@ final class MusicPlaylistTest {
                 endTrack(mixer, failing, time);
             }
 
-            Assertions.assertNull(failing.getTrack(), "a list whose tracks all fail stops");
+            Assertions.assertNull(failing.findTrack(), "a list whose tracks all fail stops");
             Assertions.assertEquals(List.of(FIRST, SECOND), tracks.loads, "each failing track is opened once");
 
             tracks.loads.clear();
@@ -363,7 +363,7 @@ final class MusicPlaylistTest {
                 endTrack(mixer, empty, time);
             }
 
-            Assertions.assertNull(empty.getTrack(), "a looping track without samples stops");
+            Assertions.assertNull(empty.findTrack(), "a looping track without samples stops");
             Assertions.assertEquals(List.of(FIRST), tracks.loads);
         }
     }

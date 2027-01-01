@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.beaconlink.test.nat;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -46,12 +47,12 @@ final class LoopbackNatTest {
         while (System.nanoTime() < deadline) {
             buffer.clear();
 
-            InetSocketAddress source = endpoint.receive(buffer);
+            NetworkAddress source = endpoint.receive(buffer);
 
             if (source != null) {
                 Assertions.assertEquals(text, new String(buffer.array(), 0, buffer.position(), StandardCharsets.US_ASCII));
 
-                return source;
+                return source.toSocketAddress();
             }
         }
 
@@ -200,7 +201,7 @@ final class LoopbackNatTest {
             Assertions.assertEquals(server.getLocalAddress(), awaitReceive(inside, "delayed"));
 
             nat.setLossRate(1.0);
-            inside.send(text("lost"), (InetSocketAddress) server.getLocalAddress());
+            inside.send(text("lost"), NetworkAddress.of((InetSocketAddress) server.getLocalAddress()));
             server.send(text("lost"), mapped);
             awaitPumped(nat, inside);
 
@@ -228,7 +229,7 @@ final class LoopbackNatTest {
      * Sends a datagram from the inside endpoint to an outside socket and returns the source address the outside socket observed.
      */
     private @NotNull InetSocketAddress sendOut(@NotNull NatEndpoint inside, @NotNull DatagramChannel outside) throws IOException {
-        inside.send(text("out"), (InetSocketAddress) outside.getLocalAddress());
+        inside.send(text("out"), NetworkAddress.of((InetSocketAddress) outside.getLocalAddress()));
 
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MILLIS);
         ByteBuffer buffer = ByteBuffer.allocate(BUFFER_LENGTH);

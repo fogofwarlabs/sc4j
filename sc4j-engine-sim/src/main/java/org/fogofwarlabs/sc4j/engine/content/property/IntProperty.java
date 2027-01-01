@@ -58,7 +58,7 @@ public final class IntProperty extends TypeProperty<Integer> {
      * @return the value of a type whose definition does not set the property
      */
     @Override
-    public @NotNull Integer getDefaultValue() {
+    public @NotNull Integer findDefaultValue() {
         return this.defaultValue;
     }
 

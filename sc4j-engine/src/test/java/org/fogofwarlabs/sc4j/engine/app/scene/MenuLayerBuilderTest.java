@@ -86,6 +86,6 @@ final class MenuLayerBuilderTest {
 
         builder.addInput("Second", 8);
 
-        Assertions.assertSame(first, builder.build().getFocused());
+        Assertions.assertSame(first, builder.build().findFocused());
     }
 }

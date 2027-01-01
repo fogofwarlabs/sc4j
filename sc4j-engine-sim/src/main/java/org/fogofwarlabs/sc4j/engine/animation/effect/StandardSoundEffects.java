@@ -95,7 +95,7 @@ public class StandardSoundEffects implements SoundEffects {
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     @Override
-    public @NotNull Entity getSource(int index) {
+    public @NotNull Entity findSource(int index) {
         return requireHeld(this.sources[this.checkIndex(index)], index);
     }
 
@@ -145,7 +145,7 @@ public class StandardSoundEffects implements SoundEffects {
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     @Override
-    public @Nullable Object getValues(int index) {
+    public @Nullable Object findValues(int index) {
         return this.values[this.checkIndex(index)];
     }
 

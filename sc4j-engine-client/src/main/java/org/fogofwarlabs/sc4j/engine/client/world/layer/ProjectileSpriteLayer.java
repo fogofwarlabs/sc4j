@@ -327,7 +327,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
      * Adds the flight of a projectile in flight with a sprite, unless the layer shows it already.
      */
     private void addFlight(@NotNull ProjectileView projectile) {
-        VisualType visual = projectile.getVisualType();
+        VisualType visual = projectile.findVisualType();
         VisualSprite sprite = visual != null ? this.sprites.findSprite(visual) : null;
 
         for (int index = 0; index < this.flights.size(); index++) {

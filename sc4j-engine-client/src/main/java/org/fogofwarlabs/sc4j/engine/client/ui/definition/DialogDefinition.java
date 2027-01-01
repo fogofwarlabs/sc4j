@@ -13,7 +13,7 @@ import java.util.List;
 public final class DialogDefinition {
     private static @Nullable ControlDefinition findControl(@NotNull List<@NotNull ControlDefinition> controls, int id, @Nullable String name) {
         for (ControlDefinition control : controls) {
-            if (name != null ? name.equals(control.getName()) : control.getId() == id) {
+            if (name != null ? name.equals(control.findName()) : control.getId() == id) {
                 return control;
             }
 

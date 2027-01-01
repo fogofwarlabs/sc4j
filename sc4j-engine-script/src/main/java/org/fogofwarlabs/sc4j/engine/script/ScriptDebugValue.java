@@ -190,7 +190,7 @@ public final class ScriptDebugValue {
     /**
      * @return the value of a boolean ({@link Boolean}), number ({@link Double}) or string ({@link String}), {@code null} for the other types
      */
-    public @Nullable Object getPrimitive() {
+    public @Nullable Object findPrimitive() {
         return this.primitive;
     }
 
@@ -240,7 +240,7 @@ public final class ScriptDebugValue {
         return this.type == Type.OBJECT || this.type == Type.FUNCTION;
     }
 
-    @Nullable ScriptDebugger getOwner() {
+    @Nullable ScriptDebugger findOwner() {
         return this.owner;
     }
 

@@ -82,7 +82,7 @@ public final class RequirementIssue implements ModIssue {
     /**
      * @return the installed version of the required mod for {@link Reason#VERSION}, or {@code null} for the other reasons
      */
-    public @Nullable SemanticVersion getInstalledVersion() {
+    public @Nullable SemanticVersion findInstalledVersion() {
         return this.installedVersion;
     }
 

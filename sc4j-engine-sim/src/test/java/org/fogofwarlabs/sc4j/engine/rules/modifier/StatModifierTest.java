@@ -175,7 +175,7 @@ final class StatModifierTest {
 
         Assertions.assertNull(query.findSubject());
         Assertions.assertThrows(IllegalStateException.class, query::getSubject);
-        Assertions.assertSame(this.scout, query.getUnitType());
+        Assertions.assertSame(this.scout, query.findUnitType());
         Assertions.assertEquals(BASE_DAMAGE + PLATING_LEVEL, game.getContentDefinition().getRules().apply(Stat.WEAPON_DAMAGE, query, BASE_DAMAGE));
     }
 }

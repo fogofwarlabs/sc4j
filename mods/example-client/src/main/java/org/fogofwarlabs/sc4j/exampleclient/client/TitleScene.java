@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.file.GameFileEntry;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
@@ -90,7 +91,7 @@ public final class TitleScene implements ClientScene, GameFileListScene.Listener
 
         this.standard   = standard;
         this.title      = findTitle(standard.getClient().getRun());
-        this.titleStyle = TextStyle.builder(standard.getLook().getFont().getDefaultStyle()).setScale(TITLE_SCALE).build();
+        this.titleStyle = new TextStyle.Builder(standard.getLook().getFont().getDefaultStyle()).setScale(TITLE_SCALE).build();
 
         this.layer   = MenuLayerUtils.create("title", standard.getLook().getTheme(), false, ExampleText.COMPUTER_GAME.get(locale), List.of(),
                                              List.of(ExampleText.WATCH.get(locale), texts.get(AppText.MENU_REPLAYS),
@@ -239,7 +240,7 @@ public final class TitleScene implements ClientScene, GameFileListScene.Listener
     @Override
     public void onChosen(@NotNull GameFileEntry entry) {
         GameFileSummary summary = entry.getSummary();
-        StandardReplayScene replay = new StandardReplayScene(this.standard, entry.getPath());
+        StandardReplayScene replay = new StandardReplayScene(this.standard, entry.getFile());
 
         this.standard.getClient().getScenes().replace(new StandardLoadingScene(this.standard, summary.getMapName(), summary.getPlayers(), replay));
     }

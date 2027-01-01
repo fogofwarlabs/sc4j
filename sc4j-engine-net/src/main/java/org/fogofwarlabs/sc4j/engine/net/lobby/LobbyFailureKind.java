@@ -12,7 +12,7 @@ import java.util.Locale;
  */
 public enum LobbyFailureKind implements TranslatedText {
     /**
-     * The host or the network refused the join ({@link LobbyFailure#getRefusal()}).
+     * The host or the network refused the join ({@link LobbyFailure#findRefusal()}).
      */
     REFUSED,
     /**
@@ -20,7 +20,7 @@ public enum LobbyFailureKind implements TranslatedText {
      */
     HOST_UNREACHABLE,
     /**
-     * Another member of the room stayed unreachable ({@link LobbyFailure#getMemberName()}). Of a pair that cannot connect, the later member
+     * Another member of the room stayed unreachable ({@link LobbyFailure#findMemberName()}). Of a pair that cannot connect, the later member
      * leaves.
      */
     MEMBER_UNREACHABLE,

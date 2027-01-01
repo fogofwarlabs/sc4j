@@ -17,7 +17,7 @@ import java.util.function.Function;
 
 /**
  * Shows the network waiting dialog of a network game as a modal layer over the session's waiting state
- * ({@link SessionStatus#getWaitingState()}). It is shown while the waiting state's countdown runs ({@link #isWaiting}).
+ * ({@link SessionStatus#findWaitingState()}). It is shown while the waiting state's countdown runs ({@link #isWaiting}).
  * <p>
  * The dialog shows a title, one row per overdue participant with its name and seconds ({@link #getCountdownSeconds(LockstepPeer)}) and a drop
  * button. The names come from {@link #setPeerNames}, by default {@link HudText#WAITING_PLAYER} of the participant's player, or
@@ -44,10 +44,10 @@ public final class WaitingDialog extends UiLayer {
     private static final float BUTTON_MARGIN = 6;
     private static final float MINIMUM_BUTTON_WIDTH = 96;
     private static final float HALF_DIVISOR = 2;
-    private static final long MILLISECONDS_PER_SECOND = 1000L;
+    private static final long MILLIS_PER_SECOND = 1000L;
 
     private static int toSeconds(long countdownMillis) {
-        return countdownMillis < 0L ? HIDDEN : (int) Math.ceilDiv(countdownMillis, MILLISECONDS_PER_SECOND);
+        return countdownMillis < 0L ? HIDDEN : (int) Math.ceilDiv(countdownMillis, MILLIS_PER_SECOND);
     }
 
 
@@ -81,7 +81,7 @@ public final class WaitingDialog extends UiLayer {
         this.countdownText = new StringBuilder();
 
         this.peerNames = peer -> {
-            Player player = session.getRoster().getPlayer(peer);
+            Player player = session.getRoster().findPlayer(peer);
 
             return player != null ? texts.format(HudText.WAITING_PLAYER, player.getIndex() + 1) : texts.get(HudText.WAITING_OBSERVER);
         };
@@ -116,7 +116,7 @@ public final class WaitingDialog extends UiLayer {
      * @return the seconds, or {@link #HIDDEN} while no countdown runs
      */
     public int getCountdownSeconds() {
-        WaitingState waiting = this.session.getWaitingState();
+        WaitingState waiting = this.session.findWaitingState();
 
         return toSeconds(waiting == null ? WaitingState.NO_COUNTDOWN : waiting.getCountdownMillis());
     }
@@ -130,7 +130,7 @@ public final class WaitingDialog extends UiLayer {
      * @return the seconds, or {@link #HIDDEN} while the row shows none
      */
     public int getCountdownSeconds(@NotNull LockstepPeer peer) {
-        WaitingState waiting = this.session.getWaitingState();
+        WaitingState waiting = this.session.findWaitingState();
 
         if (waiting == null) {
             return HIDDEN;
@@ -156,7 +156,7 @@ public final class WaitingDialog extends UiLayer {
      * @param centerY the y of the point on the surface
      */
     public void placeAt(float centerX, float centerY) {
-        WaitingState waiting = this.session.getWaitingState();
+        WaitingState waiting = this.session.findWaitingState();
         List<LockstepPeer> overdue = waiting != null && this.isWaiting() ? waiting.getOverduePeers() : List.of();
 
         if (waiting == null || overdue.isEmpty()) {
@@ -212,7 +212,7 @@ public final class WaitingDialog extends UiLayer {
      */
     @Override
     protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
-        WaitingState waiting = this.session.getWaitingState();
+        WaitingState waiting = this.session.findWaitingState();
 
         if (waiting == null || !this.isWaiting() || this.getWidth() <= 0) {
             return;

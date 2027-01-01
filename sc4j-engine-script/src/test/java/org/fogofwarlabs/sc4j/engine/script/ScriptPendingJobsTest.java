@@ -25,7 +25,7 @@ final class ScriptPendingJobsTest {
                                                                 """;
 
     private static @NotNull ScriptMachine createMachine() throws IOException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         return runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
     }

@@ -36,7 +36,7 @@ public interface RenderTarget extends AutoCloseable {
      * @return the texture, or {@code null} if none is set (always for the window)
      * @throws IndexOutOfBoundsException if the index is outside the colour targets
      */
-    @Nullable Texture getColorTarget(int index);
+    @Nullable Texture findColorTarget(int index);
 
     /**
      * Sets a colour target. The colour targets of one target have one size; a colour target is an uncompressed texture of the same device. A pass

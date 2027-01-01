@@ -100,7 +100,7 @@ final class StandardCombatSystemTest {
 
         @Override
         public int getMaximumPoints(@NotNull Game game, @NotNull Unit unit) {
-            return unit.getType() == this.type ? SOLDIER_BARRIER * POINT : 0;
+            return unit.findType() == this.type ? SOLDIER_BARRIER * POINT : 0;
         }
 
         @Override
@@ -148,14 +148,14 @@ final class StandardCombatSystemTest {
             DamageCredit credit = event.getCredit();
 
             this.removedUnits.add(event.getUnit());
-            this.credits.add(Arrays.asList(credit.getAttackerUnit(), credit.getAttackerPlayer(), credit.getWeapon()));
+            this.credits.add(Arrays.asList(credit.findAttackerUnit(), credit.findAttackerPlayer(), credit.findWeapon()));
         }
     }
 
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
             game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
@@ -273,7 +273,7 @@ final class StandardCombatSystemTest {
 
         Assertions.assertEquals(0, combat.getHitPoints(target));
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(target.getIndex()));
-        Assertions.assertNull(target.getOwner());
+        Assertions.assertNull(target.findOwner());
         Assertions.assertEquals(List.of(target), this.removedUnits);
         Assertions.assertEquals(List.of(Arrays.asList(null, null, null)), this.credits);
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(1), this.soldier));
@@ -522,7 +522,7 @@ final class StandardCombatSystemTest {
 
         simulation.tick();
 
-        Assertions.assertSame(this.guard, game.getSystem(OrderSystem.KEY).getOrderType(attacker));
+        Assertions.assertSame(this.guard, game.getSystem(OrderSystem.KEY).findOrderType(attacker));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int ownerIndex, int x, int y) {
@@ -533,7 +533,7 @@ final class StandardCombatSystemTest {
 
         lifecycle.complete(unit);
 
-        game.getSystem(MovementSystem.KEY).getMotionState().setMotionProfile(unit, this.walker);
+        game.getSystem(MovementSystem.KEY).findMotionState().setMotionProfile(unit, this.walker);
         game.getSystem(MovementSystem.KEY).recalculateSpeed(unit);
 
         return unit;
@@ -635,7 +635,7 @@ final class StandardCombatSystemTest {
     }
 
     private void recordDamage(@NotNull UnitDamagedEvent event) {
-        Unit attacker = event.getCredit().getAttackerUnit();
+        Unit attacker = event.getCredit().findAttackerUnit();
 
         this.weaponEvents.add("damaged " + event.getDamage() / POINT + " absorbed " + event.getAbsorbedDamage() / POINT + " of " +
                               event.getPreviousHitPoints() / POINT + (event.isLethal() ? " lethal" : "") + (attacker != null ? " credited" : ""));
@@ -646,7 +646,7 @@ final class StandardCombatSystemTest {
     }
 
     private void halveExplosiveDamage(@NotNull UnitDamagingEvent event) {
-        if (event.getDamageKind() == this.explosive) {
+        if (event.findDamageKind() == this.explosive) {
             event.setDamage(event.getDamage() / 2);
         }
     }

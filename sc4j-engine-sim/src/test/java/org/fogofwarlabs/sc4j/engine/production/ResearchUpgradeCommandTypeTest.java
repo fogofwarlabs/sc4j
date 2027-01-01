@@ -63,6 +63,6 @@ final class ResearchUpgradeCommandTypeTest {
 
         this.upgrade.execute(game, game.getPlayer(0), this.upgrade.create(game, producer, this.scenario.getPlating()));
 
-        Assertions.assertSame(this.scenario.getPlating(), research.getResearchedUpgrade(producer));
+        Assertions.assertSame(this.scenario.getPlating(), research.findResearchedUpgrade(producer));
     }
 }

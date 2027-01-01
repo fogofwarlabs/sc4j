@@ -5,16 +5,17 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.file.GameFileEntry;
+import org.fogofwarlabs.sc4j.engine.file.GameFileLibrary;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
-import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -24,15 +25,15 @@ import java.util.function.Function;
 
 /**
  * Shows the stored games of a mod as a table to choose from: the engine default scene of the replay list and the load screen. It lists the folder of
- * the mod storage through the mod's registered formats when it opens ({@link ReplayLibrary}, {@link GameFileListUtils}), newest first, centered on
- * the screen in a layer of toolkit widgets built in code: a centered title, the table ({@link TableBox}) with one row per stored game (its map, its
- * players, its game time ({@link GameTimeUtils}), the date it was recorded ({@link ReplayLibrary#findRecordingTime}) and its file name), a line with
- * the number of entries, an open button (Enter, or a double press on an entry) and a back button (Escape), in the engine texts of the run's locale
- * ({@link AppTexts}). The players column names the playing slots by the mod's names ({@link #setPlayerNames}, by default {@code Player 1},
- * {@code Player 2}), two of them as {@code A vs B}, or shows their number when the format reads only that. A file of another version or content of
- * the mod shows grey, its map marked as another version; the scene does not open it and says so in the line under the table. Opening another selected
- * entry or going back is the mod's {@link Listener}'s choice; what shows behind the dialog, for example the mod's menu picture, is the mod's
- * {@link Backdrop} ({@link #setBackdrop}).
+ * the mod storage through the mod's registered formats when it opens ({@link GameFileLibrary}), newest first, centered on the screen in a layer of
+ * toolkit widgets built in code: a centered title, the table ({@link TableBox}) with one row per stored game (its map, its players, its game time
+ * ({@link GameTimeUtils}), the date it was recorded ({@link GameFileEntry#getRecordingTime()}) and its file name), a line with the number of entries,
+ * an open button (Enter, or a double press on an entry) and a back button (Escape), in the engine texts of the run's locale ({@link AppTexts}). The
+ * players column names the playing slots by their recorded members ({@link GameFileSummary#findMemberName}), else by the mod's names
+ * ({@link #setPlayerNames}, by default {@code Player 1}, {@code Player 2}), two of them as {@code A vs B}, or shows their number when the format
+ * reads only that. A file of another version or content of the mod shows grey, its map marked as another version; the scene does not open it and says
+ * so in the line under the table. Opening another selected entry or going back is the mod's {@link Listener}'s choice; what shows behind the dialog,
+ * for example the mod's menu picture, is the mod's {@link Backdrop} ({@link #setBackdrop}).
  */
 public final class GameFileListScene implements ClientScene {
     /**
@@ -134,8 +135,8 @@ public final class GameFileListScene implements ClientScene {
     }
 
     /**
-     * Creates a {@link GameFileListScene} instance of the replays in the mod's replay folder ({@link ModFiles#getReplaysDirectory()}), read
-     * through the run's replay formats, newest recording first ({@link ReplayLibrary#list}).
+     * Creates a {@link GameFileListScene} instance of the replays in the mod's replay folder ({@link ModRun#getReplays()}), read through the run's
+     * replay formats, newest recording first ({@link GameFileLibrary#list}).
      *
      * @param theme    the theme of the widgets
      * @param texts    the engine texts of the run's locale
@@ -146,12 +147,12 @@ public final class GameFileListScene implements ClientScene {
     public static @NotNull GameFileListScene createReplayList(@NotNull Theme theme, @NotNull AppTexts texts, @NotNull TickRate tickRate,
                                                               @NotNull Listener listener) {
         return new GameFileListScene(texts.get(AppText.FILES_REPLAYS), theme, texts,
-                                     client -> new ReplayLibrary(client.getRun()).list(), tickRate, listener);
+                                     client -> client.getRun().getReplays().list(), tickRate, listener);
     }
 
     /**
-     * Creates a {@link GameFileListScene} instance of the saved games in the mod's save folder ({@link ModFiles#getSavesDirectory()}), read
-     * through the run's save formats.
+     * Creates a {@link GameFileListScene} instance of the saved games in the mod's save folder ({@link ModRun#getSaves()}), read through the run's
+     * save formats.
      *
      * @param theme    the theme of the widgets
      * @param texts    the engine texts of the run's locale
@@ -162,14 +163,12 @@ public final class GameFileListScene implements ClientScene {
     public static @NotNull GameFileListScene createSaveList(@NotNull Theme theme, @NotNull AppTexts texts, @NotNull TickRate tickRate,
                                                             @NotNull Listener listener) {
         return new GameFileListScene(texts.get(AppText.FILES_SAVES), theme, texts,
-                                     client -> GameFileListUtils.list(client.getRun().getContext().getFiles().getSavesDirectory(),
-                                                                      client.getRun().getSaveFormats()),
-                                     tickRate, listener);
+                                     client -> client.getRun().getSaves().list(), tickRate, listener);
     }
 
     /**
      * Describes an entry as the cells of its table row: the map, the players, the game time, the date it was recorded
-     * ({@link ReplayLibrary#findRecordingTime}) and the file name. The map of a file of another version or content of the mod
+     * ({@link GameFileEntry#getRecordingTime()}) and the file name. The map of a file of another version or content of the mod
      * ({@link GameFileSummary#findMismatch()}) says so.
      *
      * @param entry       the entry
@@ -191,17 +190,18 @@ public final class GameFileListScene implements ClientScene {
             List<String> names = new ArrayList<>(players.size());
 
             for (PlayerSlot player : players) {
-                names.add(playerNames.apply(player));
+                String memberName = summary.findMemberName(player.getSlotIndex());
+
+                names.add(memberName != null ? memberName : playerNames.apply(player));
             }
 
             shownPlayers = texts.joinPlayers(names);
         }
 
         String shownMap = summary.findMismatch() == null ? summary.getMapName() : texts.format(AppText.FILES_OTHER_VERSION, summary.getMapName());
-        Instant recordingTime = ReplayLibrary.findRecordingTime(entry);
 
         return List.of(shownMap, shownPlayers, GameTimeUtils.format(summary.getTick(), tickRate),
-                       DATE_FORMAT.format(recordingTime.atZone(ZoneId.systemDefault())), entry.getPath().getFileName().toString());
+                       DATE_FORMAT.format(entry.getRecordingTime().atZone(ZoneId.systemDefault())), entry.getFile().getName());
     }
 
     private static @NotNull Widget place(@NotNull Widget widget, int id, int x, int y, int width, int height) {
@@ -298,7 +298,7 @@ public final class GameFileListScene implements ClientScene {
     /**
      * @return what shows behind the dialog, or {@code null} for the client's black background
      */
-    public @Nullable Backdrop getBackdrop() {
+    public @Nullable Backdrop findBackdrop() {
         return this.backdrop;
     }
 
@@ -337,7 +337,7 @@ public final class GameFileListScene implements ClientScene {
     /**
      * @return the selected entry, or {@code null} for none
      */
-    public @Nullable GameFileEntry getSelectedEntry() {
+    public @Nullable GameFileEntry findSelectedEntry() {
         int selection = this.table.getSelection();
 
         return selection >= 0 && selection < this.entries.size() ? this.entries.get(selection) : null;
@@ -449,7 +449,7 @@ public final class GameFileListScene implements ClientScene {
     }
 
     private void openSelected() {
-        GameFileEntry entry = this.getSelectedEntry();
+        GameFileEntry entry = this.findSelectedEntry();
 
         if (entry == null) {
             return;

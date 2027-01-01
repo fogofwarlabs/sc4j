@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.net.discovery;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -35,11 +36,13 @@ public interface PublishedRoom {
      * @throws IllegalArgumentException if the description does not fit the network's room listing
      * @throws IllegalStateException    if the room was withdrawn
      */
+    @OpenToMods("Reaches only players who look for rooms.")
     void update(@NotNull RoomDescription description);
 
     /**
      * Withdraws the room: the directory stops listing it, and on a network whose hosts tell their withdrawals the running searches drop it at
      * once ({@link RoomSearch#isWithdrawn}). Calling it again does nothing.
      */
+    @OpenToMods("Reaches only players who look for rooms.")
     void withdraw();
 }

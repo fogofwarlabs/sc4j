@@ -170,7 +170,7 @@ public class UnitVisualBinding implements VisualBinding<Unit> {
      */
     public @Nullable VisualType findVisualType(@NotNull Unit unit) {
         TypeTable<UnitType> attachedUnitTypes = this.unitTypes;
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (attachedUnitTypes == null) {
             throw Exceptions.newIllegalStateException("The unit visual binding is not attached.");
@@ -204,7 +204,7 @@ public class UnitVisualBinding implements VisualBinding<Unit> {
         }
 
         MovementSystem attachedMovement = this.movement;
-        MotionState motion = attachedMovement != null ? attachedMovement.getMotionState() : null;
+        MotionState motion = attachedMovement != null ? attachedMovement.findMotionState() : null;
 
         return motion != null && motion.getCurrentSpeed(unit) > 0 ? AnimationKind.WALK : AnimationKind.IDLE;
     }
@@ -217,9 +217,9 @@ public class UnitVisualBinding implements VisualBinding<Unit> {
             return false;
         }
 
-        Unit target = attachedOrders.getOrderTargetUnit(unit);
+        Unit target = attachedOrders.findOrderTargetUnit(unit);
 
-        if (target == null || target.getType() == null || !attachedCombat.canAttack(unit, target) || !attachedCombat.isInRange(unit, target)) {
+        if (target == null || target.findType() == null || !attachedCombat.canAttack(unit, target) || !attachedCombat.isInRange(unit, target)) {
             return false;
         }
 

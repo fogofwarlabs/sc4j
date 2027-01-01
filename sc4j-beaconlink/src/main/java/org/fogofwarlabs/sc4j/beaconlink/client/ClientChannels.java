@@ -258,7 +258,7 @@ final class ClientChannels {
         RoomKey key = new RoomKey(IdentityKey.of(host.getPlayer().getKey()), host.getConnection(), room.getNumber());
 
         this.client.getNodeSessions().addHostNodes(this.client.getRooms().getContacts(key), key);
-        channel.setJoin(room.getNumber(), this.client.getFingerprint(), room.getJoinKey(), password);
+        channel.setJoin(room.getNumber(), this.client.getFingerprint(), room.findJoinKey(), password);
 
         return channel;
     }
@@ -344,7 +344,7 @@ final class ClientChannels {
 
                 status.writeBytes(otherBytes);
                 status.writeUnsigned8(available ? 1 : 0);
-                status.writeUnsigned32(available ? Math.min(channel.getDelayMillis(), MAXIMUM_REPORTED_DELAY_MILLIS) : 0L);
+                status.writeUnsigned32(available ? Math.min(channel.getLatencyEstimate().getRoundTripMillis(), MAXIMUM_REPORTED_DELAY_MILLIS) : 0L);
 
                 return from.sendOnPath(new ChannelFrame(ChannelFrameType.RELAY_STATUS, status.toByteArray()));
             }
@@ -498,7 +498,7 @@ final class ClientChannels {
 
         ClientRooms rooms = this.client.getRooms();
         ClientHostedRoom room = rooms.find(offer.getRoomNumber());
-        ModFingerprint guestFingerprint = offer.getIdentity();
+        ModFingerprint guestFingerprint = offer.findIdentity();
         JoinRefusal refusal = room == null || guestFingerprint == null ? null : rooms.findJoinRefusal(guestFingerprint);
 
         if (room != null && refusal == null && !room.acceptsPassword(envelope.getSender(), offer)) {

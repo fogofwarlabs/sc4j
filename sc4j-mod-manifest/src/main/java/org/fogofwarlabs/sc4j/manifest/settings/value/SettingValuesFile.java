@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
+import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.jetbrains.annotations.NotNull;
@@ -23,6 +24,7 @@ import java.util.Map;
  * The file is a JSON object {@code {"format": 1, "values": {"<key>": <value>, ...}}}; each value has its setting's JSON form, such as a path
  * string for a directory, {@code true} or {@code false} for a boolean and a number for an integer.
  */
+@ClosedToMods("Use ModContext.getSettings.")
 public final class SettingValuesFile {
     /**
      * The settings value file format that is read and written.

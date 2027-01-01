@@ -85,7 +85,7 @@ public final class PresetDownload {
     /**
      * @return the reason the download failed, or {@code null} while it runs or if it completed or was cancelled
      */
-    public @Nullable String getFailure() {
+    public @Nullable String findFailure() {
         return this.failure;
     }
 

@@ -116,7 +116,7 @@ public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
      */
     @Override
     @NotNull KeyBindingSetting withDefaultValue(@Nullable KeyBindings defaultValue) {
-        return new KeyBindingSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+        return new KeyBindingSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage(),
                                      this.actions, this.actionLabels, this.sharingStrokes);
     }
 
@@ -128,8 +128,8 @@ public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
      * @throws IllegalArgumentException if a label belongs to no action
      */
     public @NotNull KeyBindingSetting withActionLabels(@NotNull Map<@NotNull String, @NotNull LocalizedText> actionLabels) {
-        return new KeyBindingSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), this.getDefaultValue(),
-                                     this.getMessage(), this.actions, actionLabels, this.sharingStrokes);
+        return new KeyBindingSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), this.findDefaultValue(),
+                                     this.findMessage(), this.actions, actionLabels, this.sharingStrokes);
     }
 
     /**
@@ -198,7 +198,7 @@ public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
      * Runs the type's declarative checks on a value.
      *
      * @param value    the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @Override
     public void check(@NotNull KeyBindings value, @NotNull ValidationResult.Builder problems) {
@@ -209,12 +209,12 @@ public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
             String other = boundActions.putIfAbsent(binding.getValue(), action);
 
             if (!this.actions.contains(action)) {
-                problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(),
+                problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.findMessage(),
                                          "{0} is not one of the actions {1}.", action, this.actions);
             }
 
             if (other != null && !this.sharingStrokes) {
-                problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(),
+                problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.findMessage(),
                                          "{0} is bound to both {1} and {2}.", binding.getValue(), other, action);
             }
         }

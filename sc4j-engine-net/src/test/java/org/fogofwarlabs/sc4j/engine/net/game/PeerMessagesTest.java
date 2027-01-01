@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
 import org.fogofwarlabs.sc4j.net.LinkConditions;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
@@ -13,7 +14,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -63,7 +63,7 @@ final class PeerMessagesTest {
     private final @NotNull InMemoryDatagramNetwork network;
     private final @NotNull ManualNetworkClock clock;
 
-    private final @NotNull List<@NotNull PeerMessages<InetSocketAddress>> machines;
+    private final @NotNull List<@NotNull PeerMessages<NetworkAddress>> machines;
 
     PeerMessagesTest() {
         this.network = new InMemoryDatagramNetwork();
@@ -74,7 +74,7 @@ final class PeerMessagesTest {
 
     @AfterEach
     void closeMachines() throws IOException {
-        for (PeerMessages<InetSocketAddress> machine : this.machines) {
+        for (PeerMessages<NetworkAddress> machine : this.machines) {
             machine.close();
         }
     }
@@ -83,9 +83,9 @@ final class PeerMessagesTest {
     void messages_reach_the_chosen_participants_once_and_in_order_through_loss() throws IOException {
         this.openMachines(LOSS_PERCENT);
 
-        PeerMessages<InetSocketAddress> first = this.machines.get(0);
-        PeerMessages<InetSocketAddress> second = this.machines.get(1);
-        PeerMessages<InetSocketAddress> third = this.machines.get(2);
+        PeerMessages<NetworkAddress> first = this.machines.get(0);
+        PeerMessages<NetworkAddress> second = this.machines.get(1);
+        PeerMessages<NetworkAddress> third = this.machines.get(2);
         List<byte[]> secondChat = new ArrayList<>();
         List<byte[]> thirdChat = new ArrayList<>();
         List<byte[]> secondNotices = new ArrayList<>();
@@ -119,9 +119,9 @@ final class PeerMessagesTest {
     void a_participant_that_leaves_departs_at_the_others_and_its_departure_completes() throws IOException {
         this.openMachines(LOSS_PERCENT);
 
-        PeerMessages<InetSocketAddress> first = this.machines.get(0);
-        PeerMessages<InetSocketAddress> second = this.machines.get(1);
-        PeerMessages<InetSocketAddress> third = this.machines.get(2);
+        PeerMessages<NetworkAddress> first = this.machines.get(0);
+        PeerMessages<NetworkAddress> second = this.machines.get(1);
+        PeerMessages<NetworkAddress> third = this.machines.get(2);
 
         third.sendToAll(CHAT_CHANNEL, new byte[]{7});
         third.leave();
@@ -143,9 +143,9 @@ final class PeerMessagesTest {
     void a_removed_participant_is_told_and_receives_nothing_more() throws IOException {
         this.openMachines(LOSS_PERCENT);
 
-        PeerMessages<InetSocketAddress> first = this.machines.get(0);
-        PeerMessages<InetSocketAddress> second = this.machines.get(1);
-        PeerMessages<InetSocketAddress> third = this.machines.get(2);
+        PeerMessages<NetworkAddress> first = this.machines.get(0);
+        PeerMessages<NetworkAddress> second = this.machines.get(1);
+        PeerMessages<NetworkAddress> third = this.machines.get(2);
 
         first.removePeer(second.getLocalPeer());
 
@@ -178,9 +178,9 @@ final class PeerMessagesTest {
     void a_silent_participant_is_never_dropped_and_receives_once_it_polls() throws IOException {
         this.openMachines(LOSS_PERCENT);
 
-        PeerMessages<InetSocketAddress> first = this.machines.get(0);
-        PeerMessages<InetSocketAddress> second = this.machines.get(1);
-        PeerMessages<InetSocketAddress> third = this.machines.get(2);
+        PeerMessages<NetworkAddress> first = this.machines.get(0);
+        PeerMessages<NetworkAddress> second = this.machines.get(1);
+        PeerMessages<NetworkAddress> third = this.machines.get(2);
 
         first.send(CHAT_CHANNEL, new byte[]{5}, List.of(third.getLocalPeer()));
 
@@ -208,7 +208,7 @@ final class PeerMessagesTest {
     void the_messages_refuse_an_unknown_participant_channel_or_message_length() throws IOException {
         this.openMachines(0);
 
-        PeerMessages<InetSocketAddress> first = this.machines.get(0);
+        PeerMessages<NetworkAddress> first = this.machines.get(0);
         LockstepPeer stranger = new LockstepPeer(UNKNOWN_PEER_NUMBER);
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> first.send(CHAT_CHANNEL, new byte[1], List.of(stranger)));
@@ -220,9 +220,9 @@ final class PeerMessagesTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> first.isDeparted(stranger));
 
         DatagramEndpoint endpoint = this.network.open();
-        List<PeerRoute<InetSocketAddress>> routes = List.of(new PeerRoute<>(first.getLocalPeer(), endpoint.getLocalAddress()));
-        List<PeerRoute<InetSocketAddress>> sharedRoutes = List.of(new PeerRoute<>(first.getLocalPeer(), endpoint.getLocalAddress()),
-                                                                  new PeerRoute<>(stranger, endpoint.getLocalAddress()));
+        List<PeerRoute<NetworkAddress>> routes = List.of(new PeerRoute<>(first.getLocalPeer(), endpoint.getLocalAddress()));
+        List<PeerRoute<NetworkAddress>> sharedRoutes = List.of(new PeerRoute<>(first.getLocalPeer(), endpoint.getLocalAddress()),
+                                                               new PeerRoute<>(stranger, endpoint.getLocalAddress()));
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> new PeerMessages<>(endpoint, this.clock, routes, stranger));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new PeerMessages<>(endpoint, this.clock, sharedRoutes, first.getLocalPeer()),
@@ -236,7 +236,7 @@ final class PeerMessagesTest {
 
     private void openMachines(int lossPercent) throws IOException {
         List<DatagramEndpoint> endpoints = new ArrayList<>();
-        List<PeerRoute<InetSocketAddress>> routes = new ArrayList<>();
+        List<PeerRoute<NetworkAddress>> routes = new ArrayList<>();
 
         for (int index = 0; index < PARTICIPANT_COUNT; index++) {
             DatagramEndpoint endpoint = this.network.open();
@@ -246,15 +246,15 @@ final class PeerMessagesTest {
         }
 
         for (int index = 0; index < PARTICIPANT_COUNT; index++) {
-            DelayedDatagramLink<InetSocketAddress> link = new DelayedDatagramLink<>(endpoints.get(index), this.clock, LINK_SEED + index,
-                                                                                    new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, lossPercent));
+            DelayedDatagramLink<NetworkAddress> link = new DelayedDatagramLink<>(endpoints.get(index), this.clock, LINK_SEED + index,
+                                                                                 new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, lossPercent));
 
             this.machines.add(new PeerMessages<>(link, this.clock, routes, routes.get(index).getPeer()));
         }
     }
 
     private void pollAll() throws IOException {
-        for (PeerMessages<InetSocketAddress> machine : this.machines) {
+        for (PeerMessages<NetworkAddress> machine : this.machines) {
             machine.poll();
         }
 

@@ -97,7 +97,7 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
 
     /**
      * Returns the rooms of the run's mod topic found so far whose session identity differs from the run's, each with the refusal its host
-     * gives this run ({@link FoundRoom#getJoinRefusal()}). The list is complete when {@link #isComplete()} is {@code true}.
+     * gives this run ({@link FoundRoom#findJoinRefusal()}). The list is complete when {@link #isComplete()} is {@code true}.
      *
      * @return the rooms, ordered by host and room number
      */
@@ -117,13 +117,13 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
             if (!advertisement.isWithdrawn() && (refusal == null) == joinable) {
                 RoomKey key = advertisement.getKey();
                 SessionIdentity identity = ClientRooms.readIdentity(fingerprint);
-                byte[] joinKey = description.getJoinKey();
+                byte[] joinKey = description.findJoinKey();
 
                 rooms.add(new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(key.getHost().getBytes()), key.getConnection()), key.getNumber(),
                                           new RoomDescription(description.getRoomName(), description.getHostName(), description.getMapName(),
                                                               description.getPlayers(), description.getCapacity(),
                                                               description.isStarted(), joinKey != null, description.getModData()),
-                                          identity, joinKey, refusal, this.client.estimateLatency(advertisement.getCoordinate())));
+                                          identity, joinKey, refusal, this.client.estimateLatency(advertisement.findCoordinate())));
             }
         }
 
@@ -134,7 +134,7 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
      * @return why no node could be searched, or {@code null} while the search runs or if at least one node answered
      */
     @Override
-    public @Nullable LinkFailure getFailure() {
+    public @Nullable LinkFailure findFailure() {
         if (!this.complete) {
             return null;
         }
@@ -145,7 +145,7 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
             }
         }
 
-        LinkFailure failure = this.client.getFailure();
+        LinkFailure failure = this.client.findFailure();
 
         return failure != null ? failure : LinkFailure.NO_NODE_ANSWERED;
     }

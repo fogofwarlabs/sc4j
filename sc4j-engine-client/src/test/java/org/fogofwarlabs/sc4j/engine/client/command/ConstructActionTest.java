@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -142,7 +143,7 @@ final class ConstructActionTest {
         GameDefinition.Builder builder = this.scenario.createDefinition(map, settings)
                                                       .setMapPopulator(MapPopulator.NONE)
                                                       .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
-                                                              .setBuildOrder(settings.getOrders().getBuild())
+                                                              .setBuildOrder(settings.getOrders().getType(StandardOrder.BUILD))
                                                               .build());
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, this.scenario.getWardens()))

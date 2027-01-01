@@ -235,9 +235,9 @@ public abstract sealed class RoomChange {
         @Override
         public boolean isAllowed(@NotNull RoomState room, @NotNull RoomMember member) {
             RoomSlot slot = room.findSlot(this.slotIndex);
-            RoomMember host = room.getHost();
+            RoomMember host = room.findHost();
 
-            return slot != null && (slot.getMember() == member.getPeer() ||
+            return slot != null && (slot.findMember() == member.getPeer() ||
                                     slot.getState() != SlotState.HUMAN && host != null && host.getPeer() == member.getPeer());
         }
 
@@ -257,7 +257,7 @@ public abstract sealed class RoomChange {
             }
 
             RoomState changed = room.withSlot(this.change(slot));
-            RoomMember holder = slot.getMember() == null ? null : changed.findMember(slot.getMember());
+            RoomMember holder = slot.findMember() == null ? null : changed.findMember(slot.findMember());
 
             return holder == null ? changed : changed.withMember(holder.withReady(false));
         }
@@ -286,7 +286,7 @@ public abstract sealed class RoomChange {
         /**
          * @return the faction, or {@code null} for one the rules choose at the start
          */
-        public @Nullable Faction getFaction() {
+        public @Nullable Faction findFaction() {
             return this.faction;
         }
 
@@ -579,7 +579,7 @@ public abstract sealed class RoomChange {
          * Returns a slot held as another slot is held: by its state and member.
          */
         private static @NotNull RoomSlot holdAs(@NotNull RoomSlot slot, @NotNull RoomSlot holder) {
-            return new RoomSlot(slot.getIndex(), holder.getState(), holder.getMember(), slot.getTeam(), slot.getColorIndex(), slot.getFaction());
+            return new RoomSlot(slot.getIndex(), holder.getState(), holder.findMember(), slot.getTeam(), slot.getColorIndex(), slot.findFaction());
         }
 
         /**
@@ -657,7 +657,7 @@ public abstract sealed class RoomChange {
 
             RoomState swapped = new RoomState(room.getMap(), slots, room.getMembers(), room.getCapacity(), room.getOptions(), room.getRules());
 
-            return unready(unready(swapped, first.getMember()), second.getMember());
+            return unready(unready(swapped, first.findMember()), second.findMember());
         }
 
         /**
@@ -869,8 +869,8 @@ public abstract sealed class RoomChange {
     }
 
     /**
-     * Lets a member join the room: it takes the first open slot, or observes if no slot is open. The host makes it for a guest it accepts; no
-     * member requests it.
+     * Lets a member join the room: it takes the first open slot, or observes if no slot is open. The host makes it for itself when the room
+     * opens and for a guest it accepts; no member requests it.
      */
     public static final class Join extends RoomChange {
         Join() {

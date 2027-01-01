@@ -89,9 +89,9 @@ final class CombatTargeting implements Targeting {
             return false;
         }
 
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
 
-        if (owner == null || targetUnit.getOwner() == null) {
+        if (owner == null || targetUnit.findOwner() == null) {
             return false;
         }
 
@@ -137,7 +137,7 @@ final class CombatTargeting implements Targeting {
         TypeTable<WeaponType> weaponTable = this.tables.getWeaponTable();
         long minimumRange = weaponTable.get(WeaponProperties.MINIMUM_RANGE, weapon);
         int maximumRange = weaponTable.get(WeaponProperties.MAXIMUM_RANGE, weapon);
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
 
         if (owner != null) {
             maximumRange = this.tables.getWeaponStat(Stat.WEAPON_RANGE, owner, weapon, unit, maximumRange);
@@ -188,8 +188,8 @@ final class CombatTargeting implements Targeting {
      */
     @Override
     public @Nullable Unit findTarget(@NotNull Unit unit) {
-        UnitType type = unit.getType();
-        Player owner = unit.getOwner();
+        UnitType type = unit.findType();
+        Player owner = unit.findOwner();
         int typeIndex = this.tables.getTypeIndex(unit);
 
         if (type == null || owner == null || typeIndex == TypeRegistry.NO_INDEX || unit.isInGame() && !unit.isInWorld()) {
@@ -240,8 +240,8 @@ final class CombatTargeting implements Targeting {
      * @return {@code true} if the unit's owner treats the other's owner as an enemy, {@code false} otherwise
      */
     boolean isEnemy(@NotNull Unit unit, @NotNull Unit otherUnit) {
-        Player owner = unit.getOwner();
-        Player otherOwner = otherUnit.getOwner();
+        Player owner = unit.findOwner();
+        Player otherOwner = otherUnit.findOwner();
 
         return owner != null && otherOwner != null && this.relations.isEnemy(owner, otherOwner);
     }
@@ -261,7 +261,7 @@ final class CombatTargeting implements Targeting {
             return CombatTables.NO_MOUNT;
         }
 
-        return this.tables.findTargetMount(typeIndex, targetTypeIndex, TargetRelation.of(this.relations, unit.getOwner(), targetUnit.getOwner()));
+        return this.tables.findTargetMount(typeIndex, targetTypeIndex, TargetRelation.of(this.relations, unit.findOwner(), targetUnit.findOwner()));
     }
 
     /**
@@ -271,7 +271,7 @@ final class CombatTargeting implements Targeting {
     private int findAcquisitionMountIndex(@NotNull Unit unit, @NotNull Unit targetUnit) {
         int typeIndex = this.tables.getTypeIndex(unit);
         int targetTypeIndex = this.tables.getTypeIndex(targetUnit);
-        TargetRelation relation = TargetRelation.of(this.relations, unit.getOwner(), targetUnit.getOwner());
+        TargetRelation relation = TargetRelation.of(this.relations, unit.findOwner(), targetUnit.findOwner());
 
         if (typeIndex == TypeRegistry.NO_INDEX || targetTypeIndex == TypeRegistry.NO_INDEX || relation == null) {
             return CombatTables.NO_MOUNT;
@@ -299,7 +299,7 @@ final class CombatTargeting implements Targeting {
             return false;
         }
 
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
 
         return owner != null && this.visibility.isUnitVisible(owner, candidate);
     }

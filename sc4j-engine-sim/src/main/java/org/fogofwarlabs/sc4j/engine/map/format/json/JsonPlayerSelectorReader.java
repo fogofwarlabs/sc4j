@@ -18,5 +18,5 @@ public interface JsonPlayerSelectorReader {
      * @return the player selector
      * @throws IOException if a field is missing or invalid
      */
-    @NotNull PlayerSelector read(@NotNull JsonTriggerFields fields) throws IOException;
+    @NotNull PlayerSelector read(@NotNull JsonTriggerFieldReader fields) throws IOException;
 }

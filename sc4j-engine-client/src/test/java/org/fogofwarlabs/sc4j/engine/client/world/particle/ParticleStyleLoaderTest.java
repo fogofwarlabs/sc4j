@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.world.particle;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
@@ -62,7 +63,7 @@ final class ParticleStyleLoaderTest {
                           StandardCharsets.UTF_8);
         ImageIO.write(new BufferedImage(8, 4, BufferedImage.TYPE_INT_ARGB), "png", effects.resolve("sparks.png").toFile());
 
-        PackAssets pack = PackAssets.open(folder);
+        PackAssets pack = PackAssets.open(LocalFolder.of(folder));
 
         pack.addType(ParticleStyle.RESOURCE_TYPE, ParticleStyleLoader.SECTION, loader);
 

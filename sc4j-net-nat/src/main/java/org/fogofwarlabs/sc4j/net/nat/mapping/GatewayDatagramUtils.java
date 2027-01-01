@@ -32,7 +32,7 @@ final class GatewayDatagramUtils {
                                              @NotNull Predicate<@NotNull DatagramPacket> accepts) throws IOException {
         InetSocketAddress target = route.getAddress();
 
-        try (DatagramSocket socket = new DatagramSocket(new InetSocketAddress(route.getLocalAddress(), 0))) {
+        try (DatagramSocket socket = new DatagramSocket(new InetSocketAddress(route.findLocalAddress(), 0))) {
             long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(answerMillis);
             long nextSendNanos = System.nanoTime();
             long intervalMillis = FIRST_RESEND_MILLIS;
@@ -88,7 +88,7 @@ final class GatewayDatagramUtils {
      * @return the local address, or {@code null} if no route leads to the gateway
      */
     static @Nullable InetAddress findLocalAddress(@NotNull GatewayRoute route) {
-        InetAddress routed = route.getLocalAddress();
+        InetAddress routed = route.findLocalAddress();
 
         if (routed != null) {
             return routed;

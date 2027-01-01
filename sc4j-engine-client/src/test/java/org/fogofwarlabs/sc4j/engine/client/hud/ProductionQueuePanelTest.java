@@ -8,10 +8,8 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
@@ -85,31 +83,6 @@ final class ProductionQueuePanelTest {
         }
     }
 
-    /**
-     * Measures nothing and draws nothing.
-     */
-    private static final class EmptyFont implements Font {
-        @Override
-        public int getLineHeight() {
-            return LINE_HEIGHT;
-        }
-
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return 0;
-        }
-
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x;
-        }
-    }
-
     private static void press(@NotNull GameScreen screen, float x, float y) {
         screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false));
         screen.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y));
@@ -178,9 +151,9 @@ final class ProductionQueuePanelTest {
         SkirmishScenario content = skirmish.getScenario();
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         ProductionSystem production = game.getSystem(ProductionSystem.KEY);
-        LocalInputs queue = (LocalInputs) session.getCommandSink();
+        LocalInputs queue = (LocalInputs) session.findCommandSink();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         Assertions.assertNotNull(player);
@@ -195,8 +168,8 @@ final class ProductionQueuePanelTest {
         production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
         production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new FixedFontFixture(0, LINE_HEIGHT),
                                                                   type -> type.getId().getName(), screen.getTexts());
             HudLayer hud = screen.getHud();
             CancelAction cancel = new CancelAction(game, new CancelProductionCommandType(CANCEL_ID), null);
@@ -205,14 +178,14 @@ final class ProductionQueuePanelTest {
             panel.setCancelAction(cancel);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertSame(cancel, panel.getCancelAction());
+            Assertions.assertSame(cancel, panel.findCancelAction());
 
             Assertions.assertNull(panel.findShownUnit(), "nothing is selected");
             Assertions.assertFalse(panel.isShown());
             Assertions.assertEquals(0, panel.getWidth(), "the console has no queue region");
 
-            SelectionPanel selectionPanel = Assertions.assertInstanceOf(SelectionPanel.class, hud.getSelectionDisplay());
-            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, hud.getCommandDisplay());
+            SelectionPanel selectionPanel = Assertions.assertInstanceOf(SelectionPanel.class, hud.findSelectionDisplay());
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, hud.findCommandDisplay());
 
             Assertions.assertEquals(selectionPanel.getX() + selectionPanel.getWidth() + StandardHudLayout.SECTION_GAP, card.getX(),
                                     "the selection panel takes the queue's region");
@@ -263,9 +236,9 @@ final class ProductionQueuePanelTest {
         SkirmishScenario content = skirmish.getScenario();
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         ProductionSystem production = game.getSystem(ProductionSystem.KEY);
-        LocalInputs queue = (LocalInputs) session.getCommandSink();
+        LocalInputs queue = (LocalInputs) session.findCommandSink();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         Assertions.assertNotNull(player);
@@ -279,8 +252,8 @@ final class ProductionQueuePanelTest {
         production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
         production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new FixedFontFixture(0, LINE_HEIGHT),
                                                                   type -> type.getId().getName(), screen.getTexts());
             HudLayer hud = screen.getHud();
             RegionControls controls = new RegionControls();
@@ -294,17 +267,17 @@ final class ProductionQueuePanelTest {
 
             Widget region = hud.getQueueRegion();
 
-            Assertions.assertSame(hud, controls.getWidget().getParent(), "the replay controls are a part of their own");
+            Assertions.assertSame(hud, controls.getWidget().findParent(), "the replay controls are a part of their own");
             Assertions.assertEquals(region.getLeft(), controls.getWidget().getLeft(), "the replay controls stand over the queue region");
             Assertions.assertEquals(region.getWidth(), controls.getWidget().getWidth());
-            Assertions.assertNull(panel.getLayer(), "the panel leaves the layer while replay controls are set");
+            Assertions.assertNull(panel.findLayer(), "the panel leaves the layer while replay controls are set");
 
             hud.setReplayControls(null);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             float[] secondSlot = findSlot(screen, panel, 1);
 
-            Assertions.assertSame(hud, panel.getLayer(), "the panel is hosted again");
+            Assertions.assertSame(hud, panel.findLayer(), "the panel is hosted again");
 
             press(screen, (secondSlot[0] + secondSlot[2]) / HALF_DIVISOR, (secondSlot[1] + secondSlot[3]) / HALF_DIVISOR);
 
@@ -318,7 +291,7 @@ final class ProductionQueuePanelTest {
         SkirmishScenario content = skirmish.getScenario();
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
@@ -338,11 +311,11 @@ final class ProductionQueuePanelTest {
 
         Unit building = placeBuilding(game.getSystem(ConstructionSystem.KEY), worker, content);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new FixedFontFixture(0, LINE_HEIGHT),
                                                                   type -> type.getId().getName(), screen.getTexts());
 
-            screen.setTheme(Theme.builder().set(HudStyles.QUEUE_PANEL_WIDTH, NARROW_PANEL_WIDTH).build());
+            screen.setTheme(new Theme.Builder().set(HudStyles.QUEUE_PANEL_WIDTH, NARROW_PANEL_WIDTH).build());
             screen.getHud().setQueueDisplay(panel);
             SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
@@ -369,7 +342,7 @@ final class ProductionQueuePanelTest {
         SkirmishScenario content = skirmish.getScenario();
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
@@ -385,8 +358,8 @@ final class ProductionQueuePanelTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new FixedFontFixture(0, LINE_HEIGHT),
                                                                   type -> type.getId().getName(), screen.getTexts());
 
             screen.getHud().setQueueDisplay(panel);

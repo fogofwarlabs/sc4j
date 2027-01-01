@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
@@ -18,8 +19,11 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory;
+import org.fogofwarlabs.sc4j.net.discovery.LanRoomNetwork;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
@@ -29,11 +33,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
@@ -50,8 +54,6 @@ final class RoomSessionTest {
     private static final long STEP_MILLIS = 10L;
     private static final long WAIT_SECONDS = 120L;
 
-    private static final @NotNull String LOOPBACK = "127.0.0.1";
-    private static final int ANY_PORT = 0;
     private static final int PLAYER_COUNT = 2;
     private static final int DIGEST_LENGTH = 32;
 
@@ -77,7 +79,7 @@ final class RoomSessionTest {
         private ScenarioGames(@NotNull LockstepGameScenario scenario, @NotNull Path folder) {
             this.scenario   = scenario;
             this.setupCodec = new GameSetupCodec(List.of(scenario.getScenario().getWardens(), scenario.getScenario().getRaiders()), List.of());
-            this.lobbyMaps  = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION);
+            this.lobbyMaps  = new FolderLobbyMaps(MapFolders.of(List.of(LocalFolder.of(folder)), SAVE_FOLDER), EXTENSION);
         }
 
         @Override
@@ -129,10 +131,10 @@ final class RoomSessionTest {
      * Holds the two started machines of a test.
      */
     private static final class Machines {
-        private final @NotNull RoomSession<InetSocketAddress> host;
-        private final @NotNull RoomSession<InetSocketAddress> joiner;
+        private final @NotNull RoomSession<NetworkAddress> host;
+        private final @NotNull RoomSession<NetworkAddress> joiner;
 
-        private Machines(@NotNull RoomSession<InetSocketAddress> host, @NotNull RoomSession<InetSocketAddress> joiner) {
+        private Machines(@NotNull RoomSession<NetworkAddress> host, @NotNull RoomSession<NetworkAddress> joiner) {
             this.host   = host;
             this.joiner = joiner;
         }
@@ -152,7 +154,13 @@ final class RoomSessionTest {
     }
 
     private static @NotNull LanNetwork openNetwork() throws IOException {
-        return LanNetwork.open(new InetSocketAddress(LOOPBACK, ANY_PORT));
+        return LanNetwork.open(NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT));
+    }
+
+    private static @NotNull NetworkAddress findFreeAddress() throws IOException {
+        try (LanNetwork network = openNetwork()) {
+            return network.getLocalAddress();
+        }
     }
 
     private static @NotNull SessionIdentity createIdentity() {
@@ -190,20 +198,20 @@ final class RoomSessionTest {
         RoomState room = createRoom(map, settings);
         LanNetwork hostNetwork = openNetwork();
         LanRoomDirectory directory = new LanRoomDirectory(hostNetwork, NetworkClock.SYSTEM, createIdentity(), List.of());
-        RoomJoin<InetSocketAddress> join = RoomJoin.direct(hostNetwork.getLocalAddress(), NO_PASSWORD);
+        RoomJoin<NetworkAddress> join = RoomJoin.direct(hostNetwork.getLocalAddress(), NO_PASSWORD);
 
         Files.write(hostFolder.resolve("twin-rocks" + EXTENSION), MapTestResources.read(MapTestResources.TWIN_ROCKS));
 
-        try (RoomSession<InetSocketAddress> host = hostFactory.host(hostNetwork, new ScenarioRules(scenario), room, "host", NO_PASSWORD, directory,
-                                                                    ROOM_NAME);
-             RoomSession<InetSocketAddress> joiner = joinerFactory.join(openNetwork(), join, "joiner")) {
+        try (RoomSession<NetworkAddress> host = hostFactory.host(hostNetwork, new ScenarioRules(scenario), room, "host", NO_PASSWORD, directory,
+                                                                 ROOM_NAME);
+             RoomSession<NetworkAddress> joiner = joinerFactory.join(openNetwork(), join, "joiner")) {
             Machines machines = new Machines(host, joiner);
             LobbyHost<?> hostLobby = Assertions.assertInstanceOf(LobbyHost.class, host.getLobby());
 
-            Assertions.assertNotNull(hostLobby.getPublishedRoom(), "the host publishes the room in the directory");
+            Assertions.assertNotNull(hostLobby.findPublishedRoom(), "the host publishes the room in the directory");
 
             waitUntil(() -> {
-                RoomMember local = joiner.getLobby().getLocalMember();
+                RoomMember local = joiner.getLobby().findLocalMember();
 
                 return local != null && local.getMapState() == LobbyMapState.PRESENT;
             }, machines::poll);
@@ -231,6 +239,12 @@ final class RoomSessionTest {
         }
 
         return Assertions.fail("the game has no other participant");
+    }
+
+    private static void assertLine(@NotNull LockstepPeer peer, @NotNull String name, @NotNull String text, @NotNull RoomChatLine line) {
+        Assertions.assertSame(peer, line.getPeer());
+        Assertions.assertEquals(name, line.getName());
+        Assertions.assertEquals(text, line.getText());
     }
 
     private static void waitUntil(@NotNull BooleanSupplier condition, @NotNull Runnable round) {
@@ -275,10 +289,56 @@ final class RoomSessionTest {
     }
 
     @Test
+    void a_room_is_hosted_and_joined_on_connections_of_a_room_network(@TempDir @NotNull Path folder) throws IOException {
+        LockstepGameScenario scenario = new LockstepGameScenario();
+        NetworkGameSettings settings = createSettings(scenario);
+        RoomSessionFactory factory = createFactory(scenario, folder, settings);
+        ScenarioRules rules = new ScenarioRules(scenario);
+        RoomState room = createRoom(scenario.createSetup(SEED).getMap(), settings);
+        NetworkAddress hostAddress = findFreeAddress();
+
+        try (LanRoomNetwork hostRooms = new LanRoomNetwork(createIdentity(), hostAddress);
+             LanRoomNetwork guestRooms = new LanRoomNetwork(createIdentity(), hostAddress)) {
+            Assertions.assertThrows(IllegalArgumentException.class, () -> factory.host(hostRooms, rules, room, "host", NO_PASSWORD, ROOM_NAME),
+                                    "the folder has no map");
+
+            Files.write(folder.resolve("twin-rocks" + EXTENSION), MapTestResources.read(MapTestResources.TWIN_ROCKS));
+
+            // The port is free again only if the refused room closed its connection.
+            try (RoomSession<NetworkAddress> host = factory.host(hostRooms, rules, room, "host", NO_PASSWORD, ROOM_NAME)) {
+                waitUntil(() -> !guestRooms.getRooms().isEmpty(), () -> {
+                    pollRoom(host);
+                    guestRooms.update();
+                });
+
+                FoundRoom<NetworkAddress> found = guestRooms.getRooms().getFirst();
+
+                Assertions.assertEquals(ROOM_NAME, found.getDescription().getRoomName());
+
+                try (RoomSession<NetworkAddress> joiner = factory.join(guestRooms, found, NO_PASSWORD, "joiner")) {
+                    waitUntil(() -> joiner.getLobby().findLocalMember() != null, () -> {
+                        pollRoom(host);
+                        pollRoom(joiner);
+                    });
+                }
+
+                RoomJoin<NetworkAddress> direct = RoomJoin.direct(hostAddress, NO_PASSWORD);
+
+                try (RoomSession<NetworkAddress> joiner = factory.join(guestRooms, direct, "typing joiner")) {
+                    waitUntil(() -> joiner.getLobby().findLocalMember() != null, () -> {
+                        pollRoom(host);
+                        pollRoom(joiner);
+                    });
+                }
+            }
+        }
+    }
+
+    @Test
     void the_first_tick_waits_until_every_machine_is_ready_and_chat_reaches_the_other_machine_during_play(@TempDir @NotNull Path folder) throws IOException {
         runStarted(folder, machines -> {
-            RoomSession<InetSocketAddress> host = machines.host;
-            RoomSession<InetSocketAddress> joiner = machines.joiner;
+            RoomSession<NetworkAddress> host = machines.host;
+            RoomSession<NetworkAddress> joiner = machines.joiner;
             long holdEnd = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(HOLD_MILLIS);
 
             host.reportReady();
@@ -299,25 +359,26 @@ final class RoomSessionTest {
                 runTick(joiner, ticks, 1);
             });
 
+            PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.getNetworkGame().findMessages());
+            PeerMessages<NetworkAddress> joinerMessages = Objects.requireNonNull(joiner.getNetworkGame().findMessages());
             GameChat hostChat = host.createChat();
             GameChat joinerChat = joiner.createChat();
-            List<String> hostLines = new ArrayList<>();
-            List<String> joinerLines = new ArrayList<>();
+            List<RoomChatLine> hostLines = new ArrayList<>();
+            List<RoomChatLine> joinerLines = new ArrayList<>();
+            String longest = "x".repeat(GameChat.MAXIMUM_TEXT_LENGTH);
+            RoomChatLine whisper = Objects.requireNonNull(joinerChat.sendTo("HOST", "you too"), "a name matches in any case");
 
-            hostChat.send("gl hf");
+            assertLine(joinerMessages.getLocalPeer(), "joiner", "you too", whisper);
+            Assertions.assertNull(joinerChat.sendTo("joiner", "me"), "a member does not whisper to itself");
+            assertLine(hostMessages.getLocalPeer(), "host", "gl hf", hostChat.send("gl hf"));
+            assertLine(hostMessages.getLocalPeer(), "host", longest, hostChat.send(longest + "x"));
 
-            Assertions.assertTrue(joinerChat.sendTo("HOST", "you too"), "a name matches in any case");
-            Assertions.assertFalse(joinerChat.sendTo("joiner", "me"), "a member does not whisper to itself");
-            Assertions.assertEquals("host: gl hf", hostChat.createLocalLine("gl hf"));
-            Assertions.assertEquals("host: " + "x".repeat(GameChat.MAXIMUM_TEXT_LENGTH),
-                                    hostChat.createLocalLine("x".repeat(GameChat.MAXIMUM_TEXT_LENGTH + 1)), "a line is cut");
-
-            waitUntil(() -> hostLines.size() == 1 && joinerLines.size() == 1, () -> {
+            waitUntil(() -> hostLines.size() == 1 && joinerLines.size() == 2, () -> {
                 host.runTick();
                 joiner.runTick();
 
-                String hostLine = hostChat.receive();
-                String joinerLine = joinerChat.receive();
+                RoomChatLine hostLine = hostChat.receive();
+                RoomChatLine joinerLine = joinerChat.receive();
 
                 if (hostLine != null) {
                     hostLines.add(hostLine);
@@ -328,16 +389,17 @@ final class RoomSessionTest {
                 }
             });
 
-            Assertions.assertEquals(List.of("joiner: you too"), hostLines);
-            Assertions.assertEquals(List.of("host: gl hf"), joinerLines);
+            assertLine(findOtherPeer(hostMessages), "joiner", "you too", hostLines.getFirst());
+            assertLine(findOtherPeer(joinerMessages), "host", "gl hf", joinerLines.getFirst());
+            assertLine(findOtherPeer(joinerMessages), "host", longest, joinerLines.getLast());
         });
     }
 
     @Test
     void run_due_ticks_should_run_no_tick_until_every_machine_is_ready_and_then_only_the_elapsed_ticks(@TempDir @NotNull Path folder) throws IOException {
         runStarted(folder, machines -> {
-            RoomSession<InetSocketAddress> host = machines.host;
-            RoomSession<InetSocketAddress> joiner = machines.joiner;
+            RoomSession<NetworkAddress> host = machines.host;
+            RoomSession<NetworkAddress> joiner = machines.joiner;
             long holdEnd = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(HOLD_MILLIS);
 
             host.reportReady();
@@ -370,8 +432,8 @@ final class RoomSessionTest {
     @Test
     void a_machine_that_leaves_before_it_is_ready_no_longer_holds_the_first_tick(@TempDir @NotNull Path folder) throws IOException {
         runStarted(folder, machines -> {
-            RoomSession<InetSocketAddress> host = machines.host;
-            RoomSession<InetSocketAddress> joiner = machines.joiner;
+            RoomSession<NetworkAddress> host = machines.host;
+            RoomSession<NetworkAddress> joiner = machines.joiner;
             int[] ticks = new int[1];
 
             host.reportReady();
@@ -393,11 +455,11 @@ final class RoomSessionTest {
     @Test
     void a_machine_that_never_reports_it_is_ready_no_longer_holds_the_first_tick_after_the_drop_time(@TempDir @NotNull Path folder) throws IOException {
         runStarted(folder, SHORT_TIMEOUTS, machines -> {
-            RoomSession<InetSocketAddress> host = machines.host;
-            RoomSession<InetSocketAddress> joiner = machines.joiner;
-            PeerMessages<InetSocketAddress> hostMessages = host.getNetworkGame().getMessages();
-            PeerMessages<InetSocketAddress> joinerMessages = joiner.getNetworkGame().getMessages();
-            NetworkSession hostSession = host.getNetworkGame().getNetworkSession();
+            RoomSession<NetworkAddress> host = machines.host;
+            RoomSession<NetworkAddress> joiner = machines.joiner;
+            PeerMessages<NetworkAddress> hostMessages = host.getNetworkGame().findMessages();
+            PeerMessages<NetworkAddress> joinerMessages = joiner.getNetworkGame().findMessages();
+            NetworkSession hostSession = host.getNetworkGame().findNetworkSession();
             long reportedMillis = NetworkClock.SYSTEM.getMillis();
             int[] ticks = new int[1];
 

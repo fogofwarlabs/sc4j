@@ -25,7 +25,7 @@ final class OpenAlAudioDeviceTest {
      * The rendered blocks after which a voice of one block has ended.
      */
     private static final int PLAYED_BLOCKS = 4;
-    private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
     private static final float HALF_GAIN = 0.5f;
     private static final float RIGHT = 1.0f;
@@ -128,7 +128,7 @@ final class OpenAlAudioDeviceTest {
             }
 
             Assertions.assertFalse(voice.isPlaying(), "the voice ended with its samples");
-            Assertions.assertEquals(PLAYED_BLOCKS * (long) RENDER_FRAMES * NANOSECONDS_PER_SECOND / SAMPLE_RATE, device.getTime());
+            Assertions.assertEquals(PLAYED_BLOCKS * (long) RENDER_FRAMES * NANOS_PER_SECOND / SAMPLE_RATE, device.getTime());
 
             voice.setBuffer(null);
             voice.release();

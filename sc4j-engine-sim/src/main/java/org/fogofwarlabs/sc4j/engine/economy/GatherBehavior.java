@@ -66,7 +66,7 @@ public class GatherBehavior implements OrderBehavior<OrderContext> {
      */
     @Override
     public void start(@NotNull OrderContext context, @NotNull Unit unit) {
-        this.harvest.setGatherTarget(unit, context.getOrders().getOrderTargetUnit(unit));
+        this.harvest.setGatherTarget(unit, context.getOrders().findOrderTargetUnit(unit));
     }
 
     /**
@@ -89,7 +89,7 @@ public class GatherBehavior implements OrderBehavior<OrderContext> {
             return;
         }
 
-        Unit container = this.harvest.getGatherTarget(unit);
+        Unit container = this.harvest.findGatherTarget(unit);
 
         if (container == null) {
             OrderSystem orders = context.getOrders();

@@ -8,20 +8,21 @@ What the engine API is, how its version changes and what stays compatible. Summa
 
 The API is every `public` or `protected` class, interface, constructor, method and field (constant values included) of the main classes of the modules in section 1.1, without the internal elements of section 2, and the published test fixtures of section 1.2.
 
-The Javadoc of an API element is part of its contract. Every API element has Javadoc, and `javadoc` runs without warnings; the build fails on a javadoc warning.
+The Javadoc of an API element is part of its contract. Every API element has Javadoc; a `javadoc` warning fails the build.
 
 ### 1.1 Modules
 
 | Module | Contents | Listing |
 |---|---|---|
-| `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers, versions, session identity, work services and threads, the frozen slot table of registries | `sc4j-base/api/sc4j-base.api` |
+| `sc4j-base` | exceptions, logging, binary, JSON and text helpers, files and folders (`base.file`), permissions and file windows (`base.permission`, `base.prompt`), versions, session identity, work services and threads, the frozen slot table of registries | `sc4j-base/api/sc4j-base.api` |
 | `sc4j-install` | install layout, files of a mod, of the launcher, of Beacon.Link and of translation, development install, installation records | `sc4j-install/api/sc4j-install.api` |
-| `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, validation, typed settings (`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`) and the engine settings, engine API version | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
+| `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, validation, typed settings (`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`) and the engine settings, engine API version, release status | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
+| `sc4j-mod-check` | the mod check of section 2.2: `ModChecker`, what mods may use (`ModAccess`), summaries and tables of class files | `sc4j-mod-check/api/sc4j-mod-check.api` |
 | `sc4j-engine-core` | fixed-point and integer math, players and player sets | `sc4j-engine-core/api/sc4j-engine-core.api` |
 | `sc4j-engine-asset` | resource models (graphics, audio, text), typed resource provider (`ResourceType<T>`, `ResourceLoader<T>`, `ResourceProvider`), standard data pack resources (`PackSource`, `PackManifest`, `PackAssets`) | `sc4j-engine-asset/api/sc4j-engine-asset.api` |
 | `sc4j-engine-sim` | game, units and their lifecycle, player relations and game outcome, entity pools and columns, state hash and snapshots, terrain, map grid, default systems, content identities, ids and registries, content tables, animation programs, orders, commands, computer players, triggers, pack content and animation reader, maps, lockstep, network sessions, rollback and timeline, replays, saved games | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
-| `sc4j-net` | network layer without the simulation: datagram links and ports, game network contract, local network, room key tag, reliable stream, payload transfer, room directory | `sc4j-net/api/sc4j-net.api` |
-| `sc4j-net-nat` | port mapping (PCP, NAT-PMP, UPnP) and the inbound firewall check | `sc4j-net-nat/api/sc4j-net-nat.api` |
+| `sc4j-net` | network layer without the simulation: datagram links and ports, game network contract, local network, rooms, sockets of a mod's own (`net.access`), room key tag, reliable stream, payload transfer, room directory | `sc4j-net/api/sc4j-net.api` |
+| `sc4j-net-nat` | port mapping (PCP, NAT-PMP, UPnP), the check of the inbound firewall rules and the request to allow a program | `sc4j-net-nat/api/sc4j-net-nat.api` |
 | `sc4j-runtime-link` | runtime command line and exit codes, launcher link between the launcher and its runtimes | `sc4j-runtime-link/api/sc4j-runtime-link.api` |
 | `sc4j-beaconlink-api` | Beacon.Link interfaces (sessions, rooms, channels, overlay network and room directory) and community interfaces | `sc4j-beaconlink-api/api/sc4j-beaconlink-api.api` |
 | `sc4j-beaconlink-chat` | channel chat presenter and community texts by text key (`CommunityText`) with their catalog | `sc4j-beaconlink-chat/api/sc4j-beaconlink-chat.api` |
@@ -29,14 +30,16 @@ The Javadoc of an API element is part of its contract. Every API element has Jav
 | `sc4j-engine-client` | client platform contracts and the headless platform, host, scenes, input, render API, projections, text, UI toolkit (widgets, layers, themes, dialog definitions), HUD, command card, console, cursors, camera, world view, audio, video | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | desktop client platform `LwjglPlatform` (GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows extras); its implementations are internal | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | FFmpeg video decoder `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
-| `sc4j-engine-script` | script host (QuickJS built to WebAssembly) and its inspector; its wasmtime binding is internal | `sc4j-engine-script/api/sc4j-engine-script.api` |
-| `sc4j-engine` | mod API (`engine.mod`), mod host (`engine.mod.host`), default headless tasks (`engine.mod.task`), mod identity (`engine.mod.identity`), client shell and stored game lists (`engine.app`), settings forms (`engine.app.form`), engine default client and scenes (`engine.app.scene`), lobby parts without widgets (`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
+| `sc4j-engine-script` | script host (QuickJS built to WebAssembly), its inspector (`engine.script.inspector`) and the script console (`engine.script.console`); its wasmtime binding is internal | `sc4j-engine-script/api/sc4j-engine-script.api` |
+| `sc4j-engine` | mod API (`engine.mod`), mod host (`engine.mod.host`), default tasks (`engine.mod.task`), mod identity (`engine.mod.identity`), client shell and stored game lists (`engine.app`), client control over the Chrome DevTools Protocol (`engine.app.control`), settings forms (`engine.app.form`), engine default client and scenes (`engine.app.scene`), lobby parts without widgets (`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | GitHub releases, release versions, the check for a newer release, the mod catalog | `sc4j-catalog/api/sc4j-catalog.api` |
 | `sc4j-translate` | translation contract of `ModContext.getTranslator()`: translator, request, context and glossary entry, translation, status, priority | `sc4j-translate/api/sc4j-translate.api` |
 
-A mod compiles against every module of this table except `sc4j-net-nat`, `sc4j-runtime-link`, `sc4j-engine-client-lwjgl` and `sc4j-engine-client-ffmpeg`: the mod plugin adds `sc4j-engine` and `sc4j-catalog`, which expose the rest ([mod author guide, section 4.2](mod-guide.md#42-mod-plugin-tasks-and-settings)).
+The mod plugin adds `sc4j-engine`, which exposes every module a mod may use ([mod author guide, section 4.2](mod-guide.md#42-mod-plugin-tasks-and-settings)). A mod may use `sc4j-base`, `sc4j-mod-manifest`, `sc4j-engine-core`, `sc4j-engine-asset`, `sc4j-engine-sim`, `sc4j-engine-net`, `sc4j-engine-client`, `sc4j-engine-script`, `sc4j-engine`, `sc4j-net`, `sc4j-beaconlink-api`, `sc4j-beaconlink-chat` and `sc4j-translate`; the other modules of the table are API for the launcher, the runtime, the Beacon.Link node, tools and tests, and closed to mods (section 2.2).
 
-The runtime loads the packages of every module of this table only from itself, so a mod jar cannot replace or extend their classes (`ModClassLoader`).
+The packages that mods may use come only from the runtime: a mod jar cannot replace their classes or add classes to them. For a mod, the classes of the other modules and of the runtime's libraries do not exist (`ModClassLoader`).
+
+The methods, the events and the script object `control` of the [client control](client-control.md) are part of the API of `sc4j-engine` and change with its version; they have no separate version number.
 
 ### 1.2 Published test fixtures
 
@@ -46,13 +49,14 @@ A mod's tests use them with `testImplementation testFixtures('org.fogofwarlabs.s
 |---|---|
 | `sc4j-base` | `DirectWorkService`, `ThreadCreationCheck` |
 | `sc4j-install` | `FakeInstallationRecords` |
-| `sc4j-mod-manifest` | `TestJarUtils` |
+| `sc4j-mod-manifest` | `EverydayModScenario`, `TestJarUtils`, `TestSourceUtils` |
 | `sc4j-net` | `LossyDatagramEndpoint`, `ManualNetworkClock` |
 | `sc4j-net-nat` | `GatewayScenario` |
 | `sc4j-beaconlink-api` | `RecordingBeaconLink`, `RecordingCommunitySession` |
 | `sc4j-beaconlink-protocol` | `ManualProtocolClock` |
 | `sc4j-beaconlink` | `ClientScenario` and the loopback NAT emulator (`LoopbackNat`, `LoopbackHosts`, `NatEndpoint`, `NatType`) |
-| `sc4j-engine` | `TestModHost` |
+| `sc4j-engine` | `NetworkGameTaskScenario`, `TestModHost` |
+| `sc4j-engine-script` | `DevToolsClientScenario`, `RequiresWasmtime`, `WasmtimeTestResources` |
 
 Of `sc4j-beaconlink-protocol` and `sc4j-beaconlink` only the test fixtures are API. Other modules publish no test fixtures.
 
@@ -67,7 +71,11 @@ A listing is the `javap -protected -constants` output of the compiled classes, o
 | Bridge methods | appear in the listing |
 | Annotations | do not appear; a nullability change is a contract change that only review catches (section 3.2) |
 
-## 2. Internal elements
+## 2. Internal and closed elements
+
+Section 2.1 says what is not API and may change. Section 2.2 says what a mod may not use, whether it is API or not.
+
+### 2.1 Internal elements
 
 An internal element is public for the engine's modules and the runtime but is not API: it may change or disappear in any version. It carries the JetBrains annotation `@ApiStatus.Internal`, and the `package-info` of an internal package says that it is internal.
 
@@ -86,7 +94,32 @@ An internal element is public for the engine's modules and the runtime but is no
 | class | the class and its nested classes | left out |
 | constructor or method | that member | stays in the listing |
 
-`apiDump` and `apiCheck` read the annotation from the compiled classes, so adding or removing it changes the listing. The table above and the package's `package-info` change in the same commit. The build does not stop a mod from using an internal element.
+`apiDump` and `apiCheck` read the annotation from the compiled classes, so adding or removing it changes the listing. The table above and the package's `package-info` change in the same commit. The mod check does not refuse an element because it is internal; one that must stay closed to mods is closed by section 2.2.
+
+### 2.2 Elements closed to mods
+
+A mod reaches files, the network and other programs only through members of the engine that ask the user or stay in the mod's own folder ([mod author guide, section 2.17](mod-guide.md#217-files-network-and-permissions)). Before a class of a mod loads, the mod check (`ModChecker`, package `check` of `sc4j-mod-check`) reads the class files of its jar and refuses the mod if it uses anything else:
+
+| What | Open to mods |
+|---|---|
+| Modules | the modules of section 1.1 that a mod may use, and the annotations of `org.jetbrains.annotations` |
+| Packages of these modules | all but `engine.mod.host` and `engine.script.wasmtime` |
+| Classes, constructors, methods and fields of these packages | all but those marked `@ClosedToMods` |
+| Members that name a closed type in their signature, such as `java.nio.file.Path` | none, without a mark |
+| JDK | what `jdk-access.txt` of `sc4j-mod-check` opens |
+| Libraries of the runtime | none |
+
+The marks are in the package `base.permission` of `sc4j-base`:
+
+| Mark | Says |
+|---|---|
+| `@ClosedToMods("Use NetworkAccess.openEndpoint.")` | a mod must not use the element; the text says what to use instead |
+| `@OpenToMods("Checks the permission of the run.")` | a mod may use the element although its code reaches outside; the text says why that is safe |
+
+- A mark stands on a package, a class, a constructor, a method or a field, and the nearest mark counts.
+- A member that reaches files, the network, other programs or native code carries one of the two marks. `checkOutside` fails for one without a mark (section 6).
+- Closing an element that was open is an incompatible change, opening one is an addition (section 3.2).
+- The marks stay in the class files and do not appear in the listings.
 
 ## 3. Versions
 
@@ -152,6 +185,7 @@ Each format has its own version number. Before 1.0 every number is 1, and a form
 |---|---|---|
 | Lockstep transport over datagrams: turns, resends, departures, drop agreement | 1 | `DatagramLockstepTransport.PROTOCOL_VERSION` (`sc4j-engine-net`) |
 | LAN room directory | 1 | `LanRoomDirectory.PROTOCOL_VERSION` (`sc4j-net`) |
+| Mark of the local network in front of every datagram | 1 | the last byte of the mark, `MarkedDatagramLink` (`sc4j-net`) |
 | Payload transfer | 1 | `TransferWire.VERSION` (`sc4j-net`, package `net.transfer`) |
 | Network lobby, room key of the game datagrams | 1 | `JoinCheck.PROTOCOL_VERSION` (`sc4j-engine-net`; wire format in `LobbyHost`, tag in `AuthenticatedDatagramLink`) |
 | Game messages (message and leave records, channels) and start barrier reports (channel 1, stage name) | 1 | shares `JoinCheck.PROTOCOL_VERSION` (`sc4j-engine-net`; wire format in `PeerMessages` and `StartBarrier`) |
@@ -160,6 +194,7 @@ Each format has its own version number. Before 1.0 every number is 1, and a form
 | Beacon.Link account backup (`.sc4jaccount`) | 1 | `AccountBackup.VERSION` (`sc4j-beaconlink-peer`) |
 | Mod manifest (`sc4j-mod.json`) | 1 | `ModManifestReader.FORMAT` (`sc4j-mod-manifest`) |
 | Settings value files (`settings.json`, `shared-settings.json`) | 1 | `SettingValuesFile.FORMAT` (`sc4j-mod-manifest`) |
+| Permissions the user allowed for always (`permissions.json`) | 1 | `PermissionsFile.FORMAT` (`sc4j-install`) |
 | Mod catalog | 1 | `ModIndex.FORMAT` (`sc4j-catalog`) |
 | Engine replay | 1 | `EngineReplayFormat` (`sc4j-engine-sim`) |
 | Engine saved game | 1 | `EngineSaveFormat` (`sc4j-engine-sim`) |
@@ -176,8 +211,10 @@ Each format has its own version number. Before 1.0 every number is 1, and a form
 | `testFixturesApiDump` | writes `api/<module>-test-fixtures.api` from the test fixture classes |
 | `apiCheck` | fails when the main classes differ from `api/<module>.api` (a missing file is an empty listing) and prints the removed (`-`) and added (`+`) lines per class |
 | `testFixturesApiCheck` | the same for the test fixtures and `api/<module>-test-fixtures.api` |
+| `checkOutside` | fails for a member that a mod can use and that reaches outside without a mark, for an open member that hands out a closed type, and for a closed object that a cast would open (section 2.2) |
+| `layerCheck` | fails when a package of `sc4j-engine-sim` imports one of a higher layer (`layers.txt`) and the import is not in `layers-known.txt` |
 
-`check`, and so `build`, runs `apiCheck` on every module of section 1.1, and `testFixturesApiCheck` and `testFixturesJavadoc` on every module of section 1.2.
+`check`, and so `build`, runs `apiCheck` on every module of section 1.1, `testFixturesApiCheck` and `testFixturesJavadoc` on every module of section 1.2, `layerCheck` on `sc4j-engine-sim`, and `checkOutside` once for the whole engine.
 
 1. Make the change with its Javadoc.
 2. Run `gradlew apiDump testFixturesApiDump`, or `gradlew :<module>:apiDump` (`:<module>:testFixturesApiDump`).

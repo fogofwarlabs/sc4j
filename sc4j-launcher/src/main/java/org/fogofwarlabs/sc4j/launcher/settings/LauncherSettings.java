@@ -73,28 +73,28 @@ public final class LauncherSettings {
     /**
      * @return the user interface language chosen on the Settings screen, or {@code null} to follow the operating system
      */
-    public @Nullable UiLanguage getLanguage() {
+    public @Nullable UiLanguage findLanguage() {
         return this.language;
     }
 
     /**
      * @return the file name of the mod jar selected last, or {@code null}
      */
-    public @Nullable String getLastMod() {
+    public @Nullable String findLastMod() {
         return this.lastMod;
     }
 
     /**
      * @return the window state, or {@code null} for the default window
      */
-    public @Nullable WindowState getWindow() {
+    public @Nullable WindowState findWindow() {
         return this.window;
     }
 
     /**
      * @return the update repository {@code owner/name} the settings name, or {@code null} if they name none
      */
-    public @Nullable String getSavedUpdateRepository() {
+    public @Nullable String findSavedUpdateRepository() {
         return this.updateRepository;
     }
 
@@ -108,7 +108,7 @@ public final class LauncherSettings {
     /**
      * @return the launcher version the user chose to skip, such as {@code 1.2.0}, or {@code null}
      */
-    public @Nullable String getSkippedVersion() {
+    public @Nullable String findSkippedVersion() {
         return this.skippedVersion;
     }
 
@@ -122,7 +122,7 @@ public final class LauncherSettings {
     /**
      * @return the id of the translation preset chosen for the chat, or {@code null} for none
      */
-    public @Nullable String getTranslationPreset() {
+    public @Nullable String findTranslationPreset() {
         return this.translationPreset;
     }
 

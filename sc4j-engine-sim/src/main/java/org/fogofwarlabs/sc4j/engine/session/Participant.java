@@ -36,7 +36,7 @@ public final class Participant {
     /**
      * @return the player of this machine's game the participant plays, or {@code null} for an observer
      */
-    public @Nullable Player getPlayer() {
+    public @Nullable Player findPlayer() {
         return this.player;
     }
 

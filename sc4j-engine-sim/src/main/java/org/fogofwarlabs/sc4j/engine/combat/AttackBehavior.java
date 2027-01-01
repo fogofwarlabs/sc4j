@@ -55,7 +55,7 @@ public class AttackBehavior implements OrderBehavior<OrderContext> {
     @Override
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
         Game game = context.getGame();
-        Unit target = context.getOrders().getOrderTargetUnit(unit);
+        Unit target = context.getOrders().findOrderTargetUnit(unit);
 
         if (target == null || !this.combat.canAttack(unit, target) || !this.pursuit.pursue(game, unit, target)) {
             game.getSystem(MovementSystem.KEY).setImmovable(unit, false);

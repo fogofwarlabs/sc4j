@@ -13,11 +13,11 @@ public enum LobbyState {
      */
     OPEN,
     /**
-     * The host started the game ({@link GameLobby#getStart()}).
+     * The host started the game ({@link GameLobby#findStart()}).
      */
     STARTED,
     /**
-     * The host or the network refused the join ({@link GameLobby#getFailure()}).
+     * The host or the network refused the join ({@link GameLobby#findFailure()}).
      */
     REFUSED,
     /**

@@ -160,7 +160,7 @@ public final class ModManifest {
     /**
      * @return the display description ({@code description}), or {@code null} when there is none
      */
-    public @Nullable LocalizedText getDescription() {
+    public @Nullable LocalizedText findDescription() {
         return this.description;
     }
 
@@ -174,7 +174,7 @@ public final class ModManifest {
     /**
      * @return the licence ({@code license}), or {@code null} when there is none
      */
-    public @Nullable String getLicense() {
+    public @Nullable String findLicense() {
         return this.license;
     }
 
@@ -188,7 +188,7 @@ public final class ModManifest {
     /**
      * @return the website address ({@code website}), or {@code null} when there is none
      */
-    public @Nullable String getWebsite() {
+    public @Nullable String findWebsite() {
         return this.website;
     }
 
@@ -245,7 +245,7 @@ public final class ModManifest {
     }
 
     /**
-     * @return the mod tools ({@code tools}), in listed order; empty when there are none
+     * @return the mod tools ({@code tools}), in listed order; empty when there are none or this release does not support the mod's engine version
      */
     public @NotNull List<@NotNull ModToolEntry> getTools() {
         return this.tools;

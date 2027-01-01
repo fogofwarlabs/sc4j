@@ -37,7 +37,7 @@ final class FollowBehaviorTest {
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
             game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
@@ -69,10 +69,10 @@ final class FollowBehaviorTest {
             simulation.tick();
         }
 
-        Assertions.assertSame(this.follow, orders.getOrderType(follower));
+        Assertions.assertSame(this.follow, orders.findOrderType(follower));
         Assertions.assertTrue(follower.getPositionX() > 20);
         Assertions.assertTrue(Math.abs(target.getPositionX() - follower.getPositionX()) <= FOLLOW_RANGE);
-        Assertions.assertEquals(follower.getPositionX(), game.getSystem(MovementSystem.KEY).getMotionState().getMovementDestinationX(follower));
+        Assertions.assertEquals(follower.getPositionX(), game.getSystem(MovementSystem.KEY).findMotionState().getMovementDestinationX(follower));
     }
 
     @Test
@@ -85,7 +85,7 @@ final class FollowBehaviorTest {
         orders.assignOrder(follower, this.follow, OrderTarget.NONE);
         simulation.tick();
 
-        Assertions.assertSame(this.guard, orders.getOrderType(follower));
+        Assertions.assertSame(this.guard, orders.findOrderType(follower));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int x, int y) {
@@ -95,7 +95,7 @@ final class FollowBehaviorTest {
         Assertions.assertNotNull(unit);
 
         lifecycle.complete(unit);
-        game.getSystem(MovementSystem.KEY).getMotionState().setMotionProfile(unit, this.walker);
+        game.getSystem(MovementSystem.KEY).findMotionState().setMotionProfile(unit, this.walker);
         game.getSystem(MovementSystem.KEY).recalculateSpeed(unit);
 
         return unit;

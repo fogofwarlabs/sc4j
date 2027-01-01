@@ -48,7 +48,7 @@ final class PortMapperTest {
      * Describes the mapper's state and the requests a gateway recorded, for failure messages.
      */
     private static @NotNull String describe(@NotNull PortMapper mapper, @NotNull GatewayScenario gateway) {
-        String problem = mapper.getProblem();
+        String problem = mapper.findProblem();
 
         return "mapper " + mapper.getState() + (problem == null ? "" : " (" + problem + ")") + ", gateway " + gateway.describeRequests();
     }
@@ -87,7 +87,7 @@ final class PortMapperTest {
         mapper.checkObservedAddress(EXTERNAL);
         await(mapper, gateway, () -> mapper.getState() != PortMappingState.STARTING, "the mapper settles");
 
-        PortMapping mapping = mapper.getMapping();
+        PortMapping mapping = mapper.findMapping();
 
         Assertions.assertNotNull(mapping, () -> "the port is mapped: " + describe(mapper, gateway));
 
@@ -122,7 +122,7 @@ final class PortMapperTest {
                 PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot());
 
                 mapper.checkObservedAddress(EXTERNAL);
-                await(mapper, gateway, () -> mapper.getMapping() != null, "the port is mapped");
+                await(mapper, gateway, () -> mapper.findMapping() != null, "the port is mapped");
                 mapper.close();
 
                 Assertions.assertEquals(List.of(LEASE_SECONDS, 0), gateway.getRequestedLifetimes(MappingProtocol.PCP), "attempt " + attempt);
@@ -147,7 +147,7 @@ final class PortMapperTest {
             mapper.close();
 
             Assertions.assertEquals(PortMappingState.CLOSED, mapper.getState());
-            Assertions.assertNull(mapper.getMapping());
+            Assertions.assertNull(mapper.findMapping());
             Assertions.assertEquals(List.of(LEASE_SECONDS, 0), gateway.getRequestedLifetimes(MappingProtocol.PCP), "the close releases the mapping");
         }
     }
@@ -207,7 +207,7 @@ final class PortMapperTest {
                 await(mapper, gateway, () -> mapper.getState() != PortMappingState.STARTING, "the mapper settles");
 
                 Assertions.assertEquals(PortMappingState.NOT_AVAILABLE, mapper.getState());
-                Assertions.assertEquals("PCP: error 2, NAT-PMP: PCP only, UPnP: no device", mapper.getProblem());
+                Assertions.assertEquals("PCP: error 2, NAT-PMP: PCP only, UPnP: no device", mapper.findProblem());
             }
 
             gateway.setResultCode(0);
@@ -228,8 +228,8 @@ final class PortMapperTest {
                 await(mapper, gateway, () -> mapper.getState() != PortMappingState.STARTING, "the mapper settles");
 
                 Assertions.assertEquals(PortMappingState.NOT_AVAILABLE, mapper.getState());
-                Assertions.assertNull(mapper.getMapping());
-                Assertions.assertEquals("PCP: unsupported version 1, NAT-PMP: error 2, UPnP: no device", mapper.getProblem());
+                Assertions.assertNull(mapper.findMapping());
+                Assertions.assertEquals("PCP: unsupported version 1, NAT-PMP: error 2, UPnP: no device", mapper.findProblem());
             }
         }
     }
@@ -241,7 +241,7 @@ final class PortMapperTest {
             await(mapper, gateway, () -> mapper.getState() != PortMappingState.STARTING, "the mapper settles");
 
             Assertions.assertEquals(PortMappingState.NOT_AVAILABLE, mapper.getState());
-            Assertions.assertEquals("PCP: no answer, NAT-PMP: no answer, UPnP: no device", mapper.getProblem());
+            Assertions.assertEquals("PCP: no answer, NAT-PMP: no answer, UPnP: no device", mapper.findProblem());
             Assertions.assertTrue(gateway.getDatagramCount() > 4, "the requests and searches are resent");
         }
     }
@@ -253,7 +253,7 @@ final class PortMapperTest {
             await(mapper, gateway, () -> mapper.getState() != PortMappingState.STARTING, "the mapper settles");
 
             Assertions.assertEquals(PortMappingState.SKIPPED, mapper.getState());
-            Assertions.assertNull(mapper.getMapping());
+            Assertions.assertNull(mapper.findMapping());
             Assertions.assertEquals(List.of(LEASE_SECONDS, 0), gateway.getRequestedLifetimes(MappingProtocol.PCP));
         }
     }
@@ -281,11 +281,11 @@ final class PortMapperTest {
             mapper.checkObservedAddress(OTHER_PRIVATE);
             mapper.checkObservedAddress(EXTERNAL);
 
-            Assertions.assertSame(mapping, mapper.getMapping(), "a private or equal observed address keeps the mapping");
+            Assertions.assertSame(mapping, mapper.findMapping(), "a private or equal observed address keeps the mapping");
 
             mapper.checkObservedAddress(OTHER_PUBLIC);
 
-            Assertions.assertNull(mapper.getMapping());
+            Assertions.assertNull(mapper.findMapping());
             Assertions.assertEquals(PortMappingState.SKIPPED, mapper.getState());
             awaitLifetimes(mapper, gateway, MappingProtocol.PCP, List.of(LEASE_SECONDS, 0)::equals, "the mapping is released");
         }
@@ -299,11 +299,11 @@ final class PortMapperTest {
             Thread.sleep(QUIET_MILLIS);
 
             Assertions.assertEquals(PortMappingState.STARTING, mapper.getState());
-            Assertions.assertNull(mapper.getMapping());
+            Assertions.assertNull(mapper.findMapping());
 
             mapper.checkObservedAddress(OTHER_PRIVATE);
 
-            Assertions.assertNull(mapper.getMapping(), "an observed address that is not public chooses nothing");
+            Assertions.assertNull(mapper.findMapping(), "an observed address that is not public chooses nothing");
 
             mapper.checkObservedAddress(EXTERNAL);
 
@@ -325,7 +325,7 @@ final class PortMapperTest {
                 mapper.checkObservedAddress(OTHER_PUBLIC);
                 await(mapper, second, () -> mapper.getState() != PortMappingState.STARTING, "the mapper chooses");
 
-                PortMapping mapping = mapper.getMapping();
+                PortMapping mapping = mapper.findMapping();
 
                 Assertions.assertNotNull(mapping);
                 Assertions.assertEquals(new InetSocketAddress(OTHER_PUBLIC, DYNAMIC_PORT_MINIMUM), mapping.getExternalAddress());
@@ -364,7 +364,7 @@ final class PortMapperTest {
             await(mapper, gateway, () -> mapper.getState() != PortMappingState.STARTING, "the mapper chooses");
 
             Assertions.assertEquals(PortMappingState.SKIPPED, mapper.getState());
-            Assertions.assertNull(mapper.getMapping());
+            Assertions.assertNull(mapper.findMapping());
             awaitLifetimes(mapper, gateway, MappingProtocol.PCP, List.of(LEASE_SECONDS, 0)::equals, "the mapping is released");
         }
     }

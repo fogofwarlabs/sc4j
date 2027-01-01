@@ -1,14 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
-import org.fogofwarlabs.sc4j.engine.collision.NoCollision;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
-import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
-import org.fogofwarlabs.sc4j.engine.economy.UnlimitedEconomy;
 import org.fogofwarlabs.sc4j.engine.entity.*;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
@@ -20,22 +16,10 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector;
 import org.fogofwarlabs.sc4j.engine.map.*;
-import org.fogofwarlabs.sc4j.engine.order.NoOrders;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
-import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
-import org.fogofwarlabs.sc4j.engine.path.StraightLinePathfinding;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey;
-import org.fogofwarlabs.sc4j.engine.production.*;
-import org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles;
-import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomFactory;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
-import org.fogofwarlabs.sc4j.engine.spatial.ScanningSpatialIndex;
-import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
@@ -43,8 +27,6 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage;
-import org.fogofwarlabs.sc4j.engine.visibility.OmniscientVisibility;
-import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -65,11 +47,8 @@ public final class GameDefinition {
      * or initializer and an empty content.
      * <p>
      * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}); later registrations fail and later builds
-     * return the same definition. It registers, after the mod's systems, the default of every engine system the mod left out, in this order:
-     * {@link DeclarativeRequirementSystem} without declared requirements, {@link UnlimitedEconomy}, {@link ScanningSpatialIndex},
-     * {@link OmniscientVisibility}, {@link StraightLinePathfinding}, {@link NoCollision}, {@link NoOrders}, {@link InstantHitProjectiles},
-     * {@link NoProduction}, {@link NoResearch}, {@link NoConstruction} and {@link NoRallyPoints}. A tick phase may name these keys whether the
-     * mod registers them or not.
+     * return the same definition. A key the mod registers no system for has the key's default in the games, if it holds one
+     * ({@link SystemKey#hasDefault()}); a tick phase may name such a key as well.
      */
     public static final class Builder {
         private @NotNull TickRate tickRate;
@@ -410,8 +389,8 @@ public final class GameDefinition {
         /**
          * Registers the factory of a system: appends the key, or replaces the factory of a registered key at its position.
          * <p>
-         * A system that holds resources outside the game implements {@link AutoCloseable}; {@link Game#create} closes it only if the creation
-         * fails after the attach began. A created game closes none of its systems.
+         * A system that holds resources outside the game implements {@link AutoCloseable}: {@link Game#close()} closes it after the last
+         * tick, and {@link Game#create} closes it if the creation fails after the attach began.
          *
          * @param <S>     the system type
          * @param key     the key
@@ -663,7 +642,7 @@ public final class GameDefinition {
          * Builds the {@link GameDefinition} instance and closes the builder; a closed builder returns the same instance.
          *
          * @return the built {@link GameDefinition} instance
-         * @throws IllegalStateException if a tick phase names a system that is not registered
+         * @throws IllegalStateException if a tick phase names a system that is not registered and has no default
          */
         public @NotNull GameDefinition build() {
             GameDefinition built = this.definition;
@@ -672,7 +651,6 @@ public final class GameDefinition {
                 return built;
             }
 
-            this.useDefaultSystems();
             this.phases.checkSystems(this.systems);
 
             List<List<ColumnKey<?>>> frozenColumns = new ArrayList<>(this.columns.size());
@@ -696,24 +674,6 @@ public final class GameDefinition {
             this.definition = built;
 
             return built;
-        }
-
-        /**
-         * Registers the default of every engine system the mod left out, in the order of the class description.
-         */
-        private void useDefaultSystems() {
-            this.systems.useDefault(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(new DeclarativeRequirements.Builder().build()));
-            this.systems.useDefault(EconomySystem.KEY, context -> new UnlimitedEconomy());
-            this.systems.useDefault(SpatialIndex.KEY, context -> new ScanningSpatialIndex());
-            this.systems.useDefault(VisibilitySystem.KEY, context -> new OmniscientVisibility());
-            this.systems.useDefault(PathfindingSystem.KEY, context -> new StraightLinePathfinding());
-            this.systems.useDefault(CollisionSystem.KEY, context -> new NoCollision());
-            this.systems.useDefault(OrderSystem.KEY, context -> new NoOrders());
-            this.systems.useDefault(ProjectileSystem.KEY, context -> new InstantHitProjectiles());
-            this.systems.useDefault(ProductionSystem.KEY, context -> new NoProduction());
-            this.systems.useDefault(ResearchSystem.KEY, context -> new NoResearch());
-            this.systems.useDefault(ConstructionSystem.KEY, context -> new NoConstruction());
-            this.systems.useDefault(RallyPoints.KEY, context -> new NoRallyPoints());
         }
 
         private void requireOpen() {
@@ -925,7 +885,7 @@ public final class GameDefinition {
     /**
      * @return the source of the maps the games are played on, or {@code null} if the games have no map
      */
-    public @Nullable MapSource getMaps() {
+    public @Nullable MapSource findMaps() {
         return this.maps;
     }
 

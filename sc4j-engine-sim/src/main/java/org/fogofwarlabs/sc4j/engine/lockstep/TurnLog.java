@@ -75,7 +75,7 @@ public final class TurnLog {
      * @param sequence the sequence number of the turn
      * @return the turn bytes, without copying, or {@code null} if the turn did not arrive or was forgotten
      */
-    public byte @Nullable [] getTurn(int sequence) {
+    public byte @Nullable [] findTurn(int sequence) {
         if (sequence < this.firstKeptTurn || sequence >= this.getHeldTurns()) {
             return null;
         }

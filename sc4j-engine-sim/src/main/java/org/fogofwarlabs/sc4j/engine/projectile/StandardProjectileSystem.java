@@ -48,7 +48,7 @@ import java.util.List;
  * <p>
  * A launched projectile starts at its source with the top speed, acceleration and turn rate of the weapon's projectile motion profile
  * ({@link WeaponProperties#PROJECTILE}), facing its target unit or point. A projectile whose source stands on its target takes the source's
- * heading, or faces up when the movement system gives no engine motion state ({@link MovementSystem#getMotionState()}). A source in the game off
+ * heading, or faces up when the movement system gives no engine motion state ({@link MovementSystem#findMotionState()}). A source in the game off
  * the map ({@link Unit#isInWorld()}) launches nothing, and a target unit off the map is no target.
  * <p>
  * Each tick a homing projectile ({@link WeaponProperties#HOMING}) aims at the position of its target while the target is a target: it lives (its
@@ -193,7 +193,7 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
      */
     @Override
     @ApiStatus.Internal
-    public @NotNull MotionState getMotionState() {
+    public @NotNull MotionState findMotionState() {
         return requireAttached(this.motion);
     }
 
@@ -370,10 +370,10 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
         MotionState state = requireAttached(this.motion);
         MotionProfileSource attachedProperties = requireAttached(this.properties);
         IntColumn attachedFlightTimes = requireAttached(this.flightTimes);
-        Projectile projectile = pool.getFirstUsed();
+        Projectile projectile = pool.findFirstUsed();
 
         while (projectile != null) {
-            this.runNext = pool.getNextUsed(projectile);
+            this.runNext = pool.findNextUsed(projectile);
 
             int index = projectile.getIndex();
             Unit target = this.findTargetOnMap(requireAttached(this.targetUnits).get(index));
@@ -415,7 +415,7 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
 
         MotionState state = requireAttached(this.motion);
         TypeTable<MotionProfile> motionProfiles = attachedGame.getContent().getTable(MotionProfile.KIND);
-        Player sourceOwner = sourceUnit.getOwner();
+        Player sourceOwner = sourceUnit.findOwner();
         int x = sourceUnit.getPositionX();
         int y = sourceUnit.getPositionY();
         Direction heading = x == targetX && y == targetY
@@ -465,7 +465,7 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
      */
     private @NotNull Direction getSourceHeading(@NotNull Unit sourceUnit) {
         DirectionResolution resolution = requireAttached(this.motion).getDirectionResolution();
-        MotionState sourceMotion = requireAttached(this.movement).getMotionState();
+        MotionState sourceMotion = requireAttached(this.movement).findMotionState();
 
         if (sourceMotion == null) {
             return resolution.get(UP_HEADING_STEP);
@@ -545,7 +545,7 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
         EntityAllocator<Projectile> allocator = requireAttached(this.projectiles);
 
         if (projectile == this.runNext) {
-            this.runNext = allocator.getPool().getNextUsed(projectile);
+            this.runNext = allocator.getPool().findNextUsed(projectile);
         }
 
         allocator.free(projectile);
@@ -572,7 +572,7 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
     }
 
     private boolean isInCollisionBounds(@NotNull Unit unit, int x, int y) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (type == null) {
             return unit.getPositionX() == x && unit.getPositionY() == y;

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
@@ -12,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
  * Pointer positions are converted from window coordinates to framebuffer pixels with the surface size last set. A press of the left, right
  * or middle button runs the {@link DoublePressDetector} at the floored window coordinates of the cursor with the clock's time.
  */
+@OpenToMods("The window of the game itself.")
 public interface WindowInput {
     /**
      * @return the double-press detector of the button presses

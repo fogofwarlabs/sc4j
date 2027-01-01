@@ -69,7 +69,7 @@ final class ProjectileLayerTest {
         ShapeWorldScenario world = new ShapeWorldScenario(true);
         SkirmishScenario scenario = world.getScenario();
         GameView view = world.getView();
-        Player local = view.getLocalPlayer();
+        Player local = view.findLocalPlayer();
         RecordingCanvas canvas = world.getCanvas();
         Unit lookout = world.spawnUnit(ShapeWorldScenario.OWNER_SLOT, scenario.getSpearman(), SOURCE_X, SOURCE_Y);
         Unit source = world.spawnUnit(ShapeWorldScenario.NEUTRAL_SLOT, scenario.getSpearman(), FOGGED_SOURCE_X, FOGGED_SOURCE_Y);
@@ -101,7 +101,7 @@ final class ProjectileLayerTest {
 
         Assertions.assertNotNull(world.getGame().getSystem(ProjectileSystem.KEY).launch(world.getDart(), source, target));
 
-        layer.setTheme(Theme.builder().set(WorldStyles.PROJECTILE_COLOR, THEME_PROJECTILE_COLOR).build());
+        layer.setTheme(new Theme.Builder().set(WorldStyles.PROJECTILE_COLOR, THEME_PROJECTILE_COLOR).build());
         layer.draw(world.getViewport());
 
         Assertions.assertEquals(1, canvas.findDrawings(Kind.FILL, THEME_PROJECTILE_COLOR).size());

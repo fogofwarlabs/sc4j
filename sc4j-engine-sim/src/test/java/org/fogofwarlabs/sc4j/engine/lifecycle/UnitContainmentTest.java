@@ -377,7 +377,7 @@ final class UnitContainmentTest {
                 .addEventListeners((context, events) -> {
                     events.addListener(UnitRemovingEvent.TYPE, event -> event.setCancelled(event.getUnit() == this.spared));
                     events.addListener(UnitRemovedEvent.TYPE, event -> {
-                        Unit attacker = event.getCredit().getAttackerUnit();
+                        Unit attacker = event.getCredit().findAttackerUnit();
 
                         this.calls.add("removed " + event.getUnit().getIndex() + " " + event.getCause());
                         this.credits.add(event.getUnit().getIndex() + " " + describe(attacker));

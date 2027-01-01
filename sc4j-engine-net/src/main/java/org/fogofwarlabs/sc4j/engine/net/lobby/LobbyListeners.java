@@ -69,7 +69,7 @@ final class LobbyListeners<A> {
         }
     }
 
-    void notifyChat(@NotNull LobbyChatLine line) {
+    void notifyChat(@NotNull RoomChatLine line) {
         for (LobbyListener<A> listener : List.copyOf(this.listeners)) {
             listener.onChatLine(line);
         }

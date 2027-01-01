@@ -144,10 +144,10 @@ final class TranslationPanel {
          */
         private void refresh() {
             LauncherTexts texts = TranslationPanel.this.texts;
-            PresetDownload running = TranslationPanel.this.translation.getDownload(this.preset);
+            PresetDownload running = TranslationPanel.this.translation.findDownload(this.preset);
             boolean downloading = running != null && running.isRunning();
             boolean installed = !downloading && TranslationPanel.this.translation.isInstalled(this.preset);
-            String failure = running == null || downloading ? null : running.getFailure();
+            String failure = running == null || downloading ? null : running.findFailure();
 
             if (downloading) {
                 long total = running.getTotalBytes();
@@ -318,7 +318,7 @@ final class TranslationPanel {
         List<TranslationPreset> installed = new ArrayList<>();
 
         for (TranslationPreset preset : this.translation.getPresets()) {
-            PresetDownload running = this.translation.getDownload(preset);
+            PresetDownload running = this.translation.findDownload(preset);
 
             if ((running == null || !running.isRunning()) && this.translation.isInstalled(preset)) {
                 installed.add(preset);
@@ -329,7 +329,7 @@ final class TranslationPanel {
             return;
         }
 
-        String chosen = this.translation.getChosenPreset();
+        String chosen = this.translation.findChosenPreset();
         PresetOption selected = this.off;
 
         this.listedPresets = List.copyOf(installed);
@@ -381,7 +381,7 @@ final class TranslationPanel {
     }
 
     private void cancelDownload(@NotNull TranslationPreset preset) {
-        PresetDownload running = this.translation.getDownload(preset);
+        PresetDownload running = this.translation.findDownload(preset);
 
         if (running != null) {
             running.cancel();
@@ -415,7 +415,7 @@ final class TranslationPanel {
             }, deleted -> {
                 this.shell.closeDialog(dialog);
 
-                if (preset.getId().equals(this.translation.getChosenPreset())) {
+                if (preset.getId().equals(this.translation.findChosenPreset())) {
                     this.actions.onTranslationPresetChanged(null);
                 }
 

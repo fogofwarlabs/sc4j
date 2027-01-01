@@ -99,7 +99,7 @@ public final class RoomScene implements ClientScene {
     private final @NotNull Button ready;
     private final @NotNull UiLayer layer;
 
-    private @NotNull List<@NotNull LobbyChatLine> shownChat;
+    private @NotNull List<@NotNull RoomChatLine> shownChat;
     private @Nullable StandardLoadingScene loadingScene;
     private @Nullable String actionFailure;
 
@@ -126,7 +126,7 @@ public final class RoomScene implements ClientScene {
         this.members     = builder.addTable(MEMBER_ROWS, MEMBER_COLUMNS, memberHeaders, false);
         this.factionList = builder.addList(texts.get(AppText.SETUP_FACTION));
         this.chat        = builder.addWidget(new ChatLogBox(GameLobby.MAXIMUM_CHAT_LINES), CHAT_ROWS);
-        this.chatInput   = builder.addInput(texts.get(AppText.ROOM_CHAT), LobbyChatLine.MAXIMUM_TEXT_LENGTH);
+        this.chatInput   = builder.addInput(texts.get(AppText.ROOM_CHAT), RoomChatLine.MAXIMUM_TEXT_LENGTH);
 
         builder.addButton(texts.get(AppText.ROOM_SEND));
 
@@ -214,7 +214,7 @@ public final class RoomScene implements ClientScene {
         LobbyState state = lobby.getLobbyState();
 
         if (state == LobbyState.REFUSED || state == LobbyState.CLOSED) {
-            LobbyFailure failure = lobby.getFailure();
+            LobbyFailure failure = lobby.findFailure();
             AppTexts texts = this.standard.getTexts();
 
             this.showEnded(failure != null ? failure.describe(texts.getLocale()) : texts.get(AppText.ROOM_CLOSED));
@@ -237,8 +237,8 @@ public final class RoomScene implements ClientScene {
 
         NetworkGameScene started = new NetworkGameScene(this.standard, this.session);
         GameSetup setup = started.getGame().getSetup();
-        Player person = this.session.getNetworkGame().getLocalPlayer();
-        Faction faction = person != null ? NetworkGameScene.findSlot(setup, person).getFaction() : null;
+        Player person = this.session.getNetworkGame().findLocalPlayer();
+        Faction faction = person != null ? NetworkGameScene.findSlot(setup, person).findFaction() : null;
         StandardLoadingScene loading = new StandardLoadingScene(this.standard, setup.getMap().getName(), setup.getPlayers(), faction, started);
 
         this.loadingScene = loading;
@@ -269,8 +269,8 @@ public final class RoomScene implements ClientScene {
     private void showRoom() {
         AppTexts texts = this.standard.getTexts();
         GameLobby<?> lobby = this.session.getLobby();
-        RoomState room = lobby.getRoom();
-        List<LobbyChatLine> lines = lobby.getChat();
+        RoomState room = lobby.findRoom();
+        List<RoomChatLine> lines = lobby.getChat();
 
         this.map.setText(room == null ? NONE : room.getMap().getName());
         this.showMembers(room);
@@ -278,7 +278,7 @@ public final class RoomScene implements ClientScene {
         if (!lines.equals(this.shownChat)) {
             this.chat.clear();
 
-            for (LobbyChatLine line : lines) {
+            for (RoomChatLine line : lines) {
                 this.chat.addLine(texts.format(AppText.ROOM_CHAT_LINE, line.getName(), line.getText()), CHAT_COLOR);
             }
 
@@ -290,7 +290,7 @@ public final class RoomScene implements ClientScene {
         }
 
         Widget start = this.layer.getController().get(START_ID, Widget.class);
-        RoomMember local = lobby.getLocalMember();
+        RoomMember local = lobby.findLocalMember();
         boolean open = lobby.getLobbyState() == LobbyState.OPEN;
         String failure = this.actionFailure;
 
@@ -319,7 +319,7 @@ public final class RoomScene implements ClientScene {
 
         for (RoomMember member : room.getMembers()) {
             RoomSlot slot = room.findSlot(member);
-            Faction faction = slot == null ? null : slot.getFaction();
+            Faction faction = slot == null ? null : slot.findFaction();
             String state = switch (member.getMapState()) {
                 case PRESENT -> texts.get(member.isReady() ? AppText.ROOM_READY : AppText.ROOM_NOT_READY);
                 case TRANSFERRING -> texts.format(AppText.ROOM_MAP_PROGRESS, member.getMapProgress());
@@ -353,7 +353,7 @@ public final class RoomScene implements ClientScene {
      * Shows the room's end: the room's last state, the reason in the status line and no control but Leave.
      */
     private void showEnded(@NotNull String reason) {
-        this.showMembers(this.session.getLobby().getRoom());
+        this.showMembers(this.session.getLobby().findRoom());
         this.setControlsEnabled(false);
         this.status.setText(reason);
     }
@@ -373,8 +373,8 @@ public final class RoomScene implements ClientScene {
      */
     private void requestFaction() {
         GameLobby<?> lobby = this.session.getLobby();
-        RoomState room = lobby.getRoom();
-        RoomMember local = lobby.getLocalMember();
+        RoomState room = lobby.findRoom();
+        RoomMember local = lobby.findLocalMember();
         RoomSlot slot = room == null || local == null ? null : room.findSlot(local);
         int selection = this.factionList.getSelection();
 
@@ -387,7 +387,7 @@ public final class RoomScene implements ClientScene {
 
     private void toggleReady() {
         GameLobby<?> lobby = this.session.getLobby();
-        RoomMember local = lobby.getLocalMember();
+        RoomMember local = lobby.findLocalMember();
 
         if (local == null || lobby.getLobbyState() != LobbyState.OPEN) {
             return;
@@ -511,7 +511,7 @@ public final class RoomScene implements ClientScene {
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * Closes the room unless the scene handed it over to the scene of its game: a guest leaves it, a host's room ends for every guest. A loading
-     * scene of the game whose switch is still requested ({@link SceneSwitcher#getPendingScene}) because the switcher closes is closed with the
+     * scene of the game whose switch is still requested ({@link SceneSwitcher#findPendingScene}) because the switcher closes is closed with the
      * scene of the game and the room.
      */
     @Override
@@ -524,7 +524,7 @@ public final class RoomScene implements ClientScene {
             return;
         }
 
-        if (this.standard.getClient().getScenes().getPendingScene() == loading) {
+        if (this.standard.getClient().getScenes().findPendingScene() == loading) {
             IgnoreException.execute(
                     loading::close
             );

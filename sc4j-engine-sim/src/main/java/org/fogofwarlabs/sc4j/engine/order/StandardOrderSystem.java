@@ -204,8 +204,8 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
         return kind.takesPoint() && !target.isNone() ? target.getY() : unit.getPositionY();
     }
 
-    private static @Nullable Unit getTargetUnit(@NotNull OrderTargetKind kind, @NotNull OrderTarget target) {
-        return kind.takesUnit() ? target.getUnit() : null;
+    private static @Nullable Unit findTargetUnit(@NotNull OrderTargetKind kind, @NotNull OrderTarget target) {
+        return kind.takesUnit() ? target.findUnit() : null;
     }
 
     private final @NotNull BiConsumer<@NotNull Game, @NotNull OrderRegistry<OrderBehavior<OrderContext>>> registration;
@@ -315,9 +315,9 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
      * @return the idle order type, or {@code null} if the unit has no type or its type has no idle order
      * @throws IllegalStateException if the system is not attached
      */
-    public @Nullable OrderType getIdleOrder(@NotNull Unit unit) {
+    public @Nullable OrderType findIdleOrder(@NotNull Unit unit) {
         TypeTable<UnitType> attachedUnitTypes = requireAttached(this.unitTypes);
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         return type != null ? attachedUnitTypes.get(UnitProperties.IDLE_ORDER, type) : null;
     }
@@ -330,7 +330,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @Nullable OrderType getOrderType(@NotNull Unit unit) {
+    public @Nullable OrderType findOrderType(@NotNull Unit unit) {
         return requireAttached(this.orderTypes).resolve(requireAttached(this.currentTypes).get(unit.getIndex()));
     }
 
@@ -366,12 +366,12 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @Nullable Unit getOrderTargetUnit(@NotNull Unit unit) {
+    public @Nullable Unit findOrderTargetUnit(@NotNull Unit unit) {
         return requireAttached(this.targetUnits).get(unit.getIndex());
     }
 
     /**
-     * Finds the content operand of a unit's current order ({@link OrderTarget#getOperand()}).
+     * Finds the content operand of a unit's current order ({@link OrderTarget#findOperand()}).
      * <p>
      * An idle order has no operand.
      *
@@ -413,7 +413,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
     }
 
     /**
-     * Sets the content operand of a unit's current order ({@link OrderTarget#getOperand()}).
+     * Sets the content operand of a unit's current order ({@link OrderTarget#findOperand()}).
      *
      * @param unit    the unit
      * @param operand the new operand, or {@code null} for none
@@ -694,7 +694,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
         int firstSlot = first.get(index);
 
         if (firstSlot == StandardQueuedOrder.NONE) {
-            this.setCurrentOrder(unit, this.getIdleOrder(unit),
+            this.setCurrentOrder(unit, this.findIdleOrder(unit),
                                  unit.getPositionX(), unit.getPositionY(), null,
                                  TypeRegistry.NO_INDEX, TypeRegistry.NO_INDEX);
             this.startOrder(unit);
@@ -737,7 +737,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
             return;
         }
 
-        OrderType orderType = this.getOrderType(unit);
+        OrderType orderType = this.findOrderType(unit);
 
         if (orderType == null) {
             return;
@@ -951,18 +951,18 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
 
     private void replaceOrders(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
         OrderTargetKind kind = this.getTargetKind(orderType);
-        ContentType operand = target.getOperand();
+        ContentType operand = target.findOperand();
         int operandIndex = requireAttached(this.content).requireIndex(operand);
         int operandKindIndex = requireAttached(this.content).requireKindIndex(operand);
 
         boolean point = target.hasPoint();
         int pointX = point ? target.getX() : 0;
         int pointY = point ? target.getY() : 0;
-        Unit targetUnit = target.getUnit();
+        Unit targetUnit = target.findUnit();
 
         this.clearQueue(unit);
         this.setCurrentOrder(unit, orderType,
-                             getTargetX(kind, unit, target), getTargetY(kind, unit, target), getTargetUnit(kind, target),
+                             getTargetX(kind, unit, target), getTargetY(kind, unit, target), findTargetUnit(kind, target),
                              operandKindIndex, operandIndex);
         this.startOrder(unit);
         this.announceReplacement(unit, orderType, point, pointX, pointY, targetUnit, operand);
@@ -986,7 +986,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
     }
 
     private boolean appendOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
-        ContentType operand = target.getOperand();
+        ContentType operand = target.findOperand();
         int operandIndex = requireAttached(this.content).requireIndex(operand);
         int operandKindIndex = requireAttached(this.content).requireKindIndex(operand);
 
@@ -1005,7 +1005,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
 
         order.set(orderType, getTargetX(kind, unit, target), getTargetY(kind, unit, target));
         order.setPrevious(lastSlot);
-        requireAttached(this.queuedTargetUnits).set(order.getIndex(), getTargetUnit(kind, target));
+        requireAttached(this.queuedTargetUnits).set(order.getIndex(), findTargetUnit(kind, target));
         requireAttached(this.queuedOperandKinds).set(order.getIndex(), operandKindIndex);
         requireAttached(this.queuedOperands).set(order.getIndex(), operandIndex);
 
@@ -1026,7 +1026,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
     private boolean hasQueueRoom() {
         EntityPool<StandardQueuedOrder> pool = requireAttached(this.queuedOrders).getPool();
 
-        return pool.getFirstFree() != null || pool.getGrowth().getGrownCapacity(pool.getCapacity()) > pool.getCapacity();
+        return pool.findFirstFree() != null || pool.getGrowth().getGrownCapacity(pool.getCapacity()) > pool.getCapacity();
     }
 
     private @NotNull OrderTargetKind getTargetKind(@NotNull OrderType orderType) {
@@ -1053,7 +1053,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
     private void startOrder(@NotNull Unit unit) {
         OrderRegistry<OrderBehavior<OrderContext>> registry = requireAttached(this.behaviors);
         Context dispatch = requireAttached(this.context);
-        OrderType orderType = this.getOrderType(unit);
+        OrderType orderType = this.findOrderType(unit);
 
         if (orderType == null) {
             return;
@@ -1063,7 +1063,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
 
         OrderBehavior<OrderContext> behavior = registry.find(orderType);
 
-        if (behavior == null || this.getOrderType(unit) != orderType) {
+        if (behavior == null || this.findOrderType(unit) != orderType) {
             return;
         }
 

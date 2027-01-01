@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.test.nat;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
@@ -62,8 +63,8 @@ public final class NatEndpoint implements DatagramEndpoint {
      * @return the local address the endpoint receives at: the 127.0.0.1 socket that stands for its address inside the NAT
      */
     @Override
-    public @NotNull InetSocketAddress getLocalAddress() {
-        return this.insideAddress;
+    public @NotNull NetworkAddress getLocalAddress() {
+        return NetworkAddress.of(this.insideAddress);
     }
 
     /**
@@ -90,8 +91,8 @@ public final class NatEndpoint implements DatagramEndpoint {
      * @throws IOException if the endpoint is closed or the datagram cannot be sent
      */
     @Override
-    public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
-        this.nat.send(this, datagram, target);
+    public void send(@NotNull ByteBuffer datagram, @NotNull NetworkAddress target) throws IOException {
+        this.nat.send(this, datagram, target.toSocketAddress());
     }
 
     /**
@@ -103,11 +104,11 @@ public final class NatEndpoint implements DatagramEndpoint {
      * @throws IOException if the endpoint is closed
      */
     @Override
-    public @Nullable InetSocketAddress receive(@NotNull ByteBuffer buffer) throws IOException {
+    public @Nullable NetworkAddress receive(@NotNull ByteBuffer buffer) throws IOException {
         SocketAddress direct = this.receiveDirect(buffer);
 
         if (direct instanceof InetSocketAddress source) {
-            return source;
+            return NetworkAddress.of(source);
         }
 
         this.nat.pump();
@@ -121,7 +122,7 @@ public final class NatEndpoint implements DatagramEndpoint {
         this.arrivals.removeFirst();
         buffer.put(arrival.bytes, 0, Math.min(arrival.bytes.length, buffer.remaining()));
 
-        return arrival.source;
+        return NetworkAddress.of(arrival.source);
     }
 
     /**

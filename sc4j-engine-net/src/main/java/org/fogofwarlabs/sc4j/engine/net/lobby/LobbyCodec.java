@@ -98,7 +98,7 @@ final class LobbyCodec<A> {
      * @return {@code true} if the rules fit, {@code false} otherwise
      */
     static boolean fitsWire(@NotNull SessionRules rules) {
-        TurnSchedule schedule = rules.getTurnSchedule();
+        TurnSchedule schedule = rules.findTurnSchedule();
 
         return schedule != null ? schedule.getTicksPerTurn() <= MAXIMUM_RULE_VALUE && schedule.getLatencyTurns() <= MAXIMUM_RULE_VALUE
                                 : rules.getMaximumDelay() <= MAXIMUM_RULE_VALUE && rules.getMaximumRollbackTicks() <= MAXIMUM_RULE_VALUE &&
@@ -114,7 +114,7 @@ final class LobbyCodec<A> {
      * @throws IOException if the output fails
      */
     static void writeRules(@NotNull SessionRules rules, @NotNull DataOutput output) throws IOException {
-        TurnSchedule schedule = rules.getTurnSchedule();
+        TurnSchedule schedule = rules.findTurnSchedule();
 
         if (schedule != null) {
             output.writeByte(TURN_BASED_RULES);
@@ -306,14 +306,14 @@ final class LobbyCodec<A> {
         output.writeByte(room.getSlots().size());
 
         for (RoomSlot slot : room.getSlots()) {
-            LockstepPeer member = slot.getMember();
+            LockstepPeer member = slot.findMember();
 
             output.writeShort(slot.getIndex());
             output.writeByte(slot.getState().getCode());
             output.writeShort(member == null ? NO_MEMBER : member.getNumber());
             writeTeam(slot.getTeam(), output);
             output.writeShort(slot.getColorIndex());
-            this.setupCodec.writeFaction(slot.getFaction(), output);
+            this.setupCodec.writeFaction(slot.findFaction(), output);
             this.setupCodec.writeOptions(slot.getOptions(), output);
         }
 

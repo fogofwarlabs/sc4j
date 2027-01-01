@@ -4,8 +4,6 @@ import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 
 /**
  * A mod entry for the layered class loader tests that builds on a required mod: it writes which class loaders loaded itself and the required
@@ -38,7 +36,7 @@ public final class LayeredMod implements Mod {
         String layers = LayeredMod.class.getClassLoader().getName() + "\n" + BaseLibrary.describeLoader() + "\n";
 
         try {
-            Files.writeString(context.getFiles().resolve(LAYERS_FILE), layers, StandardCharsets.UTF_8);
+            context.getFiles().getFile(LAYERS_FILE).writeText(layers);
         } catch (IOException exception) {
             throw ModException.create(exception, "The layers file cannot be written: {0}", exception.getMessage());
         }

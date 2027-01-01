@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.script;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -12,6 +13,7 @@ public interface ScriptDebugListener {
      *
      * @param pause the pause
      */
+    @OpenToMods("Hands events to the inspector of the run.")
     void onPaused(@NotNull ScriptPause pause);
 
     /**
@@ -19,5 +21,6 @@ public interface ScriptDebugListener {
      *
      * @param pause the pause, which has ended
      */
+    @OpenToMods("Hands events to the inspector of the run.")
     void onResumed(@NotNull ScriptPause pause);
 }

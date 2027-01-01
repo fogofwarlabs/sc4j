@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ final class MapReferenceTest {
         byte[] contents = "map contents".getBytes(StandardCharsets.US_ASCII);
         Path file = Files.write(folder.resolve(MAP_NAME), contents);
         MapReference fromContents = MapReference.create(MAP_NAME, contents);
-        MapReference fromFile = MapReference.create(MAP_NAME, file);
+        MapReference fromFile = MapReference.create(MAP_NAME, LocalFile.of(file));
 
         Assertions.assertEquals(contents.length, fromContents.getSize());
         Assertions.assertEquals(contents.length, fromFile.getSize());

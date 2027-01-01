@@ -9,10 +9,12 @@ import java.util.Locale;
 
 /**
  * Holds the slash commands of a {@link Camera} and its {@link CameraScroll}: {@code /camera}, {@code /zoom}, {@code /edgescroll} and
- * {@code /keyscroll}. The speed commands apply to a {@link ContinuousScrollRate}; a scroll at another rate only turns on and off.
+ * {@code /keyscroll}. {@code /camera} moves the view through a {@link CameraControl}, which may refuse or limit the move. The speed commands
+ * apply to a {@link ContinuousScrollRate}; a scroll at another rate only turns on and off.
  */
 public final class CameraCommands {
     private static final float PERCENT = 100;
+    private static final float HALF = 2;
 
     private static final @NotNull String RESET = "reset";
     private static final @NotNull String LIMITS = "limits";
@@ -27,7 +29,7 @@ public final class CameraCommands {
                              camera.getViewWidth(), camera.getViewHeight(), camera.getMapWidth(), camera.getMapHeight(), camera.getZoom() * PERCENT);
     }
 
-    private static @NotNull String centerCamera(@NotNull Camera camera, @NotNull String @NotNull [] arguments) {
+    private static @NotNull String centerCamera(@NotNull Camera camera, @NotNull CameraControl jumpCamera, @NotNull String @NotNull [] arguments) {
         if (arguments.length != POSITION_ARGUMENT_COUNT) {
             return "Use /camera <x> <y> (/help camera).";
         }
@@ -39,7 +41,12 @@ public final class CameraCommands {
             return "Not a number: " + (x == null ? arguments[0] : arguments[1]) + ".";
         }
 
-        camera.centerOn(x, y);
+        float centerX = camera.getShownX() + camera.getShownWidth() / HALF;
+        float centerY = camera.getShownY() + camera.getShownHeight() / HALF;
+        float moveX = camera.getProjection().toProjectedX(x, y) - centerX;
+        float moveY = camera.getProjection().toProjectedY(x, y) - centerY;
+
+        jumpCamera.moveTo(jumpCamera.getX() + moveX, jumpCamera.getY() + moveY);
 
         return describeCamera(camera);
     }
@@ -154,17 +161,20 @@ public final class CameraCommands {
 
 
     private final @NotNull Camera camera;
+    private final @NotNull CameraControl jumpCamera;
     private final @NotNull CameraScroll scroll;
 
     /**
      * Creates a {@link CameraCommands} instance.
      *
-     * @param camera the camera the commands change
-     * @param scroll the camera scroll the commands change
+     * @param camera     the camera the commands show and zoom
+     * @param jumpCamera the control that moves the camera to a position, or the camera itself
+     * @param scroll     the camera scroll the commands change
      */
-    public CameraCommands(@NotNull Camera camera, @NotNull CameraScroll scroll) {
-        this.camera = camera;
-        this.scroll = scroll;
+    public CameraCommands(@NotNull Camera camera, @NotNull CameraControl jumpCamera, @NotNull CameraScroll scroll) {
+        this.camera     = camera;
+        this.jumpCamera = jumpCamera;
+        this.scroll     = scroll;
     }
 
 
@@ -175,13 +185,15 @@ public final class CameraCommands {
      */
     public void register(@NotNull ConsoleCommandRegistry registry) {
         Camera camera = this.camera;
+        CameraControl jumpCamera = this.jumpCamera;
         CameraScroll scroll = this.scroll;
 
         registry.register(ConsoleCommand.of("/camera", "[<x> <y>]", "show the camera, or center it on a world position")
                                         .describe("Shows the world position of the camera's top-left corner and the shown area, or centers the " +
                                                   "camera on a world position in pixels as far as the map allows.")
                                         .whenEmpty("show the camera position, the shown area and the zoom", arguments -> describeCamera(camera))
-                                        .otherwise("<x> <y>", "center the camera on the world position", arguments -> centerCamera(camera, arguments))
+                                        .otherwise("<x> <y>", "center the camera on the world position",
+                                                   arguments -> centerCamera(camera, jumpCamera, arguments))
                                         .availability("in a game.")
                                         .example("/camera 1024 768"));
         registry.register(ConsoleCommand.of("/zoom", "[reset|<percent>|limits <minimum> <maximum>]", "zoom the world view")

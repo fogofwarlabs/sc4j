@@ -1,3 +1,16 @@
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptApiDefinition {
+  public boolean hasNamespace(org.fogofwarlabs.sc4j.engine.script.ScriptNamespace);
+  public boolean isHostFile(java.lang.String);
+  public java.util.List<java.lang.String> getFunctionSignatures();
+  public java.util.Map<java.lang.String, java.lang.String> getPreludes();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptApiDefinition addPrelude(java.lang.String, java.lang.Class<?>, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptApiDefinition addPrelude(java.lang.String, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptApiDefinition();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace createHostNamespace(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace createNamespace(java.lang.String);
+  public void install(org.fogofwarlabs.sc4j.engine.script.ScriptMachine) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptBreakpoint {
   public int getLine();
   public java.lang.String getFileName();
@@ -14,6 +27,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptBudget {
   public static final long UNLIMITED_STEPS = 9223372036854775807l;
   public static final org.fogofwarlabs.sc4j.engine.script.ScriptBudget UNLIMITED;
   public static org.fogofwarlabs.sc4j.engine.script.ScriptBudget of(long, long, long);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptBudget ofSteps(long);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptBudgetException extends org.fogofwarlabs.sc4j.engine.script.ScriptException {
@@ -27,7 +41,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptCall {
   public double getDouble(int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public int getArgumentCount();
   public int getInt(int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
-  public java.lang.Object getPlainValue(int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public java.lang.Object findPlainValue(int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public java.lang.String findThrownStack(int);
   public java.lang.String getFunctionName();
   public java.lang.String getString(int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
@@ -67,9 +81,9 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugProperty {
   public boolean isSymbol();
   public boolean isWritable();
   public java.lang.String getName();
-  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue getGetter();
-  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue getSetter();
-  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue getValue();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue findGetter();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue findSetter();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue findValue();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugResult {
@@ -93,7 +107,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugScope$Type ext
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue {
   public boolean isObject();
   public int getLength();
-  public java.lang.Object getPrimitive();
+  public java.lang.Object findPrimitive();
   public java.lang.String getClassName();
   public java.lang.String getDescription();
   public java.lang.String getFunctionName();
@@ -140,7 +154,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugger {
   public boolean isPaused();
   public boolean runInPause(java.lang.Runnable);
   public int findBreakpointLine(java.lang.String, int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
-  public java.lang.Object getPlainValue(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public java.lang.Object findPlainValue(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public java.util.List<org.fogofwarlabs.sc4j.engine.script.ScriptBreakpoint> getBreakpoints();
   public java.util.List<org.fogofwarlabs.sc4j.engine.script.ScriptDebugProperty> getProperties(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue, boolean) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public java.util.List<org.fogofwarlabs.sc4j.engine.script.ScriptDebugScope> getScopes(org.fogofwarlabs.sc4j.engine.script.ScriptDebugFrame) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
@@ -186,17 +200,20 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptErrorType extends j
   public static final org.fogofwarlabs.sc4j.engine.script.ScriptErrorType REFERENCE_ERROR;
   public static final org.fogofwarlabs.sc4j.engine.script.ScriptErrorType SYNTAX_ERROR;
   public static final org.fogofwarlabs.sc4j.engine.script.ScriptErrorType TYPE_ERROR;
-  public static org.fogofwarlabs.sc4j.engine.script.ScriptErrorType findType(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptErrorType find(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.script.ScriptErrorType valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.script.ScriptErrorType[] values();
 }
 
 public class org.fogofwarlabs.sc4j.engine.script.ScriptException extends java.lang.Exception {
-  public java.lang.String getErrorMessage();
-  public java.lang.String getErrorName();
-  public java.lang.String getScriptStack();
+  public java.lang.String findErrorMessage();
+  public java.lang.String findErrorName();
+  public java.lang.String findScriptStack();
   public org.fogofwarlabs.sc4j.engine.script.ScriptException(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.script.ScriptException(org.fogofwarlabs.sc4j.engine.script.ScriptErrorType, java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptException newError(java.lang.String, java.lang.Object...);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptException newRangeError(java.lang.String, java.lang.Object...);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptException newTypeError(java.lang.String, java.lang.Object...);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.script.ScriptFunction {
@@ -221,6 +238,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptHandles<T> {
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptMachine implements org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,java.lang.AutoCloseable {
   public <T> org.fogofwarlabs.sc4j.engine.script.ScriptHandles<T> createHandles(org.fogofwarlabs.sc4j.engine.script.ScriptHandleCodec<T>);
   public boolean canCaptureConcurrently();
+  public boolean isRunningHostFunction();
   public boolean isUsable();
   public java.lang.Object call(java.lang.String, java.lang.Object...) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public java.lang.Object evaluate(java.lang.String, java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
@@ -247,7 +265,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings {
   public boolean isRecoveryPointPerCall();
   public long getMemoryLimit();
   public long getSeed();
-  public org.fogofwarlabs.sc4j.engine.random.DeterministicRandom getRandom();
+  public org.fogofwarlabs.sc4j.engine.random.DeterministicRandom findRandom();
   public org.fogofwarlabs.sc4j.engine.script.ScriptClock getClock();
   public static final long DEFAULT_MEMORY_LIMIT = 67108864l;
   public static final long MAXIMUM_MEMORY_LIMIT = 201326592l;
@@ -266,6 +284,13 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings$Bui
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptMemoryException extends org.fogofwarlabs.sc4j.engine.script.ScriptException {
 }
 
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptNamespace {
+  public java.lang.String getName();
+  public java.lang.String getPath();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace createNamespace(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace defineFunction(java.lang.String, int, org.fogofwarlabs.sc4j.engine.script.ScriptFunction);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptNull {
   public java.lang.String toString();
   public static final org.fogofwarlabs.sc4j.engine.script.ScriptNull INSTANCE;
@@ -274,8 +299,8 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptNull {
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptPause {
   public boolean isEnded();
   public java.util.List<org.fogofwarlabs.sc4j.engine.script.ScriptDebugFrame> getFrames();
-  public org.fogofwarlabs.sc4j.engine.script.ScriptBreakpoint getBreakpoint();
-  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue getException();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptBreakpoint findBreakpoint();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue findException();
   public org.fogofwarlabs.sc4j.engine.script.ScriptPause$Reason getReason();
 }
 
@@ -295,6 +320,16 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptPlainValueUtils {
   public static java.lang.Object decode(byte[]);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException extends java.lang.RuntimeException {
+  public java.util.Map<java.lang.String, java.lang.Object> getProperties();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptErrorType getErrorType();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException setProperty(java.lang.String, java.lang.Object);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException(org.fogofwarlabs.sc4j.engine.script.ScriptErrorType, java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException newError(java.lang.String, java.lang.Object...);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException newRangeError(java.lang.String, java.lang.Object...);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException newTypeError(java.lang.String, java.lang.Object...);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptRuntime implements java.lang.AutoCloseable {
   public boolean isPrecompiled();
   public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
@@ -312,6 +347,14 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptSnapshot {
   public void restore(org.fogofwarlabs.sc4j.engine.script.ScriptMachine);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptStackFrame {
+  public int getColumn();
+  public int getLine();
+  public java.lang.String findFunctionName();
+  public java.lang.String getFileName();
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.script.ScriptStackFrame> parse(java.lang.String);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptSyntaxProblem {
   public int getColumn();
   public int getLine();
@@ -326,20 +369,73 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptTrapException exten
   public boolean isRecovered();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsole implements org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget,java.lang.AutoCloseable {
+  public boolean isHostFile(java.lang.String);
+  public boolean isListened(java.lang.String);
+  public java.lang.String getName();
+  public java.util.Map<java.lang.String, java.lang.String> getSources();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugger getDebugger();
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition createCondition(java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public static org.fogofwarlabs.sc4j.engine.script.console.ScriptConsole open(java.lang.String, org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector, java.util.List<? extends org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi>) throws java.io.IOException, org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public void close();
+  public void sendEvent(java.lang.String, java.lang.Object...);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi {
+  public abstract void define(org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCall {
+  public org.fogofwarlabs.sc4j.engine.script.ScriptCall getArguments();
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition findCondition(int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition implements java.lang.AutoCloseable {
+  public boolean test() throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public void close();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition {
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace createHostNamespace(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace createNamespace(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition addPrelude(java.lang.String, java.lang.Class<?>, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition addPrelude(java.lang.String, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition definePromiseFunction(org.fogofwarlabs.sc4j.engine.script.ScriptNamespace, java.lang.String, int, org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleOperation);
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition setBudget(org.fogofwarlabs.sc4j.engine.script.ScriptBudget);
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition setMemoryLimit(long);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleOperation {
+  public abstract void start(org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCall, org.fogofwarlabs.sc4j.engine.script.console.ScriptConsolePromise) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsolePromise {
+  public boolean isSettled();
+  public void reject(java.lang.String);
+  public void resolve(java.lang.Object);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector {
   public boolean attach(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget);
+  public boolean isConnected();
   public boolean isRunning();
   public int getPort();
   public int start(int) throws java.io.IOException;
-  public java.lang.String getFrontendUrl();
+  public java.lang.String findFrontendUrl();
+  public java.lang.String findSocketUrl();
   public java.lang.String getName();
+  public java.util.Map<java.lang.String, java.lang.Object> createExceptionDetails(org.fogofwarlabs.sc4j.engine.script.ScriptException);
   public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector(java.lang.String, org.fogofwarlabs.sc4j.base.work.WorkScope);
   public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget findTarget();
   public static final java.lang.String HOST = "127.0.0.1";
+  public void addDomain(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain);
   public void detach(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget);
+  public void failAwaited(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget, org.fogofwarlabs.sc4j.engine.script.ScriptException);
   public void runRequests();
   public void sendConsoleMessage(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget, org.fogofwarlabs.sc4j.base.log.LogLevel, java.lang.String);
+  public void sendEvent(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>);
   public void sendException(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget, java.lang.String, java.lang.String);
+  public void setRequestTimeout(java.time.Duration);
   public void stop();
 }
 
@@ -353,10 +449,38 @@ public interface org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorCo
   public abstract T run(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
 }
 
+public interface org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain {
+  public abstract java.lang.String getName();
+  public abstract void handleRequest(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorRequest);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorParameterException extends java.lang.RuntimeException {
+  public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorParameterException(java.lang.String, java.lang.String);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorRequest {
+  public boolean getBoolean(java.lang.String);
+  public boolean getBoolean(java.lang.String, boolean);
+  public boolean isAnswered();
+  public boolean isConnected();
+  public double getDouble(java.lang.String);
+  public double getDouble(java.lang.String, double);
+  public int getInt(java.lang.String);
+  public int getInt(java.lang.String, int);
+  public java.lang.String findText(java.lang.String);
+  public java.lang.String getMethod();
+  public java.lang.String getText(java.lang.String);
+  public java.util.Map<java.lang.String, java.lang.Object> getParameters();
+  public void fail(java.lang.String);
+  public void failUnknownMethod();
+  public void reply(java.util.Map<java.lang.String, java.lang.Object>);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget {
   public abstract java.lang.String getName();
   public abstract java.util.Map<java.lang.String, java.lang.String> getSources();
   public abstract org.fogofwarlabs.sc4j.engine.script.ScriptDebugger getDebugger();
   public default boolean isHostFile(java.lang.String);
   public default java.util.List<org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorContext> getContexts();
+  public default void onPaused();
 }

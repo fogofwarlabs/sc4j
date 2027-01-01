@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.WorkLane;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -139,7 +139,7 @@ public final class RuntimeFirewall {
     /**
      * @return the Java program that is checked, or {@code null} for {@link #UNCHECKED}
      */
-    public @Nullable Path getProgram() {
+    public @Nullable Path findProgram() {
         Target checked = this.target;
 
         return checked == null ? null : checked.getProgram();

@@ -450,7 +450,7 @@ public final class OptionsScreen {
                                                               problems.contains(NodeEntryProblem.DUPLICATE));
         this.showMessage(reasons.isEmpty() ? null : String.join(MESSAGE_SEPARATOR, reasons));
 
-        return check.getNode();
+        return check.findNode();
     }
 
     private void saveNodes(@NotNull List<@NotNull ConfiguredNode> nodes, int selectedIndex) {

@@ -217,7 +217,7 @@ final class OverlayNetworkGameTest {
 
     private static void assertNoParticipant(@NotNull BeaconLinkClient client, @NotNull BeaconLinkClient other) {
         Assertions.assertFalse(client.getOverlay().getParticipants().contains(other.getParticipant()), "the closed game removes the other machine");
-        Assertions.assertNull(client.getOverlay().getChannel(other.getParticipant()));
+        Assertions.assertNull(client.getOverlay().findChannel(other.getParticipant()));
     }
 
 
@@ -258,7 +258,7 @@ final class OverlayNetworkGameTest {
         BeaconLinkClient client = this.scenario.openClient(ParticipantIdentity.of(IDENTITY), List.of(ClientScenario.listed(node)),
                                                            this.scenario.openNat(type).openEndpoint());
 
-        this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
+        this.scenario.await(() -> client.findObservedAddress() != null, "the client registers");
 
         return client;
     }
@@ -312,9 +312,9 @@ final class OverlayNetworkGameTest {
         GameLobby<LinkParticipant> guestLobby = (GameLobby<LinkParticipant>) guestMachine.game.getStartSource();
 
         this.scenario.advanceUntil(() -> {
-            RoomMember local = guestLobby.getLocalMember();
+            RoomMember local = guestLobby.findLocalMember();
 
-            return local != null && local.getMapState() == LobbyMapState.PRESENT && hostLobby.getRoom().getMembers().size() == ROOM_CAPACITY;
+            return local != null && local.getMapState() == LobbyMapState.PRESENT && hostLobby.findRoom().getMembers().size() == ROOM_CAPACITY;
         }, CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "the guest is in the room with the map");
 
         return List.of(hostMachine, guestMachine);
@@ -338,7 +338,7 @@ final class OverlayNetworkGameTest {
 
         hostMachine.game.start(SEED);
 
-        this.scenario.advanceUntil(() -> guestMachine.game.getTransport() != null, CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
+        this.scenario.advanceUntil(() -> guestMachine.game.findTransport() != null, CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
                                    "the start reaches the guest");
 
         return room;
@@ -358,8 +358,8 @@ final class OverlayNetworkGameTest {
         assertParticipant(host, guest);
         assertParticipant(guest, host);
 
-        ParticipantChannel hostChannel = host.getOverlay().getChannel(guest.getParticipant());
-        ParticipantChannel guestChannel = guest.getOverlay().getChannel(host.getParticipant());
+        ParticipantChannel hostChannel = host.getOverlay().findChannel(guest.getParticipant());
+        ParticipantChannel guestChannel = guest.getOverlay().findChannel(host.getParticipant());
 
         hostMachine.game.leave();
         guestMachine.game.leave();

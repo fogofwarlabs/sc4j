@@ -73,7 +73,7 @@ public final class StandardMaterials {
      * @return the created material
      */
     public static @NotNull SpriteMaterial silhouetteShadowed(@NotNull SpriteMaterial body) {
-        SpriteMaterial bodyFallback = body.getFallback();
+        SpriteMaterial bodyFallback = body.findFallback();
         SpriteMaterial fallback = bodyFallback != null ? silhouetteShadowed(bodyFallback) : null;
 
         return compose("silhouette-shadowed(" + body.getName() + ")", null, StandardPass.silhouette(), body, fallback);
@@ -120,7 +120,7 @@ public final class StandardMaterials {
      * @return the material to draw, or {@code null} if the canvas draws none of the chain
      */
     public static @Nullable SpriteMaterial findDrawn(@NotNull SpriteMaterial material, @NotNull Canvas canvas, @NotNull RoleSet roles) {
-        for (SpriteMaterial candidate = material; candidate != null; candidate = candidate.getFallback()) {
+        for (SpriteMaterial candidate = material; candidate != null; candidate = candidate.findFallback()) {
             if (canvas.supportsMaterial(candidate) && hasRequiredRoles(candidate, roles)) {
                 return candidate;
             }

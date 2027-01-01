@@ -71,10 +71,10 @@ final class StandardOrderSystemTest {
 
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, this.move, OrderTarget.of(30, 40, target), false));
 
-        Assertions.assertSame(this.move, orders.getOrderType(unit));
+        Assertions.assertSame(this.move, orders.findOrderType(unit));
         Assertions.assertEquals(30, orders.getOrderTargetX(unit));
         Assertions.assertEquals(40, orders.getOrderTargetY(unit));
-        Assertions.assertSame(target, orders.getOrderTargetUnit(unit));
+        Assertions.assertSame(target, orders.findOrderTargetUnit(unit));
         Assertions.assertEquals(0, orders.getQueuedOrderCount(unit));
         Assertions.assertEquals(ORDER_LIMIT, ((StandardOrderSystem) orders).getFreeOrderCount());
     }
@@ -94,19 +94,19 @@ final class StandardOrderSystemTest {
 
         orders.finishOrder(unit);
 
-        Assertions.assertSame(this.stop, orders.getOrderType(unit));
+        Assertions.assertSame(this.stop, orders.findOrderType(unit));
         Assertions.assertEquals(5, orders.getOrderTargetX(unit));
         Assertions.assertEquals(6, orders.getOrderTargetY(unit));
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, this.stop, OrderTarget.ofPoint(9, 10), true));
 
         orders.finishOrder(unit);
 
-        Assertions.assertSame(this.move, orders.getOrderType(unit));
+        Assertions.assertSame(this.move, orders.findOrderType(unit));
         Assertions.assertEquals(7, orders.getOrderTargetX(unit));
 
         orders.finishOrder(unit);
 
-        Assertions.assertSame(this.stop, orders.getOrderType(unit));
+        Assertions.assertSame(this.stop, orders.findOrderType(unit));
         Assertions.assertEquals(9, orders.getOrderTargetX(unit));
         Assertions.assertEquals(0, orders.getQueuedOrderCount(unit));
         Assertions.assertEquals(ORDER_LIMIT, ((StandardOrderSystem) orders).getFreeOrderCount());
@@ -128,7 +128,7 @@ final class StandardOrderSystemTest {
         Assertions.assertSame(ActionVerdict.QUEUE_FULL, orders.issue(preview, unit, this.stop, OrderTarget.ofPoint(9, 10), true));
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(preview, unit, this.stop, OrderTarget.ofPoint(9, 10), false),
                               "a replacing order takes no queued order");
-        Assertions.assertSame(this.move, orders.getOrderType(unit), "a preview changes nothing");
+        Assertions.assertSame(this.move, orders.findOrderType(unit), "a preview changes nothing");
         Assertions.assertEquals(ORDER_LIMIT, orders.getQueuedOrderCount(unit));
     }
 
@@ -145,23 +145,23 @@ final class StandardOrderSystemTest {
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.assignOrder(unit, this.unload, OrderTarget.of(5, 6, null, this.soldier), true));
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.assignOrder(unit, this.stop, OrderTarget.ofPoint(7, 8), true));
         Assertions.assertSame(ActionVerdict.QUEUE_FULL, orders.assignOrder(unit, this.stop, OrderTarget.ofPoint(9, 10), true));
-        Assertions.assertSame(this.move, orders.getOrderType(unit), "a queued order leaves the current order");
+        Assertions.assertSame(this.move, orders.findOrderType(unit), "a queued order leaves the current order");
         Assertions.assertEquals(ORDER_LIMIT, orders.getQueuedOrderCount(unit));
 
         orders.finishOrder(unit);
 
-        Assertions.assertSame(this.unload, orders.getOrderType(unit));
+        Assertions.assertSame(this.unload, orders.findOrderType(unit));
         Assertions.assertEquals(5, orders.getOrderTargetX(unit));
         Assertions.assertEquals(6, orders.getOrderTargetY(unit));
         Assertions.assertSame(this.soldier, orders.findOrderOperand(unit));
 
         orders.finishOrder(unit);
 
-        Assertions.assertSame(this.stop, orders.getOrderType(unit));
+        Assertions.assertSame(this.stop, orders.findOrderType(unit));
         Assertions.assertEquals(7, orders.getOrderTargetX(unit));
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.assignOrder(unit, this.unload, OrderTarget.ofPoint(9, 10), true));
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.assignOrder(unit, this.move, OrderTarget.ofPoint(1, 2), false));
-        Assertions.assertSame(this.move, orders.getOrderType(unit));
+        Assertions.assertSame(this.move, orders.findOrderType(unit));
         Assertions.assertEquals(0, orders.getQueuedOrderCount(unit), "a replacing order empties the queue");
         Assertions.assertEquals(ORDER_LIMIT, ((StandardOrderSystem) orders).getFreeOrderCount());
     }
@@ -182,7 +182,7 @@ final class StandardOrderSystemTest {
         Assertions.assertSame(ActionVerdict.QUEUE_FULL, orders.checkAssignment(unit, this.stop, OrderTarget.ofPoint(9, 10), true));
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkAssignment(unit, this.stop, OrderTarget.ofPoint(9, 10), false),
                               "a replacing order takes no queued order");
-        Assertions.assertSame(this.move, orders.getOrderType(unit), "a check changes nothing");
+        Assertions.assertSame(this.move, orders.findOrderType(unit), "a check changes nothing");
         Assertions.assertEquals(ORDER_LIMIT, orders.getQueuedOrderCount(unit));
     }
 
@@ -209,18 +209,18 @@ final class StandardOrderSystemTest {
         Assertions.assertSame(this.soldier, orders.findOrderOperand(unit));
         Assertions.assertNotEquals(game.computeStateHash(), other.computeStateHash(), "the hash covers the operand");
         Assertions.assertThrows(IllegalArgumentException.class, () -> orders.issue(request, unit, this.stop, unregisteredTarget, false));
-        Assertions.assertSame(this.move, orders.getOrderType(unit), "a refused operand changes nothing");
+        Assertions.assertSame(this.move, orders.findOrderType(unit), "a refused operand changes nothing");
 
         StateSnapshot snapshot = StateSnapshot.capture(game);
 
         orders.finishOrder(unit);
 
-        Assertions.assertSame(this.stop, orders.getOrderType(unit));
+        Assertions.assertSame(this.stop, orders.findOrderType(unit));
         Assertions.assertSame(this.guard, orders.findOrderOperand(unit), "a queued order brings its operand");
 
         orders.finishOrder(unit);
 
-        Assertions.assertSame(this.guard, orders.getOrderType(unit));
+        Assertions.assertSame(this.guard, orders.findOrderType(unit));
         Assertions.assertNull(orders.findOrderOperand(unit), "the idle order has no operand");
 
         snapshot.restore(game);
@@ -249,11 +249,11 @@ final class StandardOrderSystemTest {
         orders.finishOrder(human);
         orders.finishOrder(computer);
 
-        Assertions.assertSame(this.guard, orders.getOrderType(human));
+        Assertions.assertSame(this.guard, orders.findOrderType(human));
         Assertions.assertEquals(11, orders.getOrderTargetX(human));
         Assertions.assertEquals(12, orders.getOrderTargetY(human));
-        Assertions.assertNull(orders.getOrderTargetUnit(human));
-        Assertions.assertSame(this.guard, orders.getOrderType(computer));
+        Assertions.assertNull(orders.findOrderTargetUnit(human));
+        Assertions.assertSame(this.guard, orders.findOrderType(computer));
     }
 
     @Test
@@ -277,7 +277,7 @@ final class StandardOrderSystemTest {
         orders.update(unit);
 
         Assertions.assertEquals(2, this.moveUpdates);
-        Assertions.assertSame(this.stop, orders.getOrderType(unit));
+        Assertions.assertSame(this.stop, orders.findOrderType(unit));
     }
 
     @Test
@@ -288,7 +288,7 @@ final class StandardOrderSystemTest {
         Unit unit = this.createUnit(game, HUMAN_PLAYER);
 
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, this.stop, OrderTarget.ofPoint(1, 2), false));
-        Assertions.assertSame(this.move, orders.getOrderType(unit), "a listener changes the order type");
+        Assertions.assertSame(this.move, orders.findOrderType(unit), "a listener changes the order type");
         Assertions.assertEquals(3, orders.getOrderTargetX(unit), "a listener changes the target");
 
         Assertions.assertSame(ActionVerdict.BUSY, orders.issue(request, unit, this.move, OrderTarget.ofPoint(99, 0), false));
@@ -318,7 +318,7 @@ final class StandardOrderSystemTest {
 
         orders.assignOrder(unit, this.move, OrderTarget.ofPoint(1, 2));
 
-        Assertions.assertSame(this.stop, orders.getOrderType(unit), "the listener's order replaces the announced one");
+        Assertions.assertSame(this.stop, orders.findOrderType(unit), "the listener's order replaces the announced one");
         Assertions.assertEquals(1, this.moveStarts, "the announced order starts once");
         Assertions.assertEquals(1, this.stopStarts, "the listener's order starts once");
         Assertions.assertEquals(List.of("issued move 1 1", "issued stop 7 1"), this.heard);
@@ -354,7 +354,7 @@ final class StandardOrderSystemTest {
 
         orders.assignOrder(unit, this.stop, OrderTarget.ofPoint(1, 2));
 
-        Assertions.assertSame(this.guard, orders.getOrderType(unit));
+        Assertions.assertSame(this.guard, orders.findOrderType(unit));
         Assertions.assertEquals(List.of("started stop 0", "started guard 0"), this.heard);
     }
 
@@ -370,7 +370,7 @@ final class StandardOrderSystemTest {
 
         orders.assignOrder(unit, this.move, OrderTarget.ofPoint(1, 2));
 
-        Assertions.assertSame(this.stop, orders.getOrderType(unit));
+        Assertions.assertSame(this.stop, orders.findOrderType(unit));
         Assertions.assertEquals(0, this.moveStarts, "the replaced order does not start");
         Assertions.assertEquals(1, this.stopStarts, "the listener's order starts once");
     }

@@ -55,7 +55,7 @@ public final class CommandHotkeys {
     /**
      * @return the hotkey of the rally button, or {@code null} for none
      */
-    public @Nullable Hotkey getRallyHotkey() {
+    public @Nullable Hotkey findRallyHotkey() {
         return this.rallyHotkey;
     }
 
@@ -71,7 +71,7 @@ public final class CommandHotkeys {
     /**
      * @return the hotkey of the cancel button, or {@code null} for none
      */
-    public @Nullable Hotkey getCancelHotkey() {
+    public @Nullable Hotkey findCancelHotkey() {
         return this.cancelHotkey;
     }
 

@@ -54,7 +54,7 @@ public final class AnimationLibrary {
         for (AnimationSet set : sets) {
             for (int animation = 0; animation < set.getAnimationCount(); animation++) {
                 AnimationKind kind = set.getKind(animation);
-                AnimationProgram program = set.getProgram(kind);
+                AnimationProgram program = set.findProgram(kind);
 
                 if (!this.kinds.contains(kind)) {
                     throw Exceptions.newIllegalArgumentException("The animation set {0} uses the kind {1} of another library.", set, kind);

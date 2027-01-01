@@ -146,7 +146,7 @@ public final class CoordinateEstimator {
     /**
      * @return the current coordinate if it is settled ({@link #isSettled()}), the one that rooms and presences carry, or {@code null} while it is not
      */
-    public @Nullable NetworkCoordinate getSettledCoordinate() {
+    public @Nullable NetworkCoordinate findSettledCoordinate() {
         return this.isSettled() ? this.getCoordinate() : null;
     }
 

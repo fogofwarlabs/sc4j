@@ -34,7 +34,7 @@ import java.util.*;
  * Every record the client takes is checked first: its topic, its kind, its expiry, its author's signature and stamp; a record seen before is
  * dropped by its ID. A chat line goes to every home node; lines over the chat rate wait in a short queue.
  * <p>
- * A player is shown merged over its connections ({@link #getPresence}): online while any connection's presence is live, in the state of
+ * A player is shown merged over its connections ({@link #findPresence}): online while any connection's presence is live, in the state of
  * the connection that ranks highest ({@link ShownState}). The player's own other connections are followed in its own topic like any player's,
  * and so is a sign-out ({@link SignOutRecord}): one of another connection of the player that names another connection and is dated after
  * this connection started ends this session ({@link BeaconLinkClient#signOut}). A sign-out the session takes in a player topic drops at once
@@ -244,7 +244,7 @@ final class ClientCommunity implements CommunitySession {
      * @return the merged presence, or {@code null} if the session holds no live presence of the player
      */
     @Override
-    public @Nullable PlayerPresence getPresence(@NotNull LinkPlayer player) {
+    public @Nullable PlayerPresence findPresence(@NotNull LinkPlayer player) {
         return this.mergePresence(IdentityKey.of(player.getKey()), this.client.getEpochMillis());
     }
 
@@ -284,7 +284,7 @@ final class ClientCommunity implements CommunitySession {
 
         return new PlayerPresence(LinkPlayer.of(record.getAuthor().getBytes()), content.getDisplayName(), content.getModId(), content.getModVersion(),
                                   playTogether, OwnPresence.toPlayerStatus(content.getStatus()), content.getAwayText(),
-                                  content.getChannels(), this.client.estimateLatency(content.getCoordinate()), 1);
+                                  content.getChannels(), this.client.estimateLatency(content.findCoordinate()), 1);
     }
 
     /**
@@ -356,7 +356,7 @@ final class ClientCommunity implements CommunitySession {
 
     /**
      * Lists the members of a channel: every player with an unexpired presence of a connection in the channel's topic, once, merged over the
-     * player's connections ({@link #getPresence}); this session's player first ({@link #getSelf()}), then by name.
+     * player's connections ({@link #findPresence}); this session's player first ({@link #getSelf()}), then by name.
      *
      * @param topic the channel's topic
      * @return the members
@@ -683,7 +683,7 @@ final class ClientCommunity implements CommunitySession {
         }
 
         List<NodeSession> homeNodes = this.client.getNodeSessions().getHomeNodes();
-        SignOutRecord ownSignOut = this.signOuts.getOwn();
+        SignOutRecord ownSignOut = this.signOuts.findOwn();
 
         this.presence.update(homeNodes, this.topics.values(), this.listChannelNames(), this.whispers.getPublicKey(), nowMillis);
 

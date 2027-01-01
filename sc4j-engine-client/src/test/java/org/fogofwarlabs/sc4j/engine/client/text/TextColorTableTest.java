@@ -18,11 +18,11 @@ final class TextColorTableTest {
 
     @Test
     void table_codes_set_fixed_previous_or_line_colors() {
-        TextColorTable table = TextColorTable.builder()
-                                             .setColor(RED_CODE, RED)
-                                             .setRestoreCode(RESTORE_CODE)
-                                             .setLineColorCode(LINE_COLOR_CODE)
-                                             .build();
+        TextColorTable table = new TextColorTable.Builder()
+                .setColor(RED_CODE, RED)
+                .setRestoreCode(RESTORE_CODE)
+                .setLineColorCode(LINE_COLOR_CODE)
+                .build();
 
         Assertions.assertEquals(RED, table.getColor(RED_CODE, LINE, CURRENT, PREVIOUS));
         Assertions.assertEquals(PREVIOUS, table.getColor(RESTORE_CODE, LINE, CURRENT, PREVIOUS));
@@ -31,7 +31,7 @@ final class TextColorTableTest {
 
     @Test
     void is_color_code_should_accept_only_the_codes_of_the_table() {
-        TextColorTable table = TextColorTable.builder().setColor(RED_CODE, RED).build();
+        TextColorTable table = new TextColorTable.Builder().setColor(RED_CODE, RED).build();
 
         Assertions.assertTrue(table.isColorCode(RED_CODE));
         Assertions.assertFalse(table.isColorCode(UNSET_CODE));
@@ -41,6 +41,6 @@ final class TextColorTableTest {
 
     @Test
     void set_color_should_refuse_a_negative_code() {
-        Assertions.assertThrows(IllegalArgumentException.class, () -> TextColorTable.builder().setColor(-1, RED));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new TextColorTable.Builder().setColor(-1, RED));
     }
 }

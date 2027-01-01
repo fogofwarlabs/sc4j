@@ -69,8 +69,8 @@ final class SettingsFormBindingTest {
 
         Assertions.assertEquals(50, volume.getValue(), "60 lies nearest to the stop 50");
         Assertions.assertEquals(2, speed.getValue(), "130 lies nearest to the offered 150");
-        Assertions.assertNull(volumeView.getValues());
-        Assertions.assertEquals(SPEEDS, speedView.getValues());
+        Assertions.assertNull(volumeView.findValues());
+        Assertions.assertEquals(SPEEDS, speedView.findValues());
 
         layer.setFocused(volume);
         layer.handleKey(UiKey.RIGHT);

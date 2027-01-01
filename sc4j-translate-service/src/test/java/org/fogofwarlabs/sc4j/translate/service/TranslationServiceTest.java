@@ -68,7 +68,7 @@ final class TranslationServiceTest {
             Assertions.assertEquals(TranslationStatus.TRANSLATED, translation.getStatus());
             Assertions.assertEquals("[ko>en] 안녕하세요", translation.getTranslatedText());
             Assertions.assertEquals("안녕하세요", translation.getOriginalText());
-            Assertions.assertEquals(Locale.KOREAN, translation.getSource());
+            Assertions.assertEquals(Locale.KOREAN, translation.findSource());
         }
     }
 
@@ -79,7 +79,7 @@ final class TranslationServiceTest {
 
             Assertions.assertEquals(TranslationStatus.SAME_LANGUAGE, translation.getStatus());
             Assertions.assertEquals("Hello there", translation.getTranslatedText());
-            Assertions.assertEquals(Locale.ENGLISH, translation.getSource());
+            Assertions.assertEquals(Locale.ENGLISH, translation.findSource());
         }
     }
 
@@ -132,8 +132,8 @@ final class TranslationServiceTest {
 
             Assertions.assertEquals(List.of("Good game. Want a rematch?  Sure!"), preset.getTranslatedTexts());
             Assertions.assertEquals("[en>ko] Good game. Want a rematch?  Sure!", translation.getTranslatedText());
-            Assertions.assertSame(context, preset.getTranslatedInputs().getFirst().getContext());
-            Assertions.assertSame(options, preset.getModelOptions());
+            Assertions.assertSame(context, preset.getTranslatedInputs().getFirst().findContext());
+            Assertions.assertSame(options, preset.findModelOptions());
         }
     }
 

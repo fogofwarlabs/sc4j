@@ -36,10 +36,10 @@ final class ClientSetupTest {
         ClientSetup setup = ClientSetup.of(null, configuredNodes, peersFile);
         KnownNodes knownNodes = setup.openKnownNodes();
 
-        Assertions.assertEquals(peersFile, setup.getPeersFile());
+        Assertions.assertEquals(peersFile, setup.findPeersFile());
         Assertions.assertEquals(configuredNodes, knownNodes.getConfiguredNodes());
-        Assertions.assertEquals(peersFile, knownNodes.getPeersFile());
-        Assertions.assertNull(ClientSetup.of(null, configuredNodes, null).openKnownNodes().getPeersFile(),
+        Assertions.assertEquals(peersFile, knownNodes.findPeersFile());
+        Assertions.assertNull(ClientSetup.of(null, configuredNodes, null).openKnownNodes().findPeersFile(),
                               "without a peers file no learned peer is kept");
         Assertions.assertFalse(Files.exists(peersFile.getParent()), "opening the known nodes writes nothing");
     }
@@ -53,7 +53,7 @@ final class ClientSetupTest {
         Assertions.assertEquals(key.getPublicKey(), setup.readKey(new SecureRandom()).getPublicKey(), "the guest keeps its key for the run");
         Assertions.assertEquals(BeaconLink.GUEST_NAME, setup.readStamp(key, STAMP_DIFFICULTY).getName(), "a guest is named Guest");
         Assertions.assertTrue(setup.readStamp(key, STAMP_DIFFICULTY).isValid(STAMP_DIFFICULTY));
-        Assertions.assertNull(setup.getAccount());
+        Assertions.assertNull(setup.findAccount());
         Assertions.assertNotEquals(key.getPublicKey(), ClientSetup.of(null, List.of(), null).readKey(new SecureRandom()).getPublicKey(),
                                    "two guests are two players");
 

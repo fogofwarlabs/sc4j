@@ -16,7 +16,8 @@ import java.util.function.Supplier;
 /**
  * Runs tasks of one scope on one pool of the work service: the blocking lane ({@link WorkScope#getBlocking()}) or the background lane
  * ({@link WorkScope#getBackground()}). The scope's close cancels the tasks that have not started and its scheduled tasks; it interrupts the
- * running tasks of the blocking lane, never those of the background lane, and waits for them up to the stop timeout.
+ * running tasks of the blocking lane, never those of the background lane, and waits for them up to the stop timeout. A lane of a
+ * {@link WorkQueue} hands its tasks to the thread that runs the queue instead of a pool.
  * <p>
  * A task given without a future ({@link #execute}, {@link #executeDurable}, {@link #schedule}) logs its failure; a task with a future
  * ({@link #submit}, {@link #supply}) puts its failure into the future. As an {@link Executor} a lane plugs into
@@ -80,6 +81,7 @@ public final class WorkLane implements Executor {
     private final @NotNull LaneKind kind;
     private final @NotNull String name;
 
+    private final @Nullable WorkQueue queue;
     private final @Nullable WorkLane base;
     private final @Nullable Limiter limiter;
 
@@ -90,14 +92,26 @@ public final class WorkLane implements Executor {
      * @param kind  the pool
      */
     WorkLane(@NotNull WorkScope scope, @NotNull LaneKind kind) {
-        this(scope, kind, kind.getTitle(), null, null);
+        this(scope, kind, kind.getTitle(), null, null, null);
     }
 
-    private WorkLane(@NotNull WorkScope scope, @NotNull LaneKind kind, @NotNull String name, @Nullable WorkLane base, @Nullable Limiter limiter) {
+    /**
+     * Creates a {@link WorkLane} instance of a queue.
+     *
+     * @param scope the scope of the tasks
+     * @param queue the queue whose thread runs the tasks
+     */
+    WorkLane(@NotNull WorkScope scope, @NotNull WorkQueue queue) {
+        this(scope, LaneKind.QUEUE, LaneKind.QUEUE.getTitle(), queue, null, null);
+    }
+
+    private WorkLane(@NotNull WorkScope scope, @NotNull LaneKind kind, @NotNull String name,
+                     @Nullable WorkQueue queue, @Nullable WorkLane base, @Nullable Limiter limiter) {
         this.scope = scope;
         this.kind  = kind;
         this.name  = name;
 
+        this.queue   = queue;
         this.base    = base;
         this.limiter = limiter;
     }
@@ -118,7 +132,7 @@ public final class WorkLane implements Executor {
 
     /**
      * Returns the most tasks of the lane that run at a time: the limit of a view if smaller, else the number of threads of the background
-     * pool, or {@link Integer#MAX_VALUE} for the blocking lane.
+     * pool, {@code 1} for a lane of a queue, or {@link Integer#MAX_VALUE} for the blocking lane.
      *
      * @return the most tasks of the lane that run at a time
      */
@@ -130,7 +144,11 @@ public final class WorkLane implements Executor {
             return Math.min(currentLimiter.permits, currentBase.getParallelism());
         }
 
-        return this.kind == LaneKind.BLOCKING ? Integer.MAX_VALUE : this.scope.getService().getSettings().getBackgroundThreads();
+        return switch (this.kind) {
+            case BLOCKING -> Integer.MAX_VALUE;
+            case BACKGROUND -> this.scope.getService().getSettings().getBackgroundThreads();
+            case QUEUE -> 1;
+        };
     }
 
 
@@ -161,7 +179,8 @@ public final class WorkLane implements Executor {
     }
 
     /**
-     * Runs a task that the scope's close never cancels nor interrupts; the close waits for it up to the stop timeout. A failure is logged.
+     * Runs a task that the scope's close never cancels nor interrupts; the close waits for it up to the stop timeout. A failure is logged. A lane of
+     * a {@link WorkQueue} treats it as any other task.
      *
      * @param label the label of the task, the name of its thread on the blocking lane
      * @param task  the task
@@ -270,7 +289,9 @@ public final class WorkLane implements Executor {
             throw Exceptions.newIllegalArgumentException("Invalid task limit: {0}", permits);
         }
 
-        return new WorkLane(this.scope, this.kind, name, this, new Limiter(permits));
+        // A queue runs one task at a time in their order, so its view needs no limiter.
+        return this.queue != null ? new WorkLane(this.scope, this.kind, name, this.queue, null, null)
+                                  : new WorkLane(this.scope, this.kind, name, null, this, new Limiter(permits));
     }
 
     /**
@@ -294,7 +315,7 @@ public final class WorkLane implements Executor {
      * @throws IllegalStateException if the scope is closed
      */
     private void start(@NotNull String label, @NotNull Runnable action, boolean durable, @Nullable TaskFuture<?> future) {
-        ScopeTask task = new ScopeTask(this.scope, this.kind, label, action, durable);
+        ScopeTask task = new ScopeTask(this.scope, this.kind, label, action, durable && this.queue == null);
 
         if (future != null) {
             future.setTask(task);
@@ -316,7 +337,11 @@ public final class WorkLane implements Executor {
         WorkLane currentBase = this.base;
 
         if (currentLimiter == null || currentBase == null) {
-            this.scope.getService().dispatch(this.kind, label, task);
+            if (this.queue != null) {
+                this.queue.add(task);
+            } else {
+                this.scope.getService().dispatch(this.kind, label, task);
+            }
 
             return;
         }

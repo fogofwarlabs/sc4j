@@ -62,7 +62,7 @@ final class ChannelChatTest {
     }
 
     private static @Nullable String describeChannel(@NotNull ChatEntry entry) {
-        ChatChannel channel = entry.getChannel();
+        ChatChannel channel = entry.findChannel();
 
         return channel == null ? null : channel.getName();
     }
@@ -122,7 +122,7 @@ final class ChannelChatTest {
         this.community.addSummary(SECOND_CHANNEL, ChannelChat.DEFAULT_CHANNEL_CAPACITY - 1);
 
         ChannelChat chat = this.openChat(ENGLISH);
-        ChatChannel channel = chat.getChannel();
+        ChatChannel channel = chat.findChannel();
 
         Assertions.assertNotNull(channel);
         Assertions.assertEquals(SECOND_CHANNEL, channel.getName());
@@ -146,7 +146,7 @@ final class ChannelChatTest {
         chat.open();
         joined.receiveLine(this.kira, ChatLineKind.SAY, "rematch?");
 
-        Assertions.assertSame(joined, chat.getChannel());
+        Assertions.assertSame(joined, chat.findChannel());
         Assertions.assertEquals(List.of("INFO Channel: SC4J", "SAY " + this.kira.getTaggedName() + ": gg",
                                         "SAY " + this.kira.getTaggedName() + ": rematch?"),
                                 this.describeEntries());
@@ -292,7 +292,7 @@ final class ChannelChatTest {
 
         chat.submit("/join SC4J");
 
-        ChatChannel joined = chat.getChannel();
+        ChatChannel joined = chat.findChannel();
 
         Assertions.assertNotNull(joined);
         Assertions.assertEquals("SC4J", joined.getName());
@@ -301,7 +301,7 @@ final class ChannelChatTest {
         chat.submit("/leave");
         chat.submit("hello");
 
-        Assertions.assertNull(chat.getChannel());
+        Assertions.assertNull(chat.findChannel());
         Assertions.assertTrue(chat.getMembers().isEmpty());
         Assertions.assertEquals(List.of("INFO Channel: SC4J", "INFO Left SC4J", "ERROR No channel"), this.describeEntries());
     }
@@ -315,7 +315,7 @@ final class ChannelChatTest {
         this.entries.clear();
         chat.submit("/join " + FIRST_CHANNEL);
 
-        Assertions.assertSame(first, chat.getChannel());
+        Assertions.assertSame(first, chat.findChannel());
         Assertions.assertTrue(first.isJoined());
         Assertions.assertEquals(List.of(), this.describeEntries());
     }
@@ -333,7 +333,7 @@ final class ChannelChatTest {
 
         Assertions.assertTrue(shared.isJoined(), "Joining another channel keeps the first one.");
         Assertions.assertEquals(List.of(shared, ladder), chat.getChannels());
-        Assertions.assertSame(ladder, chat.getChannel());
+        Assertions.assertSame(ladder, chat.findChannel());
 
         shared.receiveLine(this.kira, ChatLineKind.SAY, "hi");
         ladder.addMember(this.tamsin);
@@ -347,7 +347,7 @@ final class ChannelChatTest {
 
         Assertions.assertEquals(List.of("hello"), shared.getSaid());
         Assertions.assertFalse(shared.isJoined());
-        Assertions.assertSame(ladder, chat.getChannel(), "The channel entered last of the others becomes the current one.");
+        Assertions.assertSame(ladder, chat.findChannel(), "The channel entered last of the others becomes the current one.");
         Assertions.assertEquals(List.of(ladder), chat.getChannels());
         Assertions.assertEquals(List.of(this.self.getTaggedName(), this.tamsin.getTaggedName()),
                                 chat.getMembers(ladder).stream().map(PlayerPresence::getTaggedName).toList());
@@ -362,7 +362,7 @@ final class ChannelChatTest {
                                 this.entries.stream().map(entry -> describeChannel(entry) + " " + entry).toList());
         Assertions.assertEquals(Arrays.asList(null, null, this.kira.getPlayer(), this.tamsin.getPlayer(), this.self.getPlayer(), null,
                                               this.kira.getPlayer(), null),
-                                this.entries.stream().map(ChatEntry::getPlayer).toList());
+                                this.entries.stream().map(ChatEntry::findPlayer).toList());
     }
 
     @Test
@@ -555,8 +555,8 @@ final class ChannelChatTest {
                                         "WHISPER To " + ivy.getTaggedName() + ": hi", "INFO " + ivy.getTaggedName() + " is away: at lunch",
                                         "WHISPER To " + this.ari.getTaggedName() + ": hi", "INFO " + this.ari.getTaggedName() + " is away"),
                                 this.describeEntries());
-        Assertions.assertNull(this.entries.getLast().getPlayer(), "The away notice names no player.");
-        Assertions.assertSame(chat.getChannel(), this.entries.getLast().getChannel(), "The away notice belongs to the current channel.");
+        Assertions.assertNull(this.entries.getLast().findPlayer(), "The away notice names no player.");
+        Assertions.assertSame(chat.findChannel(), this.entries.getLast().findChannel(), "The away notice belongs to the current channel.");
     }
 
     @Test
@@ -630,10 +630,10 @@ final class ChannelChatTest {
         Assertions.assertEquals("/w Nobody#000000 hi", chat.takeWhisperStart("/w Nobody#000000 hi"));
         Assertions.assertEquals("/w " + tagged, chat.takeWhisperStart("/w " + tagged));
         Assertions.assertEquals("/who ", chat.takeWhisperStart("/who "));
-        Assertions.assertNull(chat.getWhisperTarget());
+        Assertions.assertNull(chat.findWhisperTarget());
 
         Assertions.assertEquals("join mine", chat.takeWhisperStart("/W " + tagged + " join mine"));
-        Assertions.assertEquals(this.kira.getPlayer(), chat.getWhisperTarget());
+        Assertions.assertEquals(this.kira.getPlayer(), chat.findWhisperTarget());
         Assertions.assertEquals("To " + tagged + ": ", chat.getInputPrefix());
 
         chat.submit("join mine");
@@ -674,7 +674,7 @@ final class ChannelChatTest {
 
         Assertions.assertTrue(chat.isBlocked(this.kira.getPlayer()));
         Assertions.assertFalse(chat.isBlocked(this.self.getPlayer()));
-        Assertions.assertNull(chat.getWhisperTarget(), "Blocking the whisper target ends the whisper.");
+        Assertions.assertNull(chat.findWhisperTarget(), "Blocking the whisper target ends the whisper.");
         Assertions.assertEquals(List.of(tamsinRoom), chat.listUnblockedRooms(List.of(kiraRoom, tamsinRoom)));
         Assertions.assertEquals(List.of(this.kira.getPlayer()), this.community.getIgnored(), "Blocking is the community's ignore list.");
 
@@ -700,7 +700,7 @@ final class ChannelChatTest {
         chat.submit("/ignore " + tagged);
         chat.submit("hello all");
 
-        Assertions.assertNull(chat.getWhisperTarget(), "Ignoring the whisper target ends the whisper.");
+        Assertions.assertNull(chat.findWhisperTarget(), "Ignoring the whisper target ends the whisper.");
         Assertions.assertEquals(List.of(), this.community.getWhispers());
         Assertions.assertEquals(List.of("hello all"), this.requireChannel(FIRST_CHANNEL).getSaid());
     }
@@ -728,7 +728,7 @@ final class ChannelChatTest {
         single.open();
 
         Assertions.assertEquals(List.of(first, second), keeping.getChannels());
-        Assertions.assertSame(second, keeping.getChannel());
+        Assertions.assertSame(second, keeping.findChannel());
         Assertions.assertEquals(List.of(second), single.getChannels());
     }
 

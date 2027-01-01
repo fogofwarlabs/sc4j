@@ -53,8 +53,8 @@ public final class IntegerControlFactory implements FieldControlFactory {
             SpinnerValueFactory.IntegerSpinnerValueFactory values;
 
             if (field.getDefinition() instanceof IntegerSetting integer) {
-                minimum = integer.getMinimum();
-                maximum = integer.getMaximum();
+                minimum = integer.findMinimum();
+                maximum = integer.findMaximum();
 
                 for (Map.Entry<Integer, LocalizedText> label : integer.getValueLabels().entrySet()) {
                     shownLabels.put(label.getKey(), texts.localize(label.getValue()));
@@ -146,7 +146,7 @@ public final class IntegerControlFactory implements FieldControlFactory {
          */
         @Override
         public void showValue() {
-            String label = this.field.getValue() instanceof Long value && value == value.intValue() ? this.labels.get(value.intValue()) : null;
+            String label = this.field.findValue() instanceof Long value && value == value.intValue() ? this.labels.get(value.intValue()) : null;
 
             this.spinner.getEditor().setText(label != null ? label : this.field.getText());
         }

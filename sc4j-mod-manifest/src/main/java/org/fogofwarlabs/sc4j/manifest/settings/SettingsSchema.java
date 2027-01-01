@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.manifest.settings;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
@@ -74,7 +75,7 @@ public final class SettingsSchema {
         Set<String> sharedNames = new HashSet<>();
 
         for (SettingDefinition<?> definition : definitions) {
-            String sharedName = definition.getSharedName();
+            String sharedName = definition.findSharedName();
 
             if (byKey.putIfAbsent(definition.getName(), definition) != null) {
                 throw Exceptions.newIllegalArgumentException("Duplicate setting key: {0}", definition.getName());
@@ -114,7 +115,7 @@ public final class SettingsSchema {
                 continue;
             }
 
-            String sharedName = definition.getSharedName();
+            String sharedName = definition.findSharedName();
 
             if (byKey.putIfAbsent(definition.getName(), definition) != null) {
                 problems.add(ProblemCode.SETTING_DUPLICATE, entry.getPath(KEY_FIELD),
@@ -588,6 +589,23 @@ public final class SettingsSchema {
             }
 
             byKey.put(definition.getName(), resolved);
+        }
+
+        return new SettingsSchema(byKey);
+    }
+
+    /**
+     * Creates the schema whose {@code directory} and {@code file} settings also look at the file system when they check a value, except at a
+     * network share. A run checks without it: it opens the place with the permission of the user.
+     *
+     * @return the schema with the same settings in the same order
+     */
+    @ClosedToMods("Looks at the disk without a permission. Open the place.")
+    public @NotNull SettingsSchema withPlaceChecks() {
+        Map<String, SettingDefinition<?>> byKey = new LinkedHashMap<>();
+
+        for (SettingDefinition<?> definition : this.definitions) {
+            byKey.put(definition.getName(), definition.withPlaceChecks());
         }
 
         return new SettingsSchema(byKey);

@@ -10,7 +10,7 @@ import java.util.List;
 
 /**
  * Keeps the shared state hash of a game after each tick it ran ({@link Game#computeSharedStateHash()}). A tick that runs again after a
- * restore replaces its hash, so the log holds the hash of each tick's latest run. A headless task adds it to the simulation
+ * restore replaces its hash, so the log holds the hash of each tick's latest run. A task adds it to the simulation
  * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#addTickListener}) and writes the hashes ({@link TaskOutputUtils#writeTickHashes}) or
  * compares them with another machine's.
  */

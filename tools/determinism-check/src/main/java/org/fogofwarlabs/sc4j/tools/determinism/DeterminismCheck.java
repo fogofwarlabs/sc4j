@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
- * Checks the determinism of a mod across JVMs (the build's {@code determinismCheck}): it starts runtime JVMs with the engine's headless tasks of
+ * Checks the determinism of a mod across JVMs (the build's {@code determinismCheck}): it starts runtime JVMs with the engine's tasks of
  * the mod jar and compares what they wrote: {@code simulate} for the local games, {@code play-replay} for the replays and {@code network-game}
  * for the network games.
  * <ul>
@@ -47,12 +47,13 @@ import java.util.stream.Stream;
  *     outcomes and replay files must be equal, and a JVM that plays the host's replay back must reach the same hashes and outcome.</li>
  * </ul>
  * <p>
- * Each JVM gets its own install folder under the work folder with the mod jar in {@code mods/}. The check starts every JVM itself with a
- * known command line, records its process id in the report, and stops only those of its processes that still run when the check ends; the
- * node stops with the check. Arguments: the class path of the runtime, the mod jar, the work folder, the seed and the map name.
+ * Each JVM gets its own install folder under the work folder with the mod jar in {@code mods/} and may use the network. The check starts every
+ * JVM itself with a known command line, records its process id in the report, and stops only those of its processes that still run when the
+ * check ends; the node stops with the check. Arguments: the class path of the runtime, the mod jar, the work folder, the seed and the map name.
  */
 public final class DeterminismCheck {
     private static final @NotNull String RUNTIME_MAIN = "org.fogofwarlabs.sc4j.runtime.RuntimeMain";
+    private static final @NotNull String INSTALL_FOLDER = "install";
     private static final @NotNull String MODS_FOLDER = "mods";
 
     private static final @NotNull String SIMULATE_TASK = "simulate";
@@ -96,16 +97,16 @@ public final class DeterminismCheck {
     private static final int JITTER_MILLIS = 40;
 
     /**
-     * Holds one started runtime JVM: its name, install folder and process.
+     * Holds one started runtime JVM: its name, the folder of its files and its process.
      */
     private static final class Run {
         private final @NotNull String name;
-        private final @NotNull Path install;
+        private final @NotNull Path folder;
         private final @NotNull Process process;
 
-        private Run(@NotNull String name, @NotNull Path install, @NotNull Process process) {
+        private Run(@NotNull String name, @NotNull Path folder, @NotNull Process process) {
             this.name    = name;
-            this.install = install;
+            this.folder  = folder;
             this.process = process;
         }
     }
@@ -231,14 +232,17 @@ public final class DeterminismCheck {
     }
 
     /**
-     * Starts a runtime JVM with a headless task of the mod in its own install folder; its output goes to {@code output.txt} there.
+     * Starts a runtime JVM with a task of the mod in a folder of its own, which gets its output ({@code output.txt}), the files of the task
+     * and its install. The files of the task lie beside the install, which is closed to mods.
      */
     private @NotNull Run start(@NotNull String name, @NotNull String task,
                                @NotNull List<@NotNull String> runtimeOptions, @NotNull List<@NotNull String> taskArguments) throws IOException {
-        Path install = this.workFolder.resolve(name);
+        Path folder = this.workFolder.resolve(name);
+        Path install = folder.resolve(INSTALL_FOLDER);
         Path mod = install.resolve(MODS_FOLDER).resolve(this.modJar.getFileName());
         List<String> command = new ArrayList<>(List.of(findJava().toString(), "-cp", this.runtimeClassPath, RUNTIME_MAIN,
-                                                       "--install", install.toString(), "--mod", mod.toString(), "--task", task));
+                                                       "--install", install.toString(), "--mod", mod.toString(),
+                                                       "--allow", "network", "--task", task));
 
         Files.createDirectories(mod.getParent());
         Files.copy(this.modJar, mod, StandardCopyOption.REPLACE_EXISTING);
@@ -246,11 +250,11 @@ public final class DeterminismCheck {
         command.addAll(runtimeOptions);
         command.add("--");
         command.addAll(taskArguments);
-        command.addAll(List.of("--tick-hashes", install.resolve(TICK_HASHES_FILE).toString(),
-                               "--outcome", install.resolve(OUTCOME_FILE).toString()));
+        command.addAll(List.of("--tick-hashes", folder.resolve(TICK_HASHES_FILE).toString(),
+                               "--outcome", folder.resolve(OUTCOME_FILE).toString()));
 
-        Process process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(install.resolve("output.txt").toFile()).start();
-        Run run = new Run(name, install, process);
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(folder.resolve("output.txt").toFile()).start();
+        Run run = new Run(name, folder, process);
 
         this.runs.add(run);
         this.report.add(name + ": process " + process.pid() + ": " + String.join(" ", command));
@@ -259,7 +263,7 @@ public final class DeterminismCheck {
     }
 
     private @NotNull String readPort(@NotNull Run host) throws IOException, InterruptedException {
-        Path portFile = host.install.resolve(PORT_FILE);
+        Path portFile = host.folder.resolve(PORT_FILE);
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(PORT_TIMEOUT_SECONDS);
 
         while (!Files.isRegularFile(portFile)) {
@@ -285,10 +289,10 @@ public final class DeterminismCheck {
     }
 
     private boolean compare(@NotNull String kind, @NotNull Run first, @NotNull Run second, boolean replays) throws IOException {
-        List<String> firstHashes = Files.readAllLines(first.install.resolve(TICK_HASHES_FILE));
-        List<String> secondHashes = Files.readAllLines(second.install.resolve(TICK_HASHES_FILE));
-        String firstOutcome = Files.readString(first.install.resolve(OUTCOME_FILE)).trim();
-        String secondOutcome = Files.readString(second.install.resolve(OUTCOME_FILE)).trim();
+        List<String> firstHashes = Files.readAllLines(first.folder.resolve(TICK_HASHES_FILE));
+        List<String> secondHashes = Files.readAllLines(second.folder.resolve(TICK_HASHES_FILE));
+        String firstOutcome = Files.readString(first.folder.resolve(OUTCOME_FILE)).trim();
+        String secondOutcome = Files.readString(second.folder.resolve(OUTCOME_FILE)).trim();
         boolean hashesEqual = !firstHashes.isEmpty() && firstHashes.equals(secondHashes);
         boolean outcomesEqual = firstOutcome.equals(secondOutcome);
         boolean replaysEqual = true;
@@ -299,8 +303,8 @@ public final class DeterminismCheck {
                         (outcomesEqual ? "equal" : "different"));
 
         if (replays) {
-            Path firstReplay = findReplay(first.install);
-            Path secondReplay = findReplay(second.install);
+            Path firstReplay = findReplay(first.folder);
+            Path secondReplay = findReplay(second.folder);
 
             replaysEqual = firstReplay != null && secondReplay != null &&
                            Arrays.equals(Files.readAllBytes(firstReplay), Files.readAllBytes(secondReplay));
@@ -315,8 +319,8 @@ public final class DeterminismCheck {
      * game's local players must make them differ from a tick after the start on.
      */
     private boolean compareChanged(@NotNull Run local, @NotNull Run network) throws IOException {
-        List<String> localHashes = Files.readAllLines(local.install.resolve(TICK_HASHES_FILE));
-        List<String> networkHashes = Files.readAllLines(network.install.resolve(TICK_HASHES_FILE));
+        List<String> localHashes = Files.readAllLines(local.folder.resolve(TICK_HASHES_FILE));
+        List<String> networkHashes = Files.readAllLines(network.folder.resolve(TICK_HASHES_FILE));
         int firstDifference = 0;
 
         while (firstDifference < localHashes.size() && firstDifference < networkHashes.size() &&
@@ -341,7 +345,7 @@ public final class DeterminismCheck {
     }
 
     private boolean compareReplay(@NotNull Run host, @NotNull String name, @NotNull String kind) throws IOException, InterruptedException {
-        Path replay = findReplay(host.install);
+        Path replay = findReplay(host.folder);
 
         if (replay == null) {
             this.report.add(kind + ": the host wrote no replay");

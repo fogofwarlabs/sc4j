@@ -30,7 +30,7 @@ public final class UnitDamagedEvent extends PostEvent {
     private static void copy(@NotNull UnitDamagedEvent source, @NotNull UnitDamagedEvent target) {
         target.set(source.getTargetUnit(),
                    source.getCredit(),
-                   source.getDamageKind(),
+                   source.findDamageKind(),
                    source.getDamage(),
                    source.getAbsorbedDamage(),
                    source.getPreviousHitPoints(),
@@ -85,7 +85,7 @@ public final class UnitDamagedEvent extends PostEvent {
     /**
      * @return the damage kind of the weapon, or {@code null} for a weapon without damage kind or damage without weapon
      */
-    public @Nullable DamageKind getDamageKind() {
+    public @Nullable DamageKind findDamageKind() {
         return this.damageKind;
     }
 

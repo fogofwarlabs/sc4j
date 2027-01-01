@@ -98,7 +98,7 @@ public final class DialBackMessage extends Message {
     /**
      * @return the address to probe or the requester's observed address, or {@code null} in the requester's request and in a refusing reply
      */
-    public @Nullable InetSocketAddress getAddress() {
+    public @Nullable InetSocketAddress findAddress() {
         return this.address;
     }
 

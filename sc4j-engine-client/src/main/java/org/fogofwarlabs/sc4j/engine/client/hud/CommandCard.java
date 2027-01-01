@@ -32,7 +32,7 @@ import java.util.List;
  * Shows command buttons in a HUD rectangle: the engine default {@link CommandDisplay}. The buttons are toolkit {@link Button}s in the theme's
  * {@link HudStyles#BUTTON} boxes, placed in the cells of a {@link GridLayout} by {@link CommandDisplay#findCells}; each shows its icon
  * ({@link CommandButton#findIcon}) in the team colour of the issuer's player or else its label. The hovered button shows a {@link Tooltip} with
- * its label, the cost of its action, its description ({@link CommandButton#getDescription}) and the action's refusal or warning.
+ * its label, the cost of its action, its description ({@link CommandButton#findDescription}) and the action's refusal or warning.
  * <p>
  * A left press on an enabled button or its {@link Hotkey} runs the button's action through the {@link CommandIssuer}, queued while Shift is held.
  * The pending targeted action's button is drawn latched; a disabled button, a refused action's button and every button while nothing is selected
@@ -178,12 +178,12 @@ public final class CommandCard extends Container implements CommandDisplay {
         }
 
         KeyBindingTable<CommandAction> bindings = this.issuer.getBindings();
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
         int hoveredCell = this.findHoveredCell();
         Button kept = null;
 
         for (CommandButton replaced : this.buttons) {
-            Hotkey hotkey = replaced.getHotkey();
+            Hotkey hotkey = replaced.findHotkey();
             KeyBinding<CommandAction> binding = hotkey != null ? bindings.find(hotkey) : null;
 
             if (hotkey != null && binding != null && binding.getAction() == replaced.getAction()) {
@@ -206,7 +206,7 @@ public final class CommandCard extends Container implements CommandDisplay {
 
         for (int index = 0; index < placed.length; index++) {
             CommandButton button = buttons.get(index);
-            Hotkey hotkey = button.getHotkey();
+            Hotkey hotkey = button.findHotkey();
 
             if (hotkey != null && button.isEnabled()) {
                 bindings.bind(hotkey, button.getAction(), false);
@@ -346,7 +346,7 @@ public final class CommandCard extends Container implements CommandDisplay {
         List<Widget> widgets = this.getChildren();
         boolean selected = !this.issuer.getSelection().isEmpty();
         IconCatalog icons = theme.get(HudStyles.ICONS);
-        Player player = this.issuer.getPlayer();
+        Player player = this.issuer.findPlayer();
         int teamColor = player != null ? this.view.getPlayerView(player).getColor() : PictureRenderer.NO_TEAM_COLOR;
 
         theme.get(HudStyles.COMMAND_CARD).draw(canvas, x, y, this.getWidth(), this.getHeight());
@@ -358,7 +358,7 @@ public final class CommandCard extends Container implements CommandDisplay {
 
             widget.setIcon(button.findIcon(icons));
             widget.setIconTeamColor(teamColor);
-            widget.setLatched(this.issuer.getPendingAction() == action);
+            widget.setLatched(this.issuer.findPendingAction() == action);
             widget.setAvailable(selected && button.isEnabled() && action.findRefusal(this.issuer) == null);
         }
     }
@@ -385,7 +385,7 @@ public final class CommandCard extends Container implements CommandDisplay {
             }
 
             CommandButton button = this.buttons.get(index);
-            StyledText description = button.getDescription();
+            StyledText description = button.findDescription();
             ActionVerdict refusal = selected ? button.getAction().findRefusal(this.issuer) : null;
             ActionVerdict warning = refusal == null && selected ? button.getAction().findWarning(this.issuer) : null;
             Tooltip shown = this.tooltip;
@@ -437,7 +437,7 @@ public final class CommandCard extends Container implements CommandDisplay {
      */
     private void runButton(@NotNull Widget widget) {
         int index = this.getChildren().indexOf(widget);
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
 
         if (index < 0 || layer == null || !this.buttons.get(index).isEnabled()) {
             return;

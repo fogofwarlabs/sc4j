@@ -87,7 +87,7 @@ final class PlayerSignOuts {
     /**
      * @return the sign-out this session's player signed, or {@code null} if it signed none
      */
-    @Nullable SignOutRecord getOwn() {
+    @Nullable SignOutRecord findOwn() {
         return this.own;
     }
 

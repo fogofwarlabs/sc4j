@@ -135,7 +135,7 @@ public class ImpactParticles implements AutoCloseable {
      * @return the emitter that plays, which a retraction of the end removes, or {@code null} if nothing plays
      */
     protected @Nullable ParticleEmitter play(@NotNull ProjectileEndedEvent event) {
-        WeaponType weapon = event.getCredit().getWeapon();
+        WeaponType weapon = event.getCredit().findWeapon();
         MotionProfile profile = weapon != null ? this.definition.getDefinition(weapon).get(WeaponProperties.PROJECTILE) : null;
         ParticleStyle style = profile != null ? this.styles.apply(profile) : null;
         Player player = this.view.findViewedPlayer();

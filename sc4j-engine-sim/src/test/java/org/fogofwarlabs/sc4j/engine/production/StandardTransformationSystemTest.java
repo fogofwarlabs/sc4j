@@ -63,19 +63,19 @@ final class StandardTransformationSystemTest {
         Assertions.assertSame(ActionVerdict.ALLOWED, transformations.startTransformation(tank, this.scenario.getSiegeTank()));
         Assertions.assertTrue(transformations.isTransforming(tank));
         Assertions.assertTrue(tank.isComplete());
-        Assertions.assertSame(this.scenario.getTank(), tank.getType(), "the type changes when the transformation completes");
+        Assertions.assertSame(this.scenario.getTank(), tank.findType(), "the type changes when the transformation completes");
         Assertions.assertSame(this.scenario.getSiegeTank(), requireRunning(transformations, tank).getTarget());
         Assertions.assertEquals(TransformationScenario.SIEGE_TIME, transformations.getRemainingTime(tank));
         Assertions.assertEquals(ORE - TransformationScenario.SIEGE_COST, game.getSystem(EconomySystem.KEY).getAmount(player, this.scenario.getOre()));
 
         this.scenario.runTicks(game, TransformationScenario.SIEGE_TIME - 1);
 
-        Assertions.assertSame(this.scenario.getTank(), tank.getType());
+        Assertions.assertSame(this.scenario.getTank(), tank.findType());
         Assertions.assertEquals(1, transformations.getRemainingTime(tank));
 
         this.scenario.runTicks(game, 1);
 
-        Assertions.assertSame(this.scenario.getSiegeTank(), tank.getType());
+        Assertions.assertSame(this.scenario.getSiegeTank(), tank.findType());
         Assertions.assertFalse(transformations.isTransforming(tank));
         Assertions.assertNull(transformations.findRunningTransformation(tank));
         Assertions.assertEquals(List.of("starting test:tank", "started test:tank", "completed test:tank"), this.events);
@@ -95,18 +95,18 @@ final class StandardTransformationSystemTest {
         economy.setAmount(player, this.scenario.getOre(), ORE);
 
         Assertions.assertSame(ActionVerdict.ALLOWED, transformations.startTransformation(tank, bunker), "the unit does not block its own site");
-        Assertions.assertSame(bunker, tank.getType());
+        Assertions.assertSame(bunker, tank.findType());
         Assertions.assertTrue(transformations.isTransforming(tank));
 
         ActionVerdict blocked = transformations.startTransformation(blockedTank, bunker);
 
         Assertions.assertSame(ActionVerdict.BLOCKED, blocked);
-        Assertions.assertSame(this.scenario.getTank(), blockedTank.getType());
+        Assertions.assertSame(this.scenario.getTank(), blockedTank.findType());
         Assertions.assertEquals(ORE - TransformationScenario.BUNKER_COST, economy.getAmount(player, this.scenario.getOre()));
 
         this.scenario.runTicks(game, TransformationScenario.BUNKER_TIME);
 
-        Assertions.assertSame(bunker, tank.getType());
+        Assertions.assertSame(bunker, tank.findType());
         Assertions.assertFalse(transformations.isTransforming(tank));
     }
 
@@ -128,11 +128,11 @@ final class StandardTransformationSystemTest {
 
         Assertions.assertNotEquals(POSITION, x, "the tank follows its target");
         Assertions.assertSame(ActionVerdict.ALLOWED, transformations.startTransformation(tank, this.scenario.getSiegeTank()));
-        Assertions.assertNull(orders.getOrderType(tank), "the follow order ends");
+        Assertions.assertNull(orders.findOrderType(tank), "the follow order ends");
 
         this.scenario.runTicks(game, TransformationScenario.SIEGE_TIME);
 
-        Assertions.assertSame(this.scenario.getSiegeTank(), tank.getType());
+        Assertions.assertSame(this.scenario.getSiegeTank(), tank.findType());
         Assertions.assertEquals(x, tank.getPositionX(), "the tank stays where it started the transformation");
         Assertions.assertEquals(y, tank.getPositionY());
     }
@@ -155,7 +155,7 @@ final class StandardTransformationSystemTest {
         Assertions.assertSame(ActionVerdict.ALLOWED, started, "the site is checked at its center, not at the position of the unit");
         Assertions.assertEquals(POSITION - UNIT_OFFSET, tank.getPositionX());
         Assertions.assertEquals(POSITION, tank.getPositionY());
-        Assertions.assertSame(this.scenario.getFollow(), orders.getOrderType(tank), "the subclass keeps the orders");
+        Assertions.assertSame(this.scenario.getFollow(), orders.findOrderType(tank), "the subclass keeps the orders");
     }
 
     @Test
@@ -187,7 +187,7 @@ final class StandardTransformationSystemTest {
         this.events.clear();
 
         Assertions.assertTrue(transformations.cancelTransformation(tank));
-        Assertions.assertSame(this.scenario.getTank(), tank.getType());
+        Assertions.assertSame(this.scenario.getTank(), tank.findType());
         Assertions.assertFalse(transformations.isTransforming(tank));
         Assertions.assertEquals(ORE - TransformationScenario.BUNKER_COST + TransformationScenario.BUNKER_COST * HALF_REFUND_PERCENT / PERCENT,
                                 economy.getAmount(player, this.scenario.getOre()));
@@ -237,7 +237,7 @@ final class StandardTransformationSystemTest {
 
         this.scenario.runTicks(game, SHORTENED_TIME);
 
-        Assertions.assertSame(this.scenario.getSiegeTank(), tank.getType());
+        Assertions.assertSame(this.scenario.getSiegeTank(), tank.findType());
 
         game.getUnitLifecycle().remove(other, RemovalCause.REMOVED);
 

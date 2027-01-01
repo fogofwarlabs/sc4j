@@ -18,13 +18,14 @@ import java.util.*;
  * {@code GET /json/list} (also {@code /json}) that {@code chrome://inspect} sends, and opens a WebSocket session ({@link InspectorSession}) for
  * {@code GET /<target id>} with an upgrade.
  * <p>
- * The server refuses with status 403 a request whose {@code Host} header names no loopback host ({@code localhost}, {@code 127.0.0.1} or
+ * The server rejects with status 403 a request whose {@code Host} header names no loopback host ({@code localhost}, {@code 127.0.0.1} or
  * {@code [::1]}) and a request with an {@code Origin} header other than that of DevTools ({@code devtools://}) or of a page on this machine
  * ({@code http://127.0.0.1} or {@code http://localhost}, any port). The target id is random; a client reads it from the discovery.
  * <p>
- * The server opens a work scope of its own in a parent scope, which its close closes: one task of the scope's blocking lane accepts
- * connections, and each connection runs as a task of its own on that lane. The end of the accepting task stops the listening; the close of
- * the parent scope ends the tasks and stops the listening, also before the accepting task has started.
+ * The server opens a work scope in a parent scope and closes it in {@link #close}: one task of the scope's blocking lane accepts connections,
+ * and each connection runs as a separate task on that lane. A session also starts one writer thread in the scope. The server socket closes when
+ * the accepting task ends. Closing the parent scope ends the tasks and threads and closes the server socket, also if the accepting task has not
+ * started.
  */
 final class InspectorServer implements Closeable {
     private static final @NotNull String WORK_SCOPE_NAME = "devtools";
@@ -32,7 +33,7 @@ final class InspectorServer implements Closeable {
     private static final @NotNull String CONNECTION_LABEL = "devtools-connection";
 
     private static final int BACKLOG = 16;
-    private static final int REQUEST_TIMEOUT_MILLISECONDS = 10_000;
+    private static final int REQUEST_TIMEOUT_MILLIS = 10_000;
 
     private static final int MAXIMUM_HEADER_LENGTH = 16 * 1024;
     private static final @NotNull String LINE_END = "\r\n";
@@ -56,6 +57,7 @@ final class InspectorServer implements Closeable {
     private static final @NotNull String VERSION_PATH = "/json/version";
     private static final @NotNull List<@NotNull String> LIST_PATHS = List.of("/json", "/json/list");
     private static final @NotNull String PROTOCOL_VERSION = "1.3";
+    private static final @NotNull String SOCKET_SCHEME = "ws://";
     private static final @NotNull String COMPATIBLE_FRONTEND_URL = "devtools://devtools/bundled/inspector.html?experiments=true&v8only=true&ws=";
 
     /**
@@ -85,7 +87,7 @@ final class InspectorServer implements Closeable {
 
 
     /**
-     * Starts a server on a port of {@value ScriptInspector#HOST} in a work scope of its own, a child of a parent scope.
+     * Starts a server on a port of {@value ScriptInspector#HOST} in a new child scope of a parent scope.
      *
      * @param inspector the inspector of the sessions
      * @param port      the port, or {@code 0} for a free one
@@ -188,7 +190,7 @@ final class InspectorServer implements Closeable {
     }
 
     /**
-     * Tells whether a {@code Host} header names a loopback host, with or without a port.
+     * Checks whether a {@code Host} header names a loopback host, with or without a port.
      *
      * @param host the value of the header, or {@code null} if the request has none
      * @return {@code true} if the host is {@code localhost}, {@code 127.0.0.1} or {@code [::1]}, {@code false} otherwise
@@ -215,13 +217,13 @@ final class InspectorServer implements Closeable {
     }
 
     /**
-     * Tells whether an {@code Origin} header lets a request in: none, as from {@code chrome://inspect} and other clients that are no web page,
-     * that of DevTools ({@code devtools://...}), or that of a page on this machine: exactly {@code http://127.0.0.1} or
+     * Checks whether a request with an {@code Origin} header is accepted: none, as from {@code chrome://inspect} and other clients that are no
+     * web page, that of DevTools ({@code devtools://...}), or that of a page on this machine: exactly {@code http://127.0.0.1} or
      * {@code http://localhost}, with any port from 1 to {@value #LARGEST_PORT} written without a leading zero; no user name, no other host,
      * no path.
      *
      * @param origin the value of the header, or {@code null} if the request has none
-     * @return {@code true} if the request may reach the server, {@code false} otherwise
+     * @return {@code true} if the request is accepted, {@code false} otherwise
      */
     static boolean isAllowedOrigin(@Nullable String origin) {
         if (origin == null || origin.startsWith(DEVTOOLS_ORIGIN_PREFIX)) {
@@ -240,7 +242,7 @@ final class InspectorServer implements Closeable {
     }
 
     /**
-     * Tells whether a text is the port of an origin: digits without a leading zero, from 1 to {@value #LARGEST_PORT}.
+     * Checks whether a text is the port of an origin: digits without a leading zero, from 1 to {@value #LARGEST_PORT}.
      */
     private static boolean isPort(@NotNull String text) {
         if (text.isEmpty() || text.length() > LARGEST_PORT_DIGITS || text.charAt(0) == '0') {
@@ -303,6 +305,20 @@ final class InspectorServer implements Closeable {
         return this.targetId;
     }
 
+    /**
+     * @return the address of the target without a scheme: the host, the port and the target id
+     */
+    @NotNull String getTargetAddress() {
+        return ScriptInspector.HOST + ":" + this.getPort() + "/" + this.targetId;
+    }
+
+    /**
+     * @return the address of the target's WebSocket
+     */
+    @NotNull String getSocketUrl() {
+        return SOCKET_SCHEME + this.getTargetAddress();
+    }
+
 
     private void acceptConnections() {
         while (!this.serverSocket.isClosed()) {
@@ -327,7 +343,7 @@ final class InspectorServer implements Closeable {
 
     private void serveConnection(@NotNull Socket socket) {
         try (socket) {
-            socket.setSoTimeout(REQUEST_TIMEOUT_MILLISECONDS);
+            socket.setSoTimeout(REQUEST_TIMEOUT_MILLIS);
 
             InputStream input = new BufferedInputStream(socket.getInputStream());
             OutputStream output = new BufferedOutputStream(socket.getOutputStream());
@@ -340,7 +356,7 @@ final class InspectorServer implements Closeable {
             }
 
             if (!isLoopbackHost(request.findHeader("Host")) || !isAllowedOrigin(request.findHeader("Origin"))) {
-                writeResponse(output, "403 Forbidden", TEXT_TYPE, "Only DevTools on this machine may connect.");
+                writeResponse(output, "403 Forbidden", TEXT_TYPE, "The Host or Origin header is not accepted.");
 
                 return;
             }
@@ -352,9 +368,7 @@ final class InspectorServer implements Closeable {
             }
 
             if (request.path.equals(VERSION_PATH)) {
-                Map<String, Object> version = Map.of("Browser", this.inspector.getName(), "Protocol-Version", PROTOCOL_VERSION);
-
-                writeResponse(output, "200 OK", JSON_TYPE, JsonWriterUtils.write(version));
+                writeResponse(output, "200 OK", JSON_TYPE, JsonWriterUtils.write(this.createVersion()));
             } else if (LIST_PATHS.contains(request.path)) {
                 writeResponse(output, "200 OK", JSON_TYPE, JsonWriterUtils.write(List.of(this.createTarget())));
             } else if (request.path.equals("/" + this.targetId) && WEB_SOCKET_UPGRADE.equalsIgnoreCase(request.findHeader("Upgrade"))) {
@@ -391,10 +405,20 @@ final class InspectorServer implements Closeable {
         socket.setSoTimeout(0);
 
         WebSocketConnection connection = new WebSocketConnection(input, output, InspectorSession.MAXIMUM_MESSAGE_LENGTH);
-        InspectorSession session = new InspectorSession(this.inspector, socket, connection, this.targetId, this.work.getBlocking());
+        InspectorSession session = new InspectorSession(this.inspector, socket, connection, this.targetId, this.work);
 
         this.inspector.addSession(session);
         session.run();
+    }
+
+    private @NotNull Map<String, Object> createVersion() {
+        Map<String, Object> version = new LinkedHashMap<>();
+
+        version.put("Browser", this.inspector.getName());
+        version.put("Protocol-Version", PROTOCOL_VERSION);
+        version.put("webSocketDebuggerUrl", this.getSocketUrl());
+
+        return version;
     }
 
     /**
@@ -402,7 +426,7 @@ final class InspectorServer implements Closeable {
      * inspector's name while none is attached.
      */
     private @NotNull Map<String, Object> createTarget() {
-        String address = ScriptInspector.HOST + ":" + this.getPort() + "/" + this.targetId;
+        String address = this.getTargetAddress();
         Map<String, Object> target = new LinkedHashMap<>();
         ScriptInspectorTarget attached = this.inspector.findTarget();
 
@@ -414,7 +438,7 @@ final class InspectorServer implements Closeable {
         target.put("title", attached == null ? this.inspector.getName() : attached.getName());
         target.put("type", "node");
         target.put("url", "");
-        target.put("webSocketDebuggerUrl", "ws://" + address);
+        target.put("webSocketDebuggerUrl", this.getSocketUrl());
 
         return target;
     }

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.display;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
@@ -88,9 +89,9 @@ final class DetailUtilsTest {
      * Creates a sheet of one frame whose colour layer has a number of texels per layout unit.
      */
     private static @NotNull SpriteSheet createSheet(int texelsPerUnit) {
-        SpriteLayout layout = SpriteLayout.builder(FRAME_WIDTH, FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT)
-                                          .addFrame(new SpriteFrame(0, 0, FRAME_WIDTH, FRAME_HEIGHT, 0, 0))
-                                          .build();
+        SpriteLayout layout = new SpriteLayout.Builder(FRAME_WIDTH, FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT)
+                .addFrame(new SpriteFrame(0, 0, FRAME_WIDTH, FRAME_HEIGHT, 0, 0))
+                .build();
         int width = FRAME_WIDTH * texelsPerUnit;
         int height = FRAME_HEIGHT * texelsPerUnit;
 
@@ -128,7 +129,7 @@ final class DetailUtilsTest {
         Files.writeString(folder.resolve("moved-2x.json"), "{\"image\": \"cursor-2x.png\", \"anchor\": {\"x\": 1, \"y\": 2}}", StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("pack.json"), MANIFEST, StandardCharsets.UTF_8);
 
-        return PackAssets.open(folder);
+        return PackAssets.open(LocalFolder.of(folder));
     }
 
     @Test

@@ -42,7 +42,7 @@ final class ReleaseClientTest {
             Assertions.assertNotNull(jar);
             Assertions.assertEquals(JAR_CONTENTS.length, jar.getSize());
             Assertions.assertNull(release.findAsset("other.jar"));
-            Assertions.assertNull(release.getPublishedAt());
+            Assertions.assertNull(release.findPublishedAt());
             Assertions.assertEquals("", release.getNotes());
         }
     }
@@ -57,7 +57,7 @@ final class ReleaseClientTest {
             server.addCheckedRelease(REPOSITORY, TAG, publishedAt, notes, Map.of(JAR, JAR_CONTENTS));
             release = server.createClient().findLatestRelease(requireRepository(REPOSITORY));
 
-            Assertions.assertEquals(publishedAt, release.getPublishedAt());
+            Assertions.assertEquals(publishedAt, release.findPublishedAt());
             Assertions.assertEquals(notes, release.getNotes());
         }
     }

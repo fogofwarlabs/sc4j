@@ -1,10 +1,12 @@
 public final class org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingBeaconLink implements org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink {
   public java.util.List<java.lang.String> getDisplayNames();
   public org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession open();
-  public org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount getAccount();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount findAccount();
   public org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingBeaconLink(org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession, java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>>, java.net.InetSocketAddress, java.lang.String);
   public static final java.lang.String NODE_ADDRESS = "127.0.0.1:7455";
   public void setFailure(org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure);
+  public void setObservedAddress(java.net.InetSocketAddress);
+  public void setSocketFailure(java.io.IOException);
 }
 
 public final class org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession implements org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession {
@@ -16,7 +18,7 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommu
   public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel> getChannels();
   public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper> getWhispers();
   public org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel joinChannel(java.lang.String);
-  public org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence getPresence(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence findPresence(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
   public org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence getSelf();
   public org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession$Channel findChannel(java.lang.String);
   public org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession(org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence);

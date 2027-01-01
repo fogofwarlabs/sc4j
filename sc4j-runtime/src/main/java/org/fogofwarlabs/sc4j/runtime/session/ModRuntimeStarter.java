@@ -1,32 +1,32 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
 import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter;
+import org.fogofwarlabs.sc4j.engine.mod.StartedRuntime;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.install.ModFiles;
-import org.fogofwarlabs.sc4j.install.runtime.ClasspathRuntimeProgram;
-import org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram;
-import org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand;
-import org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram;
+import org.fogofwarlabs.sc4j.install.ModLayout;
+import org.fogofwarlabs.sc4j.install.runtime.*;
 import org.fogofwarlabs.sc4j.runtime.RuntimeMain;
 import org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Creates the commands of new runs of the runtime with the mod of a runtime session: the install's runtime program
  * ({@link InstalledRuntimeProgram}) when the running runtime is the install's, else the class path of the running JVM
  * ({@link ClasspathRuntimeProgram}), as a run from the sources is; then {@code --install}, {@code --mod}, the mod's settings file, storage and
- * log folders, the language of the run when its command line names one, and the mod arguments after {@code --}. The install folder is the
- * working folder.
+ * log folders, the {@code --setting} values of its command line, the language of the run when its command line names one, the permissions of the run,
+ * and the mod arguments after {@code --}. The new run has the working folder of this one, so a relative path in its arguments names the same file.
  */
 final class ModRuntimeStarter implements RuntimeStarter {
     private static final @NotNull String CLASS_PATH_PROPERTY = "java.class.path";
@@ -35,7 +35,7 @@ final class ModRuntimeStarter implements RuntimeStarter {
 
     /**
      * Finds the program that starts the runtime the way the running one was started: the install's program when the running runtime's classes
-     * are in the install's runtime folder, else the class path of the running JVM with the JVM options of a run from the sources.
+     * are in the install's runtime folder, else the class path and the native libraries of the running JVM.
      *
      * @param install the install
      * @return the program
@@ -55,6 +55,8 @@ final class ModRuntimeStarter implements RuntimeStarter {
         if (OperatingSystemUtils.isCurrentSystemMac()) {
             jvmOptions.addAll(MAC_JVM_OPTIONS);
         }
+
+        jvmOptions.addAll(NativeLibraryUtils.createOptions(System.getProperties()));
 
         for (String entry : System.getProperty(CLASS_PATH_PROPERTY, "").split(File.pathSeparator)) {
             if (!entry.isEmpty()) {
@@ -83,45 +85,70 @@ final class ModRuntimeStarter implements RuntimeStarter {
     private final @NotNull RuntimeProgram program;
     private final @NotNull InstallLayout install;
     private final @NotNull Path modJar;
-    private final @NotNull ModFiles files;
-    private final @Nullable Locale language;
+    private final @NotNull ModLayout modLayout;
+    private final @NotNull PermissionStore permissions;
+    private final @NotNull RuntimeArguments running;
 
     /**
      * Creates a {@link ModRuntimeStarter} instance.
      *
-     * @param program  the program that starts the runtime
-     * @param install  the install
-     * @param modJar   the mod jar
-     * @param files    the mod's files
-     * @param language the language of the run, or {@code null} when its command line names none
+     * @param program     the program that starts the runtime
+     * @param install     the install
+     * @param modJar      the mod jar
+     * @param modLayout   the mod's files
+     * @param permissions the permissions of the run, passed on to the new one
+     * @param running     the command line of the run, whose language, {@code --setting} values and {@code --allow all} are passed on to the new one
      */
-    ModRuntimeStarter(@NotNull RuntimeProgram program, @NotNull InstallLayout install, @NotNull Path modJar, @NotNull ModFiles files,
-                      @Nullable Locale language) {
-        this.program  = program;
-        this.install  = install;
-        this.modJar   = modJar;
-        this.files    = files;
-        this.language = language;
+    ModRuntimeStarter(@NotNull RuntimeProgram program, @NotNull InstallLayout install, @NotNull Path modJar, @NotNull ModLayout modLayout,
+                      @NotNull PermissionStore permissions, @NotNull RuntimeArguments running) {
+        this.program     = program;
+        this.install     = install;
+        this.modJar      = modJar;
+        this.modLayout   = modLayout;
+        this.permissions = permissions;
+        this.running     = running;
     }
 
     /**
-     * Creates the command of a new run of the runtime with the running mod. The arguments of the returned builder end with the mod arguments;
-     * the caller adds JVM options and environment variables and may change the working folder, which is the install folder.
+     * Starts a run that shares the console of this one.
      *
-     * @param modArguments the arguments of the mod in the new run, which only the mod interprets
-     * @return the created {@link RuntimeCommand.Builder} instance
+     * @param modArguments the arguments of the mod in the new run; a path in them is no permission
+     * @return the started run
+     * @throws IOException if the process cannot be started
      */
     @Override
-    public @NotNull RuntimeCommand.Builder createCommand(@NotNull List<@NotNull String> modArguments) {
-        RuntimeArguments arguments = new RuntimeArguments.Builder().setInstall(this.install.getRoot())
-                                                                   .setMod(this.modJar)
-                                                                   .setSettings(this.files.getSettingsFile())
-                                                                   .setStorage(this.files.getStorageDirectory())
-                                                                   .setLog(this.files.getLogDirectory())
-                                                                   .setLanguage(this.language)
-                                                                   .addModArguments(modArguments)
-                                                                   .build();
+    public @NotNull StartedRuntime start(@NotNull List<@NotNull String> modArguments) throws IOException {
+        return new ModStartedRuntime(RuntimeProcess.startInheritingOutput(this.createCommand(modArguments)));
+    }
 
-        return new RuntimeCommand.Builder(this.program).addArguments(arguments.toArguments()).setWorkingDirectory(this.install.getRoot());
+    /**
+     * Creates the command of a new run: the running mod and its files, the permissions this run has and the mod arguments. The mod chooses
+     * neither JVM options nor environment variables.
+     *
+     * @param modArguments the arguments of the mod in the new run
+     * @return the created command
+     */
+    @NotNull RuntimeCommand createCommand(@NotNull List<@NotNull String> modArguments) {
+        RuntimeArguments.Builder arguments = new RuntimeArguments.Builder().setInstall(this.install.getRoot())
+                                                                           .setMod(this.modJar)
+                                                                           .setSettings(this.modLayout.getSettingsFile())
+                                                                           .setStorage(this.modLayout.getStorageDirectory())
+                                                                           .setLog(this.modLayout.getLogDirectory())
+                                                                           .setLanguage(this.running.findLanguage())
+                                                                           .setEverythingAllowed(this.running.isEverythingAllowed())
+                                                                           .setStartedByMod(true)
+                                                                           .addModArguments(modArguments);
+
+        for (String setting : this.running.getTypedSettings()) {
+            arguments.addTypedSetting(setting);
+        }
+
+        for (Permission permission : this.permissions.getGrants()) {
+            arguments.addAllowed(permission);
+        }
+
+        return new RuntimeCommand.Builder(this.program).addArguments(arguments.build().toArguments())
+                                                       .setWorkingDirectory(Path.of("").toAbsolutePath())
+                                                       .build();
     }
 }

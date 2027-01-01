@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.net.nat.firewall;
 
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

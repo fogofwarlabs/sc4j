@@ -178,7 +178,7 @@ public final class FakeTranslationPreset implements TranslationPreset {
     /**
      * @return the options the model was last loaded with, or {@code null} before the first load
      */
-    public @Nullable TranslationModelOptions getModelOptions() {
+    public @Nullable TranslationModelOptions findModelOptions() {
         return this.modelOptions;
     }
 

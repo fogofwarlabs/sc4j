@@ -37,7 +37,7 @@ import java.io.IOException;
  * <p>
  * A dying unit stays for the {@link UnitProperties#DYING_TIME} of its type or the dying time of the removal. It leaves the game at once
  * ({@link UnitRemovedEvent}), becomes {@link UnitLifecycleState#DYING} with owner, type and position kept, and its slot is retired
- * ({@link EntityAllocator#retire}; {@link EntityPool#getFirstRetired()} still finds it). The slot is freed at the end of the tick that reaches
+ * ({@link EntityAllocator#retire}; {@link EntityPool#findFirstRetired()} still finds it). The slot is freed at the end of the tick that reaches
  * the release time ({@link #releaseDyingUnits}) or by {@link #release}. A unit removed until released ({@link #removeUntilReleased}) stays dying
  * until {@link #release}.
  * <p>
@@ -322,7 +322,7 @@ public final class UnitLifecycle implements StateHashContributor, SnapshotContri
      * @throws IllegalStateException if the unit is not in the game
      */
     public void remove(@NotNull Unit unit, @NotNull RemovalCause cause, @Nullable DamageCredit credit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
         int dyingTime = cause.isDeath() && type != null ? this.unitTable.get(UnitProperties.DYING_TIME, type) : 0;
 
         this.removeUnit(unit, cause, credit, dyingTime);
@@ -390,10 +390,10 @@ public final class UnitLifecycle implements StateHashContributor, SnapshotContri
     public void releaseDyingUnits() {
         int gameTime = this.clock.getGameTime();
         EntityPool<Unit> pool = this.units.getPool();
-        Unit unit = pool.getFirstRetired();
+        Unit unit = pool.findFirstRetired();
 
         while (unit != null) {
-            Unit next = pool.getNextRetired(unit);
+            Unit next = pool.findNextRetired(unit);
             int nextGeneration = next != null ? pool.getGeneration(next.getIndex()) : 0;
             int releaseTime = unit.getReleaseTime();
 
@@ -401,7 +401,7 @@ public final class UnitLifecycle implements StateHashContributor, SnapshotContri
                 this.release(unit);
 
                 if (next != null && (!pool.isRetired(next.getIndex()) || pool.getGeneration(next.getIndex()) != nextGeneration)) {
-                    next = pool.getFirstRetired();
+                    next = pool.findFirstRetired();
                 }
             }
 
@@ -420,7 +420,7 @@ public final class UnitLifecycle implements StateHashContributor, SnapshotContri
     public void transfer(@NotNull Unit unit, @Nullable Player newOwner) {
         this.checkInGame(unit);
 
-        Player previousOwner = unit.getOwner();
+        Player previousOwner = unit.findOwner();
 
         if (previousOwner == newOwner) {
             return;
@@ -459,7 +459,7 @@ public final class UnitLifecycle implements StateHashContributor, SnapshotContri
         this.checkInGame(unit);
 
         int typeIndex = this.unitTypes.requireIndex(type);
-        UnitType previousType = unit.getType();
+        UnitType previousType = unit.findType();
 
         if (previousType == type) {
             return;
@@ -657,9 +657,9 @@ public final class UnitLifecycle implements StateHashContributor, SnapshotContri
             removalCredit = event.getCredit();
         }
 
-        Unit attackerUnit = removalCredit != null ? removalCredit.getAttackerUnit() : null;
-        Player attackerPlayer = removalCredit != null ? removalCredit.getAttackerPlayer() : null;
-        WeaponType weapon = removalCredit != null ? removalCredit.getWeapon() : null;
+        Unit attackerUnit = removalCredit != null ? removalCredit.findAttackerUnit() : null;
+        Player attackerPlayer = removalCredit != null ? removalCredit.findAttackerPlayer() : null;
+        WeaponType weapon = removalCredit != null ? removalCredit.findWeapon() : null;
 
         UnitProgressListener counts = this.progress;
 
@@ -788,7 +788,7 @@ public final class UnitLifecycle implements StateHashContributor, SnapshotContri
 
         hash.mix(this.outsideCount);
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             if (unit.isInGame() && !unit.isInWorld()) {
                 Unit container = unit.findContainer();
 
@@ -835,7 +835,7 @@ public final class UnitLifecycle implements StateHashContributor, SnapshotContri
 
         writer.writeInt(this.outsideCount);
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             if (unit.isInGame() && !unit.isInWorld()) {
                 Unit container = unit.findContainer();
 

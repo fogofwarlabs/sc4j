@@ -95,7 +95,7 @@ public class StandardRallyPointView implements RallyPointView {
         }
 
         Unit target = this.rallyPoints.findRallyTarget(this.unit);
-        Player owner = this.unit.getOwner();
+        Player owner = this.unit.findOwner();
         VisibilitySystem attachedVisibility = this.visibility;
 
         if (target == null || owner == null || attachedVisibility == null || attachedVisibility.isUnitVisible(owner, target)) {

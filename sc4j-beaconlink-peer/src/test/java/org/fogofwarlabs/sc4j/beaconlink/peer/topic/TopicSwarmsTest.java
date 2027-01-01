@@ -83,7 +83,7 @@ final class TopicSwarmsTest {
 
         private @Nullable DropReason send(@NotNull Message message, @NotNull InetSocketAddress source) {
             byte[] datagram = this.encoder.encodeRequest(message, this.nextRequestNumber++);
-            Envelope envelope = Envelope.decode(datagram, datagram.length).getEnvelope();
+            Envelope envelope = Envelope.decode(datagram, datagram.length).findEnvelope();
 
             Assertions.assertNotNull(envelope);
 
@@ -200,7 +200,7 @@ final class TopicSwarmsTest {
 
         MessageEncoder encoder = new MessageEncoder(own, this.clock, this.random.split());
         DatagramSink sink = (datagram, target) -> {
-            Envelope envelope = Envelope.decode(datagram, datagram.length).getEnvelope();
+            Envelope envelope = Envelope.decode(datagram, datagram.length).findEnvelope();
 
             Assertions.assertNotNull(envelope);
             this.sent.add(new Sent(envelope, target));

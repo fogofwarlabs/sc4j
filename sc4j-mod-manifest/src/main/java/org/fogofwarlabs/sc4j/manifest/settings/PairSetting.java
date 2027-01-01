@@ -71,14 +71,14 @@ public final class PairSetting extends SettingDefinition<IntegerPair> {
     /**
      * @return the smallest allowed first and second integer, or {@code null} for no lower bound
      */
-    public @Nullable IntegerPair getMinimum() {
+    public @Nullable IntegerPair findMinimum() {
         return this.minimum;
     }
 
     /**
      * @return the largest allowed first and second integer, or {@code null} for no upper bound
      */
-    public @Nullable IntegerPair getMaximum() {
+    public @Nullable IntegerPair findMaximum() {
         return this.maximum;
     }
 
@@ -90,7 +90,7 @@ public final class PairSetting extends SettingDefinition<IntegerPair> {
      */
     @Override
     @NotNull PairSetting withDefaultValue(@Nullable IntegerPair defaultValue) {
-        return new PairSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+        return new PairSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage(),
                                this.separator, this.minimum, this.maximum);
     }
 
@@ -165,7 +165,7 @@ public final class PairSetting extends SettingDefinition<IntegerPair> {
      * Runs the type's declarative checks on a value.
      *
      * @param value    the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @Override
     public void check(@NotNull IntegerPair value, @NotNull ValidationResult.Builder problems) {
@@ -173,10 +173,10 @@ public final class PairSetting extends SettingDefinition<IntegerPair> {
         IntegerPair highest = this.maximum;
 
         if (lowest != null && (value.getFirst() < lowest.getFirst() || value.getSecond() < lowest.getSecond())) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.findMessage(),
                                      "{0} is below the minimum {1}.", this.format(value), this.format(lowest));
         } else if (highest != null && (value.getFirst() > highest.getFirst() || value.getSecond() > highest.getSecond())) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.findMessage(),
                                      "{0} is above the maximum {1}.", this.format(value), this.format(highest));
         }
     }

@@ -9,10 +9,10 @@ import org.junit.jupiter.api.Test;
 final class ContinuousScrollRateTest {
     private static final float KEY_SPEED = 1500;
     private static final float EDGE_SPEED = 600;
-    private static final long MILLISECONDS = 100;
+    private static final long MILLIS = 100;
     private static final float ZOOM = 2;
     private static final int STEP = 4;
-    private static final float MILLISECONDS_PER_SECOND = 1000;
+    private static final float MILLIS_PER_SECOND = 1000;
     private static final float DELTA = 0.001f;
 
     @Test
@@ -25,8 +25,8 @@ final class ContinuousScrollRateTest {
         rate.setKeySpeed(KEY_SPEED);
         rate.setEdgeSpeed(EDGE_SPEED);
 
-        Assertions.assertEquals(KEY_SPEED * MILLISECONDS / MILLISECONDS_PER_SECOND / ZOOM, rate.getKeyDistance(STEP, MILLISECONDS, ZOOM), DELTA);
-        Assertions.assertEquals(EDGE_SPEED * MILLISECONDS / MILLISECONDS_PER_SECOND, rate.getEdgeDistance(0, MILLISECONDS, 1), DELTA);
+        Assertions.assertEquals(KEY_SPEED * MILLIS / MILLIS_PER_SECOND / ZOOM, rate.getKeyDistance(STEP, MILLIS, ZOOM), DELTA);
+        Assertions.assertEquals(EDGE_SPEED * MILLIS / MILLIS_PER_SECOND, rate.getEdgeDistance(0, MILLIS, 1), DELTA);
         Assertions.assertEquals(0, rate.getEdgeDistance(STEP, 0, 1), DELTA);
         Assertions.assertThrows(IllegalArgumentException.class, () -> rate.setKeySpeed(0));
         Assertions.assertThrows(IllegalArgumentException.class, () -> rate.setEdgeSpeed(-1));

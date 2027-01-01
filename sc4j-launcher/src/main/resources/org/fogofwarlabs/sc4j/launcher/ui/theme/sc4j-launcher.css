@@ -10,7 +10,7 @@
  *   2. Typography.
  *   3. Layout utilities (spacing scale).
  *   4. Application chrome: backdrop, app bar, navigation, status bar.
- *   5. Surfaces: panel, panel header, sunken area, banner, notices, modal scrim.
+ *   5. Surfaces: panel, panel header, sunken area, banner, notices, modal scrim, question window.
  *   6. Controls: button, text input, combo box, check box, spinner, list view, tab pane, scroll bar, progress, tooltip,
  *      separator, hyperlink.
  *   7. Launcher specific parts: badges, dot badges, status markers, form fields, log and code areas, chat lines,
@@ -511,6 +511,15 @@
 /* A dialog that grows to the height of the launcher keeps a wider margin above and below. */
 .modal-scrim.tall {
     -fx-padding: 32 16;
+}
+
+/* The content of a window of its own: the fill and the footer reach the window's edges, without the edge and shadow of a panel. */
+.question-window {
+    -fx-background-color: -sc4j-panel-fill;
+}
+
+.question-window > .panel-footer {
+    -fx-background-insets: 0, 1 0 0 0;
 }
 
 /* ===================================================================================================================

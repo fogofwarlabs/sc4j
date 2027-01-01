@@ -178,7 +178,7 @@ final class ReplaceableSystemsTest {
         }
 
         @Override
-        public @NotNull MotionState getMotionState() {
+        public @NotNull MotionState findMotionState() {
             return requireValue(this.motion);
         }
 
@@ -199,7 +199,7 @@ final class ReplaceableSystemsTest {
         public void run(@NotNull Game game) {
             EntityPool<Unit> pool = requireValue(this.units);
 
-            for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
                 this.step(unit);
             }
         }
@@ -409,7 +409,7 @@ final class ReplaceableSystemsTest {
                 }
             }
 
-            for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
                 if (moving.isAtDestination(unit)) {
                     this.giveDestination(unit);
                 }

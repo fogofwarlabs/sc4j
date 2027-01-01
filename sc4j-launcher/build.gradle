@@ -24,6 +24,7 @@ dependencies {
     implementation project(':sc4j-beaconlink-chat')
     implementation project(':sc4j-net-nat')
     implementation project(':sc4j-catalog')
+    implementation project(':sc4j-mod-check')
     implementation project(':sc4j-runtime-link')
     implementation project(':sc4j-translate-service')
     implementation project(':sc4j-translate-link')

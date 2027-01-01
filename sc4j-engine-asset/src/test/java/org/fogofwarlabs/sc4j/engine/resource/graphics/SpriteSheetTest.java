@@ -16,12 +16,12 @@ final class SpriteSheetTest {
     private static final @NotNull FrameProperty<Integer> DEPTH = new FrameProperty<>("depth", Integer.class, 0);
 
     private static @NotNull SpriteLayout createLayout() {
-        return SpriteLayout.builder(2, 2, ATLAS_WIDTH, ATLAS_HEIGHT)
-                           .addFrame(new SpriteFrame(-1, 0, 2, 2, 0, 0))
-                           .addFrame(new SpriteFrame(0, 0, 2, 2, 2, 0))
-                           .addFrame(new SpriteFrame(1, 1, 2, 2, 0, 0))
-                           .setValue(DEPTH, 1, 7)
-                           .build();
+        return new SpriteLayout.Builder(2, 2, ATLAS_WIDTH, ATLAS_HEIGHT)
+                .addFrame(new SpriteFrame(-1, 0, 2, 2, 0, 0))
+                .addFrame(new SpriteFrame(0, 0, 2, 2, 2, 0))
+                .addFrame(new SpriteFrame(1, 1, 2, 2, 0, 0))
+                .setValue(DEPTH, 1, 7)
+                .build();
     }
 
     private static @NotNull SheetLayer createLayer(@NotNull LayerRole role, int width, int height) {
@@ -75,7 +75,7 @@ final class SpriteSheetTest {
 
     @Test
     void build_should_reject_frames_outside_the_atlas_and_accept_frames_outside_the_box() {
-        SpriteLayout.Builder outside = SpriteLayout.builder(2, 2, ATLAS_WIDTH, ATLAS_HEIGHT).addFrame(new SpriteFrame(0, 0, 2, 2, 3, 0));
+        SpriteLayout.Builder outside = new SpriteLayout.Builder(2, 2, ATLAS_WIDTH, ATLAS_HEIGHT).addFrame(new SpriteFrame(0, 0, 2, 2, 3, 0));
 
         Assertions.assertThrows(IllegalArgumentException.class, outside::build);
         Assertions.assertEquals(-1, createLayout().getFrame(0).getX());
@@ -102,6 +102,6 @@ final class SpriteSheetTest {
         Assertions.assertTrue(layout.hasValues(DEPTH));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> depths.get(layout.getFrameCount()));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> SpriteLayout.builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).setValue(DEPTH, 1, 2).build());
+                                () -> new SpriteLayout.Builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).setValue(DEPTH, 1, 2).build());
     }
 }

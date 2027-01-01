@@ -176,8 +176,8 @@ public final class AnimationRunner implements AnimationInterpreter {
          * @return the visual type the entity shows, or {@code null} for none
          */
         @Override
-        public @Nullable VisualType getVisualType() {
-            return this.requireState().getVisualType(this.index);
+        public @Nullable VisualType findVisualType() {
+            return this.requireState().findVisualType(this.index);
         }
 
         /**
@@ -404,7 +404,7 @@ public final class AnimationRunner implements AnimationInterpreter {
      */
     @Override
     public boolean start(@NotNull VisualState state, @NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind) {
-        AnimationProgram program = set.getProgram(kind);
+        AnimationProgram program = set.findProgram(kind);
 
         if (program == null) {
             return false;
@@ -454,7 +454,7 @@ public final class AnimationRunner implements AnimationInterpreter {
             return true;
         }
 
-        AnimationProgram program = state.getProgram(index);
+        AnimationProgram program = state.findProgram(index);
 
         if (program == null) {
             throw Exceptions.newIllegalStateException("The running entity {0} has no animation program.", index);

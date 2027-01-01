@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.mod.room;
 
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -131,9 +131,9 @@ final class ModRoomNetworkConditionsTest {
             List<Player> peerPlayers = List.of(game.getPlayer(RoomGameScenario.FIRST_SLOT), game.getPlayer(RoomGameScenario.SECOND_SLOT));
             SessionRoster roster = SessionRoster.of(peers, peerPlayers, peer);
             RollbackSession session = new RollbackSession(game, transports.apply(peer), scenario.getCommands(), roster,
-                                                          SessionRules.TICK_STAMPED_DEFAULTS, policies.get(index), InputPrediction.NO_COMMANDS, null,
-                                                          null);
-            GameRecording recording = scenario.getReplayFormat().createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
+                                                          SessionRules.TICK_STAMPED_DEFAULTS, policies.get(index), InputPrediction.NO_COMMANDS,
+                                                          new NetworkEvents());
+            GameRecording recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
 
             machines.add(new Machine(game, game.getPlayer(localSlot), session, recording));
         }
@@ -160,8 +160,8 @@ final class ModRoomNetworkConditionsTest {
     private static @NotNull SimulatedLockstepNetwork createNetwork() {
         LockstepPeer first = new LockstepPeer(0);
         LockstepPeer second = new LockstepPeer(1);
-        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(List.of(first, second), SessionKind.TICK_STAMPED, TransportTimeouts.DEFAULTS,
-                                                                        LINK_SEED);
+        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(List.of(first, second), InputExchange.TICK_STAMPED,
+                                                                        TransportTimeouts.DEFAULTS, LINK_SEED);
 
         network.setConditions(first, second, new LinkConditions(FIRST_LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
         network.setConditions(second, first, new LinkConditions(SECOND_LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
@@ -195,7 +195,7 @@ final class ModRoomNetworkConditionsTest {
             for (Machine machine : machines) {
                 Assertions.assertEquals(reference.getFirst().tickHashes, machine.tickHashes, "the reference game's state hash after every tick");
                 Assertions.assertArrayEquals(referenceReplay, machine.recording.write(), "the reference game's replay");
-                Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+                Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getDesyncCount());
             }
 
             return machines;
@@ -242,7 +242,7 @@ final class ModRoomNetworkConditionsTest {
             Assertions.assertTrue(network.getLostCount() > 0, "the links lose datagrams");
 
             for (Machine machine : machines) {
-                Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+                Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getDesyncCount());
             }
         }
     }

@@ -49,13 +49,13 @@ final class GlfwKeyCodesTest {
 
     @Test
     void buttons_and_modifiers_return_to_their_glfw_codes() {
-        Assertions.assertEquals(PointerButton.LEFT, GlfwKeyCodes.getInstance().getButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
-        Assertions.assertEquals(PointerButton.RIGHT, GlfwKeyCodes.getInstance().getButton(GLFW.GLFW_MOUSE_BUTTON_RIGHT));
-        Assertions.assertEquals(PointerButton.MIDDLE, GlfwKeyCodes.getInstance().getButton(GLFW.GLFW_MOUSE_BUTTON_MIDDLE));
-        Assertions.assertNull(GlfwKeyCodes.getInstance().getButton(GLFW.GLFW_MOUSE_BUTTON_LAST + 1));
+        Assertions.assertEquals(PointerButton.LEFT, GlfwKeyCodes.getInstance().findButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
+        Assertions.assertEquals(PointerButton.RIGHT, GlfwKeyCodes.getInstance().findButton(GLFW.GLFW_MOUSE_BUTTON_RIGHT));
+        Assertions.assertEquals(PointerButton.MIDDLE, GlfwKeyCodes.getInstance().findButton(GLFW.GLFW_MOUSE_BUTTON_MIDDLE));
+        Assertions.assertNull(GlfwKeyCodes.getInstance().findButton(GLFW.GLFW_MOUSE_BUTTON_LAST + 1));
 
         for (PointerButton button : PointerButton.values()) {
-            Assertions.assertEquals(button, GlfwKeyCodes.getInstance().getButton(GlfwKeyCodes.getInstance().getButtonCode(button)));
+            Assertions.assertEquals(button, GlfwKeyCodes.getInstance().findButton(GlfwKeyCodes.getInstance().getButtonCode(button)));
         }
 
         int bits = GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_NUM_LOCK;

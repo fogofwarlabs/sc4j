@@ -94,7 +94,7 @@ public final class Sighting {
     /**
      * @return the unit's owner when seen, or {@code null} for none
      */
-    public @Nullable Player getOwner() {
+    public @Nullable Player findOwner() {
         return this.owner;
     }
 
@@ -120,14 +120,14 @@ public final class Sighting {
     /**
      * @return the visual type the unit showed when seen, or {@code null} for none
      */
-    public @Nullable VisualType getVisualType() {
+    public @Nullable VisualType findVisualType() {
         return this.visualType;
     }
 
     /**
      * @return the kind of the animation the unit played when seen, or {@code null} for none
      */
-    public @Nullable AnimationKind getAnimationKind() {
+    public @Nullable AnimationKind findAnimationKind() {
         return this.animationKind;
     }
 

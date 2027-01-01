@@ -43,7 +43,7 @@ public final class SettingsIssue implements ModIssue {
     /**
      * @return the setting the problem belongs to, or {@code null} for a problem of the whole file
      */
-    public @Nullable SettingDefinition<?> getDefinition() {
+    public @Nullable SettingDefinition<?> findDefinition() {
         return this.definition;
     }
 

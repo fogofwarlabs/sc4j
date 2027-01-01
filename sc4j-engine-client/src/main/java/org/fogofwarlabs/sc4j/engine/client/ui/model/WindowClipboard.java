@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Supplier;
 
 /**
- * Reads and writes the system clipboard of a client window ({@link HostWindow#getClipboardText}) on the window's thread. Without a window it
+ * Reads and writes the system clipboard of a client window ({@link HostWindow#findClipboardText}) on the window's thread. Without a window it
  * reads {@code null} and ignores writes.
  */
 public final class WindowClipboard implements TextClipboard {
@@ -31,7 +31,7 @@ public final class WindowClipboard implements TextClipboard {
     public @Nullable String read() {
         HostWindow current = this.window.get();
 
-        return current == null ? null : current.getClipboardText();
+        return current == null ? null : current.findClipboardText();
     }
 
     /**

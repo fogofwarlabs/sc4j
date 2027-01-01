@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.resource;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -41,6 +42,7 @@ public interface ResourceInput {
      * @throws IllegalArgumentException if the offset is negative or past the end of the file
      * @throws IOException              if the file cannot be opened or read up to the offset
      */
+    @OpenToMods("The packs of the mod.")
     @NotNull ReadableByteChannel openChannel(long offset) throws IOException;
 
     /**

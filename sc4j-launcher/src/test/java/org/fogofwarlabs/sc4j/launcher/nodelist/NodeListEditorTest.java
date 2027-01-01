@@ -34,7 +34,7 @@ final class NodeListEditorTest {
         Assertions.assertEquals(List.of(NodeEntryProblem.PORT_INVALID), editor.check("host", "+7", NodeListEditor.NEW_ENTRY).getProblems());
         Assertions.assertEquals(List.of(NodeEntryProblem.DUPLICATE),
                                 editor.check("FIRST.example.org", "7455", NodeListEditor.NEW_ENTRY).getProblems());
-        Assertions.assertNull(editor.check("FIRST.example.org", "7455", NodeListEditor.NEW_ENTRY).getNode());
+        Assertions.assertNull(editor.check("FIRST.example.org", "7455", NodeListEditor.NEW_ENTRY).findNode());
     }
 
     @Test
@@ -45,10 +45,10 @@ final class NodeListEditorTest {
         NodeEntryCheck added = editor.check(" 2001:db8::1 ", " 7000 ", NodeListEditor.NEW_ENTRY);
 
         Assertions.assertEquals(List.of(), added.getProblems());
-        Assertions.assertEquals(ConfiguredNode.of("2001:db8::1", 7000, null), added.getNode());
-        Assertions.assertEquals(pinned, editor.check("FIRST.example.org", "7455", 0).getNode());
-        Assertions.assertEquals(ConfiguredNode.of("first.example.org", 7456, null), editor.check("first.example.org", "7456", 0).getNode());
-        Assertions.assertEquals(ConfiguredNode.of("third.example.org", 1, null), editor.check("third.example.org", "1", 1).getNode());
+        Assertions.assertEquals(ConfiguredNode.of("2001:db8::1", 7000, null), added.findNode());
+        Assertions.assertEquals(pinned, editor.check("FIRST.example.org", "7455", 0).findNode());
+        Assertions.assertEquals(ConfiguredNode.of("first.example.org", 7456, null), editor.check("first.example.org", "7456", 0).findNode());
+        Assertions.assertEquals(ConfiguredNode.of("third.example.org", 1, null), editor.check("third.example.org", "1", 1).findNode());
     }
 
     @Test
@@ -97,7 +97,7 @@ final class NodeListEditorTest {
         file.write(List.of(FIRST, pinned));
 
         NodeListEditor editor = new NodeListEditor(file.read().getNodes());
-        ConfiguredNode added = editor.check("second.example.org", "7455", NodeListEditor.NEW_ENTRY).getNode();
+        ConfiguredNode added = editor.check("second.example.org", "7455", NodeListEditor.NEW_ENTRY).findNode();
 
         Assertions.assertNotNull(added);
 
@@ -108,7 +108,7 @@ final class NodeListEditorTest {
         file.write(proposal);
 
         Assertions.assertEquals(List.of(pinned, FIRST, SECOND), file.read().getNodes());
-        Assertions.assertEquals(key, file.read().getNodes().getFirst().getKey());
+        Assertions.assertEquals(key, file.read().getNodes().getFirst().findKey());
 
         editor.setNodes(file.read().getNodes());
         file.write(editor.remove(1));

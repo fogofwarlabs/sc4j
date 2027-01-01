@@ -45,7 +45,7 @@ public class StandardCargoView implements CargoView {
      */
     @Override
     public boolean isPresent() {
-        return this.unit.getType() != null && this.getCapacity() > 0;
+        return this.unit.findType() != null && this.getCapacity() > 0;
     }
 
     /**

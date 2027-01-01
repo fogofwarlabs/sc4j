@@ -78,7 +78,7 @@ public final class LauncherNodeRunner implements Closeable {
     /**
      * @return the running node's state, or {@code null} if the node does not run in this launcher
      */
-    public synchronized @Nullable LauncherNodeStatus getStatus() {
+    public synchronized @Nullable LauncherNodeStatus findStatus() {
         LauncherNode running = this.node;
 
         return running == null ? null : running.getStatus();
@@ -94,7 +94,7 @@ public final class LauncherNodeRunner implements Closeable {
     /**
      * @return the reason the node does not run or the settings were not saved, or {@code null} if none
      */
-    public synchronized @Nullable String getProblem() {
+    public synchronized @Nullable String findProblem() {
         return this.problem;
     }
 

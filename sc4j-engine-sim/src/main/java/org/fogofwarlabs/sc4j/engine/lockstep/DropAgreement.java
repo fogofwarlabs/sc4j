@@ -314,7 +314,7 @@ final class DropAgreement {
             }
 
             for (int sequence = report; sequence < held; sequence++) {
-                byte[] turn = dropped.log.getTurn(sequence);
+                byte[] turn = dropped.log.findTurn(sequence);
 
                 if (turn != null) {
                     this.messenger.relayTurn(receiver.index, dropped.index, sequence, turn);

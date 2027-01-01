@@ -16,6 +16,6 @@ final class NoTextInputMethodTest {
         method.cancelComposition();
 
         Assertions.assertFalse(method.isEnabled());
-        Assertions.assertNull(method.getCompositionLocale());
+        Assertions.assertNull(method.findCompositionLocale());
     }
 }

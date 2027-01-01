@@ -278,7 +278,7 @@ final class TopicSwarmsSimulationTest {
         List<RoomAdvertisement> spam = new ArrayList<>();
         long expiryMillis = network.getClock().getEpochMillis() + ROOM_LIFETIME_MILLIS;
 
-        Assertions.assertNull(victim.getNat(), "the victim is a public host");
+        Assertions.assertNull(victim.findNat(), "the victim is a public host");
 
         flooder.join();
         network.run(GRAFT_MILLIS);

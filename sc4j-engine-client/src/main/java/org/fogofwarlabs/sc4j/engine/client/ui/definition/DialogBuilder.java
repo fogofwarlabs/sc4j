@@ -30,7 +30,7 @@ public final class DialogBuilder {
      * @param definition the control definition
      */
     private static void applyText(@NotNull TextWidget widget, @NotNull ControlDefinition definition) {
-        String text = definition.getText();
+        String text = definition.findText();
 
         if (text != null) {
             widget.setText(text);
@@ -160,7 +160,7 @@ public final class DialogBuilder {
      */
     public void fill(@NotNull UiLayer layer, @NotNull DialogDefinition definition) throws IOException {
         if (!layer.getChildren().isEmpty()) {
-            throw Exceptions.newIllegalArgumentException("The layer {0} has widgets already.", layer.getName());
+            throw Exceptions.newIllegalArgumentException("The layer {0} has widgets already.", layer.findName());
         }
 
         layer.setBounds(definition.getX(), definition.getY(), definition.getWidth(), definition.getHeight());
@@ -185,12 +185,12 @@ public final class DialogBuilder {
         boolean builderAppliesText = !factory.appliesText();
 
         widget.setId(definition.getId());
-        widget.setName(definition.getName());
+        widget.setName(definition.findName());
         widget.setBounds(definition.getX(), definition.getY(), definition.getWidth(), definition.getHeight());
 
         if (builderAppliesText && widget instanceof TextWidget textWidget) {
             applyText(textWidget, definition);
-        } else if (builderAppliesText && (definition.getText() != null || definition.find(ControlProperties.HOTKEY) != null ||
+        } else if (builderAppliesText && (definition.findText() != null || definition.find(ControlProperties.HOTKEY) != null ||
                                           definition.get(ControlProperties.DEFAULT, false) || definition.get(ControlProperties.CANCEL, false))) {
             throw Exceptions.newIllegalArgumentException("The control {0} has a text, hotkey, default or cancel flag but is no text widget.",
                                                          definition.getId());

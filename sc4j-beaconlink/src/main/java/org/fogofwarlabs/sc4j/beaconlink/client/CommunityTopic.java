@@ -309,7 +309,7 @@ final class CommunityTopic {
     /**
      * @return the channel name as the client joined it, or {@code null} for a topic that is no channel
      */
-    @Nullable String getChannelName() {
+    @Nullable String findChannelName() {
         return this.channelName;
     }
 
@@ -323,7 +323,7 @@ final class CommunityTopic {
     /**
      * @return the client's current presence in the topic, or {@code null} if it publishes none
      */
-    @Nullable PresenceRecord getOwnPresence() {
+    @Nullable PresenceRecord findOwnPresence() {
         return this.ownPresence;
     }
 

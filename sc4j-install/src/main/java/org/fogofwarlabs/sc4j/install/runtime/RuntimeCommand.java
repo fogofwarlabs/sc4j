@@ -158,7 +158,7 @@ public final class RuntimeCommand {
     /**
      * @return the working folder of the process, or {@code null} for the starter's current folder
      */
-    public @Nullable Path getWorkingDirectory() {
+    public @Nullable Path findWorkingDirectory() {
         return this.workingDirectory;
     }
 

@@ -29,9 +29,9 @@ import java.util.*;
  *     <li>the mod's {@link OrderButton}s that a selected unit of the local player may take now or later and whose tags and filter it fits;</li>
  *     <li>for the first selected unit of the local player, in content order, every unit type it may construct ({@link ConstructAction}) or
  *     train ({@link TrainAction}), then every tech and upgrade it may research ({@link ResearchAction});</li>
- *     <li>a rally button ({@link #getRallyAction}) when the source has a rally command and that unit is a producer;</li>
- *     <li>a cancel button ({@link #getCancelAction}) when the player may cancel what that unit makes ({@link CancelAction#canCancel}), in the
- *     last cell of a full card; a building under construction shows only the cancel button.</li>
+ *     <li>a rally button ({@link #findRallyAction}) when the source has a rally command and that unit is a producer;</li>
+ *     <li>a cancel button ({@link #findCancelAction}) when the source has a cancel command and the player may cancel what that unit makes
+ *     ({@link CancelAction#canCancel}), in the last cell of a full card; a building under construction shows only the cancel button.</li>
  * </ul>
  * Order buttons keep their own hotkeys; the other buttons take theirs from the {@link CommandHotkeys}. A button whose hotkey an earlier button
  * uses shows without hotkey; hotkeys are compared with the modifiers of {@link StandardCommandIssuer#COMPARED_MODIFIERS} and a character as its
@@ -44,9 +44,9 @@ public class StandardCommandCardSource implements CommandCardSource {
     public static final class Builder {
         private final @NotNull Game game;
         private final @NotNull IssueOrderCommandType orders;
-        private final @NotNull CancelProductionCommandType cancellation;
         private final @NotNull ContentNames names;
 
+        private @Nullable CancelProductionCommandType cancellation;
         private @Nullable TrainUnitCommandType training;
         private @Nullable ConstructBuildingCommandType construction;
         private @Nullable ResearchTechCommandType techResearch;
@@ -59,20 +59,19 @@ public class StandardCommandCardSource implements CommandCardSource {
         private @NotNull Locale locale;
 
         /**
-         * Creates a {@link Builder} instance without production, research or rally commands, without order buttons and hotkeys, in English.
+         * Creates a {@link Builder} instance without cancel, production, research or rally commands, without order buttons and hotkeys, in
+         * English.
          *
-         * @param game         the game
-         * @param orders       the order command of the mod's command stream
-         * @param cancellation the cancel command of the mod's command stream
-         * @param names        the shown names of the content
+         * @param game   the game
+         * @param orders the order command of the mod's command stream
+         * @param names  the shown names of the content
          */
-        public Builder(@NotNull Game game, @NotNull IssueOrderCommandType orders, @NotNull CancelProductionCommandType cancellation,
-                       @NotNull ContentNames names) {
-            this.game         = game;
-            this.orders       = orders;
-            this.cancellation = cancellation;
-            this.names        = names;
+        public Builder(@NotNull Game game, @NotNull IssueOrderCommandType orders, @NotNull ContentNames names) {
+            this.game   = game;
+            this.orders = orders;
+            this.names  = names;
 
+            this.cancellation         = null;
             this.training             = null;
             this.construction         = null;
             this.techResearch         = null;
@@ -83,6 +82,18 @@ public class StandardCommandCardSource implements CommandCardSource {
             this.orderButtons = List.of();
             this.hotkeys      = new CommandHotkeys();
             this.locale       = Locale.ENGLISH;
+        }
+
+        /**
+         * Sets the command that cancels a queue entry or a construction.
+         *
+         * @param cancellation the cancel command of the mod's command stream, or {@code null} for no cancel button
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setCancellation(@Nullable CancelProductionCommandType cancellation) {
+            this.cancellation = cancellation;
+
+            return this;
         }
 
         /**
@@ -176,7 +187,7 @@ public class StandardCommandCardSource implements CommandCardSource {
 
     private static @NotNull CommandButton createButton(@NotNull String label, @Nullable Hotkey hotkey, @NotNull CommandAction action,
                                                        CommandButton.@NotNull IconLookup icon) {
-        return CommandButton.builder(label, action).setHotkey(hotkey).setIcon(icon).build();
+        return new CommandButton.Builder(label, action).setHotkey(hotkey).setIcon(icon).build();
     }
 
     /**
@@ -207,7 +218,7 @@ public class StandardCommandCardSource implements CommandCardSource {
     private final @NotNull List<@NotNull OrderButton> orderButtons;
     private final @NotNull List<@NotNull OrderAction> orderActions;
 
-    private final @NotNull CancelAction cancelAction;
+    private final @Nullable CancelAction cancelAction;
     private final @Nullable RallyAction rallyAction;
 
     private final @NotNull PlayerActions actions;
@@ -226,6 +237,7 @@ public class StandardCommandCardSource implements CommandCardSource {
      */
     protected StandardCommandCardSource(@NotNull Builder builder) {
         Game game = builder.game;
+        CancelProductionCommandType cancellation = builder.cancellation;
         SetRallyPointCommandType rallying = builder.rallying;
 
         this.game    = game;
@@ -241,7 +253,7 @@ public class StandardCommandCardSource implements CommandCardSource {
         this.orderButtons = builder.orderButtons;
         this.orderActions = new ArrayList<>(builder.orderButtons.size());
 
-        this.cancelAction = new CancelAction(game, builder.cancellation, builder.researchCancellation);
+        this.cancelAction = cancellation != null ? new CancelAction(game, cancellation, builder.researchCancellation) : null;
         this.rallyAction  = rallying != null ? new RallyAction(game, rallying) : null;
 
         this.actions      = game.getPlayerActions();
@@ -254,21 +266,21 @@ public class StandardCommandCardSource implements CommandCardSource {
         this.techActions      = new HashMap<>();
 
         for (OrderButton button : builder.orderButtons) {
-            this.orderActions.add(new OrderAction(game, builder.orders, button.getOrderType(), button.getPointOrderType(), button.isTargeted()));
+            this.orderActions.add(new OrderAction(game, builder.orders, button.getOrderType(), button.findPointOrderType(), button.isTargeted()));
         }
     }
 
     /**
-     * @return the action of the cancel button
+     * @return the action of the cancel button, or {@code null} without a cancel command
      */
-    public @NotNull CancelAction getCancelAction() {
+    public @Nullable CancelAction findCancelAction() {
         return this.cancelAction;
     }
 
     /**
      * @return the action of the rally button, or {@code null} without a rally command
      */
-    public @Nullable RallyAction getRallyAction() {
+    public @Nullable RallyAction findRallyAction() {
         return this.rallyAction;
     }
 
@@ -295,7 +307,7 @@ public class StandardCommandCardSource implements CommandCardSource {
         Unit first = null;
 
         for (Unit unit : selection) {
-            if (unit.getOwner() == player && unit.getType() != null) {
+            if (unit.findOwner() == player && unit.findType() != null) {
                 first = unit;
 
                 break;
@@ -306,11 +318,14 @@ public class StandardCommandCardSource implements CommandCardSource {
             return buttons;
         }
 
+        CancelAction cancel = this.cancelAction;
         String cancelLabel = this.texts.get(HudText.COMMAND_CANCEL);
         CommandButton.IconLookup cancelIcon = icons -> icons.find(HudIcons.COMMAND, HudIcons.CANCEL_COMMAND);
 
         if (first.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
-            this.addButton(buttons, usedKeys, capacity, createButton(cancelLabel, this.hotkeys.getCancelHotkey(), this.cancelAction, cancelIcon));
+            if (cancel != null) {
+                this.addButton(buttons, usedKeys, capacity, createButton(cancelLabel, this.hotkeys.findCancelHotkey(), cancel, cancelIcon));
+            }
 
             return buttons;
         }
@@ -321,7 +336,7 @@ public class StandardCommandCardSource implements CommandCardSource {
             OrderType shown = button.getOrderType();
 
             if (this.isShown(button, action, player, selection)) {
-                this.addButton(buttons, usedKeys, capacity, createButton(button.getLabel(), button.getHotkey(), action,
+                this.addButton(buttons, usedKeys, capacity, createButton(button.getLabel(), button.findHotkey(), action,
                                                                          icons -> icons.find(HudIcons.ORDER, shown)));
             }
         }
@@ -332,17 +347,17 @@ public class StandardCommandCardSource implements CommandCardSource {
         RallyAction rally = this.rallyAction;
 
         if (rally != null && rally.isProducer(first)) {
-            this.addButton(buttons, usedKeys, capacity, createButton(this.texts.get(HudText.COMMAND_RALLY), this.hotkeys.getRallyHotkey(), rally,
+            this.addButton(buttons, usedKeys, capacity, createButton(this.texts.get(HudText.COMMAND_RALLY), this.hotkeys.findRallyHotkey(), rally,
                                                                      icons -> icons.find(HudIcons.COMMAND, HudIcons.RALLY_COMMAND)));
         }
 
-        if (this.cancelAction.canCancel(player, first)) {
+        if (cancel != null && cancel.canCancel(player, first)) {
             // The cancel button takes the last cell of a full card.
             if (buttons.size() >= capacity) {
                 buttons.removeLast();
             }
 
-            this.addButton(buttons, usedKeys, capacity, createButton(cancelLabel, this.hotkeys.getCancelHotkey(), this.cancelAction, cancelIcon));
+            this.addButton(buttons, usedKeys, capacity, createButton(cancelLabel, this.hotkeys.findCancelHotkey(), cancel, cancelIcon));
         }
 
         return buttons;
@@ -360,13 +375,13 @@ public class StandardCommandCardSource implements CommandCardSource {
      */
     private boolean isShown(@NotNull OrderButton button, @NotNull OrderAction action,
                             @NotNull Player player, @NotNull List<@NotNull Unit> selection) {
-        UnitTag required = button.getRequiredTag();
-        UnitTag excluded = button.getExcludedTag();
+        UnitTag required = button.findRequiredTag();
+        UnitTag excluded = button.findExcludedTag();
 
         for (Unit unit : selection) {
-            UnitType type = unit.getType();
+            UnitType type = unit.findType();
 
-            if (unit.getOwner() != player || type == null ||
+            if (unit.findOwner() != player || type == null ||
                 required != null && !this.unitTypes.has(UnitProperties.TAGS, type, required) ||
                 excluded != null && this.unitTypes.has(UnitProperties.TAGS, type, excluded) || !button.getFilter().accepts(unit)) {
                 continue;
@@ -446,7 +461,7 @@ public class StandardCommandCardSource implements CommandCardSource {
             return;
         }
 
-        Hotkey hotkey = button.getHotkey();
+        Hotkey hotkey = button.findHotkey();
         boolean free = hotkey == null || usedKeys.add(toComparedHotkey(hotkey));
 
         buttons.add(free ? button : createButton(button.getLabel(), null, button.getAction(), button::findIcon));

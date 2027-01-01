@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.net.transport;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.fogofwarlabs.sc4j.net.test.LossyDatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
@@ -12,7 +13,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -63,9 +63,9 @@ final class DatagramLockstepTransportTest {
     private static final byte DEPARTURE_TYPE = 3;
     private static final byte DROP_REPORT_TYPE = 5;
 
-    private static void assertLocalDeparture(@NotNull DatagramLockstepTransport<InetSocketAddress> transport,
+    private static void assertLocalDeparture(@NotNull DatagramLockstepTransport<NetworkAddress> transport,
                                              @NotNull DepartureKind kind, @NotNull DepartureReason reason) {
-        PeerDeparture departure = transport.getLocalDeparture();
+        PeerDeparture departure = transport.findLocalDeparture();
 
         Assertions.assertNotNull(departure, "the local participant's departure");
         Assertions.assertSame(transport.getLocalPeer(), departure.getPeer());
@@ -99,7 +99,7 @@ final class DatagramLockstepTransportTest {
 
     @Test
     void two_peers_over_udp_reach_the_same_state_hash_every_tick_as_over_the_in_memory_network() throws IOException {
-        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(2, false);
+        List<DatagramLockstepTransport<NetworkAddress>> transports = this.createTransports(2, false);
         List<LockstepGameScenario.Machine> machines = List.of(
                 this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), LockstepGameScenario.SEED, PATROL_TICK),
                 this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), LockstepGameScenario.SEED, MOVE_TICK)
@@ -110,12 +110,12 @@ final class DatagramLockstepTransportTest {
         Assertions.assertEquals(this.runInMemory(2, -1), machines.get(0).getTickHashes());
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(2, machines.get(1).getExecuted());
-        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test
     void a_lossy_link_that_drops_duplicates_and_reorders_datagrams_still_converges() throws IOException {
-        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(2, true);
+        List<DatagramLockstepTransport<NetworkAddress>> transports = this.createTransports(2, true);
         List<LockstepGameScenario.Machine> machines = List.of(
                 this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), LockstepGameScenario.SEED, PATROL_TICK),
                 this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), LockstepGameScenario.SEED, MOVE_TICK)
@@ -126,12 +126,12 @@ final class DatagramLockstepTransportTest {
         Assertions.assertTrue(((LossyDatagramEndpoint) this.endpoints.get(0)).getLostCount() > 0);
         Assertions.assertEquals(this.runInMemory(2, -1), machines.get(0).getTickHashes());
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
-        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test
     void a_peer_that_leaves_is_reported_at_the_same_game_tick_by_every_other_participant() throws IOException {
-        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(3, true);
+        List<DatagramLockstepTransport<NetworkAddress>> transports = this.createTransports(3, true);
         List<LockstepGameScenario.Machine> machines = List.of(
                 this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), LockstepGameScenario.SEED, PATROL_TICK),
                 this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), LockstepGameScenario.SEED, MOVE_TICK),
@@ -148,12 +148,12 @@ final class DatagramLockstepTransportTest {
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertTrue(transports.get(1).isDepartureComplete());
         assertLocalDeparture(transports.get(1), DepartureKind.LEFT, LEAVE_REASON);
-        Assertions.assertNull(transports.get(0).getLocalDeparture(), "a remaining peer takes part");
+        Assertions.assertNull(transports.get(0).findLocalDeparture(), "a remaining peer takes part");
     }
 
     @Test
     void a_silent_peer_is_overdue_then_dropped_by_every_other_participant_at_the_same_game_tick() throws IOException {
-        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(3, false);
+        List<DatagramLockstepTransport<NetworkAddress>> transports = this.createTransports(3, false);
         List<LockstepGameScenario.Machine> machines = this.createMachines(transports);
         LockstepPeer silent = transports.get(2).getLocalPeer();
         long[] countdowns = {-1L, -1L};
@@ -164,7 +164,7 @@ final class DatagramLockstepTransportTest {
         LockstepGameScenario.run(machines.subList(0, 2), FRAME_COUNT, () -> {
             this.advance(transports.subList(0, 2));
 
-            WaitingPeers waiting = transports.get(0).getWaitingState();
+            WaitingPeers waiting = transports.get(0).findWaitingState();
 
             if (waiting.getOverduePeers().equals(List.of(silent))) {
                 countdowns[0] = countdowns[0] < 0L ? waiting.getCountdownMillis() : countdowns[0];
@@ -178,13 +178,13 @@ final class DatagramLockstepTransportTest {
         Assertions.assertEquals(1, machines.get(0).getDepartures().size());
         Assertions.assertTrue(machines.get(0).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(1).getDepartures());
-        Assertions.assertFalse(transports.get(0).getWaitingState().isWaiting());
-        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertFalse(transports.get(0).findWaitingState().isWaiting());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test
     void a_peer_dropped_by_one_participant_is_dropped_by_all_and_its_missed_turns_are_relayed() throws IOException {
-        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(3, true);
+        List<DatagramLockstepTransport<NetworkAddress>> transports = this.createTransports(3, true);
         List<LockstepGameScenario.Machine> machines = this.createMachines(transports);
         LockstepPeer cutOff = transports.get(2).getLocalPeer();
 
@@ -196,7 +196,7 @@ final class DatagramLockstepTransportTest {
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
             this.advance(transports);
 
-            WaitingPeers waiting = transports.get(1).getWaitingState();
+            WaitingPeers waiting = transports.get(1).findWaitingState();
 
             if (waiting.getOverduePeers().contains(cutOff)) {
                 waiting.requestDrop(cutOff);
@@ -206,19 +206,19 @@ final class DatagramLockstepTransportTest {
         Assertions.assertTrue(machines.get(2).isDropped());
         Assertions.assertTrue(transports.get(2).isLocalDropped());
         assertLocalDeparture(transports.get(2), DepartureKind.DROPPED, DepartureReason.NONE);
-        Assertions.assertNull(transports.get(1).getLocalDeparture(), "a remaining peer takes part");
+        Assertions.assertNull(transports.get(1).findLocalDeparture(), "a remaining peer takes part");
         Assertions.assertTrue(machines.get(2).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(FRAME_COUNT, machines.get(1).getTickHashes().size());
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(1, machines.get(1).getDepartures().size());
         Assertions.assertTrue(machines.get(1).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(1).getDepartures());
-        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test
     void a_second_drop_during_the_agreement_of_a_first_one_cannot_split_the_session() throws IOException {
-        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(4, true, 0, 0, 0);
+        List<DatagramLockstepTransport<NetworkAddress>> transports = this.createTransports(4, true, 0, 0, 0);
         List<List<String>> records = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
 
         for (int round = 0; round < POLL_LIMIT && records.get(0).size() < SHARED_STEPS; round++) {
@@ -228,8 +228,8 @@ final class DatagramLockstepTransportTest {
         // The fourth participant's next turn reaches only the third, then it falls silent; the third one's datagrams stop reaching the first,
         // which drops both. The first one's report of the third one's drop reaches the second one late: the second one still counts the third
         // one, which holds one more turn of the fourth one, while the first one agrees without it.
-        InetSocketAddress first = this.endpoints.get(0).getLocalAddress();
-        InetSocketAddress second = this.endpoints.get(1).getLocalAddress();
+        NetworkAddress first = this.endpoints.get(0).getLocalAddress();
+        NetworkAddress second = this.endpoints.get(1).getLocalAddress();
         LossyDatagramEndpoint last = (LossyDatagramEndpoint) this.endpoints.get(3);
         long lossEnd = this.clock.getMillis() + DROP_MILLIS + REPORT_LOSS_MILLIS;
 
@@ -257,7 +257,7 @@ final class DatagramLockstepTransportTest {
 
     @Test
     void a_peer_whose_departure_notice_reaches_only_one_participant_is_reported_as_left_by_every_participant() throws IOException {
-        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(3, true, 0, 0, 0);
+        List<DatagramLockstepTransport<NetworkAddress>> transports = this.createTransports(3, true, 0, 0, 0);
         List<List<String>> records = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
 
         for (int round = 0; round < POLL_LIMIT && records.get(0).size() < SHARED_STEPS; round++) {
@@ -265,7 +265,7 @@ final class DatagramLockstepTransportTest {
         }
 
         // The third participant leaves; its notice reaches only the first one, and the second one requests the drop once the third one is overdue.
-        InetSocketAddress second = this.endpoints.get(1).getLocalAddress();
+        NetworkAddress second = this.endpoints.get(1).getLocalAddress();
         LockstepPeer leaver = transports.get(2).getLocalPeer();
 
         ((LossyDatagramEndpoint) this.endpoints.get(2)).setLossRule((bytes, target) -> target.equals(second) &&
@@ -277,7 +277,7 @@ final class DatagramLockstepTransportTest {
             this.exchangeTurns(transports.subList(0, 2), records.subList(0, 2));
             transports.get(2).poll();
 
-            WaitingPeers waiting = transports.get(1).getWaitingState();
+            WaitingPeers waiting = transports.get(1).findWaitingState();
 
             if (waiting.getOverduePeers().contains(leaver)) {
                 waiting.requestDrop(leaver);
@@ -296,7 +296,7 @@ final class DatagramLockstepTransportTest {
 
     @Test
     void a_drop_whose_missing_turns_only_a_departed_peer_held_is_lowered_so_the_others_play_on() throws IOException {
-        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(4, true, 0, 0, 0);
+        List<DatagramLockstepTransport<NetworkAddress>> transports = this.createTransports(4, true, 0, 0, 0);
         List<List<String>> records = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
 
         for (int round = 0; round < POLL_LIMIT && records.get(0).size() < SHARED_STEPS; round++) {
@@ -305,8 +305,8 @@ final class DatagramLockstepTransportTest {
 
         // The fourth participant's next turn reaches only the third, then it falls silent; the third one's relays of it are lost, and the third
         // one leaves a few rounds after it ran the fourth one's last turn. The first and second participants remain and neither holds that turn.
-        InetSocketAddress first = this.endpoints.get(0).getLocalAddress();
-        InetSocketAddress second = this.endpoints.get(1).getLocalAddress();
+        NetworkAddress first = this.endpoints.get(0).getLocalAddress();
+        NetworkAddress second = this.endpoints.get(1).getLocalAddress();
         LossyDatagramEndpoint last = (LossyDatagramEndpoint) this.endpoints.get(3);
 
         last.setBlocked(first, true);
@@ -348,7 +348,7 @@ final class DatagramLockstepTransportTest {
 
     @Test
     void receive_turns_should_reassemble_a_long_turn_and_ignore_foreign_datagrams() throws IOException {
-        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(2, true);
+        List<DatagramLockstepTransport<NetworkAddress>> transports = this.createTransports(2, true);
         byte[] longTurn = new byte[LONG_TURN_LENGTH];
 
         for (int index = 0; index < longTurn.length; index++) {
@@ -380,7 +380,7 @@ final class DatagramLockstepTransportTest {
     }
 
     private void run(@NotNull List<LockstepGameScenario.@NotNull Machine> machines,
-                     @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports) {
+                     @NotNull List<@NotNull DatagramLockstepTransport<NetworkAddress>> transports) {
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> this.advance(transports));
 
         // A participant that left answers until the others acknowledged its departure.
@@ -393,12 +393,12 @@ final class DatagramLockstepTransportTest {
      * Lets every transport send its next turn while fewer than {@value #TURNS_IN_TRANSIT} are in transit and take the next turns, recording
      * each receive (the turns' owners and bytes) and each departure in the order they came.
      */
-    private void exchangeTurns(@NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports,
+    private void exchangeTurns(@NotNull List<@NotNull DatagramLockstepTransport<NetworkAddress>> transports,
                                @NotNull List<@NotNull List<@NotNull String>> records) {
         this.advance(transports);
 
         for (int index = 0; index < transports.size(); index++) {
-            DatagramLockstepTransport<InetSocketAddress> transport = transports.get(index);
+            DatagramLockstepTransport<NetworkAddress> transport = transports.get(index);
             List<String> record = records.get(index);
 
             if (transport.isLocalDropped()) {
@@ -427,21 +427,21 @@ final class DatagramLockstepTransportTest {
         }
     }
 
-    private void advance(@NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports) {
+    private void advance(@NotNull List<@NotNull DatagramLockstepTransport<NetworkAddress>> transports) {
         this.network.deliver();
         this.clock.advance(ROUND_MILLIS);
 
-        for (DatagramLockstepTransport<InetSocketAddress> transport : transports) {
+        for (DatagramLockstepTransport<NetworkAddress> transport : transports) {
             transport.poll();
         }
     }
 
-    private @NotNull List<LockstepGameScenario.@NotNull Machine> createMachines(@NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports) throws IOException {
+    private @NotNull List<LockstepGameScenario.@NotNull Machine> createMachines(@NotNull List<@NotNull DatagramLockstepTransport<NetworkAddress>> transports) throws IOException {
         int[] orderTicks = {PATROL_TICK, MOVE_TICK, THIRD_ORDER_TICK};
         List<LockstepGameScenario.Machine> machines = new ArrayList<>();
 
         for (int index = 0; index < transports.size(); index++) {
-            DatagramLockstepTransport<InetSocketAddress> transport = transports.get(index);
+            DatagramLockstepTransport<NetworkAddress> transport = transports.get(index);
 
             machines.add(this.scenario.createMachine(transport.getLocalPeer(), transport, LockstepGameScenario.SEED, orderTicks[index]));
         }
@@ -474,13 +474,13 @@ final class DatagramLockstepTransportTest {
         return machines.getFirst().getTickHashes();
     }
 
-    private @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> createTransports(int peerCount, boolean lossy) throws IOException {
+    private @NotNull List<@NotNull DatagramLockstepTransport<NetworkAddress>> createTransports(int peerCount, boolean lossy) throws IOException {
         return this.createTransports(peerCount, lossy, DROP_PERCENT, DUPLICATE_PERCENT, HOLD_PERCENT);
     }
 
-    private @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> createTransports(int peerCount, boolean lossy,
-                                                                                                  int dropPercent, int duplicatePercent, int holdPercent) throws IOException {
-        List<PeerRoute<InetSocketAddress>> addresses = new ArrayList<>();
+    private @NotNull List<@NotNull DatagramLockstepTransport<NetworkAddress>> createTransports(int peerCount, boolean lossy,
+                                                                                               int dropPercent, int duplicatePercent, int holdPercent) throws IOException {
+        List<PeerRoute<NetworkAddress>> addresses = new ArrayList<>();
         List<DatagramEndpoint> opened = new ArrayList<>();
 
         for (int number = 0; number < peerCount; number++) {
@@ -491,7 +491,7 @@ final class DatagramLockstepTransportTest {
         }
 
         TransportTimeouts timeouts = new TransportTimeouts(RESEND_MILLIS, new WaitingTimes(OVERDUE_MILLIS, 0L, DROP_MILLIS));
-        List<DatagramLockstepTransport<InetSocketAddress>> transports = new ArrayList<>();
+        List<DatagramLockstepTransport<NetworkAddress>> transports = new ArrayList<>();
 
         for (int number = 0; number < peerCount; number++) {
             transports.add(new DatagramLockstepTransport<>(opened.get(number), PeerReachability.direct(),

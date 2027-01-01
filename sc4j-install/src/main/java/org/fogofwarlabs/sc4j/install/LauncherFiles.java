@@ -9,6 +9,7 @@ import java.nio.file.Path;
  * {@snippet lang = "text":
  * <userdata>/launcher.json       the launcher's own settings
  * <userdata>/mod-sources.json    the repository and release of each mod installed from a release
+ * <userdata>/permissions.json    what the user allowed the mods for always
  * <userdata>/run/                the link sockets of the running launchers
  * <install>/.cache/update/       the downloads of a launcher update or a mod install, emptied at the launcher's start but for the updater's log
  *}
@@ -16,6 +17,7 @@ import java.nio.file.Path;
 public final class LauncherFiles {
     private static final @NotNull String SETTINGS_FILE = "launcher.json";
     private static final @NotNull String MOD_SOURCES_FILE = "mod-sources.json";
+    private static final @NotNull String PERMISSIONS_FILE = "permissions.json";
     private static final @NotNull String RUN_FOLDER = "run";
 
     private static final @NotNull String CACHE_FOLDER = ".cache";
@@ -23,6 +25,7 @@ public final class LauncherFiles {
 
     private final @NotNull Path settingsFile;
     private final @NotNull Path modSourcesFile;
+    private final @NotNull Path permissionsFile;
     private final @NotNull Path runDirectory;
 
     private final @NotNull Path updateDirectory;
@@ -34,9 +37,10 @@ public final class LauncherFiles {
      * @param userData the absolute, normalized user data folder of the install
      */
     LauncherFiles(@NotNull Path root, @NotNull Path userData) {
-        this.settingsFile   = userData.resolve(SETTINGS_FILE);
-        this.modSourcesFile = userData.resolve(MOD_SOURCES_FILE);
-        this.runDirectory   = userData.resolve(RUN_FOLDER);
+        this.settingsFile    = userData.resolve(SETTINGS_FILE);
+        this.modSourcesFile  = userData.resolve(MOD_SOURCES_FILE);
+        this.permissionsFile = userData.resolve(PERMISSIONS_FILE);
+        this.runDirectory    = userData.resolve(RUN_FOLDER);
 
         this.updateDirectory = root.resolve(CACHE_FOLDER).resolve(UPDATE_FOLDER);
     }
@@ -53,6 +57,13 @@ public final class LauncherFiles {
      */
     public @NotNull Path getModSourcesFile() {
         return this.modSourcesFile;
+    }
+
+    /**
+     * @return {@code <userdata>/permissions.json}, what the user allowed the mods for always ({@link PermissionsFile})
+     */
+    public @NotNull Path getPermissionsFile() {
+        return this.permissionsFile;
     }
 
     /**

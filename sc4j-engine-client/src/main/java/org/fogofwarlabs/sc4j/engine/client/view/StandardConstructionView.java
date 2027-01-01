@@ -41,7 +41,7 @@ public class StandardConstructionView implements ConstructionView {
      */
     @Override
     public boolean isPresent() {
-        return this.unit.getType() != null && this.unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION;
+        return this.unit.findType() != null && this.unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION;
     }
 
     /**

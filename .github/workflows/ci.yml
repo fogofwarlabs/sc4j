@@ -20,7 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # GitHub has too few macOS machines: a repeated macOS job runs on the Mac of the project, which also repeats the jobs without a machine.
+    runs-on: ${{ matrix.os == 'macos-latest' && github.run_attempt > 1 && github.repository_owner == 'fogofwarlabs' && 'sc4j-mac' || matrix.os }}
     timeout-minutes: 120
     defaults:
       run:
@@ -82,17 +83,18 @@ jobs:
       # The runners have no GPU, so the OpenGL checks are off. The launcher tests lay out JavaFX scenes, which need a display: on Linux a
       # virtual one (Xvfb). precompiledTest runs the script host on the precompiled QuickJS build. The root determinismCheck plays the example
       # mod in runtime JVMs on 127.0.0.1; checkOtherGameNames checks the files of every mod. The Linux runner also checks what does not
-      # depend on the system: the API listings of the main classes and the published test fixtures, their Javadoc, the simulation
-      # determinism check of the engine sources, and the tests and Javadoc of the mod plugin.
+      # depend on the system: the API listings of the main classes and the published test fixtures, the marks of the members that reach
+      # outside, the package layers, the Javadoc, the simulation determinism check of the engine sources, and the tests and Javadoc of the
+      # mod plugin. A failed task does not stop the others, so that one run reports every failure.
       - name: Test the engine
         run: |
-          tasks="test :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :determinismCheck checkOtherGameNames"
+          tasks="test :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :sc4j-engine:wasmtimeTest :determinismCheck checkOtherGameNames"
           if [ "$RUNNER_OS" = Linux ]; then
-            tasks="$tasks apiCheck testFixturesApiCheck javadoc testFixturesJavadoc checkSimulationDeterminism"
+            tasks="$tasks apiCheck testFixturesApiCheck checkOutside layerCheck javadoc testFixturesJavadoc checkSimulationDeterminism"
             tasks="$tasks :build-logic:sc4j-mod-plugin:test :build-logic:sc4j-mod-plugin:javadoc"
-            xvfb-run --auto-servernum ./gradlew $tasks -Psc4j.render.smoke=false
+            xvfb-run --auto-servernum ./gradlew $tasks --continue -Psc4j.render.smoke=false
           else
-            ./gradlew $tasks -Psc4j.render.smoke=false
+            ./gradlew $tasks --continue -Psc4j.render.smoke=false
           fi
 
       - name: Upload the reports

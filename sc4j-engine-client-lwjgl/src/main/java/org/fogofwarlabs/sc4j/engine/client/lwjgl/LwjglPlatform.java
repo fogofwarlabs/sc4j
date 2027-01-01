@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
@@ -8,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwClientHost;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwHostWindow;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwPointerSpeed;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.openal.OpenAlAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.stb.StbOutlineFont;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.stb.VorbisCodec;
@@ -47,16 +49,18 @@ public final class LwjglPlatform implements ClientPlatform {
      * Offers the Windows pointer speed and tick count and the GLFW gamma control.
      */
     private static final class LwjglExtras implements PlatformExtras {
-        private final @Nullable SystemPointerSpeed pointerSpeed;
+        private final @Nullable GlfwPointerSpeed pointerSpeed;
         private final @Nullable HostTickClock tickClock;
 
-        private LwjglExtras() {
-            this.pointerSpeed = WindowsSystemPointerSpeed.create();
+        private LwjglExtras(@Nullable WorkScope work) {
+            SystemPointerSpeed system = WindowsSystemPointerSpeed.create();
+
+            this.pointerSpeed = system != null ? new GlfwPointerSpeed(system, work) : null;
             this.tickClock    = WindowsHostTickClock.create();
         }
 
         /**
-         * Finds the system pointer speed.
+         * Finds the system pointer speed. A speed set with it holds while a window of the platform's host has the focus.
          *
          * @return the Windows pointer speed, or {@code null} on another operating system
          */
@@ -93,7 +97,7 @@ public final class LwjglPlatform implements ClientPlatform {
     private final int contextMinorVersion;
 
     private final @NotNull SoundCodecs soundCodecs;
-    private final @NotNull PlatformExtras extras;
+    private final @NotNull LwjglExtras extras;
 
     /**
      * Creates a {@link LwjglPlatform} instance whose windows have OpenGL 3.3 core profile contexts.
@@ -107,6 +111,19 @@ public final class LwjglPlatform implements ClientPlatform {
     }
 
     /**
+     * Creates a {@link LwjglPlatform} instance whose windows have OpenGL 3.3 core profile contexts and which gives the system its own pointer
+     * speed back when a work scope closes.
+     * <p>
+     * Only the Windows system functions of the extras load at once; other native code loads when a host or a device is opened.
+     *
+     * @param videoDecoder the video decoder of the platform, {@link VideoDecoder#NONE} without video
+     * @param work         the work scope of the run
+     */
+    public LwjglPlatform(@NotNull VideoDecoder videoDecoder, @NotNull WorkScope work) {
+        this(videoDecoder, DEFAULT_CONTEXT_MAJOR_VERSION, DEFAULT_CONTEXT_MINOR_VERSION, work);
+    }
+
+    /**
      * Creates a {@link LwjglPlatform} instance whose windows have OpenGL core profile contexts of a version.
      * <p>
      * Only the Windows system functions of the extras load at once; other native code loads when a host or a device is opened.
@@ -117,6 +134,10 @@ public final class LwjglPlatform implements ClientPlatform {
      * @throws IllegalArgumentException if the version is below 3.3
      */
     public LwjglPlatform(@NotNull VideoDecoder videoDecoder, int contextMajorVersion, int contextMinorVersion) {
+        this(videoDecoder, contextMajorVersion, contextMinorVersion, null);
+    }
+
+    private LwjglPlatform(@NotNull VideoDecoder videoDecoder, int contextMajorVersion, int contextMinorVersion, @Nullable WorkScope work) {
         if (contextMinorVersion < 0 || contextMajorVersion < DEFAULT_CONTEXT_MAJOR_VERSION ||
             contextMajorVersion == DEFAULT_CONTEXT_MAJOR_VERSION && contextMinorVersion < DEFAULT_CONTEXT_MINOR_VERSION) {
             throw Exceptions.newIllegalArgumentException("The OpenGL context version {0}.{1} is below {2}.{3}.",
@@ -129,7 +150,7 @@ public final class LwjglPlatform implements ClientPlatform {
         this.contextMinorVersion = contextMinorVersion;
 
         this.soundCodecs = new SoundCodecs(List.of(new WaveCodec(), new VorbisCodec()));
-        this.extras      = new LwjglExtras();
+        this.extras      = new LwjglExtras(work);
     }
 
     /**
@@ -197,7 +218,7 @@ public final class LwjglPlatform implements ClientPlatform {
      */
     @Override
     public @NotNull ClientHost createHost() {
-        return GlfwClientHost.initialize(this.contextMajorVersion, this.contextMinorVersion);
+        return GlfwClientHost.initialize(this.contextMajorVersion, this.contextMinorVersion, this.extras.pointerSpeed);
     }
 
     /**

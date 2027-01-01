@@ -86,7 +86,7 @@ public final class ClientSetup {
     /**
      * @return the account of the run, or {@code null} for a guest account
      */
-    public @Nullable Account getAccount() {
+    public @Nullable Account findAccount() {
         return this.account;
     }
 
@@ -100,7 +100,7 @@ public final class ClientSetup {
     /**
      * @return the absolute shared peers file, or {@code null} if the run neither reads nor keeps learned peers
      */
-    public @Nullable Path getPeersFile() {
+    public @Nullable Path findPeersFile() {
         return this.peersFile;
     }
 
@@ -169,7 +169,7 @@ public final class ClientSetup {
      * @return the friends' player keys, the oldest addition first
      */
     public @NotNull List<@NotNull IdentityKey> readFriends() {
-        PlayerListStore shared = this.getFriendList();
+        PlayerListStore shared = this.findFriendList();
 
         return shared != null ? shared.getPlayers() : new ArrayList<>(this.guestFriends);
     }
@@ -181,7 +181,7 @@ public final class ClientSetup {
      * @param nowMillis the current time
      */
     public void addFriend(@NotNull IdentityKey friend, long nowMillis) {
-        PlayerListStore shared = this.getFriendList();
+        PlayerListStore shared = this.findFriendList();
 
         if (shared != null) {
             shared.add(friend, nowMillis);
@@ -197,7 +197,7 @@ public final class ClientSetup {
      * @param nowMillis the current time
      */
     public void removeFriend(@NotNull IdentityKey friend, long nowMillis) {
-        PlayerListStore shared = this.getFriendList();
+        PlayerListStore shared = this.findFriendList();
 
         if (shared != null) {
             shared.remove(friend, nowMillis);
@@ -214,12 +214,12 @@ public final class ClientSetup {
      * @return {@code true} if the friends changed, {@code false} otherwise or for a guest account
      */
     public boolean reloadFriendsWhenDue(long nowMillis) {
-        PlayerListStore shared = this.getFriendList();
+        PlayerListStore shared = this.findFriendList();
 
         return shared != null && shared.reloadWhenDue(nowMillis);
     }
 
-    private @Nullable PlayerListStore getFriendList() {
+    private @Nullable PlayerListStore findFriendList() {
         Account chosen = this.account;
         PlayerListStore opened = this.friends;
 
@@ -237,7 +237,7 @@ public final class ClientSetup {
      * @return the ignored players' keys, the oldest addition first
      */
     public @NotNull List<@NotNull IdentityKey> readIgnored() {
-        PlayerListStore shared = this.getIgnoreList();
+        PlayerListStore shared = this.findIgnoreList();
 
         return shared != null ? shared.getPlayers() : new ArrayList<>(this.guestIgnored);
     }
@@ -249,7 +249,7 @@ public final class ClientSetup {
      * @param nowMillis the current time
      */
     public void addIgnored(@NotNull IdentityKey player, long nowMillis) {
-        PlayerListStore shared = this.getIgnoreList();
+        PlayerListStore shared = this.findIgnoreList();
 
         if (shared != null) {
             shared.add(player, nowMillis);
@@ -265,7 +265,7 @@ public final class ClientSetup {
      * @param nowMillis the current time
      */
     public void removeIgnored(@NotNull IdentityKey player, long nowMillis) {
-        PlayerListStore shared = this.getIgnoreList();
+        PlayerListStore shared = this.findIgnoreList();
 
         if (shared != null) {
             shared.remove(player, nowMillis);
@@ -282,12 +282,12 @@ public final class ClientSetup {
      * @return {@code true} if the ignored players changed, {@code false} otherwise or for a guest account
      */
     public boolean reloadIgnoredWhenDue(long nowMillis) {
-        PlayerListStore shared = this.getIgnoreList();
+        PlayerListStore shared = this.findIgnoreList();
 
         return shared != null && shared.reloadWhenDue(nowMillis);
     }
 
-    private @Nullable PlayerListStore getIgnoreList() {
+    private @Nullable PlayerListStore findIgnoreList() {
         Account chosen = this.account;
         PlayerListStore opened = this.ignored;
 

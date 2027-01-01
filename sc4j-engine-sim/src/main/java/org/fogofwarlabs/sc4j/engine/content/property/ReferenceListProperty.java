@@ -46,7 +46,7 @@ public final class ReferenceListProperty<R extends ContentType> extends TypeProp
      * @return the empty list
      */
     @Override
-    public @NotNull List<R> getDefaultValue() {
+    public @NotNull List<R> findDefaultValue() {
         return List.of();
     }
 

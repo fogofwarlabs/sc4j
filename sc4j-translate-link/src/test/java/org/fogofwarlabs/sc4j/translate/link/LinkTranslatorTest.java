@@ -94,7 +94,7 @@ final class LinkTranslatorTest {
             Assertions.assertEquals(TranslationStatus.TRANSLATED, translation.getStatus());
             Assertions.assertEquals("^1[ko>en] " + KOREAN_TEXT, translation.getTranslatedText());
             Assertions.assertEquals(request.getText(), translation.getOriginalText());
-            Assertions.assertEquals(Locale.KOREAN, translation.getSource());
+            Assertions.assertEquals(Locale.KOREAN, translation.findSource());
             Assertions.assertEquals(1, launcherPreset.getModelLoads());
             Assertions.assertFalse(translator.isLocal());
         }
@@ -117,7 +117,7 @@ final class LinkTranslatorTest {
             Assertions.assertEquals(2, launcherPreset.getTranslatedInputs().size());
 
             for (TranslationInput input : launcherPreset.getTranslatedInputs()) {
-                Assertions.assertEquals(CONTEXT, input.getContext());
+                Assertions.assertEquals(CONTEXT, input.findContext());
             }
         }
     }

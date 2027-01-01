@@ -396,14 +396,14 @@ public final class ClientConfiguration {
     /**
      * @return how the session socket is mapped on the router, or {@code null} for no port mapping
      */
-    public @Nullable PortMappingConfiguration getPortMapping() {
+    public @Nullable PortMappingConfiguration findPortMapping() {
         return this.portMapping;
     }
 
     /**
      * @return the firewall a session checks for its process's executable, or {@code null} for no check
      */
-    public @Nullable InboundFirewall getFirewall() {
+    public @Nullable InboundFirewall findFirewall() {
         return this.firewall;
     }
 }

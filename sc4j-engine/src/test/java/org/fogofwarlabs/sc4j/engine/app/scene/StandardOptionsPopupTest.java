@@ -127,7 +127,7 @@ final class StandardOptionsPopupTest {
 
         rows.sort(Comparator.comparingDouble(Widget::getTop));
 
-        return rows.stream().map(Widget::getName).toList();
+        return rows.stream().map(Widget::findName).toList();
     }
 
     @Test
@@ -144,13 +144,13 @@ final class StandardOptionsPopupTest {
             scenario.press(Key.ENTER);
 
             Assertions.assertFalse(scenario.getClient().getLayers().contains(popup), "OK left the popup open.");
-            Assertions.assertEquals(DisplayMode.BORDERLESS, display.getWindow().getDisplayMode());
+            Assertions.assertEquals(DisplayMode.BORDERLESS, display.getWindow().findDisplayMode());
             Assertions.assertEquals(VsyncMode.ON, display.getAppliedVsync());
             Assertions.assertEquals(FRAME_LIMIT, display.getFrameLimit(FrameContext.GAME));
             Assertions.assertEquals(GAME_SPEED, settings.get(EngineSettings.GAME_SPEED));
             Assertions.assertEquals(SCROLL_SPEED, settings.get(EngineSettings.SCROLL_SPEED));
 
-            Map<String, Object> saved = new SettingValuesFile(scenario.getHost().getRun().getContext().getFiles().getSettingsFile()).read();
+            Map<String, Object> saved = new SettingValuesFile(ClientLaunchScenario.getModLayout(storage).getSettingsFile()).read();
 
             Assertions.assertEquals("borderless", saved.get(EngineSettings.WINDOW_MODE.getName()));
             Assertions.assertEquals((long) GAME_SPEED, saved.get(EngineSettings.GAME_SPEED.getName()));
@@ -173,7 +173,7 @@ final class StandardOptionsPopupTest {
             scenario.press(Key.ESCAPE);
 
             Assertions.assertFalse(scenario.getClient().getLayers().contains(popup), "Cancel left the popup open.");
-            Assertions.assertEquals(DisplayMode.WINDOWED, scenario.getClient().getDisplay().getWindow().getDisplayMode());
+            Assertions.assertEquals(DisplayMode.WINDOWED, scenario.getClient().getDisplay().getWindow().findDisplayMode());
             Assertions.assertEquals(gameSpeed, settings.get(EngineSettings.GAME_SPEED));
             Assertions.assertEquals(scrollSpeed, settings.get(EngineSettings.SCROLL_SPEED));
         }
@@ -238,7 +238,7 @@ final class StandardOptionsPopupTest {
             Assertions.assertFalse(scenario.getClient().getLayers().contains(popup), "OK left the popup open.");
             Assertions.assertEquals(CHOSEN_ZOOM, options.get(ZOOM.getKey()));
 
-            Map<String, Object> saved = new SettingValuesFile(scenario.getHost().getRun().getContext().getFiles().getOptionsFile()).read();
+            Map<String, Object> saved = new SettingValuesFile(ClientLaunchScenario.getModLayout(storage).getOptionsFile()).read();
 
             Assertions.assertEquals((long) CHOSEN_ZOOM, saved.get(ZOOM.getName()));
         }

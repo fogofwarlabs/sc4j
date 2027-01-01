@@ -19,8 +19,8 @@ public final class org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat implements 
   public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence> getMembers(org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel);
   public java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>> listUnblockedRooms(java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>>);
   public java.util.Locale getLocale();
-  public org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer getWhisperTarget();
-  public org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel getChannel();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer findWhisperTarget();
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel findChannel();
   public org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence findPlayer(java.lang.String);
   public org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence findPresence(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
   public org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat(org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession, java.util.Locale, java.lang.String);
@@ -77,12 +77,12 @@ public final class org.fogofwarlabs.sc4j.beaconlink.chat.ChatCommand extends jav
 public final class org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry {
   public boolean isBacklog();
   public boolean isSent();
-  public java.lang.String getPlayerName();
+  public java.lang.String findPlayerName();
   public java.lang.String getPrefix();
   public java.lang.String getText();
   public java.lang.String toString();
-  public org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer getPlayer();
-  public org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel getChannel();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer findPlayer();
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel findChannel();
   public org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry(org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind, java.lang.String, java.lang.String);
   public org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry(org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind, java.lang.String, java.lang.String, org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel, org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer, java.lang.String);
   public org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind getKind();

@@ -117,7 +117,7 @@ public final class GroupArrival {
         }
 
         UnitBounds bounds = game.getUnitBounds();
-        UnitType type = otherUnit.getType();
+        UnitType type = otherUnit.findType();
 
         if (!bounds.isPlaced(otherUnit)) {
             return false;
@@ -130,7 +130,7 @@ public final class GroupArrival {
 
         long distanceSquared = IntegerMathUtils.getSquaredDistance(otherUnit.getPositionX(), otherUnit.getPositionY(), this.targetX, this.targetY);
 
-        return otherUnit.getOwner() == unit.getOwner() && distanceSquared < this.unitDistanceSquared &&
+        return otherUnit.findOwner() == unit.findOwner() && distanceSquared < this.unitDistanceSquared &&
                game.getSystem(MovementSystem.KEY).isAtDestination(otherUnit);
     }
 }

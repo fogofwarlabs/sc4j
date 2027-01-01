@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Represents the arguments of a script's call of a host function ({@link ScriptFunction}), valid only while the function runs. The typed
  * readers take values of their own type and refuse every other one with a {@code TypeError}, converting nothing but an integral number to an
- * {@code int}; {@link #getPlainValue} reads any plain value by the value rule of {@link ScriptMachine}. A missing argument is
+ * {@code int}; {@link #findPlainValue} reads any plain value by the value rule of {@link ScriptMachine}. A missing argument is
  * {@code undefined}.
  * <p>
  * A host function that reports errors, such as a logger that the script's {@code catch} blocks call with what they caught, reads the stack of
@@ -170,7 +170,7 @@ public final class ScriptCall {
      * @return the value, {@code null} for {@code undefined}
      * @throws ScriptException if the argument is no plain value: it is or holds another type, a hole or itself, holds {@code undefined}, or nests too deep
      */
-    public @Nullable Object getPlainValue(int index) throws ScriptException {
+    public @Nullable Object findPlainValue(int index) throws ScriptException {
         return this.machine.readPlainValue(this.readArgument(index), Exceptions.format("{0}: argument {1}", this.functionName, index));
     }
 
@@ -196,6 +196,6 @@ public final class ScriptCall {
     }
 
     private @NotNull ScriptException newArgumentException(int index, @NotNull String expected) {
-        return new ScriptException(ScriptErrorType.TYPE_ERROR, Exceptions.format("{0}: argument {1} is not {2}", this.functionName, index, expected));
+        return ScriptException.newTypeError("{0}: argument {1} is not {2}", this.functionName, index, expected);
     }
 }

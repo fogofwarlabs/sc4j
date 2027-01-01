@@ -37,7 +37,7 @@ public enum ChannelFailure implements TranslatedText {
      */
     ROOM_NOT_FOUND,
     /**
-     * The room's host refused the join ({@link ParticipantChannel#getJoinRefusal()}).
+     * The room's host refused the join ({@link ParticipantChannel#findJoinRefusal()}).
      */
     JOIN_REFUSED;
 

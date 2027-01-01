@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.text.TextCatalog;
+import org.fogofwarlabs.sc4j.base.text.TextTable;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -13,7 +13,7 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 
 /**
- * Holds the engine HUD texts ({@link HudText}) of one locale, read from the HUD catalog when the locale is set. The locale may change
+ * Holds the engine HUD texts ({@link HudText}) of one locale, read from the HUD catalog ({@link TextTable}). The locale may change
  * ({@link #setLocale}); the parts that hold the texts read the new locale's texts from then on. A language the catalog does not have reads the
  * English texts.
  */
@@ -21,20 +21,8 @@ public final class HudTexts {
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.client.hud.hud",
                                                                         HudTexts.class.getClassLoader());
 
-    private static @NotNull String @NotNull [] readTexts(@NotNull Locale locale) {
-        HudText[] keys = HudText.values();
-        String[] texts = new String[keys.length];
-
-        for (HudText key : keys) {
-            texts[key.ordinal()] = CATALOG.get(key, locale);
-        }
-
-        return texts;
-    }
-
-
     private @NotNull Locale locale;
-    private @NotNull String @NotNull [] texts;
+    private final @NotNull TextTable<HudText> table;
 
     /**
      * Creates a {@link HudTexts} instance with the texts of a locale.
@@ -44,7 +32,7 @@ public final class HudTexts {
      */
     public HudTexts(@NotNull Locale locale) {
         this.locale = locale;
-        this.texts  = readTexts(locale);
+        this.table  = new TextTable<>(CATALOG, HudText.class, () -> this.locale);
     }
 
     /**
@@ -55,17 +43,15 @@ public final class HudTexts {
     }
 
     /**
-     * Sets the locale of the texts and reads its texts from the catalog. A locale equal to the current one changes nothing.
+     * Sets the locale of the texts; the next read of a text reads them from the catalog. A locale equal to the current one changes nothing.
      *
      * @param locale the locale of the texts
-     * @throws MissingResourceException if the catalog lacks a text
      */
     public void setLocale(@NotNull Locale locale) {
         if (locale.equals(this.locale)) {
             return;
         }
 
-        this.texts  = readTexts(locale);
         this.locale = locale;
     }
 
@@ -75,9 +61,10 @@ public final class HudTexts {
      *
      * @param text the text's key
      * @return the text of the locale's language, the English text for a language the catalog does not have
+     * @throws MissingResourceException if the catalog lacks a text of a changed locale
      */
     public @NotNull String get(@NotNull HudText text) {
-        return this.texts[text.ordinal()];
+        return this.table.get(text);
     }
 
     /**
@@ -86,9 +73,10 @@ public final class HudTexts {
      * @param text   the text's key
      * @param values the values of the text's {@code {0}}, {@code {1}}, ... placeholders in order
      * @return the formatted text
+     * @throws MissingResourceException if the catalog lacks a text of a changed locale
      */
     public @NotNull String format(@NotNull HudText text, @NotNull Object @NotNull ... values) {
-        return Exceptions.format(this.get(text), values);
+        return this.table.format(text, values);
     }
 
     /**
@@ -103,10 +91,10 @@ public final class HudTexts {
      * @return the line
      */
     public @NotNull String describe(@NotNull ActionVerdict verdict, @NotNull ContentNames names) {
-        ResourceKind resourceKind = verdict.getResourceKind();
-        CapacityKind capacityKind = verdict.getCapacityKind();
+        ResourceKind resourceKind = verdict.findResourceKind();
+        CapacityKind capacityKind = verdict.findCapacityKind();
 
-        if (verdict.getRequirement() instanceof MissingUnitResult missing) {
+        if (verdict.findRequirement() instanceof MissingUnitResult missing) {
             return this.format(HudText.REFUSAL_NEEDS, names.getName(missing.getUnitType()));
         }
 

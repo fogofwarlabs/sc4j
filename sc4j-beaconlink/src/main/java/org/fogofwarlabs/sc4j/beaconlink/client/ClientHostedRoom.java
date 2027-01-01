@@ -110,7 +110,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
         this.joinKeyPair = joinKey;
 
         this.settings    = settings;
-        this.description = client.getRooms().createDescription(settings, this.getJoinKey());
+        this.description = client.getRooms().createDescription(settings, this.findJoinKey());
 
         this.sequence      = nextSequence(0L, nowMillis);
         this.homeNodes     = client.getNodeSessions().getHomeEndpoints();
@@ -129,7 +129,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
     /**
      * @return the public half of the private room's join key pair, or {@code null} for a public room
      */
-    private byte @Nullable [] getJoinKey() {
+    private byte @Nullable [] findJoinKey() {
         EphemeralKeyPair keyPair = this.joinKeyPair;
 
         return keyPair == null ? null : keyPair.getPublicKey();
@@ -147,7 +147,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
 
         return keyPair == null || JoinProofUtils.verify(keyPair, offer.getEphemeralKey(),
                                                         this.client.getKey(), this.number, guest, this.password,
-                                                        offer.getProof());
+                                                        offer.findProof());
     }
 
     /**
@@ -179,19 +179,19 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
             return HostedRoomState.PUBLISHED;
         }
 
-        return this.getFailure() != null ? HostedRoomState.FAILED : HostedRoomState.PUBLISHING;
+        return this.findFailure() != null ? HostedRoomState.FAILED : HostedRoomState.PUBLISHING;
     }
 
     /**
      * @return why the room is not published, or {@code null} unless the state is {@link HostedRoomState#FAILED}
      */
     @Override
-    public @Nullable LinkFailure getFailure() {
+    public @Nullable LinkFailure findFailure() {
         if (this.withdrawal != null || this.isPublished()) {
             return null;
         }
 
-        LinkFailure failure = this.client.getFailure();
+        LinkFailure failure = this.client.findFailure();
 
         if (failure != null) {
             return failure;
@@ -265,7 +265,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
         long nowMillis = this.client.getEpochMillis();
         RoomDescription published = description.withPrivate(this.joinKeyPair != null);
 
-        this.description = this.client.getRooms().createDescription(published, this.getJoinKey());
+        this.description = this.client.getRooms().createDescription(published, this.findJoinKey());
         this.settings    = published;
 
         this.renew(nowMillis);
@@ -447,7 +447,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
         return RoomAdvertisement.signPublication(this.client.getKeyPair(), this.client.getConnection(), this.client.getTopic(),
                                                  this.number, this.sequence,
                                                  nowMillis + this.client.getConfiguration().getRoomLifetimeMillis(), this.description,
-                                                 this.homeNodes, this.client.getCoordinates().getSettledCoordinate());
+                                                 this.homeNodes, this.client.getCoordinates().findSettledCoordinate());
     }
 
     /**

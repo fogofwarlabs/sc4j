@@ -65,7 +65,7 @@ final class StateHashHistoryTest {
         hashes.record(HASH_INTERVAL, hash, HASH_INTERVAL + 1);
 
         List<StateHashHistory.Entry> entries = history.getEntries();
-        StateHashBreakdown breakdown = entries.getFirst().getBreakdown();
+        StateHashBreakdown breakdown = entries.getFirst().findBreakdown();
 
         Assertions.assertEquals(1, entries.size());
         Assertions.assertEquals(HASH_INTERVAL, entries.getFirst().getTick());
@@ -85,8 +85,8 @@ final class StateHashHistoryTest {
 
         Assertions.assertEquals(List.of(HASH_INTERVAL + 2, 2 * HASH_INTERVAL), entries.stream().map(StateHashHistory.Entry::getTick).toList(),
                                 "the oldest hash gives way, the rest stay oldest first");
-        Assertions.assertNull(entries.getFirst().getBreakdown(), "a tick without a captured breakdown keeps none");
-        Assertions.assertNotNull(entries.getLast().getBreakdown());
+        Assertions.assertNull(entries.getFirst().findBreakdown(), "a tick without a captured breakdown keeps none");
+        Assertions.assertNotNull(entries.getLast().findBreakdown());
     }
 
     @Test
@@ -99,7 +99,7 @@ final class StateHashHistoryTest {
         history.captureBreakdown(game);
         history.record(game, 0, game.computeSharedStateHash());
 
-        StateHashBreakdown breakdown = history.getEntries().getFirst().getBreakdown();
+        StateHashBreakdown breakdown = history.getEntries().getFirst().findBreakdown();
 
         Assertions.assertNotNull(breakdown);
         Assertions.assertEquals(game.computeSharedStateHash(), breakdown.getStateHash(), "the last capture of the tick is kept");
@@ -118,8 +118,8 @@ final class StateHashHistoryTest {
         history.record(game, 0, OTHER_HASH);
 
         List<StateHashHistory.Entry> entries = history.getEntries();
-        StateHashBreakdown first = entries.getFirst().getBreakdown();
-        StateHashBreakdown last = entries.getLast().getBreakdown();
+        StateHashBreakdown first = entries.getFirst().findBreakdown();
+        StateHashBreakdown last = entries.getLast().findBreakdown();
 
         Assertions.assertNotNull(first);
         Assertions.assertNotNull(last);

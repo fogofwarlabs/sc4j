@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
@@ -369,14 +370,14 @@ public final class SkirmishScenario {
      * @return the move order type
      */
     public @NotNull OrderType getMove() {
-        return this.orders.getMove();
+        return this.orders.getType(StandardOrder.MOVE);
     }
 
     /**
      * @return the patrol order type
      */
     public @NotNull OrderType getPatrol() {
-        return this.orders.getPatrol();
+        return this.orders.getType(StandardOrder.PATROL);
     }
 
     /**
@@ -535,7 +536,7 @@ public final class SkirmishScenario {
      */
     public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull StandardRulesetSettings settings) {
         GameDefinition.Builder builder = new GameDefinition.Builder().setMaps(setup -> map);
-        OrderType build = settings.getOrders().getBuild();
+        OrderType build = settings.getOrders().getType(StandardOrder.BUILD);
 
         new StandardRuleset(settings).define(builder);
         this.registerContent(builder.getContent());
@@ -642,7 +643,7 @@ public final class SkirmishScenario {
         content.register(this.scout, this.createBox(5).set(UnitProperties.MOTION_PROFILE, this.runner)
                                          .set(UnitProperties.HIT_POINTS, 30)
                                          .set(UnitProperties.SIGHT_RANGE, 9 * TILE_SIZE)
-                                         .set(UnitProperties.IDLE_ORDER, this.orders.getIdle())
+                                         .set(UnitProperties.IDLE_ORDER, this.orders.getType(StandardOrder.IDLE))
                                          .set(UnitProperties.CARGO_CAPACITY, SCOUT_CARGO_CAPACITY)
                                          .build());
     }
@@ -652,7 +653,7 @@ public final class SkirmishScenario {
                                  @NotNull UnitType melee, @NotNull UnitType ranged,
                                  @NotNull MotionProfile motionProfile, @NotNull WeaponType meleeWeapon, @NotNull WeaponType rangedWeapon) {
         content.register(worker, this.createUnit(faction, motionProfile, 6, 40, 50, 60).add(UnitProperties.TAGS, UnitTag.WORKER)
-                                     .set(UnitProperties.IDLE_ORDER, this.orders.getIdle())
+                                     .set(UnitProperties.IDLE_ORDER, this.orders.getType(StandardOrder.IDLE))
                                      .set(UnitProperties.BUILDS, List.of(hall, supply, producer))
                                      .set(UnitProperties.CARGO_SIZE, WORKER_CARGO_SIZE)
                                      .build());
@@ -693,7 +694,7 @@ public final class SkirmishScenario {
         return this.createUnit(faction, motionProfile, 7, hitPoints, cost, buildTime)
                    .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(this.supply, 2))
                    .set(UnitProperties.TARGET_ACQUISITION_RANGE, 160)
-                   .set(UnitProperties.IDLE_ORDER, this.orders.getGuard())
+                   .set(UnitProperties.IDLE_ORDER, this.orders.getType(StandardOrder.GUARD))
                    .set(UnitProperties.CARGO_SIZE, FIGHTER_CARGO_SIZE);
     }
 

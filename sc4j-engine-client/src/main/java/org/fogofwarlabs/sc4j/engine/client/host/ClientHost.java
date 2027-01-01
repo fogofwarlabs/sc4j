@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
+import org.fogofwarlabs.sc4j.base.work.NoWaitSection;
 import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.jetbrains.annotations.NotNull;
@@ -12,6 +14,7 @@ import java.io.IOException;
  * <p>
  * One host exists per process and is used from the thread that created it.
  */
+@OpenToMods("The window of the game itself.")
 public interface ClientHost extends AutoCloseable {
     /**
      * The name of the profile section of the window events a frame polls.
@@ -50,7 +53,9 @@ public interface ClientHost extends AutoCloseable {
     void waitEvents(double timeoutSeconds);
 
     /**
-     * Runs the frame loop of an application until the window is asked to close or a frame returns {@link FrameResult#LAST}.
+     * Runs the frame loop of an application until the window is asked to close and the application lets it
+     * ({@link HostApplication#handleCloseRequest}), or a frame returns {@link FrameResult#LAST}. The whole loop is a {@link NoWaitSection}: code
+     * in it does not wait for the user.
      * <p>
      * Each frame calls {@link HostApplication#beginFrame}, polls the events and calls {@link HostApplication#runFrame}; a presented frame then
      * waits under {@link HostApplication#getFrameRateLimit} ({@link FramePacer}).
@@ -71,35 +76,58 @@ public interface ClientHost extends AutoCloseable {
         ProfileSection pace = frames.getPaceSection();
         Runnable poll = this::pollEvents;
 
-        while (!window.isCloseRequested()) {
-            profile.beginFrame();
-            application.beginFrame();
-            events.measure(poll);
+        try (var ignored = NoWaitSection.enter()) {
+            while (this.isKeptOpen(window, application)) {
+                profile.beginFrame();
+                application.beginFrame();
+                events.measure(poll);
 
-            FrameResult result = application.runFrame();
+                FrameResult result = application.runFrame();
 
-            if (!result.isPresented()) {
-                continue;
-            }
+                if (!result.isPresented()) {
+                    continue;
+                }
 
-            int limit = application.getFrameRateLimit();
+                int limit = application.getFrameRateLimit();
 
-            if (limit > 0) {
-                pace.begin();
+                if (limit > 0) {
+                    pace.begin();
 
-                try {
-                    pacer.waitForNextFrame(limit);
-                } finally {
-                    pace.end();
+                    try {
+                        pacer.waitForNextFrame(limit);
+                    } finally {
+                        pace.end();
+                    }
+                }
+
+                profile.endFrame();
+
+                if (result == FrameResult.LAST) {
+                    break;
                 }
             }
-
-            profile.endFrame();
-
-            if (result == FrameResult.LAST) {
-                break;
-            }
         }
+    }
+
+    /**
+     * Asks the application about a close request of the window and takes the request back if the application keeps the window open.
+     *
+     * @param window      the window
+     * @param application the application
+     * @return {@code true} if the loop goes on, {@code false} if the window closes
+     */
+    private boolean isKeptOpen(@NotNull HostWindow window, @NotNull HostApplication application) {
+        if (!window.isCloseRequested()) {
+            return true;
+        }
+
+        if (!application.handleCloseRequest()) {
+            return false;
+        }
+
+        window.cancelCloseRequest();
+
+        return true;
     }
 
 

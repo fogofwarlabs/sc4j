@@ -43,7 +43,7 @@ public final class ModIndexEntry {
     /**
      * @return the description, or {@code null}
      */
-    public @Nullable LocalizedText getDescription() {
+    public @Nullable LocalizedText findDescription() {
         return this.description;
     }
 }

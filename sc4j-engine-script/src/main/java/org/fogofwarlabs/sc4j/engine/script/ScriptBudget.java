@@ -26,9 +26,27 @@ public final class ScriptBudget {
     public static final long UNLIMITED_FUEL = Long.MAX_VALUE;
 
     /**
+     * The hard fuel limit of {@link #ofSteps} for each step of its step limit.
+     */
+    private static final long HARD_FUEL_PER_STEP = 40_000L;
+
+    /**
      * The budget without a limit, the budget of a new machine.
      */
     public static final @NotNull ScriptBudget UNLIMITED = new ScriptBudget(UNLIMITED_STEPS, UNLIMITED_FUEL, UNLIMITED_FUEL);
+
+    /**
+     * Creates a {@link ScriptBudget} instance with a step limit, no soft fuel limit and a hard fuel limit of {@code 40,000} for each step of the step
+     * limit, which traps a call that runs long without a check of its steps. If that product exceeds the range of a {@code long}, there is no
+     * hard fuel limit.
+     *
+     * @param stepLimit the steps after which a call is ended cleanly, or {@link #UNLIMITED_STEPS}
+     * @return the created {@link ScriptBudget} instance
+     * @throws IllegalArgumentException if the limit is not positive
+     */
+    public static @NotNull ScriptBudget ofSteps(long stepLimit) {
+        return of(stepLimit, UNLIMITED_FUEL, stepLimit > UNLIMITED_FUEL / HARD_FUEL_PER_STEP ? UNLIMITED_FUEL : stepLimit * HARD_FUEL_PER_STEP);
+    }
 
     /**
      * Creates a {@link ScriptBudget} instance.

@@ -137,7 +137,7 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
      */
     @Override
     @ApiStatus.Internal
-    public @NotNull MotionState getMotionState() {
+    public @NotNull MotionState findMotionState() {
         return requireAttached(this.motion);
     }
 
@@ -420,20 +420,20 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
     @Override
     public void recalculateSpeed(@NotNull Unit unit) {
         MotionState state = requireAttached(this.motion);
-        MotionProfile motionProfile = state.getMotionProfile(unit);
+        MotionProfile motionProfile = state.findMotionProfile(unit);
         int topSpeed = 0;
         int acceleration = 0;
         int turnRate = 0;
 
         if (motionProfile != null) {
             TypeTable<MotionProfile> motionProfiles = requireAttached(this.content).getTable(MotionProfile.KIND);
-            Player owner = unit.getOwner();
+            Player owner = unit.findOwner();
 
             topSpeed     = motionProfiles.get(MotionProperties.TOP_SPEED, motionProfile);
             acceleration = motionProfiles.get(MotionProperties.ACCELERATION, motionProfile);
             turnRate     = motionProfiles.get(MotionProperties.TURN_RATE, motionProfile);
 
-            UnitType type = unit.getType();
+            UnitType type = unit.findType();
 
             if (owner != null && type != null) {
                 ContentRules attachedRules = requireAttached(this.rules);
@@ -549,7 +549,7 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
         MotionProfileSource attachedProperties = requireAttached(this.properties);
         EntityRefColumn<Unit> attachedTargets = requireAttached(this.targetUnits);
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             if (unit.isInWorld() || !unit.isInGame()) {
                 this.update(state, attachedProperties, attachedTargets, unit);
             }
@@ -586,7 +586,7 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
             state.setDirectionTargetY(unit, followed.getPositionY());
         }
 
-        if (requireAttached(this.layerRules).hasPathing(unit.getType())) {
+        if (requireAttached(this.layerRules).hasPathing(unit.findType())) {
             this.followPath(state, unit, requireAttached(this.pathfinding));
         }
 
@@ -677,7 +677,7 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
      * Gives a unit the motion profile of its type, none for a unit without type.
      */
     private void setMotionProfile(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
         TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
 
         requireAttached(this.motion).setMotionProfile(unit, type != null ? unitTypes.get(UnitProperties.MOTION_PROFILE, type) : null);

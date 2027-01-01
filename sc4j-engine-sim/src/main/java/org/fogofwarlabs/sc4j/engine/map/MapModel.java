@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.map;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.table.ContentSettings;
+import org.fogofwarlabs.sc4j.engine.content.type.DataKey;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
@@ -12,7 +13,7 @@ import java.util.List;
 
 /**
  * Holds a map: its name, grid topology, terrain, start locations, neutral slots, preplaced units, content settings and typed extensions
- * ({@link MapDataKey}).
+ * ({@link DataKey}).
  * <p>
  * A map is shared by every game of it and does not change after it is built; building seals its terrain. A game changes its own terrain copy
  * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getTerrain()}).
@@ -32,7 +33,7 @@ public final class MapModel implements MapDataView {
 
         private @NotNull ContentSettings contentSettings;
 
-        private final @NotNull List<@NotNull MapDataKey<?>> dataKeys;
+        private final @NotNull List<@NotNull DataKey<?>> dataKeys;
         private final @NotNull List<@NotNull Object> dataValues;
 
         /**
@@ -125,7 +126,7 @@ public final class MapModel implements MapDataView {
          * @param value the data
          * @return this instance for chaining
          */
-        public <T> @NotNull Builder set(@NotNull MapDataKey<T> key, @NotNull T value) {
+        public <T> @NotNull Builder set(@NotNull DataKey<T> key, @NotNull T value) {
             int index = this.dataKeys.indexOf(key);
 
             if (index >= 0) {
@@ -148,7 +149,7 @@ public final class MapModel implements MapDataView {
          * @return the data, or {@code null} if the map has none of the key
          */
         @Override
-        public <T> @Nullable T find(@NotNull MapDataKey<T> key) {
+        public <T> @Nullable T find(@NotNull DataKey<T> key) {
             return MapModel.find(this.dataKeys, this.dataValues, key);
         }
 
@@ -164,8 +165,8 @@ public final class MapModel implements MapDataView {
         }
     }
 
-    private static <T> @Nullable T find(@NotNull List<@NotNull MapDataKey<?>> keys, @NotNull List<@NotNull Object> values,
-                                        @NotNull MapDataKey<T> key) {
+    private static <T> @Nullable T find(@NotNull List<@NotNull DataKey<?>> keys, @NotNull List<@NotNull Object> values,
+                                        @NotNull DataKey<T> key) {
         int index = keys.indexOf(key);
 
         return index >= 0 ? key.getType().cast(values.get(index)) : null;
@@ -182,7 +183,7 @@ public final class MapModel implements MapDataView {
 
     private final @NotNull ContentSettings contentSettings;
 
-    private final @NotNull List<@NotNull MapDataKey<?>> dataKeys;
+    private final @NotNull List<@NotNull DataKey<?>> dataKeys;
     private final @NotNull List<@NotNull Object> dataValues;
 
     private MapModel(@NotNull Builder builder) {
@@ -275,7 +276,7 @@ public final class MapModel implements MapDataView {
      * @return the data, or {@code null} if the map has none of the key
      */
     @Override
-    public <T> @Nullable T find(@NotNull MapDataKey<T> key) {
+    public <T> @Nullable T find(@NotNull DataKey<T> key) {
         return find(this.dataKeys, this.dataValues, key);
     }
 }

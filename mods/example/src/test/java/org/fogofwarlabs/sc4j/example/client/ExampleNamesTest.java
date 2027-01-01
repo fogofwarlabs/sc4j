@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.example.client;
 
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.example.content.ExampleContent;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ final class ExampleNamesTest {
     @Test
     void get_name_should_return_the_content_name_of_a_type_the_client_does_not_show() throws IOException {
         try (ExampleContent content = ExampleContent.open(ExampleNamesTest.class.getClassLoader())) {
-            OrderType move = content.getOrders().getStandardOrders().getMove();
+            OrderType move = content.getOrders().getStandardOrders().getType(StandardOrder.MOVE);
 
             Assertions.assertEquals(move.getId().getName(), new ExampleNames(content, Locale.ENGLISH).getName(move));
         }

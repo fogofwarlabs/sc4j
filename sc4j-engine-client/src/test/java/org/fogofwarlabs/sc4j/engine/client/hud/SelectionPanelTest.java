@@ -123,7 +123,7 @@ final class SelectionPanelTest {
     }
 
     private static @NotNull UiLayer layerOf(@NotNull SelectionPanel panel) {
-        UiLayer layer = panel.getLayer();
+        UiLayer layer = panel.findLayer();
 
         if (layer != null) {
             return layer;
@@ -148,7 +148,7 @@ final class SelectionPanelTest {
     void one_selected_unit_shows_its_name_across_the_top_and_its_stats() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         Game game = skirmish.getSession().getGame();
-        Player player = skirmish.getSession().getLocalPlayer();
+        Player player = skirmish.getSession().findLocalPlayer();
         UnitType spearmanType = findSpearmanType(game);
 
         Assertions.assertNotNull(player);
@@ -168,7 +168,7 @@ final class SelectionPanelTest {
 
         DamageCredit credit = new DamageCredit();
 
-        credit.set(spearman, spearman.getOwner(), null);
+        credit.set(spearman, spearman.findOwner(), null);
         game.getSystem(CombatSystem.KEY).dealDamage(enemySpearman, game.getSystem(CombatSystem.KEY).getHitPoints(enemySpearman), credit);
         selection.select(spearman);
         draw(panel);
@@ -191,7 +191,7 @@ final class SelectionPanelTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
-        Player player = skirmish.getSession().getLocalPlayer();
+        Player player = skirmish.getSession().findLocalPlayer();
         StandardHarvestSystem harvest = (StandardHarvestSystem) game.getSystem(HarvestSystem.KEY);
 
         Assertions.assertNotNull(player);
@@ -262,7 +262,7 @@ final class SelectionPanelTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
-        Player player = skirmish.getSession().getLocalPlayer();
+        Player player = skirmish.getSession().findLocalPlayer();
         UnitType spearmanType = findSpearmanType(game);
 
         Assertions.assertNotNull(player);
@@ -300,7 +300,7 @@ final class SelectionPanelTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
-        Player player = skirmish.getSession().getLocalPlayer();
+        Player player = skirmish.getSession().findLocalPlayer();
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         OrderTexts texts = new OrderTexts();
         List<Unit> group = new ArrayList<>();
@@ -352,19 +352,19 @@ final class SelectionPanelTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
-        Player player = skirmish.getSession().getLocalPlayer();
+        Player player = skirmish.getSession().findLocalPlayer();
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
         SelectionPanel panel = createPanel(skirmish.getView(), selection, font, WIDE_PANEL_WIDTH);
         String keeperName = content.getKeeper().getId().getName();
 
         Assertions.assertNotNull(player);
-        Assertions.assertNull(panel.getOverviewPlayer(), "the overview shows the local player by default");
+        Assertions.assertNull(panel.findOverviewPlayer(), "the overview shows the local player by default");
 
         int keepers = 0;
 
         for (Unit unit : skirmish.getView().getUnits()) {
-            keepers += unit.getOwner() == player && unit.getType() == content.getKeeper() ? 1 : 0;
+            keepers += unit.findOwner() == player && unit.findType() == content.getKeeper() ? 1 : 0;
         }
 
         for (int index = 0; index < SMALL_GROUP_SIZE; index++) {
@@ -383,7 +383,7 @@ final class SelectionPanelTest {
                                                                   font.positions.get(nameLine)[0] + 1, font.positions.get(nameLine)[1] + 1, false));
 
         Assertions.assertEquals(keepers, selection.getUnits().size(), "a press on the type selects the player's units of it");
-        Assertions.assertTrue(selection.getUnits().stream().allMatch(unit -> unit.getType() == content.getKeeper()));
+        Assertions.assertTrue(selection.getUnits().stream().allMatch(unit -> unit.findType() == content.getKeeper()));
 
         Player enemy = game.getPlayer(ENEMY_SLOT);
         RecordingFont enemyFont = new RecordingFont();
@@ -393,7 +393,7 @@ final class SelectionPanelTest {
         int enemyKeepers = 0;
 
         for (Unit unit : skirmish.getView().getUnits()) {
-            enemyKeepers += unit.getOwner() == enemy && unit.getType() == content.getKeeper() ? 1 : 0;
+            enemyKeepers += unit.findOwner() == enemy && unit.findType() == content.getKeeper() ? 1 : 0;
         }
 
         enemyPanel.setOverviewPlayer(enemy);
@@ -413,7 +413,7 @@ final class SelectionPanelTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
-        Player player = skirmish.getSession().getLocalPlayer();
+        Player player = skirmish.getSession().findLocalPlayer();
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         List<Unit> group = new ArrayList<>();
 
@@ -447,7 +447,7 @@ final class SelectionPanelTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
-        Player player = skirmish.getSession().getLocalPlayer();
+        Player player = skirmish.getSession().findLocalPlayer();
         ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
 
         Assertions.assertNotNull(player);
@@ -481,7 +481,7 @@ final class SelectionPanelTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
-        Player player = skirmish.getSession().getLocalPlayer();
+        Player player = skirmish.getSession().findLocalPlayer();
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
         SelectionPanel panel = createPanel(skirmish.getView(), selection, font, NARROW_PANEL_WIDTH);

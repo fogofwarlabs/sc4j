@@ -14,6 +14,9 @@ import org.jetbrains.annotations.Nullable;
  * owners of the detectors that reach it, another unit is not concealed and detected by nobody. A listener changes them
  * ({@link #setConcealed}, {@link #setDetectingPlayers}), and a later listener may change them again.
  * <p>
+ * The system collects the detectors and their detection ranges at the start of the phase, after the sight of every unit was updated: a listener
+ * that makes a unit a detector or changes a detection range takes effect in the next phase.
+ * <p>
  * A concealed unit is seen only by its owner, the players its owner shares its vision with and the detecting players
  * ({@link VisibilitySystem#isDetected}); the detecting players of a unit that is not concealed change nothing. The system keeps the values until
  * its next phase.

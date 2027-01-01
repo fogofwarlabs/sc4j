@@ -89,8 +89,19 @@ public final class ListSetting<E> extends SettingDefinition<List<E>> {
      */
     @Override
     @NotNull ListSetting<E> withDefaultValue(@Nullable List<E> defaultValue) {
-        return new ListSetting<>(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+        return new ListSetting<>(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage(),
                                  this.element, this.minimumCount, this.maximumCount);
+    }
+
+    /**
+     * Creates the same setting whose checks also look at the file system, for elements that hold paths.
+     *
+     * @return the created setting
+     */
+    @Override
+    @NotNull ListSetting<E> withPlaceChecks() {
+        return new ListSetting<>(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), this.findDefaultValue(), this.findMessage(),
+                                 this.element.withPlaceChecks(), this.minimumCount, this.maximumCount);
     }
 
     /**
@@ -141,14 +152,14 @@ public final class ListSetting<E> extends SettingDefinition<List<E>> {
      * Runs the type's declarative checks on a value.
      *
      * @param value    the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @Override
     public void check(@NotNull List<E> value, @NotNull ValidationResult.Builder problems) {
         int count = value.size();
 
         if (count < this.minimumCount || count > this.maximumCount) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.findMessage(),
                                      "{0} elements are not {1} to {2}.", count, this.minimumCount, this.maximumCount);
         }
 
@@ -159,7 +170,7 @@ public final class ListSetting<E> extends SettingDefinition<List<E>> {
             this.element.check(item, elementProblems);
 
             for (ValidationProblem problem : elementProblems.build().getProblems()) {
-                problems.add(new ValidationProblem(problem.getCode(), this.getName() + "[" + index + "]", problem.getText(), this.getMessage()));
+                problems.add(new ValidationProblem(problem.getCode(), this.getName() + "[" + index + "]", problem.getText(), this.findMessage()));
             }
         }
     }

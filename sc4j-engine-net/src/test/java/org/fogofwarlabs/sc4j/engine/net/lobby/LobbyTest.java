@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
@@ -31,7 +32,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.*;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -71,7 +71,7 @@ final class LobbyTest {
 
     private static final int LISTED_NAME_LENGTH = 16;
 
-    private static final long MEASURED_ROUND_TRIP_MILLIS = 37L;
+    private static final @NotNull LatencyEstimate MEASURED_LATENCY = LatencyEstimate.of(37L);
 
     /**
      * Tests a condition of the polled lobbies.
@@ -153,7 +153,7 @@ final class LobbyTest {
             try {
                 return LobbyTest.this.scenario.createSetup(seed);
             } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+                throw Exceptions.newUncheckedIOException(exception);
             }
         }
     }
@@ -164,7 +164,7 @@ final class LobbyTest {
     private static final class TeamPickingRules extends StandardRoomRules {
         @Override
         public @Nullable RoomState resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
-            RoomMember host = room.getHost();
+            RoomMember host = room.findHost();
 
             if (change instanceof RoomChange.Observe) {
                 return null;
@@ -228,7 +228,7 @@ final class LobbyTest {
     /**
      * Keeps what a lobby tells its listeners, except the rooms, as lines.
      */
-    private static final class EventListener implements LobbyListener<InetSocketAddress> {
+    private static final class EventListener implements LobbyListener<NetworkAddress> {
         private final @NotNull List<@NotNull String> events;
 
         private int roomCount;
@@ -261,7 +261,7 @@ final class LobbyTest {
         }
 
         @Override
-        public void onChatLine(@NotNull LobbyChatLine line) {
+        public void onChatLine(@NotNull RoomChatLine line) {
             this.events.add("chat " + line.getText());
         }
 
@@ -271,7 +271,7 @@ final class LobbyTest {
         }
 
         @Override
-        public void onStarted(@NotNull NetworkGameStart<InetSocketAddress> start) {
+        public void onStarted(@NotNull NetworkGameStart<NetworkAddress> start) {
             this.events.add("started");
         }
     }
@@ -279,61 +279,61 @@ final class LobbyTest {
     /**
      * Holds a local network whose reachability reports blocked peers unreachable and a set round trip time to every peer.
      */
-    private static final class BlockingNetwork implements GameNetwork<InetSocketAddress> {
+    private static final class BlockingNetwork implements GameNetwork<NetworkAddress> {
         private final @NotNull LanNetwork network;
-        private final @NotNull Set<@NotNull InetSocketAddress> blocked;
+        private final @NotNull Set<@NotNull NetworkAddress> blocked;
 
-        private long roundTripMillis;
+        private @NotNull LatencyEstimate latencyEstimate;
 
         private BlockingNetwork(@NotNull LanNetwork network) {
             this.network = network;
             this.blocked = new HashSet<>();
 
-            this.roundTripMillis = PeerReachability.UNKNOWN_ROUND_TRIP;
+            this.latencyEstimate = LatencyEstimate.UNKNOWN;
         }
 
         @Override
-        public @NotNull InetSocketAddress getLocalAddress() {
+        public @NotNull NetworkAddress getLocalAddress() {
             return this.network.getLocalAddress();
         }
 
         @Override
-        public @NotNull AddressCodec<InetSocketAddress> getAddressCodec() {
+        public @NotNull AddressCodec<NetworkAddress> getAddressCodec() {
             return this.network.getAddressCodec();
         }
 
         @Override
-        public @NotNull PeerReachability<InetSocketAddress> getReachability() {
+        public @NotNull PeerReachability<NetworkAddress> getReachability() {
             return new PeerReachability<>() {
                 @Override
-                public @NotNull Reachability getReachability(@NotNull InetSocketAddress peer) {
+                public @NotNull Reachability getReachability(@NotNull NetworkAddress peer) {
                     return BlockingNetwork.this.blocked.contains(peer) ? Reachability.UNREACHABLE : Reachability.REACHABLE;
                 }
 
                 @Override
-                public boolean isRelayed(@NotNull InetSocketAddress peer) {
+                public boolean isRelayed(@NotNull NetworkAddress peer) {
                     return false;
                 }
 
                 @Override
-                public long getRoundTripMillis(@NotNull InetSocketAddress peer) {
-                    return BlockingNetwork.this.roundTripMillis;
+                public @NotNull LatencyEstimate getLatencyEstimate(@NotNull NetworkAddress peer) {
+                    return BlockingNetwork.this.latencyEstimate;
                 }
 
                 @Override
-                public void connect(@NotNull InetSocketAddress peer) {
+                public void connect(@NotNull NetworkAddress peer) {
                 }
 
                 @Override
-                public void keep(@NotNull InetSocketAddress peer) {
+                public void keep(@NotNull NetworkAddress peer) {
                 }
 
                 @Override
-                public void release(@NotNull InetSocketAddress peer) {
+                public void release(@NotNull NetworkAddress peer) {
                 }
 
                 @Override
-                public void disconnect(@NotNull InetSocketAddress peer) {
+                public void disconnect(@NotNull NetworkAddress peer) {
                 }
             };
         }
@@ -350,7 +350,7 @@ final class LobbyTest {
 
 
         @Override
-        public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
+        public @NotNull DatagramLink<NetworkAddress> openPort(int port) {
             return this.network.openPort(port);
         }
 
@@ -369,9 +369,9 @@ final class LobbyTest {
      */
     private static final class HeldDatagram {
         private final byte @NotNull [] bytes;
-        private final @NotNull InetSocketAddress sender;
+        private final @NotNull NetworkAddress sender;
 
-        private HeldDatagram(byte @NotNull [] bytes, @NotNull InetSocketAddress sender) {
+        private HeldDatagram(byte @NotNull [] bytes, @NotNull NetworkAddress sender) {
             this.bytes  = bytes;
             this.sender = sender;
         }
@@ -383,37 +383,37 @@ final class LobbyTest {
      * connection is lost. The network holds the datagrams of the senders it is told to hold until {@link #releaseHeld()} takes them one at a
      * time, and loses the stream closes it sends on the lobby port while it is told to.
      */
-    private static final class ConnectedNetwork implements GameNetwork<InetSocketAddress> {
+    private static final class ConnectedNetwork implements GameNetwork<NetworkAddress> {
         /**
          * Reaches the peers of the network by the connections of their pairs.
          */
-        private final class PairReachability implements PeerReachability<InetSocketAddress> {
+        private final class PairReachability implements PeerReachability<NetworkAddress> {
             @Override
-            public @NotNull Reachability getReachability(@NotNull InetSocketAddress peer) {
+            public @NotNull Reachability getReachability(@NotNull NetworkAddress peer) {
                 return ConnectedNetwork.this.isConnected(peer) ? Reachability.REACHABLE : Reachability.UNREACHABLE;
             }
 
             @Override
-            public boolean isRelayed(@NotNull InetSocketAddress peer) {
+            public boolean isRelayed(@NotNull NetworkAddress peer) {
                 return false;
             }
 
             @Override
-            public void connect(@NotNull InetSocketAddress peer) {
+            public void connect(@NotNull NetworkAddress peer) {
                 ConnectedNetwork.this.connections.add(ConnectedNetwork.this.createPair(peer));
             }
 
             @Override
-            public void keep(@NotNull InetSocketAddress peer) {
+            public void keep(@NotNull NetworkAddress peer) {
                 this.connect(peer);
             }
 
             @Override
-            public void release(@NotNull InetSocketAddress peer) {
+            public void release(@NotNull NetworkAddress peer) {
             }
 
             @Override
-            public void disconnect(@NotNull InetSocketAddress peer) {
+            public void disconnect(@NotNull NetworkAddress peer) {
                 if (ConnectedNetwork.this.connections.remove(ConnectedNetwork.this.createPair(peer))) {
                     ConnectedNetwork.this.disconnected.add(peer);
                 }
@@ -424,14 +424,14 @@ final class LobbyTest {
          * Carries the datagrams of one port over the connections: a datagram of a pair without connection is lost, a stream close on the lobby
          * port is lost while the network loses them, and a datagram of a held sender waits until the network takes it.
          */
-        private final class ConnectedLink implements DatagramLink<InetSocketAddress> {
-            private final @NotNull DatagramLink<InetSocketAddress> link;
+        private final class ConnectedLink implements DatagramLink<NetworkAddress> {
+            private final @NotNull DatagramLink<NetworkAddress> link;
             private final int port;
 
             private final @NotNull ArrayDeque<@NotNull HeldDatagram> held;
             private final @NotNull ArrayDeque<@NotNull HeldDatagram> released;
 
-            private ConnectedLink(@NotNull DatagramLink<InetSocketAddress> link, int port) {
+            private ConnectedLink(@NotNull DatagramLink<NetworkAddress> link, int port) {
                 this.link = link;
                 this.port = port;
 
@@ -446,7 +446,7 @@ final class LobbyTest {
 
 
             @Override
-            public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
+            public void send(@NotNull ByteBuffer datagram, @NotNull NetworkAddress target) throws IOException {
                 if (ConnectedNetwork.this.isConnected(target) && !this.isLostClose(datagram)) {
                     this.link.send(datagram, target);
                 } else {
@@ -460,7 +460,7 @@ final class LobbyTest {
             }
 
             @Override
-            public @Nullable InetSocketAddress receive(@NotNull ByteBuffer buffer) throws IOException {
+            public @Nullable NetworkAddress receive(@NotNull ByteBuffer buffer) throws IOException {
                 HeldDatagram taken = this.released.pollFirst();
 
                 if (taken != null && ConnectedNetwork.this.isConnected(taken.sender)) {
@@ -470,7 +470,7 @@ final class LobbyTest {
                 }
 
                 int start = buffer.position();
-                InetSocketAddress sender = this.link.receive(buffer);
+                NetworkAddress sender = this.link.receive(buffer);
 
                 while (sender != null) {
                     if (ConnectedNetwork.this.heldSenders.contains(sender)) {
@@ -497,16 +497,16 @@ final class LobbyTest {
 
 
         private final @NotNull LanNetwork network;
-        private final @NotNull Set<@NotNull Set<@NotNull InetSocketAddress>> connections;
+        private final @NotNull Set<@NotNull Set<@NotNull NetworkAddress>> connections;
         private final @NotNull PairReachability reachability;
-        private final @NotNull List<@NotNull InetSocketAddress> disconnected;
+        private final @NotNull List<@NotNull NetworkAddress> disconnected;
 
-        private final @NotNull Set<@NotNull InetSocketAddress> heldSenders;
+        private final @NotNull Set<@NotNull NetworkAddress> heldSenders;
         private final @NotNull List<@NotNull ConnectedLink> links;
 
         private boolean streamClosesLost;
 
-        private ConnectedNetwork(@NotNull LanNetwork network, @NotNull Set<@NotNull Set<@NotNull InetSocketAddress>> connections) {
+        private ConnectedNetwork(@NotNull LanNetwork network, @NotNull Set<@NotNull Set<@NotNull NetworkAddress>> connections) {
             this.network      = network;
             this.connections  = connections;
             this.reachability = new PairReachability();
@@ -519,17 +519,17 @@ final class LobbyTest {
         }
 
         @Override
-        public @NotNull InetSocketAddress getLocalAddress() {
+        public @NotNull NetworkAddress getLocalAddress() {
             return this.network.getLocalAddress();
         }
 
         @Override
-        public @NotNull AddressCodec<InetSocketAddress> getAddressCodec() {
+        public @NotNull AddressCodec<NetworkAddress> getAddressCodec() {
             return this.network.getAddressCodec();
         }
 
         @Override
-        public @NotNull PeerReachability<InetSocketAddress> getReachability() {
+        public @NotNull PeerReachability<NetworkAddress> getReachability() {
             return this.reachability;
         }
 
@@ -543,7 +543,7 @@ final class LobbyTest {
             return this.network.isAuthenticated();
         }
 
-        private boolean isConnected(@NotNull InetSocketAddress peer) {
+        private boolean isConnected(@NotNull NetworkAddress peer) {
             return this.connections.contains(this.createPair(peer));
         }
 
@@ -556,7 +556,7 @@ final class LobbyTest {
 
 
         @Override
-        public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
+        public @NotNull DatagramLink<NetworkAddress> openPort(int port) {
             ConnectedLink link = new ConnectedLink(this.network.openPort(port), port);
 
             this.links.add(link);
@@ -567,7 +567,7 @@ final class LobbyTest {
         /**
          * Holds the datagrams this network receives from a sender from now on.
          */
-        private void hold(@NotNull InetSocketAddress sender) {
+        private void hold(@NotNull NetworkAddress sender) {
             this.heldSenders.add(sender);
         }
 
@@ -601,7 +601,7 @@ final class LobbyTest {
             }
         }
 
-        private @NotNull Set<@NotNull InetSocketAddress> createPair(@NotNull InetSocketAddress peer) {
+        private @NotNull Set<@NotNull NetworkAddress> createPair(@NotNull NetworkAddress peer) {
             return Set.of(this.network.getLocalAddress(), peer);
         }
 
@@ -619,7 +619,7 @@ final class LobbyTest {
      * Holds a room directory whose listing takes only the descriptions a check accepts; it searches no rooms. A directory that checks the
      * password tells its rooms' host that the network checked the guests' password.
      */
-    private static final class LimitedDirectory implements RoomDirectory<InetSocketAddress> {
+    private static final class LimitedDirectory implements RoomDirectory<NetworkAddress> {
         private final @NotNull Predicate<@NotNull RoomDescription> listing;
         private final boolean checkingPassword;
 
@@ -642,12 +642,12 @@ final class LobbyTest {
         }
 
         @Override
-        public @NotNull RoomSearch<InetSocketAddress> search() {
+        public @NotNull RoomSearch<NetworkAddress> search() {
             throw Exceptions.newUnsupportedOperationException("The directory searches no rooms.");
         }
 
         @Override
-        public @NotNull RoomJoin<InetSocketAddress> join(@NotNull FoundRoom<InetSocketAddress> room, @NotNull String password) {
+        public @NotNull RoomJoin<NetworkAddress> join(@NotNull FoundRoom<NetworkAddress> room, @NotNull String password) {
             return RoomJoin.direct(room.getHost(), password);
         }
 
@@ -723,17 +723,17 @@ final class LobbyTest {
     }
 
     private static @NotNull RoomSlot requireSlot(@NotNull GameLobby<?> lobby, int index) {
-        return Objects.requireNonNull(Objects.requireNonNull(lobby.getRoom()).findSlot(index));
+        return Objects.requireNonNull(Objects.requireNonNull(lobby.findRoom()).findSlot(index));
     }
 
     private static int findMemberNumber(@NotNull GameLobby<?> lobby, int slotIndex) {
-        LockstepPeer member = requireSlot(lobby, slotIndex).getMember();
+        LockstepPeer member = requireSlot(lobby, slotIndex).findMember();
 
         return member == null ? NO_MEMBER : member.getNumber();
     }
 
     private static @Nullable RoomMember findMember(@NotNull GameLobby<?> lobby, int peerNumber) {
-        RoomState room = lobby.getRoom();
+        RoomState room = lobby.findRoom();
 
         if (room == null) {
             return null;
@@ -758,8 +758,8 @@ final class LobbyTest {
     private final @NotNull InMemoryDatagramNetwork memory;
     private final @NotNull ManualNetworkClock clock;
 
-    private final @NotNull List<@NotNull GameNetwork<InetSocketAddress>> networks;
-    private final @NotNull List<@NotNull GameLobby<InetSocketAddress>> lobbies;
+    private final @NotNull List<@NotNull GameNetwork<NetworkAddress>> networks;
+    private final @NotNull List<@NotNull GameLobby<NetworkAddress>> lobbies;
 
     LobbyTest() throws IOException {
         this.scenario = new LockstepGameScenario();
@@ -780,11 +780,11 @@ final class LobbyTest {
 
     @AfterEach
     void close() {
-        for (GameLobby<InetSocketAddress> lobby : this.lobbies) {
+        for (GameLobby<NetworkAddress> lobby : this.lobbies) {
             lobby.close();
         }
 
-        for (GameNetwork<InetSocketAddress> network : this.networks) {
+        for (GameNetwork<NetworkAddress> network : this.networks) {
             network.close();
         }
     }
@@ -792,29 +792,29 @@ final class LobbyTest {
     @Test
     void a_started_game_reaches_the_guest_and_runs_the_same_state_hash_every_tick_as_in_memory() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        LobbyHost<InetSocketAddress> host = this.host(identity, List.of(RoomSlot.open(SCOUT_SLOT, Team.of(0), SCOUT_SLOT)), 2, "");
-        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, List.of(RoomSlot.open(SCOUT_SLOT, Team.of(0), SCOUT_SLOT)), 2, "");
+        LobbyGuest<NetworkAddress> guest = this.join(host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> guest.getRoom() != null && guest.getRoom().getMembers().size() == 2);
+        this.pollUntil(() -> guest.findRoom() != null && guest.findRoom().getMembers().size() == 2);
 
-        RoomMember guestMember = guest.getLocalMember();
-        RoomState room = host.getRoom();
+        RoomMember guestMember = guest.findLocalMember();
+        RoomState room = host.findRoom();
 
         Assertions.assertEquals(LobbyState.OPEN, guest.getLobbyState());
         Assertions.assertNotNull(guestMember);
         Assertions.assertTrue(room.isObserver(room.getMembers().get(1)), "the guest observes: the room's one slot is the host's");
-        Assertions.assertEquals(SCOUT_SLOT, Objects.requireNonNull(room.findSlot(host.getLocalMember())).getIndex());
+        Assertions.assertEquals(SCOUT_SLOT, Objects.requireNonNull(room.findSlot(host.findLocalMember())).getIndex());
         Assertions.assertFalse(host.request(RoomChange.takeSlot(requireSlot(host, SCOUT_SLOT))), "the slot is not open");
 
         guest.request(RoomChange.ready(true));
         host.request(RoomChange.ready(true));
         this.pollUntil(host::isReadyToStart);
 
-        NetworkGameStart<InetSocketAddress> hostStart = host.start(LockstepGameScenario.SEED);
+        NetworkGameStart<NetworkAddress> hostStart = host.start(LockstepGameScenario.SEED);
 
         this.pollUntil(() -> guest.getLobbyState() == LobbyState.STARTED);
 
-        NetworkGameStart<InetSocketAddress> guestStart = guest.getStart();
+        NetworkGameStart<NetworkAddress> guestStart = guest.findStart();
 
         Assertions.assertNotNull(guestStart);
         Assertions.assertEquals(hostStart.getSessionId(), guestStart.getSessionId());
@@ -826,20 +826,20 @@ final class LobbyTest {
         Assertions.assertEquals(guest.getNetwork().getLocalAddress(), hostStart.getRoutes().get(1).getAddress());
 
         Game recordedGame = this.scenario.createGame(guestStart.getSetup());
-        RecordingStart recordingStart = guestStart.createRecordingStart(recordedGame);
+        GameFileStart fileStart = guestStart.createFileStart(recordedGame);
 
         Assertions.assertEquals(room.getMembers().stream().map(RoomMember::getName).toList(),
-                                recordingStart.getMembers().stream().map(RecordingStart.Member::getName).toList(), "the members in peer order");
-        Assertions.assertSame(recordedGame.getPlayer(SCOUT_SLOT), recordingStart.getMembers().getFirst().findPlayer());
-        Assertions.assertTrue(recordingStart.getMembers().get(1).isObserver());
-        Assertions.assertSame(guestStart.getRules(), recordingStart.findRules());
+                                fileStart.getMembers().stream().map(GameFileStart.Member::getName).toList(), "the members in peer order");
+        Assertions.assertSame(recordedGame.getPlayer(SCOUT_SLOT), fileStart.getMembers().getFirst().findPlayer());
+        Assertions.assertTrue(fileStart.getMembers().get(1).isObserver());
+        Assertions.assertSame(guestStart.getRules(), fileStart.findRules());
         Assertions.assertNotEquals(GameFileSummary.NO_RECORDING_TIME, hostStart.getStartMillis(), "the host's start holds its start time");
         Assertions.assertEquals(hostStart.getStartMillis(), guestStart.getStartMillis(), "every machine takes the host's start time");
-        Assertions.assertEquals(hostStart.getStartMillis(), recordingStart.getRecordingMillis(), "the replay records the start time");
+        Assertions.assertEquals(hostStart.getStartMillis(), fileStart.getRecordingMillis(), "the replay records the start time");
 
-        NetworkGameStart<InetSocketAddress> rebuilt = new NetworkGameStart<>(guestStart.getSessionId(), null, guestStart.getRules(),
-                                                                             guestStart.getSetup(), guestStart.getRoom(), guestStart.getRoutes(),
-                                                                             guestStart.getLocalPeer());
+        NetworkGameStart<NetworkAddress> rebuilt = new NetworkGameStart<>(guestStart.getSessionId(), null, guestStart.getRules(),
+                                                                          guestStart.getSetup(), guestStart.getRoom(), guestStart.getRoutes(),
+                                                                          guestStart.getLocalPeer());
         LockstepPeer unrouted = new LockstepPeer(guestStart.getRoutes().size());
 
         Assertions.assertFalse(rebuilt.isAuthenticatedByRoomKey(), "a start built without a room key leaves the datagrams to the network");
@@ -847,8 +847,8 @@ final class LobbyTest {
                                 () -> new NetworkGameStart<>(guestStart.getSessionId(), null, guestStart.getRules(), guestStart.getSetup(),
                                                              guestStart.getRoom(), guestStart.getRoutes(), unrouted));
 
-        DatagramLockstepTransport<InetSocketAddress> hostTransport = hostStart.createTransport(host.getNetwork(), this.clock, TIMEOUTS);
-        DatagramLockstepTransport<InetSocketAddress> guestTransport = guestStart.createTransport(guest.getNetwork(), this.clock, TIMEOUTS);
+        DatagramLockstepTransport<NetworkAddress> hostTransport = hostStart.createTransport(host.getNetwork(), this.clock, TIMEOUTS);
+        DatagramLockstepTransport<NetworkAddress> guestTransport = guestStart.createTransport(guest.getNetwork(), this.clock, TIMEOUTS);
         List<LockstepGameScenario.Machine> machines = List.of(this.createMachine(hostStart, hostTransport, PATROL_TICK),
                                                               this.createMachine(guestStart, guestTransport, NO_ORDER));
 
@@ -872,8 +872,8 @@ final class LobbyTest {
 
         MapReference large = this.hostMaps.add("large plains", largeContents);
         MemoryMaps guestMaps = new MemoryMaps();
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 2, "");
-        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, guestMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 2, "");
+        LobbyGuest<NetworkAddress> guest = this.join(host, identity, guestMaps, "");
 
         this.pollUntil(() -> this.findMapState(host, 1) == LobbyMapState.PRESENT);
 
@@ -882,9 +882,9 @@ final class LobbyTest {
 
         guest.request(RoomChange.faction(requireSlot(guest, SECOND_SLOT), this.scenario.getScenario().getRaiders()));
         guest.request(RoomChange.ready(true));
-        this.pollUntil(() -> host.getRoom().getMembers().get(1).isReady());
+        this.pollUntil(() -> host.findRoom().getMembers().get(1).isReady());
 
-        Assertions.assertSame(this.scenario.getScenario().getRaiders(), Objects.requireNonNull(host.getRoom().findSlot(SECOND_SLOT)).getFaction());
+        Assertions.assertSame(this.scenario.getScenario().getRaiders(), Objects.requireNonNull(host.findRoom().findSlot(SECOND_SLOT)).findFaction());
         Assertions.assertFalse(host.isReadyToStart());
         Assertions.assertThrows(IllegalStateException.class, () -> host.start(LockstepGameScenario.SEED));
 
@@ -896,7 +896,7 @@ final class LobbyTest {
 
         Assertions.assertEquals(2, guestMaps.receivedCount);
         Assertions.assertArrayEquals(largeContents, guestMaps.findContents(large));
-        Assertions.assertFalse(host.getRoom().getMembers().get(1).isReady());
+        Assertions.assertFalse(host.findRoom().getMembers().get(1).isReady());
 
         guest.request(RoomChange.ready(true));
         host.request(RoomChange.ready(true));
@@ -904,19 +904,19 @@ final class LobbyTest {
         host.start(LockstepGameScenario.SEED);
         this.pollUntil(() -> guest.getLobbyState() == LobbyState.STARTED);
 
-        NetworkGameStart<InetSocketAddress> guestStart = guest.getStart();
+        NetworkGameStart<NetworkAddress> guestStart = guest.findStart();
 
         Assertions.assertNotNull(guestStart);
         Assertions.assertTrue(large.isSameMap(guestStart.getSetup().getMap()));
-        Assertions.assertSame(this.scenario.getScenario().getRaiders(), guestStart.getSetup().getPlayers().get(SECOND_SLOT).getFaction());
+        Assertions.assertSame(this.scenario.getScenario().getRaiders(), guestStart.getSetup().getPlayers().get(SECOND_SLOT).findFaction());
         Assertions.assertEquals(ControllerKind.HUMAN, guestStart.getSetup().getPlayers().get(SECOND_SLOT).getControllerKind());
     }
 
     @Test
     void a_guest_with_folder_maps_saves_the_missing_map_and_has_it_in_the_next_room(@TempDir @NotNull Path folder) throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        MapFolders folders = MapFolders.of(List.of(folder), MapFolders.DOWNLOAD_FOLDER);
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        MapFolders folders = MapFolders.of(List.of(LocalFolder.of(folder)), MapFolders.DOWNLOAD_FOLDER);
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
 
         this.join(host, identity, new FolderLobbyMaps(folders, MAP_EXTENSION), "");
         this.pollUntil(() -> this.findMapState(host, 1) == LobbyMapState.PRESENT);
@@ -936,42 +936,42 @@ final class LobbyTest {
     @Test
     void members_take_slots_and_observe_and_the_host_alone_changes_slots_options_and_rules() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
-        LobbyGuest<InetSocketAddress> first = this.join(host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        LobbyGuest<NetworkAddress> first = this.join(host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> first.getRoom() != null && first.getRoom().getMembers().size() == 2);
+        this.pollUntil(() -> first.findRoom() != null && first.findRoom().getMembers().size() == 2);
 
-        Assertions.assertEquals(SlotState.HUMAN, Objects.requireNonNull(host.getRoom().findSlot(SECOND_SLOT)).getState(),
+        Assertions.assertEquals(SlotState.HUMAN, Objects.requireNonNull(host.findRoom().findSlot(SECOND_SLOT)).getState(),
                                 "a guest takes the first open slot");
 
         first.request(RoomChange.observe());
-        this.pollUntil(() -> Objects.requireNonNull(first.getRoom()).isObserver(Objects.requireNonNull(first.getLocalMember())));
+        this.pollUntil(() -> Objects.requireNonNull(first.findRoom()).isObserver(Objects.requireNonNull(first.findLocalMember())));
 
         host.request(RoomChange.slotState(requireSlot(host, SECOND_SLOT), SlotState.COMPUTER));
-        this.pollUntil(() -> Objects.requireNonNull(first.getRoom().findSlot(SECOND_SLOT)).getState() == SlotState.COMPUTER);
+        this.pollUntil(() -> Objects.requireNonNull(first.findRoom().findSlot(SECOND_SLOT)).getState() == SlotState.COMPUTER);
 
-        LobbyGuest<InetSocketAddress> second = this.join(host, identity, this.hostMaps, "");
+        LobbyGuest<NetworkAddress> second = this.join(host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> second.getRoom() != null && second.getRoom().getMembers().size() == 3);
+        this.pollUntil(() -> second.findRoom() != null && second.findRoom().getMembers().size() == 3);
 
-        Assertions.assertTrue(host.getRoom().isObserver(host.getRoom().getMembers().get(2)), "no slot is open for the second guest");
+        Assertions.assertTrue(host.findRoom().isObserver(host.findRoom().getMembers().get(2)), "no slot is open for the second guest");
 
         first.request(RoomChange.takeSlot(requireSlot(first, SECOND_SLOT)));
         first.request(RoomChange.slotState(requireSlot(first, SECOND_SLOT), SlotState.OPEN));
         host.request(RoomChange.option(GOLD, STARTING_GOLD));
         host.request(RoomChange.rules(SessionRules.TICK_STAMPED_DEFAULTS));
-        this.pollUntil(() -> Objects.requireNonNull(second.getRoom()).getOptions().get(GOLD) == STARTING_GOLD &&
-                             second.getRoom().getRules().getTurnSchedule() == null);
+        this.pollUntil(() -> Objects.requireNonNull(second.findRoom()).getOptions().get(GOLD) == STARTING_GOLD &&
+                             second.findRoom().getRules().findTurnSchedule() == null);
 
-        Assertions.assertEquals(SlotState.COMPUTER, Objects.requireNonNull(host.getRoom().findSlot(SECOND_SLOT)).getState(),
+        Assertions.assertEquals(SlotState.COMPUTER, Objects.requireNonNull(host.findRoom().findSlot(SECOND_SLOT)).getState(),
                                 "a guest neither takes a computer slot nor changes its state");
 
         host.request(RoomChange.slotState(requireSlot(host, SECOND_SLOT), SlotState.OPEN));
         first.request(RoomChange.takeSlot(requireSlot(first, SECOND_SLOT)));
-        this.pollUntil(() -> Objects.requireNonNull(second.getRoom().findSlot(SECOND_SLOT)).getMember() ==
-                             second.getRoom().getMembers().get(1).getPeer());
+        this.pollUntil(() -> Objects.requireNonNull(second.findRoom().findSlot(SECOND_SLOT)).findMember() ==
+                             second.findRoom().getMembers().get(1).getPeer());
 
-        GameSetup setup = host.getRoom().createSetup(LockstepGameScenario.SEED);
+        GameSetup setup = host.findRoom().createSetup(LockstepGameScenario.SEED);
 
         Assertions.assertEquals(STARTING_GOLD, setup.getOptions().get(GOLD), "the room's options go into the setup");
         Assertions.assertEquals(2, setup.getPlayers().size());
@@ -985,33 +985,33 @@ final class LobbyTest {
     @Test
     void guests_of_another_mod_version_with_a_wrong_password_of_a_full_or_started_room_are_refused() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        LobbyHost<InetSocketAddress> host = this.host(identity, List.of(RoomSlot.open(SCOUT_SLOT, Team.of(0), SCOUT_SLOT)), 2, "secret");
-        LobbyGuest<InetSocketAddress> newer = this.join(host, createIdentity("1.0.1", 1), this.hostMaps, "secret");
-        LobbyGuest<InetSocketAddress> changed = this.join(host, createIdentity("1.0.0", 2), this.hostMaps, "secret");
-        LobbyGuest<InetSocketAddress> wrong = this.join(host, identity, this.hostMaps, "guess");
+        LobbyHost<NetworkAddress> host = this.host(identity, List.of(RoomSlot.open(SCOUT_SLOT, Team.of(0), SCOUT_SLOT)), 2, "secret");
+        LobbyGuest<NetworkAddress> newer = this.join(host, createIdentity("1.0.1", 1), this.hostMaps, "secret");
+        LobbyGuest<NetworkAddress> changed = this.join(host, createIdentity("1.0.0", 2), this.hostMaps, "secret");
+        LobbyGuest<NetworkAddress> wrong = this.join(host, identity, this.hostMaps, "guess");
 
         this.pollUntil(() -> newer.getLobbyState() == LobbyState.REFUSED && changed.getLobbyState() == LobbyState.REFUSED &&
                              wrong.getLobbyState() == LobbyState.REFUSED);
 
-        LobbyFailure failure = newer.getFailure();
+        LobbyFailure failure = newer.findFailure();
 
-        Assertions.assertEquals(JoinRefusal.MOD_VERSION, newer.getRefusal());
-        Assertions.assertEquals(JoinRefusal.MOD_CONTENT, changed.getRefusal());
-        Assertions.assertEquals(JoinRefusal.WRONG_PASSWORD, wrong.getRefusal());
+        Assertions.assertEquals(JoinRefusal.MOD_VERSION, newer.findRefusal());
+        Assertions.assertEquals(JoinRefusal.MOD_CONTENT, changed.findRefusal());
+        Assertions.assertEquals(JoinRefusal.WRONG_PASSWORD, wrong.findRefusal());
         Assertions.assertNotNull(failure);
         Assertions.assertEquals(LobbyFailureKind.REFUSED, failure.getKind());
-        Assertions.assertEquals(identity, failure.getHostIdentity());
-        Assertions.assertEquals(1, host.getRoom().getMembers().size());
+        Assertions.assertEquals(identity, failure.findHostIdentity());
+        Assertions.assertEquals(1, host.findRoom().getMembers().size());
 
-        LobbyGuest<InetSocketAddress> member = this.join(host, identity, this.hostMaps, "secret");
+        LobbyGuest<NetworkAddress> member = this.join(host, identity, this.hostMaps, "secret");
 
         this.pollUntil(() -> member.getLobbyState() == LobbyState.OPEN);
 
-        LobbyGuest<InetSocketAddress> full = this.join(host, identity, this.hostMaps, "secret");
+        LobbyGuest<NetworkAddress> full = this.join(host, identity, this.hostMaps, "secret");
 
         this.pollUntil(() -> full.getLobbyState() == LobbyState.REFUSED);
 
-        Assertions.assertEquals(JoinRefusal.ROOM_FULL, full.getRefusal());
+        Assertions.assertEquals(JoinRefusal.ROOM_FULL, full.findRefusal());
 
         member.request(RoomChange.ready(true));
         host.request(RoomChange.ready(true));
@@ -1019,40 +1019,40 @@ final class LobbyTest {
         host.start(LockstepGameScenario.SEED);
         this.pollUntil(() -> member.getLobbyState() == LobbyState.STARTED);
 
-        LobbyGuest<InetSocketAddress> late = this.join(host, identity, this.hostMaps, "secret");
+        LobbyGuest<NetworkAddress> late = this.join(host, identity, this.hostMaps, "secret");
 
         this.pollUntil(() -> late.getLobbyState() == LobbyState.REFUSED);
 
-        Assertions.assertEquals(JoinRefusal.GAME_STARTED, late.getRefusal());
+        Assertions.assertEquals(JoinRefusal.GAME_STARTED, late.findRefusal());
     }
 
     @Test
     void chat_lines_reach_every_member_and_a_kicked_guest_leaves_with_the_reason() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
-        LobbyGuest<InetSocketAddress> first = this.join(host, identity, this.hostMaps, "");
-        LobbyGuest<InetSocketAddress> second = this.join(host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        LobbyGuest<NetworkAddress> first = this.join(host, identity, this.hostMaps, "");
+        LobbyGuest<NetworkAddress> second = this.join(host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> host.getRoom().getMembers().size() == 3 && second.getLocalMember() != null && first.getLocalMember() != null);
+        this.pollUntil(() -> host.findRoom().getMembers().size() == 3 && second.findLocalMember() != null && first.findLocalMember() != null);
 
         first.sendChat("good luck");
         host.sendChat("have fun");
         this.pollUntil(() -> second.getChat().size() == 2 && first.getChat().size() == 2);
 
-        List<String> hostLines = host.getChat().stream().map(LobbyChatLine::getText).toList();
+        List<String> hostLines = host.getChat().stream().map(RoomChatLine::getText).toList();
 
         Assertions.assertEquals(List.of("have fun", "good luck"), hostLines, "the host's line first, the guest's when it arrived");
-        Assertions.assertEquals(hostLines, second.getChat().stream().map(LobbyChatLine::getText).toList(), "every member in the host's order");
-        Assertions.assertEquals(List.of("host", "guest 1"), first.getChat().stream().map(LobbyChatLine::getName).toList());
+        Assertions.assertEquals(hostLines, second.getChat().stream().map(RoomChatLine::getText).toList(), "every member in the host's order");
+        Assertions.assertEquals(List.of("host", "guest 1"), first.getChat().stream().map(RoomChatLine::getName).toList());
 
-        LockstepPeer kicked = host.getRoom().getMembers().get(1).getPeer();
+        LockstepPeer kicked = host.findRoom().getMembers().get(1).getPeer();
 
         Assertions.assertTrue(host.kick(kicked));
 
-        this.pollUntil(() -> first.getLobbyState() == LobbyState.CLOSED && second.getRoom().getMembers().size() == 2);
+        this.pollUntil(() -> first.getLobbyState() == LobbyState.CLOSED && second.findRoom().getMembers().size() == 2);
 
-        Assertions.assertEquals(LobbyFailureKind.KICKED, Objects.requireNonNull(first.getFailure()).getKind());
-        Assertions.assertEquals(SlotState.OPEN, Objects.requireNonNull(host.getRoom().findSlot(SECOND_SLOT)).getState(),
+        Assertions.assertEquals(LobbyFailureKind.KICKED, Objects.requireNonNull(first.findFailure()).getKind());
+        Assertions.assertEquals(SlotState.OPEN, Objects.requireNonNull(host.findRoom().findSlot(SECOND_SLOT)).getState(),
                                 "the kicked guest's slot opens");
         Assertions.assertFalse(host.kick(kicked));
     }
@@ -1060,78 +1060,78 @@ final class LobbyTest {
     @Test
     void a_guest_that_cannot_reach_an_earlier_guest_leaves_and_the_host_does_not_start_before() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
-        LobbyGuest<InetSocketAddress> first = this.join(host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        LobbyGuest<NetworkAddress> first = this.join(host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> first.getLocalMember() != null);
+        this.pollUntil(() -> first.findLocalMember() != null);
 
         BlockingNetwork blocking = new BlockingNetwork(new LanNetwork(this.memory.open()));
-        LobbyGuest<InetSocketAddress> second = new LobbyGuest<>(blocking, RoomJoin.direct(host.getNetwork().getLocalAddress(), ""),
-                                                                this.clock, identity, this.codec, this.hostMaps, "blocked");
+        LobbyGuest<NetworkAddress> second = new LobbyGuest<>(blocking, RoomJoin.direct(host.getNetwork().getLocalAddress(), ""),
+                                                             this.clock, identity, this.codec, this.hostMaps, "blocked");
 
         this.networks.add(blocking);
         this.lobbies.add(second);
         blocking.blocked.add(first.getNetwork().getLocalAddress());
 
-        for (GameLobby<InetSocketAddress> lobby : List.of(host, first)) {
+        for (GameLobby<NetworkAddress> lobby : List.of(host, first)) {
             lobby.request(RoomChange.ready(true));
         }
 
-        this.pollUntil(() -> second.getLocalMember() != null || second.getLobbyState() == LobbyState.CLOSED);
+        this.pollUntil(() -> second.findLocalMember() != null || second.getLobbyState() == LobbyState.CLOSED);
 
         Assertions.assertFalse(host.isReadyToStart(), "the host waits for the later guest");
 
         this.pollUntil(() -> second.getLobbyState() == LobbyState.CLOSED);
 
-        LobbyFailure failure = second.getFailure();
+        LobbyFailure failure = second.findFailure();
 
         Assertions.assertNotNull(failure, "the later guest of the pair leaves");
         Assertions.assertEquals(LobbyFailureKind.MEMBER_UNREACHABLE, failure.getKind());
-        Assertions.assertEquals("guest 1", failure.getMemberName());
+        Assertions.assertEquals("guest 1", failure.findMemberName());
         Assertions.assertEquals(LobbyState.OPEN, first.getLobbyState());
 
-        this.pollUntil(() -> host.getRoom().getMembers().size() == 2 && host.isReadyToStart());
+        this.pollUntil(() -> host.findRoom().getMembers().size() == 2 && host.isReadyToStart());
     }
 
     @Test
     void get_round_trip_millis_should_take_the_network_measurement_before_the_lobby_connection() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
-        LobbyGuest<InetSocketAddress> first = this.join(host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        LobbyGuest<NetworkAddress> first = this.join(host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> first.getLocalMember() != null);
+        this.pollUntil(() -> first.findLocalMember() != null);
 
         BlockingNetwork measuring = new BlockingNetwork(new LanNetwork(this.memory.open()));
 
         this.networks.add(measuring);
-        measuring.roundTripMillis = MEASURED_ROUND_TRIP_MILLIS;
+        measuring.latencyEstimate = MEASURED_LATENCY;
 
-        LobbyGuest<InetSocketAddress> second = this.join(measuring, host, identity, this.hostMaps, "");
+        LobbyGuest<NetworkAddress> second = this.join(measuring, host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> first.getRoom() != null && first.getRoom().getMembers().size() == 3 &&
-                             second.getRoom() != null && second.getRoom().getMembers().size() == 3);
+        this.pollUntil(() -> first.findRoom() != null && first.findRoom().getMembers().size() == 3 &&
+                             second.findRoom() != null && second.findRoom().getMembers().size() == 3);
 
-        List<RoomMember> hostMembers = host.getRoom().getMembers();
-        List<RoomMember> firstMembers = Objects.requireNonNull(first.getRoom()).getMembers();
-        List<RoomMember> secondMembers = Objects.requireNonNull(second.getRoom()).getMembers();
+        List<RoomMember> hostMembers = host.findRoom().getMembers();
+        List<RoomMember> firstMembers = Objects.requireNonNull(first.findRoom()).getMembers();
+        List<RoomMember> secondMembers = Objects.requireNonNull(second.findRoom()).getMembers();
 
-        this.pollUntil(() -> host.getRoundTripMillis(hostMembers.get(1).getPeer()) != PeerReachability.UNKNOWN_ROUND_TRIP &&
-                             first.getRoundTripMillis(firstMembers.get(0).getPeer()) != PeerReachability.UNKNOWN_ROUND_TRIP);
+        this.pollUntil(() -> host.getLatencyEstimate(hostMembers.get(1).getPeer()).isKnown() &&
+                             first.getLatencyEstimate(firstMembers.get(0).getPeer()).isKnown());
 
-        Assertions.assertEquals(PeerReachability.UNKNOWN_ROUND_TRIP, host.getRoundTripMillis(hostMembers.get(0).getPeer()), "the own member");
-        Assertions.assertTrue(host.getRoundTripMillis(hostMembers.get(1).getPeer()) >= 0L, "the lobby connection measures the guest");
-        Assertions.assertEquals(PeerReachability.UNKNOWN_ROUND_TRIP, first.getRoundTripMillis(firstMembers.get(2).getPeer()),
+        Assertions.assertEquals(LatencyEstimate.UNKNOWN, host.getLatencyEstimate(hostMembers.get(0).getPeer()), "the own member");
+        Assertions.assertTrue(host.getLatencyEstimate(hostMembers.get(1).getPeer()).isKnown(), "the lobby connection measures the guest");
+        Assertions.assertEquals(LatencyEstimate.UNKNOWN, first.getLatencyEstimate(firstMembers.get(2).getPeer()),
                                 "a network of plain sockets measures no other guest");
-        Assertions.assertEquals(MEASURED_ROUND_TRIP_MILLIS, second.getRoundTripMillis(secondMembers.get(0).getPeer()), "the measured host");
-        Assertions.assertEquals(MEASURED_ROUND_TRIP_MILLIS, second.getRoundTripMillis(secondMembers.get(1).getPeer()), "the measured guest");
-        Assertions.assertEquals(PeerReachability.UNKNOWN_ROUND_TRIP, second.getRoundTripMillis(secondMembers.get(2).getPeer()), "the own member");
+        Assertions.assertEquals(MEASURED_LATENCY, second.getLatencyEstimate(secondMembers.get(0).getPeer()), "the measured host");
+        Assertions.assertEquals(MEASURED_LATENCY, second.getLatencyEstimate(secondMembers.get(1).getPeer()), "the measured guest");
+        Assertions.assertEquals(LatencyEstimate.UNKNOWN, second.getLatencyEstimate(secondMembers.get(2).getPeer()), "the own member");
     }
 
     @Test
     void a_guest_whose_host_does_not_answer_closes_its_lobby_and_later_polls_do_nothing() throws IOException {
-        InetSocketAddress unused = new LanNetwork(this.memory.open()).getLocalAddress();
-        LobbyGuest<InetSocketAddress> guest = new LobbyGuest<>(this.open(), RoomJoin.direct(unused, ""),
-                                                               this.clock, createIdentity("1.0.0", 1), this.codec, this.hostMaps, "guest");
+        NetworkAddress unused = new LanNetwork(this.memory.open()).getLocalAddress();
+        LobbyGuest<NetworkAddress> guest = new LobbyGuest<>(this.open(), RoomJoin.direct(unused, ""),
+                                                            this.clock, createIdentity("1.0.0", 1), this.codec, this.hostMaps, "guest");
 
         this.lobbies.add(guest);
 
@@ -1140,7 +1140,7 @@ final class LobbyTest {
         guest.poll();
         guest.poll();
 
-        LobbyFailure failure = guest.getFailure();
+        LobbyFailure failure = guest.findFailure();
 
         Assertions.assertEquals(LobbyState.CLOSED, guest.getLobbyState());
         Assertions.assertNotNull(failure);
@@ -1157,12 +1157,12 @@ final class LobbyTest {
             slots.add(RoomSlot.open(index, Team.of(0), index));
         }
 
-        LobbyHost<InetSocketAddress> host = this.host(identity, slots, 2, "");
-        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, slots, 2, "");
+        LobbyGuest<NetworkAddress> guest = this.join(host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> guest.getRoom() != null && guest.getRoom().getMembers().size() == 2);
+        this.pollUntil(() -> guest.findRoom() != null && guest.findRoom().getMembers().size() == 2);
 
-        Assertions.assertEquals(LobbyCodec.MAXIMUM_SLOT_COUNT, Objects.requireNonNull(guest.getRoom()).getSlots().size(),
+        Assertions.assertEquals(LobbyCodec.MAXIMUM_SLOT_COUNT, Objects.requireNonNull(guest.findRoom()).getSlots().size(),
                                 "the guest reads every slot of the largest room");
 
         slots.add(RoomSlot.open(LobbyCodec.MAXIMUM_SLOT_COUNT, Team.of(0), LobbyCodec.MAXIMUM_SLOT_COUNT));
@@ -1173,31 +1173,31 @@ final class LobbyTest {
     @Test
     void guest_greets_without_the_password_a_network_checked_already() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "secret");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "secret");
 
         host.publish(new LimitedDirectory(description -> true, true), "Duel");
 
-        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+        LobbyGuest<NetworkAddress> guest = this.join(host, identity, this.hostMaps, "");
 
         this.pollUntil(() -> guest.getLobbyState() == LobbyState.OPEN);
 
-        Assertions.assertEquals(2, host.getRoom().getMembers().size(), "the host does not check the password again");
+        Assertions.assertEquals(2, host.findRoom().getMembers().size(), "the host does not check the password again");
     }
 
     @Test
     void publish_should_leave_the_room_unpublished_when_the_directory_refuses_it() throws IOException {
-        LobbyHost<InetSocketAddress> host = this.host(createIdentity("1.0.0", 1), this.createDuelSlots(), 3, "");
+        LobbyHost<NetworkAddress> host = this.host(createIdentity("1.0.0", 1), this.createDuelSlots(), 3, "");
         LimitedDirectory refusing = new LimitedDirectory(description -> false);
         LimitedDirectory taking = new LimitedDirectory(description -> true);
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> host.publish(refusing, "Duel"));
-        Assertions.assertNull(host.getPublishedRoom());
+        Assertions.assertNull(host.findPublishedRoom());
 
         host.poll();
 
         PublishedRoom published = host.publish(taking, "Duel");
 
-        Assertions.assertSame(published, host.getPublishedRoom(), "another directory publishes the room");
+        Assertions.assertSame(published, host.findPublishedRoom(), "another directory publishes the room");
         Assertions.assertEquals("Duel", published.getDescription().getRoomName());
 
         host.close();
@@ -1211,7 +1211,7 @@ final class LobbyTest {
         SessionIdentity identity = createIdentity("1.0.0", 1);
         MapReference plains = this.hostMaps.add("Plains", new byte[]{1});
         MapReference longNamed = this.hostMaps.add("x".repeat(LISTED_NAME_LENGTH + 1), new byte[]{2});
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
         LimitedDirectory directory = new LimitedDirectory(description -> description.getMapName().length() <= LISTED_NAME_LENGTH &&
                                                                          description.getMemberCount() == 1);
         PublishedRoom published = host.publish(directory, "Duel");
@@ -1219,11 +1219,11 @@ final class LobbyTest {
         Assertions.assertTrue(host.request(RoomChange.map(plains)));
         Assertions.assertEquals("Plains", published.getDescription().getMapName(), "the listing takes a change that fits at once");
         Assertions.assertFalse(host.request(RoomChange.map(longNamed)), "the listing does not take the map's name");
-        Assertions.assertTrue(host.getRoom().getMap().isSameMap(plains));
+        Assertions.assertTrue(host.findRoom().getMap().isSameMap(plains));
 
-        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+        LobbyGuest<NetworkAddress> guest = this.join(host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> guest.getRoom() != null && guest.getRoom().getMembers().size() == 2);
+        this.pollUntil(() -> guest.findRoom() != null && guest.findRoom().getMembers().size() == 2);
 
         Assertions.assertEquals(1, published.getDescription().getMemberCount(), "the listing keeps the last description it took");
         Assertions.assertEquals("Plains", published.getDescription().getMapName());
@@ -1241,7 +1241,7 @@ final class LobbyTest {
         MapReference marsh = this.hostMaps.add("marsh.map", new byte[]{3});
         TitledRules rules = new TitledRules(Map.of(this.twinRocks.getName(), "Dawn Rocks", plains.getName(), "Open Plains",
                                                    marsh.getName(), "x".repeat(LISTED_NAME_LENGTH + 1)));
-        LobbyHost<InetSocketAddress> host = this.host(createIdentity("1.0.0", 1), this.createDuelSlots(), 3, "", rules);
+        LobbyHost<NetworkAddress> host = this.host(createIdentity("1.0.0", 1), this.createDuelSlots(), 3, "", rules);
         PublishedRoom published = host.publish(new LimitedDirectory(description -> description.getMapName().length() <= LISTED_NAME_LENGTH), "Duel");
 
         Assertions.assertEquals("Dawn Rocks", published.getDescription().getMapName(), "the listing shows the map name of the rules");
@@ -1258,8 +1258,8 @@ final class LobbyTest {
         Faction raiders = this.scenario.getScenario().getRaiders();
         List<RoomSlot> slots = List.of(RoomSlot.open(FIRST_SLOT, Team.of(0), FIRST_SLOT), RoomSlot.open(SECOND_SLOT, Team.of(0), SECOND_SLOT),
                                        RoomSlot.open(THIRD_SLOT, Team.of(1), THIRD_SLOT));
-        LobbyHost<InetSocketAddress> host = this.host(identity, slots, 2, "", new TeamPickingRules());
-        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, slots, 2, "", new TeamPickingRules());
+        LobbyGuest<NetworkAddress> guest = this.join(host, identity, this.hostMaps, "");
 
         this.pollUntil(() -> findMember(guest, 1) != null);
 
@@ -1285,7 +1285,7 @@ final class LobbyTest {
         Assertions.assertEquals(Team.of(0), requireSlot(guest, FIRST_SLOT).getTeam(), "each slot keeps its team");
         Assertions.assertEquals(Team.of(1), requireSlot(guest, THIRD_SLOT).getTeam());
         Assertions.assertEquals(THIRD_SLOT, requireSlot(guest, THIRD_SLOT).getColorIndex(), "each slot keeps its color");
-        Assertions.assertSame(raiders, requireSlot(guest, FIRST_SLOT).getFaction(), "each slot keeps its faction");
+        Assertions.assertSame(raiders, requireSlot(guest, FIRST_SLOT).findFaction(), "each slot keeps its faction");
         Assertions.assertFalse(Objects.requireNonNull(findMember(guest, 1)).isReady(), "a moved member is not ready");
         Assertions.assertFalse(host.request(RoomChange.swapSlots(requireSlot(host, FIRST_SLOT), requireSlot(host, FIRST_SLOT))),
                                "a slot does not swap with itself");
@@ -1298,7 +1298,7 @@ final class LobbyTest {
 
     @Test
     void a_team_change_carries_no_team_on_the_wire_and_refuses_a_team_the_wire_does_not_carry() throws IOException {
-        LobbyCodec<InetSocketAddress> lobbyCodec = new LobbyCodec<>(this.codec, this.open().getAddressCodec());
+        LobbyCodec<NetworkAddress> lobbyCodec = new LobbyCodec<>(this.codec, this.open().getAddressCodec());
         RoomSlot slot = RoomSlot.open(FIRST_SLOT, Team.of(0), FIRST_SLOT);
 
         for (Team team : List.of(Team.NONE, Team.of(0), Team.of(RoomSlot.MAXIMUM_VALUE))) {
@@ -1322,9 +1322,9 @@ final class LobbyTest {
         new SplittableRandom(LockstepGameScenario.SEED).nextBytes(largeContents);
 
         MapReference large = this.hostMaps.add("large plains", largeContents);
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
-        LobbyGuest<InetSocketAddress> receiver = this.join(host, identity, new MemoryMaps(), "");
-        LobbyGuest<InetSocketAddress> watcher = this.join(host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        LobbyGuest<NetworkAddress> receiver = this.join(host, identity, new MemoryMaps(), "");
+        LobbyGuest<NetworkAddress> watcher = this.join(host, identity, this.hostMaps, "");
         List<Integer> seen = new ArrayList<>();
 
         this.pollUntil(() -> this.findMapState(host, 1) == LobbyMapState.PRESENT && this.findMapState(host, 2) == LobbyMapState.PRESENT);
@@ -1333,7 +1333,7 @@ final class LobbyTest {
         Assertions.assertTrue(host.request(RoomChange.map(large)));
 
         this.pollUntil(() -> {
-            RoomState room = watcher.getRoom();
+            RoomState room = watcher.findRoom();
             RoomMember seenReceiver = findMember(watcher, 1);
 
             if (room == null || seenReceiver == null || !room.getMap().isSameMap(large)) {
@@ -1355,7 +1355,7 @@ final class LobbyTest {
         Assertions.assertEquals(RoomMember.COMPLETE_MAP_PROGRESS, seen.getLast());
         Assertions.assertTrue(seen.stream().anyMatch(progress -> progress > 0 && progress < RoomMember.COMPLETE_MAP_PROGRESS),
                               "a member sees the progress of a running transfer: " + seen);
-        Assertions.assertEquals(RoomMember.COMPLETE_MAP_PROGRESS, Objects.requireNonNull(receiver.getLocalMember()).getMapProgress());
+        Assertions.assertEquals(RoomMember.COMPLETE_MAP_PROGRESS, Objects.requireNonNull(receiver.findLocalMember()).getMapProgress());
     }
 
     @Test
@@ -1366,13 +1366,13 @@ final class LobbyTest {
         new SplittableRandom(LockstepGameScenario.SEED).nextBytes(largeContents);
 
         MapReference large = this.hostMaps.add("large plains", largeContents);
-        Set<Set<InetSocketAddress>> connections = new HashSet<>();
+        Set<Set<NetworkAddress>> connections = new HashSet<>();
         ConnectedNetwork guestNetwork = this.openConnected(connections);
-        LobbyHost<InetSocketAddress> host = this.host(this.openConnected(connections), identity, this.createDuelSlots(), 3, "", new ScenarioRules());
+        LobbyHost<NetworkAddress> host = this.host(this.openConnected(connections), identity, this.createDuelSlots(), 3, "", new ScenarioRules());
 
         Assertions.assertTrue(host.request(RoomChange.map(large)));
 
-        LobbyGuest<InetSocketAddress> leaving = this.join(guestNetwork, host, identity, new MemoryMaps(), "");
+        LobbyGuest<NetworkAddress> leaving = this.join(guestNetwork, host, identity, new MemoryMaps(), "");
 
         this.pollUntil(() -> leaving.getMapExchange().getProgress() > 0);
 
@@ -1380,15 +1380,15 @@ final class LobbyTest {
         leaving.close();
 
         MemoryMaps maps = new MemoryMaps();
-        LobbyGuest<InetSocketAddress> again = this.join(guestNetwork, host, identity, maps, "");
+        LobbyGuest<NetworkAddress> again = this.join(guestNetwork, host, identity, maps, "");
 
         this.pollUntil(() -> {
-            Assertions.assertNull(again.getFailure(), "the guest that joined again stays in the room");
+            Assertions.assertNull(again.findFailure(), "the guest that joined again stays in the room");
 
             return this.findMapState(host, 2) == LobbyMapState.PRESENT;
         });
 
-        Assertions.assertEquals(2, host.getRoom().getMembers().size(), "the host and the guest that joined again");
+        Assertions.assertEquals(2, host.findRoom().getMembers().size(), "the host and the guest that joined again");
         Assertions.assertArrayEquals(largeContents, maps.findContents(large));
         Assertions.assertEquals(LobbyState.OPEN, again.getLobbyState());
     }
@@ -1396,23 +1396,23 @@ final class LobbyTest {
     @Test
     void a_guest_joining_again_is_welcomed_when_the_close_of_its_old_connection_is_lost() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        Set<Set<InetSocketAddress>> connections = new HashSet<>();
+        Set<Set<NetworkAddress>> connections = new HashSet<>();
         ConnectedNetwork guestNetwork = this.openConnected(connections);
-        LobbyHost<InetSocketAddress> host = this.host(this.openConnected(connections), identity, this.createDuelSlots(), 3, "", new ScenarioRules());
-        LobbyGuest<InetSocketAddress> leaving = this.join(guestNetwork, host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(this.openConnected(connections), identity, this.createDuelSlots(), 3, "", new ScenarioRules());
+        LobbyGuest<NetworkAddress> leaving = this.join(guestNetwork, host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> leaving.getLocalMember() != null);
+        this.pollUntil(() -> leaving.findLocalMember() != null);
 
-        int leavingNumber = Objects.requireNonNull(leaving.getLocalMember()).getPeer().getNumber();
+        int leavingNumber = Objects.requireNonNull(leaving.findLocalMember()).getPeer().getNumber();
 
         // The guest leaves and joins again before the host polls: the host hears neither the close nor the disconnect of the old connection.
         guestNetwork.setStreamClosesLost(true);
         leaving.close();
         guestNetwork.setStreamClosesLost(false);
 
-        LobbyGuest<InetSocketAddress> again = this.join(guestNetwork, host, identity, this.hostMaps, "");
+        LobbyGuest<NetworkAddress> again = this.join(guestNetwork, host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> again.getLocalMember() != null && host.getRoom().getMembers().size() == 2);
+        this.pollUntil(() -> again.findLocalMember() != null && host.findRoom().getMembers().size() == 2);
 
         Assertions.assertEquals(LobbyState.OPEN, again.getLobbyState());
         Assertions.assertNull(findMember(host, leavingNumber), "the old connection's member left the room");
@@ -1421,70 +1421,70 @@ final class LobbyTest {
     @Test
     void a_guest_joining_again_keeps_its_place_when_an_earlier_member_disconnects_it_from_an_older_room() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        Set<Set<InetSocketAddress>> connections = new HashSet<>();
+        Set<Set<NetworkAddress>> connections = new HashSet<>();
         ConnectedNetwork memberNetwork = this.openConnected(connections);
         ConnectedNetwork guestNetwork = this.openConnected(connections);
-        LobbyHost<InetSocketAddress> host = this.host(this.openConnected(connections), identity, this.createDuelSlots(), 3, "", new ScenarioRules());
-        InetSocketAddress hostAddress = host.getNetwork().getLocalAddress();
-        LobbyGuest<InetSocketAddress> member = this.join(memberNetwork, host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(this.openConnected(connections), identity, this.createDuelSlots(), 3, "", new ScenarioRules());
+        NetworkAddress hostAddress = host.getNetwork().getLocalAddress();
+        LobbyGuest<NetworkAddress> member = this.join(memberNetwork, host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> member.getLocalMember() != null);
+        this.pollUntil(() -> member.findLocalMember() != null);
 
-        LobbyGuest<InetSocketAddress> leaving = this.join(guestNetwork, host, identity, this.hostMaps, "");
+        LobbyGuest<NetworkAddress> leaving = this.join(guestNetwork, host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> leaving.getLocalMember() != null && findMember(member, 2) != null &&
+        this.pollUntil(() -> leaving.findLocalMember() != null && findMember(member, 2) != null &&
                              memberNetwork.isConnected(guestNetwork.getLocalAddress()));
 
         // The earlier member hears nothing of the host while the guest leaves and joins again.
         memberNetwork.hold(hostAddress);
         leaving.close();
 
-        LobbyGuest<InetSocketAddress> again = this.join(guestNetwork, host, identity, this.hostMaps, "");
+        LobbyGuest<NetworkAddress> again = this.join(guestNetwork, host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> again.getLocalMember() != null && guestNetwork.isConnected(memberNetwork.getLocalAddress()));
+        this.pollUntil(() -> again.findLocalMember() != null && guestNetwork.isConnected(memberNetwork.getLocalAddress()));
 
         // The earlier member takes the held rooms one datagram per round: the room without the guest disconnects its address, a later room
         // connects it again.
         for (int round = 0; round < ROUND_LIMIT && memberNetwork.releaseHeld(); round++) {
             this.pollRound();
 
-            Assertions.assertNull(again.getFailure(), "the guest that joined again stays in the room");
+            Assertions.assertNull(again.findFailure(), "the guest that joined again stays in the room");
         }
 
         memberNetwork.releaseAll();
 
         Assertions.assertTrue(memberNetwork.disconnected.contains(guestNetwork.getLocalAddress()), "the older room disconnects the guest's address");
 
-        for (GameLobby<InetSocketAddress> lobby : List.of(member, again, host)) {
+        for (GameLobby<NetworkAddress> lobby : List.of(member, again, host)) {
             lobby.request(RoomChange.ready(true));
         }
 
         this.pollUntil(host::isReadyToStart);
 
         Assertions.assertEquals(LobbyState.OPEN, again.getLobbyState());
-        Assertions.assertEquals(3, host.getRoom().getMembers().size());
+        Assertions.assertEquals(3, host.findRoom().getMembers().size());
     }
 
     @Test
     void a_guest_leaves_when_the_announced_room_no_longer_lists_it() throws IOException {
         LanNetwork hostNetwork = this.open();
-        LobbyCodec<InetSocketAddress> lobbyCodec = new LobbyCodec<>(this.codec, hostNetwork.getAddressCodec());
+        LobbyCodec<NetworkAddress> lobbyCodec = new LobbyCodec<>(this.codec, hostNetwork.getAddressCodec());
         LockstepPeer guestPeer = new LockstepPeer(LobbyHost.HOST_PEER_NUMBER + 1);
         RoomState hostOnly = this.createRoom(this.createDuelSlots(), 2)
                                  .withJoined(new RoomMember(new LockstepPeer(LobbyHost.HOST_PEER_NUMBER), "host", false, LobbyMapState.PRESENT));
-        LobbyGuest<InetSocketAddress> guest = new LobbyGuest<>(this.open(), RoomJoin.direct(hostNetwork.getLocalAddress(), ""),
-                                                               this.clock, createIdentity("1.0.0", 1), this.codec, this.hostMaps, "guest");
+        LobbyGuest<NetworkAddress> guest = new LobbyGuest<>(this.open(), RoomJoin.direct(hostNetwork.getLocalAddress(), ""),
+                                                            this.clock, createIdentity("1.0.0", 1), this.codec, this.hostMaps, "guest");
 
         this.lobbies.add(guest);
 
         // A room host that speaks the wire format directly welcomes the guest, announces the room with it, then without it.
-        try (ReliablePort<InetSocketAddress> port = new ReliablePort<>(hostNetwork.openPort(GameNetwork.LOBBY_PORT), this.clock, true)) {
-            List<ReliableStream<InetSocketAddress>> accepted = new ArrayList<>();
+        try (ReliablePort<NetworkAddress> port = new ReliablePort<>(hostNetwork.openPort(GameNetwork.LOBBY_PORT), this.clock, true)) {
+            List<ReliableStream<NetworkAddress>> accepted = new ArrayList<>();
 
             this.pollUntil(() -> {
                 port.poll();
 
-                ReliableStream<InetSocketAddress> stream = port.accept();
+                ReliableStream<NetworkAddress> stream = port.accept();
 
                 if (stream != null) {
                     accepted.add(stream);
@@ -1493,7 +1493,7 @@ final class LobbyTest {
                 return !accepted.isEmpty();
             });
 
-            LobbyConnection<InetSocketAddress> connection = new LobbyConnection<>(accepted.getFirst());
+            LobbyConnection<NetworkAddress> connection = new LobbyConnection<>(accepted.getFirst());
 
             connection.send(lobbyCodec.createMessage(LobbyCodec.MessageType.WELCOME, output -> output.writeShort(guestPeer.getNumber())));
             connection.send(lobbyCodec.createMessage(LobbyCodec.MessageType.ROOM,
@@ -1501,7 +1501,7 @@ final class LobbyTest {
             this.pollUntil(() -> {
                 port.poll();
 
-                return guest.getLocalMember() != null;
+                return guest.findLocalMember() != null;
             });
 
             Assertions.assertEquals(LobbyState.OPEN, guest.getLobbyState());
@@ -1514,18 +1514,18 @@ final class LobbyTest {
             });
         }
 
-        LobbyFailure failure = guest.getFailure();
+        LobbyFailure failure = guest.findFailure();
 
         Assertions.assertEquals(LobbyState.CLOSED, guest.getLobbyState());
         Assertions.assertNotNull(failure);
         Assertions.assertEquals(LobbyFailureKind.CONNECTION_LOST, failure.getKind());
-        Assertions.assertNull(guest.getLocalMember(), "the guest holds no slot of the announced room");
+        Assertions.assertNull(guest.findLocalMember(), "the guest holds no slot of the announced room");
     }
 
     @Test
     void listeners_hear_the_members_chat_lines_states_and_start_of_their_lobby() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
         EventListener hostEvents = new EventListener();
         EventListener guestEvents = new EventListener();
         EventListener leavingEvents = new EventListener();
@@ -1536,26 +1536,26 @@ final class LobbyTest {
         host.addListener(removed);
         host.removeListener(removed);
 
-        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+        LobbyGuest<NetworkAddress> guest = this.join(host, identity, this.hostMaps, "");
 
         guest.addListener(guestEvents);
-        this.pollUntil(() -> guest.getRoom() != null && guest.getRoom().getMembers().size() == 2);
+        this.pollUntil(() -> guest.findRoom() != null && guest.findRoom().getMembers().size() == 2);
 
-        for (GameLobby<InetSocketAddress> lobby : List.of(host, guest)) {
+        for (GameLobby<NetworkAddress> lobby : List.of(host, guest)) {
             lobby.addListener(new LobbyListener<>() {
                 @Override
-                public void onStarted(@NotNull NetworkGameStart<InetSocketAddress> start) {
+                public void onStarted(@NotNull NetworkGameStart<NetworkAddress> start) {
                     startedStates.add(lobby.getLobbyState());
                 }
             });
         }
 
-        LobbyGuest<InetSocketAddress> leaving = this.join(host, identity, this.hostMaps, "");
+        LobbyGuest<NetworkAddress> leaving = this.join(host, identity, this.hostMaps, "");
 
         leaving.addListener(leavingEvents);
-        this.pollUntil(() -> guest.getRoom().getMembers().size() == 3 && leaving.getLobbyState() == LobbyState.OPEN);
+        this.pollUntil(() -> guest.findRoom().getMembers().size() == 3 && leaving.getLobbyState() == LobbyState.OPEN);
         leaving.close();
-        this.pollUntil(() -> guest.getRoom().getMembers().size() == 2);
+        this.pollUntil(() -> guest.findRoom().getMembers().size() == 2);
 
         guest.sendChat("good luck");
         this.pollUntil(() -> guest.getChat().size() == 1);
@@ -1579,33 +1579,76 @@ final class LobbyTest {
     @Test
     void the_rules_resolve_joins_and_leaves_into_the_room_the_host_keeps() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "", new SeatingRules());
-        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "", new SeatingRules());
+        LobbyGuest<NetworkAddress> guest = this.join(host, identity, this.hostMaps, "");
 
         this.pollUntil(() -> guest.getLobbyState() == LobbyState.OPEN);
 
-        LobbyGuest<InetSocketAddress> refused = this.join(host, identity, this.hostMaps, "");
+        LobbyGuest<NetworkAddress> refused = this.join(host, identity, this.hostMaps, "");
 
         this.pollUntil(() -> refused.getLobbyState() == LobbyState.REFUSED);
 
-        Assertions.assertEquals(JoinRefusal.ROOM_FULL, refused.getRefusal(), "a join the rules refuse is refused as a full room");
-        Assertions.assertEquals(2, host.getRoom().getMembers().size());
+        Assertions.assertEquals(JoinRefusal.ROOM_FULL, refused.findRefusal(), "a join the rules refuse is refused as a full room");
+        Assertions.assertEquals(2, host.findRoom().getMembers().size());
         Assertions.assertThrows(IllegalArgumentException.class, () -> guest.request(RoomChange.join()), "only the host makes a join");
         Assertions.assertThrows(IllegalArgumentException.class, () -> host.request(RoomChange.leave()), "only the host makes a leave");
 
         guest.close();
-        this.pollUntil(() -> host.getRoom().getMembers().size() == 1);
+        this.pollUntil(() -> host.findRoom().getMembers().size() == 1);
 
         Assertions.assertEquals(SlotState.COMPUTER, requireSlot(host, SECOND_SLOT).getState(), "the rules give the left member's slot to a computer");
     }
 
     @Test
+    void the_host_joins_the_slot_that_the_rules_resolve() throws IOException {
+        RoomRules rules = new StandardRoomRules() {
+            @Override
+            public @NotNull RoomState resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
+                RoomState changed = change.apply(room, member);
+
+                return change instanceof RoomChange.Join
+                       ? RoomChange.takeSlot(Objects.requireNonNull(changed.findSlot(SECOND_SLOT))).apply(changed, member)
+                       : changed;
+            }
+        };
+        LobbyHost<NetworkAddress> host = this.host(createIdentity("1.0.0", 1), this.createDuelSlots(), 3, "", rules);
+
+        Assertions.assertSame(host.findLocalMember().getPeer(), requireSlot(host, SECOND_SLOT).findMember());
+        Assertions.assertEquals(SlotState.OPEN, requireSlot(host, FIRST_SLOT).getState());
+    }
+
+    @Test
+    void a_room_whose_rules_refuse_the_host_is_not_opened() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
+        GameNetwork<NetworkAddress> network = this.open();
+        RoomRules refusing = new StandardRoomRules() {
+            @Override
+            public boolean allows(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
+                return false;
+            }
+        };
+        RoomRules unresolved = new StandardRoomRules() {
+            @Override
+            public @Nullable RoomState resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
+                return null;
+            }
+        };
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> this.host(network, identity, this.createDuelSlots(), 3, "", refusing));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> this.host(network, identity, this.createDuelSlots(), 3, "", unresolved));
+
+        LobbyHost<NetworkAddress> host = this.host(network, identity, this.createDuelSlots(), 3, "", new StandardRoomRules());
+
+        Assertions.assertEquals(1, host.findRoom().getMembers().size(), "the network stays free for another room");
+    }
+
+    @Test
     void slot_options_reach_every_member_and_a_start_takes_another_room() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
-        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        LobbyGuest<NetworkAddress> guest = this.join(host, identity, this.hostMaps, "");
 
-        this.pollUntil(() -> guest.getRoom() != null && guest.getRoom().getMembers().size() == 2);
+        this.pollUntil(() -> guest.findRoom() != null && guest.findRoom().getMembers().size() == 2);
 
         Assertions.assertTrue(host.request(RoomChange.slotOption(requireSlot(host, FIRST_SLOT), GOLD, STARTING_GOLD)));
         Assertions.assertFalse(host.request(RoomChange.slotOption(requireSlot(host, SECOND_SLOT), GOLD, STARTING_GOLD)),
@@ -1615,23 +1658,23 @@ final class LobbyTest {
         this.pollUntil(() -> requireSlot(guest, SECOND_SLOT).getOption(GOLD) == STARTING_GOLD + 1);
 
         Assertions.assertEquals(STARTING_GOLD, requireSlot(guest, FIRST_SLOT).getOption(GOLD), "the room message carries the slot options");
-        Assertions.assertEquals(GameOptions.DEFAULTS.get(GOLD), host.getRoom().getOptions().get(GOLD), "the room's own options stay");
+        Assertions.assertEquals(GameOptions.DEFAULTS.get(GOLD), host.findRoom().getOptions().get(GOLD), "the room's own options stay");
 
         guest.request(RoomChange.ready(true));
         host.request(RoomChange.ready(true));
         this.pollUntil(host::isReadyToStart);
 
-        NetworkGameStart<InetSocketAddress> hostStart = host.start(LockstepGameScenario.SEED);
+        NetworkGameStart<NetworkAddress> hostStart = host.start(LockstepGameScenario.SEED);
 
         this.pollUntil(() -> guest.getLobbyState() == LobbyState.STARTED);
 
-        NetworkGameStart<InetSocketAddress> started = Objects.requireNonNull(guest.getStart());
+        NetworkGameStart<NetworkAddress> started = Objects.requireNonNull(guest.findStart());
         RoomMember member = started.getRoom().getMembers().get(1);
         RoomMember renamed = new RoomMember(member.getPeer(), "renamed", member.isReady(), member.getMapState(), member.getMapProgress());
-        NetworkGameStart<InetSocketAddress> changed = started.withRoom(started.getRoom().withMember(renamed));
+        NetworkGameStart<NetworkAddress> changed = started.withRoom(started.getRoom().withMember(renamed));
         Game game = this.scenario.createGame(changed.getSetup());
 
-        Assertions.assertEquals("renamed", changed.createRecordingStart(game).getMembers().get(1).getName(), "the start takes the other room");
+        Assertions.assertEquals("renamed", changed.createFileStart(game).getMembers().get(1).getName(), "the start takes the other room");
         Assertions.assertEquals(started.getSessionId(), changed.getSessionId());
         Assertions.assertSame(started.getLocalPeer(), changed.getLocalPeer());
         Assertions.assertEquals(started.getRoutes(), changed.getRoutes());
@@ -1639,8 +1682,8 @@ final class LobbyTest {
         Assertions.assertTrue(started.isAuthenticatedByRoomKey(), "the game datagrams of a local network carry the room key tag");
         Assertions.assertTrue(changed.isAuthenticatedByRoomKey(), "the start with another room keeps the room key");
 
-        DatagramLockstepTransport<InetSocketAddress> hostTransport = hostStart.createTransport(host.getNetwork(), this.clock, TIMEOUTS);
-        DatagramLockstepTransport<InetSocketAddress> guestTransport = changed.createTransport(guest.getNetwork(), this.clock, TIMEOUTS);
+        DatagramLockstepTransport<NetworkAddress> hostTransport = hostStart.createTransport(host.getNetwork(), this.clock, TIMEOUTS);
+        DatagramLockstepTransport<NetworkAddress> guestTransport = changed.createTransport(guest.getNetwork(), this.clock, TIMEOUTS);
         List<LockstepGameScenario.Machine> machines = List.of(this.createMachine(hostStart, hostTransport, NO_ORDER),
                                                               this.createMachine(changed, guestTransport, NO_ORDER));
 
@@ -1656,17 +1699,17 @@ final class LobbyTest {
     @Test
     void the_room_on_the_map_it_is_on_keeps_the_map_answers_and_starts_again() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
-        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 2, "");
-        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+        LobbyHost<NetworkAddress> host = this.host(identity, this.createDuelSlots(), 2, "");
+        LobbyGuest<NetworkAddress> guest = this.join(host, identity, this.hostMaps, "");
 
         this.pollUntil(() -> findMapState(host, 1) == LobbyMapState.PRESENT);
         guest.request(RoomChange.ready(true));
         host.request(RoomChange.ready(true));
         this.pollUntil(host::isReadyToStart);
 
-        Assertions.assertTrue(host.request(RoomChange.map(host.getRoom().getMap())));
+        Assertions.assertTrue(host.request(RoomChange.map(host.findRoom().getMap())));
         Assertions.assertFalse(host.isReadyToStart(), "the map change clears the readiness");
-        Assertions.assertEquals(LobbyMapState.PRESENT, host.getLocalMember().getMapState());
+        Assertions.assertEquals(LobbyMapState.PRESENT, host.findLocalMember().getMapState());
         Assertions.assertEquals(LobbyMapState.PRESENT, findMapState(host, 1), "the guest's answer for the same map stays");
 
         guest.request(RoomChange.ready(true));
@@ -1680,14 +1723,14 @@ final class LobbyTest {
         return List.of(RoomSlot.open(FIRST_SLOT, Team.NONE, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, Team.NONE, SECOND_SLOT));
     }
 
-    private @NotNull LockstepGameScenario.Machine createMachine(@NotNull NetworkGameStart<InetSocketAddress> start,
-                                                                @NotNull DatagramLockstepTransport<InetSocketAddress> transport,
+    private @NotNull LockstepGameScenario.Machine createMachine(@NotNull NetworkGameStart<NetworkAddress> start,
+                                                                @NotNull DatagramLockstepTransport<NetworkAddress> transport,
                                                                 int orderTick) throws IOException {
         Simulation simulation = new Simulation(this.scenario.createGame(start.getSetup()));
 
         return this.scenario.createMachine(simulation.getGame(),
-                                           listener -> start.createSession(simulation, SessionInputsWrapper.NONE, transport, this.scenario.getCommands(),
-                                                                           null, listener),
+                                           events -> start.createSession(simulation, SessionInputsWrapper.NONE, transport,
+                                                                         this.scenario.getCommands(), events),
                                            orderTick);
     }
 
@@ -1706,8 +1749,8 @@ final class LobbyTest {
         return machines.getFirst().getTickHashes();
     }
 
-    private @Nullable LobbyMapState findMapState(@NotNull LobbyHost<InetSocketAddress> host, int peerNumber) {
-        for (RoomMember member : host.getRoom().getMembers()) {
+    private @Nullable LobbyMapState findMapState(@NotNull LobbyHost<NetworkAddress> host, int peerNumber) {
+        for (RoomMember member : host.findRoom().getMembers()) {
             if (member.getPeer().getNumber() == peerNumber) {
                 return member.getMapState();
             }
@@ -1716,21 +1759,21 @@ final class LobbyTest {
         return null;
     }
 
-    private @NotNull LobbyHost<InetSocketAddress> host(@NotNull SessionIdentity identity, @NotNull List<@NotNull RoomSlot> slots, int capacity,
-                                                       @NotNull String password) throws IOException {
+    private @NotNull LobbyHost<NetworkAddress> host(@NotNull SessionIdentity identity, @NotNull List<@NotNull RoomSlot> slots, int capacity,
+                                                    @NotNull String password) throws IOException {
         return this.host(identity, slots, capacity, password, new ScenarioRules());
     }
 
-    private @NotNull LobbyHost<InetSocketAddress> host(@NotNull SessionIdentity identity, @NotNull List<@NotNull RoomSlot> slots, int capacity,
-                                                       @NotNull String password, @NotNull RoomRules rules) throws IOException {
+    private @NotNull LobbyHost<NetworkAddress> host(@NotNull SessionIdentity identity, @NotNull List<@NotNull RoomSlot> slots, int capacity,
+                                                    @NotNull String password, @NotNull RoomRules rules) throws IOException {
         return this.host(this.open(), identity, slots, capacity, password, rules);
     }
 
-    private @NotNull LobbyHost<InetSocketAddress> host(@NotNull GameNetwork<InetSocketAddress> network, @NotNull SessionIdentity identity,
-                                                       @NotNull List<@NotNull RoomSlot> slots, int capacity,
-                                                       @NotNull String password, @NotNull RoomRules rules) throws IOException {
-        LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(network, this.clock, identity, this.codec, this.hostMaps, rules,
-                                                             this.createRoom(slots, capacity), "host", password);
+    private @NotNull LobbyHost<NetworkAddress> host(@NotNull GameNetwork<NetworkAddress> network, @NotNull SessionIdentity identity,
+                                                    @NotNull List<@NotNull RoomSlot> slots, int capacity,
+                                                    @NotNull String password, @NotNull RoomRules rules) throws IOException {
+        LobbyHost<NetworkAddress> lobby = new LobbyHost<>(network, this.clock, identity, this.codec, this.hostMaps, rules,
+                                                          this.createRoom(slots, capacity), "host", password);
 
         this.lobbies.add(lobby);
 
@@ -1742,16 +1785,16 @@ final class LobbyTest {
                                 SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS)));
     }
 
-    private @NotNull LobbyGuest<InetSocketAddress> join(@NotNull LobbyHost<InetSocketAddress> host, @NotNull SessionIdentity identity,
-                                                        @NotNull LobbyMaps maps, @NotNull String password) throws IOException {
+    private @NotNull LobbyGuest<NetworkAddress> join(@NotNull LobbyHost<NetworkAddress> host, @NotNull SessionIdentity identity,
+                                                     @NotNull LobbyMaps maps, @NotNull String password) throws IOException {
         return this.join(this.open(), host, identity, maps, password);
     }
 
-    private @NotNull LobbyGuest<InetSocketAddress> join(@NotNull GameNetwork<InetSocketAddress> network, @NotNull LobbyHost<InetSocketAddress> host,
-                                                        @NotNull SessionIdentity identity, @NotNull LobbyMaps maps,
-                                                        @NotNull String password) throws IOException {
-        LobbyGuest<InetSocketAddress> lobby = new LobbyGuest<>(network, RoomJoin.direct(host.getNetwork().getLocalAddress(), password),
-                                                               this.clock, identity, this.codec, maps, "guest " + this.lobbies.size());
+    private @NotNull LobbyGuest<NetworkAddress> join(@NotNull GameNetwork<NetworkAddress> network, @NotNull LobbyHost<NetworkAddress> host,
+                                                     @NotNull SessionIdentity identity, @NotNull LobbyMaps maps,
+                                                     @NotNull String password) throws IOException {
+        LobbyGuest<NetworkAddress> lobby = new LobbyGuest<>(network, RoomJoin.direct(host.getNetwork().getLocalAddress(), password),
+                                                            this.clock, identity, this.codec, maps, "guest " + this.lobbies.size());
 
         this.lobbies.add(lobby);
 
@@ -1766,7 +1809,7 @@ final class LobbyTest {
         return network;
     }
 
-    private @NotNull ConnectedNetwork openConnected(@NotNull Set<@NotNull Set<@NotNull InetSocketAddress>> connections) throws IOException {
+    private @NotNull ConnectedNetwork openConnected(@NotNull Set<@NotNull Set<@NotNull NetworkAddress>> connections) throws IOException {
         ConnectedNetwork network = new ConnectedNetwork(new LanNetwork(this.memory.open()), connections);
 
         this.networks.add(network);
@@ -1791,7 +1834,7 @@ final class LobbyTest {
      * Polls every lobby once and advances the clock.
      */
     private void pollRound() throws IOException {
-        for (GameLobby<InetSocketAddress> lobby : this.lobbies) {
+        for (GameLobby<NetworkAddress> lobby : this.lobbies) {
             lobby.poll();
         }
 

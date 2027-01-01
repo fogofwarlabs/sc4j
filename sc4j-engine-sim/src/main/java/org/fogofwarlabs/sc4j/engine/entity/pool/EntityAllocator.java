@@ -106,7 +106,7 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
     /**
      * Grows the pool once by its growth ({@link PoolGrowth#getGrownCapacity}): the added slots get new entities from the factory and the column
      * defaults, and the policy links them into the free list ({@link SlotPolicy#append}). An owner that allocates in two steps calls this when no
-     * slot is free ({@link EntityPool#getFirstFree()}).
+     * slot is free ({@link EntityPool#findFirstFree()}).
      *
      * @return {@code true} if the pool grew, {@code false} if its growth adds no slot
      * @throws IllegalStateException if the growth exceeds {@link EntityPool#MAXIMUM_CAPACITY}

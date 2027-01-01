@@ -129,7 +129,7 @@ final class InMemoryLockstepNetworkTest {
 
                 if (index != silent.getNumber()) {
                     TickInputTransport transport = network.getTransport(peers.get(index));
-                    WaitingState waiting = transport.getWaitingState();
+                    WaitingState waiting = transport.findWaitingState();
 
                     Assertions.assertNotNull(waiting);
 
@@ -155,6 +155,6 @@ final class InMemoryLockstepNetworkTest {
         Assertions.assertEquals(departureSteps[0], departureSteps[1], "both remaining participants report the drop at the same turn step");
         Assertions.assertEquals(STEPS_BEFORE_DISCONNECT + LATENCY_TURNS + 1, departureSteps[0],
                                 "every turn the silent participant sent runs; the drop comes with the first step without its turn");
-        Assertions.assertNull(network.getTransport(silent).getLocalDeparture(), "a disconnected participant learns nothing");
+        Assertions.assertNull(network.getTransport(silent).findLocalDeparture(), "a disconnected participant learns nothing");
     }
 }

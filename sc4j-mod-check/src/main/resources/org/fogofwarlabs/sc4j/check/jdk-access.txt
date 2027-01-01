@@ -1,0 +1,106 @@
+# The part of the JDK that mods may use. What no line opens is refused. The form of a line is in JdkAccessList.
+# Members that name a refused type in their descriptor are refused without a line, such as ImageIO.read(File).
+
+# Language
+package java.lang
+refuse java.lang.Process -> A mod cannot start programs.
+refuse java.lang.ProcessBuilder -> A mod cannot start programs. A tool starts a new run with RuntimeStarter.
+refuse java.lang.ProcessHandle -> A mod cannot see other programs.
+refuse java.lang.Module -> A mod cannot change modules.
+refuse java.lang.ModuleLayer -> A mod cannot change modules.
+refuse java.lang.Runtime: exec load loadLibrary -> A mod cannot start programs or load native code.
+refuse java.lang.System: load loadLibrary inheritedChannel -> A mod cannot load native code.
+refuse java.lang.System: getenv -> The environment may hold secrets of the user. Use a setting or a launch option.
+refuse java.lang.System: getProperties setProperty setProperties clearProperty -> A changed property changes the whole program, such as the native code it loads. Read one with getProperty.
+refuse java.lang.Class: forName newInstance -> Use ServiceLoader or name the class in the code.
+only java.lang.ClassLoader: getResourceAsStream getName -> A mod cannot load classes by itself.
+package java.lang.annotation
+package java.lang.ref
+package java.lang.runtime
+package java.lang.reflect: Array Type ParameterizedType GenericArrayType WildcardType
+instead java.lang.reflect -> Reflection is not open. Use an interface or ServiceLoader.
+package java.lang.invoke: LambdaMetafactory StringConcatFactory ConstantBootstraps MethodHandles MethodHandle MethodType VarHandle CallSite TypeDescriptor SerializedLambda
+only java.lang.invoke.ConstantBootstraps: invoke
+only java.lang.invoke.MethodHandles: byteArrayViewVarHandle byteBufferViewVarHandle arrayElementVarHandle -> Method handles by name are not open.
+only java.lang.invoke.MethodHandles$Lookup: -> Method handles by name are not open.
+only java.lang.invoke.MethodHandle: -> Method handles by name are not open.
+only java.lang.invoke.MethodType:
+only java.lang.invoke.CallSite:
+refuse java.lang.invoke.VarHandle: toMethodHandle describeConstable
+package java.lang.constant: ClassDesc
+only java.lang.constant.ClassDesc: of
+package java.lang.foreign
+refuse java.lang.foreign.Linker -> A mod cannot call native code.
+refuse java.lang.foreign.SymbolLookup -> A mod cannot call native code.
+refuse java.lang.foreign.MemorySegment: reinterpret ofAddress -> Only memory of an Arena is open.
+refuse java.lang.foreign.AddressLayout: withTargetLayout -> Only memory of an Arena is open.
+
+# Values, collections, threads, text, time
+package java.math
+package java.text
+package java.time
+package java.time.chrono
+package java.time.format
+package java.time.temporal
+package java.time.zone
+package java.util
+refuse java.util.Formatter: <init>(String) <init>(String,String) <init>(String,String,Locale) <init>(String,Charset,Locale) -> It writes a file. Use an Appendable.
+refuse java.util.Properties: loadFromXML -> Use load(Reader).
+package java.util.concurrent
+package java.util.concurrent.atomic
+package java.util.concurrent.locks
+package java.util.function
+package java.util.random
+package java.util.regex
+package java.util.stream
+package java.util.zip
+refuse java.util.zip.ZipFile -> Use ZipInputStream over LocalFile.openInput.
+package java.util.jar
+refuse java.util.jar.JarFile -> Use JarInputStream.
+package java.util.logging: Logger Level LogRecord Filter Formatter SimpleFormatter Handler StreamHandler ConsoleHandler
+instead java.util.logging -> The other log handlers write files or connect. Use the logger of the mod.
+
+# Streams and buffers, no files
+package java.io
+refuse java.io.File -> Use LocalFile.
+refuse java.io.FileDescriptor -> Use LocalFile.
+refuse java.io.FileInputStream -> Use LocalFile.
+refuse java.io.FileOutputStream -> Use LocalFile.
+refuse java.io.FileReader -> Use LocalFile.
+refuse java.io.FileWriter -> Use LocalFile.
+refuse java.io.RandomAccessFile -> Use LocalFile.
+refuse java.io.FilePermission -> Use LocalFile.
+refuse java.io.ObjectInputStream: <init> -> It creates any class the data names. Use DataInputStream.
+refuse java.io.ObjectInputFilter$Config -> It changes the whole program.
+refuse java.io.PrintStream: <init>(String) <init>(String,String) <init>(String,Charset) -> It writes a file. Use an OutputStream.
+refuse java.io.PrintWriter: <init>(String) <init>(String,String) <init>(String,Charset) -> It writes a file. Use a Writer.
+package java.nio
+package java.nio.charset
+package java.nio.channels: Channel ReadableByteChannel WritableByteChannel ByteChannel SeekableByteChannel GatheringByteChannel ScatteringByteChannel InterruptibleChannel Channels ClosedChannelException AsynchronousCloseException ClosedByInterruptException NonReadableChannelException NonWritableChannelException
+instead java.nio.channels -> Use LocalFile for files and NetworkAccess for the network.
+instead java.nio.channels.spi -> Use LocalFile for files and NetworkAccess for the network.
+instead java.nio.file -> Use LocalFile and LocalFolder.
+instead java.nio.file.attribute -> Use LocalFile and LocalFolder.
+
+# Web addresses and the exceptions of a connection. The addresses of computers are NetworkAddress of the engine.
+package java.net: URI URISyntaxException URLEncoder URLDecoder IDN UnknownHostException SocketException SocketTimeoutException ConnectException BindException NoRouteToHostException PortUnreachableException ProtocolException MalformedURLException
+instead java.net -> Use NetworkAccess.
+instead java.net.http -> Use NetworkAccess.
+
+# Digests, signatures and ciphers over bytes
+package java.security: MessageDigest DigestInputStream DigestOutputStream SecureRandom Signature Key PublicKey PrivateKey KeyPair KeyFactory KeyPairGenerator GeneralSecurityException NoSuchAlgorithmException DigestException SignatureException KeyException InvalidKeyException InvalidAlgorithmParameterException InvalidParameterException
+package java.security.spec
+package javax.crypto: Cipher CipherInputStream CipherOutputStream KeyGenerator Mac SecretKey SecretKeyFactory BadPaddingException AEADBadTagException IllegalBlockSizeException NoSuchPaddingException ShortBufferException
+package javax.crypto.spec
+
+# Pictures in memory
+package java.awt: AlphaComposite BasicStroke Color Composite Dimension Font FontFormatException FontMetrics GradientPaint Graphics Graphics2D Image Insets LinearGradientPaint MultipleGradientPaint Paint PaintContext Point Polygon RadialGradientPaint Rectangle RenderingHints Shape Stroke TexturePaint Transparency
+instead java.awt -> Only drawing into a BufferedImage is open. Windows and input come from the engine.
+package java.awt.color
+refuse java.awt.color.ICC_Profile: getInstance(String) write(String) -> It opens a file. Use a stream.
+package java.awt.font
+package java.awt.geom
+package java.awt.image
+package javax.imageio
+package javax.imageio.metadata
+package javax.imageio.stream

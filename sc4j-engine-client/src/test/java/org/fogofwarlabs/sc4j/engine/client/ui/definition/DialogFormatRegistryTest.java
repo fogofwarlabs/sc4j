@@ -31,7 +31,8 @@ final class DialogFormatRegistryTest {
 
         @Override
         public @NotNull DialogDefinition read(@NotNull RawFile file, @NotNull String name, @NotNull ControlKindRegistry kinds) {
-            return new DialogDefinition(name, 0, 0, 1, 1, List.of(ControlDefinition.builder(ControlKinds.LABEL).setName(file.getLocation()).build()));
+            return new DialogDefinition(name, 0, 0, 1, 1,
+                                        List.of(new ControlDefinition.Builder(ControlKinds.LABEL).setName(file.getLocation()).build()));
         }
     }
 

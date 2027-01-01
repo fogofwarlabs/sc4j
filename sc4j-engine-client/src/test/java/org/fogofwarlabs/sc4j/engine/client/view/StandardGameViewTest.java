@@ -189,7 +189,7 @@ final class StandardGameViewTest {
     void viewed_player_starts_as_the_local_player_and_changes_apart_from_it() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameView view = skirmish.getView();
-        Player local = view.getLocalPlayer();
+        Player local = view.findLocalPlayer();
         Player other = view.getPlayers().getFirst();
 
         Assertions.assertNotNull(local);
@@ -198,7 +198,7 @@ final class StandardGameViewTest {
         view.setViewedPlayer(other);
 
         Assertions.assertSame(other, view.findViewedPlayer());
-        Assertions.assertSame(local, view.getLocalPlayer(), "the local player stays the commanding player");
+        Assertions.assertSame(local, view.findLocalPlayer(), "the local player stays the commanding player");
 
         view.setViewedPlayer(null);
 
@@ -215,15 +215,15 @@ final class StandardGameViewTest {
 
         skirmish.runTicks(TICKS);
 
-        Player local = view.getLocalPlayer();
+        Player local = view.findLocalPlayer();
 
         Assertions.assertNotNull(local);
         Assertions.assertEquals(SkirmishSessionScenario.LOCAL_SLOT, local.getIndex());
         Assertions.assertEquals(TICKS, view.getGameTime());
         Assertions.assertEquals(MAP_SIZE, view.getMapWidth());
         Assertions.assertEquals(MAP_SIZE, view.getMapHeight());
-        Assertions.assertSame(scenario.getWardens(), view.getPlayerView(local).getFaction());
-        Assertions.assertNull(view.getPlayerView(view.getPlayers().get(2)).getFaction());
+        Assertions.assertSame(scenario.getWardens(), view.getPlayerView(local).findFaction());
+        Assertions.assertNull(view.getPlayerView(view.getPlayers().get(2)).findFaction());
         Assertions.assertEquals(SkirmishSessionScenario.TEAM_COLORS.get(SkirmishSessionScenario.LOCAL_SLOT), view.getPlayerView(local).getColor());
         Assertions.assertEquals(SkirmishScenario.START_GOLD, view.getResourceAmount(local, scenario.getGold()));
 
@@ -235,7 +235,7 @@ final class StandardGameViewTest {
         CombatView scoutCombat = scoutView.find(UnitFacets.COMBAT);
 
         Assertions.assertSame(scoutView, view.getUnitView(scout), "one view per unit");
-        Assertions.assertSame(local, scoutView.getOwner());
+        Assertions.assertSame(local, scoutView.findOwner());
         Assertions.assertTrue(scoutView.isPlaced());
         Assertions.assertTrue(scoutView.getLeft() <= SCOUT_X && scoutView.getRight() >= SCOUT_X);
         Assertions.assertNotNull(scoutCombat);
@@ -263,7 +263,7 @@ final class StandardGameViewTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameView view = skirmish.getView();
         Game game = skirmish.getSession().getGame();
-        Player local = view.getLocalPlayer();
+        Player local = view.findLocalPlayer();
         Unit scout = view.findUnitAt(SCOUT_X, SCOUT_Y);
 
         Assertions.assertNotNull(local);
@@ -316,7 +316,7 @@ final class StandardGameViewTest {
         Assertions.assertNull(unitView.find(UnitFacets.CONSTRUCTION), "a spawned unit is complete");
         Assertions.assertNull(unitView.find(UnitFacets.RALLY_POINT));
         Assertions.assertNull(unitView.find(UnitFacets.CARGO), "a game without cargo system has no cargo");
-        Assertions.assertNull(unitView.getOrderType());
+        Assertions.assertNull(unitView.findOrderType());
     }
 
     @Test
@@ -398,8 +398,8 @@ final class StandardGameViewTest {
         Assertions.assertEquals(List.of(unit), view.getDyingUnits());
         Assertions.assertEquals(List.of(), found, "the unit search never finds a dying unit");
         Assertions.assertNull(view.findUnitAt(SCOUT_X, SCOUT_Y));
-        Assertions.assertSame(local, unitView.getOwner(), "a dying unit keeps its owner");
-        Assertions.assertSame(post, unitView.getType());
+        Assertions.assertSame(local, unitView.findOwner(), "a dying unit keeps its owner");
+        Assertions.assertSame(post, unitView.findType());
         Assertions.assertEquals(SCOUT_X, unitView.getX());
         Assertions.assertTrue(view.isUnitVisible(local, unit));
 
@@ -439,7 +439,7 @@ final class StandardGameViewTest {
         Assertions.assertEquals(GROWN_COUNT + 1, game.getPool(Unit.KIND).getCapacity());
         Assertions.assertEquals(GROWN_COUNT, game.getPool(Projectile.KIND).getCapacity());
         Assertions.assertSame(highest, view.getUnitView(highest).getUnit());
-        Assertions.assertSame(game.getPlayer(1), view.getUnitView(highest).getOwner());
+        Assertions.assertSame(game.getPlayer(1), view.getUnitView(highest).findOwner());
         Assertions.assertEquals(GROWN_COUNT + 1, found.size(), "the unit search finds every unit of the grown pool");
         Assertions.assertSame(highest, view.findUnitAt(highest.getPositionX(), highest.getPositionY()));
 
@@ -449,7 +449,7 @@ final class StandardGameViewTest {
 
         Assertions.assertEquals(GROWN_COUNT, flying.size());
 
-        for (Projectile projectile = pool.getFirstUsed(); projectile != null; projectile = pool.getNextUsed(projectile)) {
+        for (Projectile projectile = pool.findFirstUsed(); projectile != null; projectile = pool.findNextUsed(projectile)) {
             Assertions.assertSame(projectile, flying.get(index).getProjectile());
 
             index++;

@@ -9,10 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
-import org.fogofwarlabs.sc4j.net.GameNetwork;
-import org.fogofwarlabs.sc4j.net.NetworkClock;
-import org.fogofwarlabs.sc4j.net.PeerReachability;
-import org.fogofwarlabs.sc4j.net.Reachability;
+import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.reliable.ReliablePort;
@@ -28,7 +25,7 @@ import java.util.*;
  * Joins a room on a {@link GameNetwork}: the engine's lobby guest ({@link LobbyHost} has the wire format).
  * <p>
  * The guest greets the host at the join's address once the host is reachable. A host the network cannot reach ends the join, and so does a
- * connection to the host that ends, with the network's refusal if the network checks joins itself ({@link RoomJoin#getRefusal()}). Once
+ * connection to the host that ends, with the network's refusal if the network checks joins itself ({@link RoomJoin#findRefusal()}). Once
  * welcomed, the guest takes the room the host announces, downloads a missing map ({@link MapExchange}) and reports its map state, connects
  * every other member the host names and reports the ones it reaches ({@link MeshCheck}), and asks the host for changes of the room
  * ({@link #request}). Its listeners ({@link #addListener}) hear the announced rooms, the chat lines, the lobby's state and the start.
@@ -69,7 +66,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     private final @NotNull Map<@NotNull LockstepPeer, @NotNull Long> unreachableMillis;
     private long meshRetryMillis;
 
-    private final @NotNull List<@NotNull LobbyChatLine> chat;
+    private final @NotNull List<@NotNull RoomChatLine> chat;
     private final @NotNull LobbyListeners<A> listeners;
 
     private @Nullable LobbyConnection<A> connection;
@@ -170,7 +167,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
      * @return the room as the host announced it last, or {@code null} while the guest has not heard it
      */
     @Override
-    public @Nullable RoomState getRoom() {
+    public @Nullable RoomState findRoom() {
         return this.room;
     }
 
@@ -178,7 +175,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
      * @return this machine's member, or {@code null} until the host welcomed it and announced the room
      */
     @Override
-    public @Nullable RoomMember getLocalMember() {
+    public @Nullable RoomMember findLocalMember() {
         RoomState current = this.room;
         LockstepPeer local = this.localPeer;
 
@@ -189,7 +186,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
      * @return the room's chat lines this machine received, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
      */
     @Override
-    public @NotNull List<@NotNull LobbyChatLine> getChat() {
+    public @NotNull List<@NotNull RoomChatLine> getChat() {
         return List.copyOf(this.chat);
     }
 
@@ -197,24 +194,24 @@ public final class LobbyGuest<A> implements GameLobby<A> {
      * @return why the lobby ended for this guest before the start, or {@code null} while it did not
      */
     @Override
-    public @Nullable LobbyFailure getFailure() {
+    public @Nullable LobbyFailure findFailure() {
         return this.failure;
     }
 
     /**
      * @return why the host refused this guest, or {@code null} if it did not
      */
-    public @Nullable JoinRefusal getRefusal() {
+    public @Nullable JoinRefusal findRefusal() {
         LobbyFailure ended = this.failure;
 
-        return ended == null ? null : ended.getRefusal();
+        return ended == null ? null : ended.findRefusal();
     }
 
     /**
      * @return the started game, the same on every machine, or {@code null} before the start
      */
     @Override
-    public @Nullable NetworkGameStart<A> getStart() {
+    public @Nullable NetworkGameStart<A> findStart() {
         return this.start;
     }
 
@@ -226,26 +223,27 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     }
 
     /**
-     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getRoundTripMillis}), or
+     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getLatencyEstimate}), or
      * between the host and a guest on a network that measures none, the one their lobby connection measured.
      * <p>
      * Returns the round trip time to the host at the address of the lobby connection, and to another guest at the address the host named.
      *
      * @param peer the member's participant
-     * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} for this guest's member, a member the host did not name and before a measurement
+     * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} for this guest's member, a member the host did not name and before a
+     *         measurement
      */
     @Override
-    public long getRoundTripMillis(@NotNull LockstepPeer peer) {
+    public @NotNull LatencyEstimate getLatencyEstimate(@NotNull LockstepPeer peer) {
         LobbyConnection<A> current = this.connection;
         PeerReachability<A> reachability = this.network.getReachability();
 
         if (peer.getNumber() == LobbyHost.HOST_PEER_NUMBER) {
-            return current == null ? PeerReachability.UNKNOWN_ROUND_TRIP : current.getRoundTripMillis(reachability);
+            return current == null ? LatencyEstimate.UNKNOWN : current.getLatencyEstimate(reachability);
         }
 
         A address = this.meshAddresses.get(peer);
 
-        return address == null ? PeerReachability.UNKNOWN_ROUND_TRIP : reachability.getRoundTripMillis(address);
+        return address == null ? LatencyEstimate.UNKNOWN : reachability.getLatencyEstimate(address);
     }
 
     /**
@@ -292,13 +290,13 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     /**
      * Sends a chat line to the host, which relays it to every member.
      *
-     * @param text the text, at most {@value LobbyChatLine#MAXIMUM_TEXT_LENGTH} characters (longer text is cut)
+     * @param text the text, at most {@value RoomChatLine#MAXIMUM_TEXT_LENGTH} characters (longer text is cut)
      * @throws IOException           if the message cannot be written
      * @throws IllegalStateException if this machine is not in an open room
      */
     @Override
     public void sendChat(@NotNull String text) throws IOException {
-        String cut = text.length() > LobbyChatLine.MAXIMUM_TEXT_LENGTH ? text.substring(0, LobbyChatLine.MAXIMUM_TEXT_LENGTH) : text;
+        String cut = text.length() > RoomChatLine.MAXIMUM_TEXT_LENGTH ? text.substring(0, RoomChatLine.MAXIMUM_TEXT_LENGTH) : text;
 
         this.requireConnection().send(this.codec.createMessage(LobbyCodec.MessageType.CHAT, output -> output.writeUTF(cut)));
     }
@@ -339,7 +337,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
         if ((this.state == LobbyState.JOINING || this.state == LobbyState.OPEN) && this.isEnded(current)) {
             boolean answered = this.state == LobbyState.OPEN || !current.isFailed();
-            JoinRefusal refused = this.join.getRefusal();
+            JoinRefusal refused = this.join.findRefusal();
             LobbyFailureKind kind = answered ? LobbyFailureKind.CONNECTION_LOST : LobbyFailureKind.HOST_UNREACHABLE;
 
             this.fail(new LobbyFailure(refused == null ? kind : LobbyFailureKind.REFUSED, refused, null, null));
@@ -357,7 +355,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         Reachability reachability = this.network.getReachability().getReachability(host);
 
         if (reachability == Reachability.UNREACHABLE) {
-            JoinRefusal refused = this.join.getRefusal();
+            JoinRefusal refused = this.join.findRefusal();
 
             this.fail(new LobbyFailure(refused == null ? LobbyFailureKind.HOST_UNREACHABLE : LobbyFailureKind.REFUSED, refused, null, null));
 
@@ -420,7 +418,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
             LockstepPeer writer = this.getPeer(input.readUnsignedShort());
             String writerName = input.readUTF();
 
-            LobbyChatLine line = new LobbyChatLine(writer, writerName, input.readUTF());
+            RoomChatLine line = new RoomChatLine(writer, writerName, input.readUTF());
 
             LobbyHost.addChatLine(this.chat, line);
             this.listeners.notifyChat(line);
@@ -461,7 +459,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
      */
     private void reportMapState(@NotNull LobbyConnection<A> current) throws IOException {
         RoomState announced = this.room;
-        MapReference requested = this.mapExchange.getRequestedMap();
+        MapReference requested = this.mapExchange.findRequestedMap();
         LobbyMapState mapState = this.mapExchange.getState();
         int progress = this.mapExchange.getProgress();
         MapReference reported = this.reportedMap;

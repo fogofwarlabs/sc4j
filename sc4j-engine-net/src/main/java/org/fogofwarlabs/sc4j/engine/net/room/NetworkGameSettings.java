@@ -184,7 +184,7 @@ public final class NetworkGameSettings {
      * @return the offered turn rate whose turn spans the ticks of the rules' turns, or {@link #getDefaultTurnRate()} for other rules
      */
     public int readTurnRate(@NotNull SessionRules rules) {
-        TurnSchedule schedule = rules.getTurnSchedule();
+        TurnSchedule schedule = rules.findTurnSchedule();
 
         if (schedule != null) {
             for (int rate : this.turnRates) {

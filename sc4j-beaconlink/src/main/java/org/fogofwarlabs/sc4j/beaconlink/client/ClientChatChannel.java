@@ -42,7 +42,7 @@ final class ClientChatChannel implements ChatChannel {
      */
     @Override
     public @NotNull String getName() {
-        String name = this.topic.getChannelName();
+        String name = this.topic.findChannelName();
 
         return name == null ? "" : name;
     }

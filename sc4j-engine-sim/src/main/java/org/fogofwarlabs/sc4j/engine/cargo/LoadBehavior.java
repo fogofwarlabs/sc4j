@@ -57,7 +57,7 @@ public class LoadBehavior implements OrderBehavior<OrderContext> {
     @Override
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
         OrderSystem orders = context.getOrders();
-        Unit target = orders.getOrderTargetUnit(unit);
+        Unit target = orders.findOrderTargetUnit(unit);
 
         if (target == null) {
             this.end(context, unit);
@@ -100,9 +100,9 @@ public class LoadBehavior implements OrderBehavior<OrderContext> {
             return;
         }
 
-        OrderType orderType = orders.getOrderType(unit);
+        OrderType orderType = orders.findOrderType(unit);
 
-        if (this.cargo.load(unit, target) && orders.getOrderType(unit) == orderType) {
+        if (this.cargo.load(unit, target) && orders.findOrderType(unit) == orderType) {
             orders.finishOrder(unit);
         }
     }

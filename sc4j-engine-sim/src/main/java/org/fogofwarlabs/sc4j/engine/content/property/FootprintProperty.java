@@ -46,7 +46,7 @@ public final class FootprintProperty extends TypeProperty<Footprint> {
      * @return {@link Footprint#NONE}
      */
     @Override
-    public @NotNull Footprint getDefaultValue() {
+    public @NotNull Footprint findDefaultValue() {
         return Footprint.NONE;
     }
 

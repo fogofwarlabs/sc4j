@@ -84,14 +84,14 @@ public final class IntegerSetting extends SettingDefinition<Integer> {
     /**
      * @return the smallest allowed value ({@code min}), or {@code null} for no lower bound
      */
-    public @Nullable Integer getMinimum() {
+    public @Nullable Integer findMinimum() {
         return this.minimum;
     }
 
     /**
      * @return the largest allowed value ({@code max}), or {@code null} for no upper bound
      */
-    public @Nullable Integer getMaximum() {
+    public @Nullable Integer findMaximum() {
         return this.maximum;
     }
 
@@ -103,7 +103,7 @@ public final class IntegerSetting extends SettingDefinition<Integer> {
      */
     @Override
     @NotNull IntegerSetting withDefaultValue(@Nullable Integer defaultValue) {
-        return new IntegerSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+        return new IntegerSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage(),
                                   this.minimum, this.maximum, this.valueLabels);
     }
 
@@ -132,8 +132,8 @@ public final class IntegerSetting extends SettingDefinition<Integer> {
      * @throws IllegalArgumentException if a labelled value is outside the range
      */
     public @NotNull IntegerSetting withValueLabels(@NotNull Map<@NotNull Integer, @NotNull LocalizedText> valueLabels) {
-        return new IntegerSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), this.getDefaultValue(),
-                                  this.getMessage(), this.minimum, this.maximum, valueLabels);
+        return new IntegerSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), this.findDefaultValue(),
+                                  this.findMessage(), this.minimum, this.maximum, valueLabels);
     }
 
     /**
@@ -174,17 +174,17 @@ public final class IntegerSetting extends SettingDefinition<Integer> {
      * Runs the type's declarative checks on a value.
      *
      * @param value    the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @Override
     public void check(@NotNull Integer value, @NotNull ValidationResult.Builder problems) {
         int number = value;
 
         if (this.minimum != null && number < this.minimum) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.findMessage(),
                                      "{0} is below the minimum {1}.", number, this.minimum);
         } else if (this.maximum != null && number > this.maximum) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.findMessage(),
                                      "{0} is above the maximum {1}.", number, this.maximum);
         }
     }

@@ -50,6 +50,7 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -84,8 +85,8 @@ final class GameScreenTest {
     private static final int GROUND_X = 500;
     private static final int GROUND_Y = 200;
     private static final int DISPLAY_SCALE = 2;
-    private static final long KEY_SCROLL_MILLISECONDS = 100;
-    private static final float MILLISECONDS_PER_SECOND = 1000;
+    private static final long KEY_SCROLL_MILLIS = 100;
+    private static final float MILLIS_PER_SECOND = 1000;
     /**
      * The position of the first command card button: left of the window's right edge and below the top of the HUD panel.
      */
@@ -115,7 +116,7 @@ final class GameScreenTest {
     private static final int GAME_PICK_X = 7;
     private static final int GAME_PICK_Y = 9;
     private static final int GAME_INTERFACE_TICKS = 3;
-    private static final long STALL_MILLISECONDS = 10_000;
+    private static final long STALL_MILLIS = 10_000;
     /**
      * The column of a game's pointer outside the window.
      */
@@ -209,11 +210,11 @@ final class GameScreenTest {
             float top = height - GAME_PANEL_HEIGHT;
 
             hud.setViewInsets(0, 0, 0, GAME_PANEL_HEIGHT);
-            hidePart(hud.getResourceDisplay());
-            hidePart(hud.getConsolePlate());
-            placePart(hud.getMinimapDisplay(), 0, top, GAME_PANEL_HEIGHT);
-            placePart(hud.getSelectionDisplay(), GAME_PANEL_HEIGHT, top, width - 2 * GAME_PANEL_HEIGHT);
-            placePart(hud.getCommandDisplay(), width - GAME_PANEL_HEIGHT, top, GAME_PANEL_HEIGHT);
+            hidePart(hud.findResourceDisplay());
+            hidePart(hud.findConsolePlate());
+            placePart(hud.findMinimapDisplay(), 0, top, GAME_PANEL_HEIGHT);
+            placePart(hud.findSelectionDisplay(), GAME_PANEL_HEIGHT, top, width - 2 * GAME_PANEL_HEIGHT);
+            placePart(hud.findCommandDisplay(), width - GAME_PANEL_HEIGHT, top, GAME_PANEL_HEIGHT);
         }
     }
 
@@ -291,7 +292,7 @@ final class GameScreenTest {
 
         private int keys;
         private int ticks;
-        private long milliseconds;
+        private long millis;
 
         private boolean dragging;
         private boolean registered;
@@ -299,9 +300,9 @@ final class GameScreenTest {
         private GameCameraDriver(@NotNull Camera camera) {
             this.camera = camera;
 
-            this.keys         = 0;
-            this.ticks        = 0;
-            this.milliseconds = 0;
+            this.keys   = 0;
+            this.ticks  = 0;
+            this.millis = 0;
 
             this.dragging   = false;
             this.registered = false;
@@ -335,8 +336,8 @@ final class GameScreenTest {
         }
 
         @Override
-        public void update(long milliseconds, float pointerX, float pointerY, boolean dragging) {
-            this.milliseconds += milliseconds;
+        public void update(long millis, float pointerX, float pointerY, boolean dragging) {
+            this.millis += millis;
             this.dragging = dragging;
         }
 
@@ -559,7 +560,7 @@ final class GameScreenTest {
      */
     private static final class CountingLayer implements WorldLayer {
         private int updateCount;
-        private long updateMilliseconds;
+        private long updateMillis;
         private int updateTicks;
 
         private int lastGameTicks;
@@ -570,9 +571,9 @@ final class GameScreenTest {
         private int themeCount;
 
         private CountingLayer() {
-            this.updateCount        = 0;
-            this.updateMilliseconds = 0;
-            this.updateTicks        = 0;
+            this.updateCount  = 0;
+            this.updateMillis = 0;
+            this.updateTicks  = 0;
 
             this.lastGameTicks = 0;
             this.lastPaused    = false;
@@ -590,7 +591,7 @@ final class GameScreenTest {
         @Override
         public void update(@NotNull FrameTime time) {
             this.updateCount++;
-            this.updateMilliseconds += time.getMilliseconds();
+            this.updateMillis += time.getMillis();
             this.updateTicks += time.getInterfaceTicks();
 
             this.lastGameTicks = time.getGameTicks();
@@ -686,12 +687,12 @@ final class GameScreenTest {
     private static final class GameMinimap implements MinimapDisplay {
         private final @NotNull HudArea area;
 
-        private long milliseconds;
+        private long millis;
 
         private GameMinimap() {
             this.area = new HudArea();
 
-            this.milliseconds = 0;
+            this.millis = 0;
         }
 
         @Override
@@ -705,8 +706,8 @@ final class GameScreenTest {
         }
 
         @Override
-        public void update(long milliseconds) {
-            this.milliseconds += milliseconds;
+        public void update(long millis) {
+            this.millis += millis;
         }
 
         @Override
@@ -827,10 +828,10 @@ final class GameScreenTest {
 
         return new GameScreen.Builder(session, skirmish.getView(), canvas, new UiLayerStack(), font, new SquareProjection(),
                                       type -> type.getId().getName(), Locale.ENGLISH)
-                .setIssuer(context -> new StandardCommandIssuer(session.getLocalPlayer(), session.getCommandSink(),
+                .setIssuer(context -> new StandardCommandIssuer(session.findLocalPlayer(), session.findCommandSink(),
                                                                 context.getScreenSelection().getSelection(), bindings, context.getTargetPicker()))
                 .setWorldView(context -> new WorldView(List.of(layer)))
-                .setHud(context -> new GameHud(Theme.builder().set(Widget.FONT, context.getFont()).build(), context.getTexts()))
+                .setHud(context -> new GameHud(new Theme.Builder().set(Widget.FONT, context.getFont()).build(), context.getTexts()))
                 .setInput(context -> {
                     ScreenInput route = new ScreenInput();
 
@@ -880,7 +881,7 @@ final class GameScreenTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         GameView view = skirmish.getView();
-        LocalInputs queue = (LocalInputs) session.getCommandSink();
+        LocalInputs queue = (LocalInputs) session.findCommandSink();
 
         Assertions.assertNotNull(queue);
 
@@ -912,20 +913,20 @@ final class GameScreenTest {
 
             click(screen, PointerButton.LEFT, buttonX, buttonY);
 
-            Assertions.assertSame(move, screen.getIssuer().getPendingAction(), "the command card button waits for a target");
+            Assertions.assertSame(move, screen.getIssuer().findPendingAction(), "the command card button waits for a target");
 
             click(screen, PointerButton.LEFT, GROUND_X, GROUND_Y);
 
-            Assertions.assertNull(screen.getIssuer().getPendingAction());
+            Assertions.assertNull(screen.getIssuer().findPendingAction());
             Assertions.assertEquals(1, queue.getQueuedCount(), "a left press on the map issues the pending move");
 
             screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.M, 0));
 
-            Assertions.assertSame(move, screen.getIssuer().getPendingAction(), "the hotkey runs the button's action");
+            Assertions.assertSame(move, screen.getIssuer().findPendingAction(), "the hotkey runs the button's action");
 
             screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0));
 
-            Assertions.assertNull(screen.getIssuer().getPendingAction());
+            Assertions.assertNull(screen.getIssuer().findPendingAction());
 
             click(screen, PointerButton.RIGHT, StandardHudLayout.PANEL_HEIGHT / 2f, HEIGHT - StandardHudLayout.PANEL_HEIGHT / 2f);
 
@@ -941,14 +942,14 @@ final class GameScreenTest {
 
             Assertions.assertTrue(screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.RIGHT, 0)));
 
-            screen.update(KEY_SCROLL_MILLISECONDS);
+            screen.update(KEY_SCROLL_MILLIS);
 
-            Assertions.assertEquals(cameraX + ContinuousScrollRate.DEFAULT_KEY_SPEED * KEY_SCROLL_MILLISECONDS / MILLISECONDS_PER_SECOND,
+            Assertions.assertEquals(cameraX + ContinuousScrollRate.DEFAULT_KEY_SPEED * KEY_SCROLL_MILLIS / MILLIS_PER_SECOND,
                                     screen.getCamera().getX(), 1, "a held arrow key scrolls the camera");
 
             screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.RIGHT, 0));
             cameraX = screen.getCamera().getX();
-            screen.update(KEY_SCROLL_MILLISECONDS);
+            screen.update(KEY_SCROLL_MILLIS);
 
             Assertions.assertEquals(cameraX, screen.getCamera().getX(), 1, "a released arrow key stops the scroll");
 
@@ -960,7 +961,7 @@ final class GameScreenTest {
         session.runTick();
 
         Assertions.assertEquals(0, queue.getQueuedCount());
-        Assertions.assertSame(skirmish.getScenario().getMove(), scoutView.getOrderType());
+        Assertions.assertSame(skirmish.getScenario().getMove(), scoutView.findOrderType());
     }
 
     @Test
@@ -978,7 +979,7 @@ final class GameScreenTest {
             Assertions.assertEquals(HEIGHT, screen.getCamera().getScreenHeight());
 
             StandardCameraDriver driver = Assertions.assertInstanceOf(StandardCameraDriver.class, screen.getCameraDriver());
-            Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().getMinimapDisplay());
+            Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().findMinimapDisplay());
 
             Assertions.assertSame(driver.getScrollRate(), driver.getScroll().getRate(), "the camera scroll runs at the screen's rate");
             Assertions.assertEquals(HEIGHT - StandardHudLayout.PANEL_HEIGHT + StandardHudLayout.SECTION_GAP, minimap.getY());
@@ -1000,12 +1001,12 @@ final class GameScreenTest {
 
             hud.setHudLayout(new GameHudLayout());
 
-            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, hud.getCommandDisplay());
-            Minimap minimap = Assertions.assertInstanceOf(Minimap.class, hud.getMinimapDisplay());
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, hud.findCommandDisplay());
+            Minimap minimap = Assertions.assertInstanceOf(Minimap.class, hud.findMinimapDisplay());
 
             Assertions.assertEquals(GAME_CARD_COLUMNS, card.getCellCount(), "the layout's grid before the first layout");
 
-            screen.setTheme(Theme.builder().set(SelectionPanel.SKIN, (drawCanvas, theme, panel, x, y) -> skinDraws.incrementAndGet()).build());
+            screen.setTheme(new Theme.Builder().set(SelectionPanel.SKIN, (drawCanvas, theme, panel, x, y) -> skinDraws.incrementAndGet()).build());
             draw(screen);
 
             Assertions.assertEquals(0, minimap.getX());
@@ -1033,17 +1034,17 @@ final class GameScreenTest {
              GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font)) {
             HudLayer hud = screen.getHud();
             Widget region = hud.getQueueRegion();
-            ConsolePlate plate = Assertions.assertInstanceOf(ConsolePlate.class, hud.getConsolePlate());
-            SelectionPanel selectionPanel = Assertions.assertInstanceOf(SelectionPanel.class, hud.getSelectionDisplay());
-            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, hud.getCommandDisplay());
-            Widget[] sections = {Assertions.assertInstanceOf(Minimap.class, hud.getMinimapDisplay()), selectionPanel, region, card};
+            ConsolePlate plate = Assertions.assertInstanceOf(ConsolePlate.class, hud.findConsolePlate());
+            SelectionPanel selectionPanel = Assertions.assertInstanceOf(SelectionPanel.class, hud.findSelectionDisplay());
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, hud.findCommandDisplay());
+            Widget[] sections = {Assertions.assertInstanceOf(Minimap.class, hud.findMinimapDisplay()), selectionPanel, region, card};
             float sectionTop = height - StandardHudLayout.getConsoleHeight(height) + StandardHudLayout.SECTION_GAP;
             float queueWidth = hud.getTheme().getSize(HudStyles.QUEUE_PANEL_WIDTH);
 
             hud.setQueueDisplay(panel);
             screen.draw(UiSurface.of(width, height, DisplayScale.ONE));
 
-            Assertions.assertSame(panel, hud.getQueueDisplay());
+            Assertions.assertSame(panel, hud.findQueueDisplay());
             Assertions.assertEquals(1, panel.drawCount, "the console draws the hosted panel");
             Assertions.assertSame(hud.getTheme(), panel.getTheme(), "the panel wears the HUD theme");
             Assertions.assertEquals(region.getWidth(), panel.getWidth(), "the panel fills the queue region");
@@ -1083,7 +1084,7 @@ final class GameScreenTest {
             hud.setQueueDisplay(null);
             screen.draw(UiSurface.of(width, height, DisplayScale.ONE));
 
-            Assertions.assertNull(hud.getQueueDisplay());
+            Assertions.assertNull(hud.findQueueDisplay());
             Assertions.assertEquals(1, panel.drawCount, "a removed panel is not drawn");
             Assertions.assertEquals(selectionWidth + panel.getWidth() + StandardHudLayout.SECTION_GAP, selectionPanel.getWidth(),
                                     "the selection panel takes the region back");
@@ -1094,7 +1095,7 @@ final class GameScreenTest {
     void game_screen_reports_each_selection_by_the_player_but_none_by_code() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         RecordingListener listener = new RecordingListener();
 
@@ -1138,7 +1139,7 @@ final class GameScreenTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         RecordingListener listener = new RecordingListener();
@@ -1179,8 +1180,8 @@ final class GameScreenTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
-        Player player = session.getLocalPlayer();
-        LocalInputs queue = (LocalInputs) session.getCommandSink();
+        Player player = session.findLocalPlayer();
+        LocalInputs queue = (LocalInputs) session.findCommandSink();
         GameView view = createViewOfItsOwn(skirmish.getView());
         UnitType keepType = skirmish.getScenario().getKeep();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
@@ -1213,7 +1214,7 @@ final class GameScreenTest {
             click(screen, PointerButton.LEFT, (FREE_SITE_X - camera.getX()) * camera.getZoom(), (FREE_SITE_Y - camera.getY()) * camera.getZoom());
             draw(screen);
 
-            Assertions.assertNull(screen.getIssuer().getPendingAction());
+            Assertions.assertNull(screen.getIssuer().findPendingAction());
             Assertions.assertEquals(1, queue.getQueuedCount(), "the build command takes the picked site");
         }
     }
@@ -1223,7 +1224,7 @@ final class GameScreenTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         UnitType keepType = skirmish.getScenario().getKeep();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         List<String> ghosts = new ArrayList<>();
@@ -1259,7 +1260,7 @@ final class GameScreenTest {
                                                              (keep.getPositionY() - camera.getY()) * camera.getZoom()));
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertSame(keepType, placement.getType(), "the waiting construction shows the building's footprint");
+            Assertions.assertSame(keepType, placement.findType(), "the waiting construction shows the building's footprint");
             Assertions.assertSame(worker, placement.findBuilder(), "the worker that would build is the builder of the site's checks");
             Assertions.assertFalse(placement.isBuildable(), "a site over the standing keep is blocked");
             Assertions.assertEquals(List.of(keepType.getId().getName() + " " + Integer.toHexString(PlacementLayer.BLOCKED_GHOST_COLOR)), ghosts);
@@ -1279,7 +1280,7 @@ final class GameScreenTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         UnitType keepType = skirmish.getScenario().getKeep();
         ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
@@ -1328,7 +1329,7 @@ final class GameScreenTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         UnitType keepType = skirmish.getScenario().getKeep();
         PlacementRules standard = skirmish.getView().findPlacementRules();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
@@ -1388,7 +1389,7 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, stack, font)) {
-            Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().getMinimapDisplay());
+            Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().findMinimapDisplay());
             Camera camera = screen.getCamera();
 
             draw(screen);
@@ -1457,7 +1458,7 @@ final class GameScreenTest {
             float scoutY = scoutView.getY() - screen.getCamera().getY();
             float plateY = HEIGHT - StandardHudLayout.SECTION_GAP / 2f;
 
-            Assertions.assertTrue(Assertions.assertInstanceOf(ConsolePlate.class, screen.getHud().getConsolePlate()).isAt(scoutX, plateY));
+            Assertions.assertTrue(Assertions.assertInstanceOf(ConsolePlate.class, screen.getHud().findConsolePlate()).isAt(scoutX, plateY));
 
             screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, scoutX - BOX_MARGIN, scoutY - BOX_MARGIN, false));
             screen.handleInput(InputEvent.createPointerMoved(scoutX + BOX_MARGIN, plateY));
@@ -1516,14 +1517,14 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
-            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().findCommandDisplay());
             CommandAction action = new OpenPageAction(card, CommandPage.ROOT);
             Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
 
             Assertions.assertNotNull(scout);
 
             screen.setCommandCardSource((player, units, capacity) -> List.of(
-                    CommandButton.builder("Scout", action).setDescription(description.get()).build()
+                    new CommandButton.Builder("Scout", action).setDescription(description.get()).build()
             ), null);
             SkirmishSessionScenario.getOrderedSelection(screen).select(scout);
             screen.update(1);
@@ -1539,7 +1540,7 @@ final class GameScreenTest {
             session.runTick();
             screen.update(1);
 
-            Assertions.assertEquals(description.get(), card.getButtons().getFirst().getDescription());
+            Assertions.assertEquals(description.get(), card.getButtons().getFirst().findDescription());
         }
     }
 
@@ -1552,7 +1553,7 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font)) {
-            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().findCommandDisplay());
             AtomicReference<CommandAction> action = new AtomicReference<>(new OpenPageAction(card, CommandPage.ROOT));
             Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
 
@@ -1567,6 +1568,57 @@ final class GameScreenTest {
             screen.update(1);
 
             Assertions.assertSame(action.get(), card.getButtons().getFirst().getAction());
+        }
+    }
+
+    @Test
+    void game_screen_goes_back_to_its_saved_view() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = skirmish.getSession();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+
+        skirmish.runTicks(TICKS);
+
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
+             GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().findCommandDisplay());
+            CommandPage page = new CommandPage();
+            OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
+            Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
+
+            Assertions.assertNotNull(scout);
+
+            screen.getSelection().select(scout);
+            screen.update(1);
+            card.openPage(page);
+            screen.getIssuer().run(move, false);
+            screen.update(1);
+
+            float x = screen.getCamera().getX();
+
+            try (SimulationState state = session.getSimulation().saveState()) {
+                for (int count = 0; count < 2; count++) {
+                    screen.getCamera().moveTo(x + 1, 0);
+                    screen.getIssuer().cancel();
+                    screen.getSelection().clear();
+                    screen.update(1);
+
+                    Assertions.assertSame(CommandPage.ROOT, card.getPage());
+
+                    state.restore();
+                    screen.update(1);
+
+                    Assertions.assertEquals(x, screen.getCamera().getX());
+                    Assertions.assertEquals(List.of(scout), screen.getSelection().getUnits());
+                    Assertions.assertSame(move, screen.getIssuer().findPendingAction());
+                    Assertions.assertSame(page, card.getPage());
+                }
+            }
+
+            screen.getSelection().clear();
+            screen.update(1);
+
+            Assertions.assertSame(CommandPage.ROOT, card.getPage(), "a later change of the selection closes the page");
         }
     }
 
@@ -1605,7 +1657,7 @@ final class GameScreenTest {
             GameCameraDriver driver = Assertions.assertInstanceOf(GameCameraDriver.class, screen.getCameraDriver());
             GameSelection selection = Assertions.assertInstanceOf(GameSelection.class, screen.getScreenSelection());
             GameNotices notices = Assertions.assertInstanceOf(GameNotices.class, screen.getNotices());
-            SelectionPanel panel = Assertions.assertInstanceOf(SelectionPanel.class, screen.getHud().getSelectionDisplay());
+            SelectionPanel panel = Assertions.assertInstanceOf(SelectionPanel.class, screen.getHud().findSelectionDisplay());
 
             screen.registerCommands(registry);
             draw(screen);
@@ -1614,7 +1666,7 @@ final class GameScreenTest {
             Assertions.assertSame(selection.getSelection(), screen.getSelection());
             Assertions.assertSame(selection.getSelection(), screen.getIssuer().getSelection(), "the engine issuer commands the game's selection");
             Assertions.assertSame(selection.getSelection(), panel.getSelection(), "the engine selection panel shows and asks the game's selection");
-            Assertions.assertInstanceOf(Minimap.class, screen.getHud().getMinimapDisplay(), "the engine HUD stays");
+            Assertions.assertInstanceOf(Minimap.class, screen.getHud().findMinimapDisplay(), "the engine HUD stays");
             Assertions.assertTrue(screen.getWorldView().getLayers().contains(screen.getPlacement()));
             Assertions.assertTrue(screen.getWorldView().getLayers().stream().anyMatch(SelectionLayer.class::isInstance),
                                   "the engine selection layer outlines the game's selection and drag");
@@ -1627,11 +1679,11 @@ final class GameScreenTest {
 
             click(screen, PointerButton.LEFT, GROUND_X, GROUND_Y);
             selection.dragging = true;
-            screen.update(KEY_SCROLL_MILLISECONDS);
+            screen.update(KEY_SCROLL_MILLIS);
 
             Assertions.assertEquals(1, driver.keys, "the route hands the game driver the keys");
-            Assertions.assertEquals(KEY_SCROLL_MILLISECONDS, driver.milliseconds);
-            Assertions.assertEquals(KEY_SCROLL_MILLISECONDS / screen.getInterfacePacer().getTickRate().getMilliseconds(), driver.ticks,
+            Assertions.assertEquals(KEY_SCROLL_MILLIS, driver.millis);
+            Assertions.assertEquals(KEY_SCROLL_MILLIS / screen.getInterfacePacer().getTickRate().getMillis(), driver.ticks,
                                     "the screen's interface pacer counts the ticks of the time for the game driver");
             Assertions.assertTrue(driver.dragging, "the edge scroll pauses while the game's selection drags");
             Assertions.assertEquals(3, selection.inputs, "the route hands the game's selection the pointer move, press and release");
@@ -1648,7 +1700,7 @@ final class GameScreenTest {
             Assertions.assertEquals(ticks + GAME_INTERFACE_TICKS, driver.ticks, "a game with a clock of its own passes its interface ticks");
             Assertions.assertThrows(IllegalArgumentException.class, () -> screen.update(0, -1));
 
-            screen.update(STALL_MILLISECONDS);
+            screen.update(STALL_MILLIS);
 
             Assertions.assertEquals(ticks + GAME_INTERFACE_TICKS + GameScreen.INTERFACE_MAXIMUM_TICKS_PER_UPDATE, driver.ticks,
                                     "a stalled client does not catch up in a burst");
@@ -1665,7 +1717,7 @@ final class GameScreenTest {
     void a_game_builds_the_screen_with_its_own_issuer_world_view_hud_and_input_route() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         Game game = skirmish.getSession().getGame();
-        Player player = skirmish.getSession().getLocalPlayer();
+        Player player = skirmish.getSession().findLocalPlayer();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         RecordingListener listener = new RecordingListener();
         KeyBindingTable<CommandAction> bindings = new KeyBindingTable<>();
@@ -1755,10 +1807,10 @@ final class GameScreenTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         OrderedSelection selection = new OrderedSelection(OrderedSelection.UNBOUNDED_CAPACITY);
-        CommandIssuer issuer = new StandardCommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(player, session.findCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
         TrainAction train = new TrainAction(game, new TrainUnitCommandType(TRAIN_ID), skirmish.getScenario().getKeeper());
         RecordingListener first = new RecordingListener();
         RecordingListener second = new RecordingListener();
@@ -1878,10 +1930,10 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = createScreenOfGameRoute(skirmish, canvas, font, new KeyBindingTable<>(), layer, new AtomicInteger())) {
-            screen.updateParts(KEY_SCROLL_MILLISECONDS, GAME_INTERFACE_TICKS);
+            screen.updateParts(KEY_SCROLL_MILLIS, GAME_INTERFACE_TICKS);
 
             Assertions.assertEquals(1, layer.updateCount);
-            Assertions.assertEquals(KEY_SCROLL_MILLISECONDS, layer.updateMilliseconds, "the layer gets the frame time");
+            Assertions.assertEquals(KEY_SCROLL_MILLIS, layer.updateMillis, "the layer gets the frame time");
             Assertions.assertEquals(GAME_INTERFACE_TICKS, layer.updateTicks, "and the interface ticks due");
             Assertions.assertEquals(0, layer.drawCount, "before the frame draws");
 
@@ -1892,11 +1944,11 @@ final class GameScreenTest {
 
             Assertions.assertEquals(1, layer.updateCount, "only the parts step updates the layers");
 
-            screen.update(KEY_SCROLL_MILLISECONDS, 0);
+            screen.update(KEY_SCROLL_MILLIS, 0);
             draw(screen);
 
             Assertions.assertEquals(2, layer.updateCount, "the update runs the parts step");
-            Assertions.assertEquals(2 * KEY_SCROLL_MILLISECONDS, layer.updateMilliseconds);
+            Assertions.assertEquals(2 * KEY_SCROLL_MILLIS, layer.updateMillis);
             Assertions.assertEquals(GAME_INTERFACE_TICKS, layer.updateTicks);
             Assertions.assertEquals(1, layer.drawCount);
         }
@@ -1911,7 +1963,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = createScreenOfGameRoute(skirmish, canvas, font, new KeyBindingTable<>(), layer, new AtomicInteger())) {
             skirmish.runTicks(TICKS);
-            screen.updateParts(KEY_SCROLL_MILLISECONDS, 0);
+            screen.updateParts(KEY_SCROLL_MILLIS, 0);
 
             Assertions.assertEquals(TICKS, layer.lastGameTicks, "the ticks the game ran since the screen opened");
             Assertions.assertEquals(TICKS, screen.getFrameTime().getGameTicks());
@@ -1919,7 +1971,7 @@ final class GameScreenTest {
             Assertions.assertFalse(layer.lastJumped);
 
             screen.setPaused(true);
-            screen.updateParts(KEY_SCROLL_MILLISECONDS, 0);
+            screen.updateParts(KEY_SCROLL_MILLIS, 0);
 
             Assertions.assertEquals(0, layer.lastGameTicks);
             Assertions.assertTrue(layer.lastPaused, "the screen reports the pause its owner set");
@@ -1927,13 +1979,13 @@ final class GameScreenTest {
             screen.setPaused(false);
             screen.reportTimeJump();
             skirmish.runTicks(TICKS);
-            screen.updateParts(KEY_SCROLL_MILLISECONDS, 0);
+            screen.updateParts(KEY_SCROLL_MILLIS, 0);
 
             Assertions.assertTrue(layer.lastJumped);
             Assertions.assertEquals(0, layer.lastGameTicks, "a jump runs no ticks for the layers");
 
             skirmish.runTicks(1);
-            screen.updateParts(KEY_SCROLL_MILLISECONDS, 0);
+            screen.updateParts(KEY_SCROLL_MILLIS, 0);
 
             Assertions.assertFalse(layer.lastJumped, "a jump is reported for one frame");
             Assertions.assertEquals(1, layer.lastGameTicks);
@@ -1962,14 +2014,14 @@ final class GameScreenTest {
             float cameraX = camera.getX();
 
             screen.handleInput(InputEvent.createPointerMoved(GROUND_X, GROUND_Y));
-            screen.update(KEY_SCROLL_MILLISECONDS);
+            screen.update(KEY_SCROLL_MILLIS);
 
             Assertions.assertTrue(camera.getX() > cameraX, "the edge scroll follows the game's pointer, not the route's last move");
             Assertions.assertEquals(CursorContext.SCROLL_RIGHT, screen.getCursorResolver().findContext(), "and so does the cursor");
 
             pointer.moveTo(NO_POINTER, GROUND_Y);
             cameraX = camera.getX();
-            screen.update(KEY_SCROLL_MILLISECONDS);
+            screen.update(KEY_SCROLL_MILLIS);
 
             Assertions.assertEquals(cameraX, camera.getX(), "a pointer outside the window scrolls nothing");
             Assertions.assertEquals(CursorContext.NORMAL, screen.getCursorResolver().findContext(), "and hovers nothing");
@@ -2000,7 +2052,7 @@ final class GameScreenTest {
 
             screen.getHud().setMinimapDisplay(minimap);
             screen.layOut(WIDTH, HEIGHT);
-            screen.update(KEY_SCROLL_MILLISECONDS);
+            screen.update(KEY_SCROLL_MILLIS);
 
             float centerX = area.getLeft() + area.getWidth() / 2;
             float centerY = area.getTop() + area.getHeight() / 2;
@@ -2015,7 +2067,7 @@ final class GameScreenTest {
             Assertions.assertNotNull(target);
             Assertions.assertEquals(GAME_PICK_X, target.getX(), "the screen picks through the game's part");
             Assertions.assertEquals(GAME_PICK_Y, target.getY());
-            Assertions.assertEquals(KEY_SCROLL_MILLISECONDS, minimap.milliseconds, "the screen moves the part's time on");
+            Assertions.assertEquals(KEY_SCROLL_MILLIS, minimap.millis, "the screen moves the part's time on");
         }
     }
 

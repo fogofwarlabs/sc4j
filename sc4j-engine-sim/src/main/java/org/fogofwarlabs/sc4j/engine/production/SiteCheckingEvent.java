@@ -79,7 +79,7 @@ public final class SiteCheckingEvent extends PreEvent {
     /**
      * @return the unit that places the building, or {@code null} for a site without builder
      */
-    public @Nullable Unit getBuilder() {
+    public @Nullable Unit findBuilder() {
         return this.builder;
     }
 
@@ -114,7 +114,7 @@ public final class SiteCheckingEvent extends PreEvent {
     /**
      * @return the player whose view counts, or {@code null} for every unit
      */
-    public @Nullable Player getViewer() {
+    public @Nullable Player findViewer() {
         return this.viewer;
     }
 

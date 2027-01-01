@@ -96,7 +96,7 @@ public class InstalledRuntimeProgram extends RuntimeProgram {
     /**
      * @return the arguments of the launch file, or {@code null} if it could not be read
      */
-    public @Nullable List<@NotNull String> getLaunchArguments() {
+    public @Nullable List<@NotNull String> findLaunchArguments() {
         return this.launchArguments;
     }
 

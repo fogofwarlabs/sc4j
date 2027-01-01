@@ -135,6 +135,15 @@ final class ModsScreenTest {
         }
 
         /**
+         * Called when the user opens what the mod is allowed for always.
+         *
+         * @param entry the mod
+         */
+        @Override
+        public void onOpenPermissions(@NotNull ModEntry entry) {
+        }
+
+        /**
          * Called when the user updates the mod to its newer release.
          *
          * @param entry the mod
@@ -176,7 +185,7 @@ final class ModsScreenTest {
      */
     private static @Nullable Object readSavedValue(@NotNull InstallLayout install, @NotNull ModCatalog catalog, @NotNull ModEntry entry,
                                                    @NotNull String key) {
-        SettingsForm form = createScreen(install, catalog).getForm(entry);
+        SettingsForm form = createScreen(install, catalog).findForm(entry);
 
         Assertions.assertNotNull(form);
 
@@ -184,7 +193,7 @@ final class ModsScreenTest {
 
         Assertions.assertNotNull(field);
 
-        return field.getValue();
+        return field.findValue();
     }
 
     @Test
@@ -235,7 +244,7 @@ final class ModsScreenTest {
     @Test
     void the_form_shows_the_listed_engine_settings_and_a_save_keeps_the_others(@TempDir @NotNull Path directory) throws Exception {
         InstallLayout install = InstallLayout.of(directory);
-        SettingValuesFile file = new SettingValuesFile(install.getModFiles("example").getSettingsFile());
+        SettingValuesFile file = new SettingValuesFile(install.getModLayout("example").getSettingsFile());
         byte[] manifest = SHOWING_MANIFEST.getBytes(StandardCharsets.UTF_8);
 
         Files.createDirectories(install.getModsDirectory());
@@ -251,7 +260,7 @@ final class ModsScreenTest {
             ModsScreen screen = createScreen(install, catalog);
             HBox root = screen.getRoot();
             Scene scene = new Scene(root, SCENE_WIDTH, SCENE_HEIGHT);
-            SettingsForm form = screen.getForm(entry);
+            SettingsForm form = screen.findForm(entry);
 
             Assertions.assertNotNull(form);
             Assertions.assertEquals(List.of("windowed", "player", "musicVolume"),

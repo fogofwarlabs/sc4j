@@ -51,8 +51,8 @@ final class KeyCaptureFieldTest {
         Assertions.assertTrue(field.isWaiting(), "a modifier key alone is no captured key");
         Assertions.assertTrue(press(layer, Key.F5, CONTROL_AND_CAPS_LOCK));
         Assertions.assertFalse(field.isWaiting());
-        Assertions.assertEquals(Hotkey.of(Key.F5, KeyModifier.CONTROL.getMask()), field.getCapturedKey(), "the lock keys are left out");
-        Assertions.assertEquals(field.getCapturedKey().toString(), field.getText());
+        Assertions.assertEquals(Hotkey.of(Key.F5, KeyModifier.CONTROL.getMask()), field.findCapturedKey(), "the lock keys are left out");
+        Assertions.assertEquals(field.findCapturedKey().toString(), field.getText());
         Assertions.assertEquals(1, changes[0]);
     }
 
@@ -70,7 +70,7 @@ final class KeyCaptureFieldTest {
         Assertions.assertTrue(field.isWaiting(), "a press on the field makes it wait");
         Assertions.assertTrue(press(layer, Key.ESCAPE, 0));
         Assertions.assertFalse(field.isWaiting());
-        Assertions.assertEquals(Hotkey.of(Key.A), field.getCapturedKey());
+        Assertions.assertEquals(Hotkey.of(Key.A), field.findCapturedKey());
         Assertions.assertEquals(0, cancels[0]);
     }
 
@@ -86,7 +86,7 @@ final class KeyCaptureFieldTest {
 
         Assertions.assertTrue(layer.handleCharacter('q'));
         Assertions.assertTrue(layer.handleKey(UiKey.BACKSPACE));
-        Assertions.assertNull(field.getCapturedKey());
+        Assertions.assertNull(field.findCapturedKey());
         Assertions.assertEquals("", field.getText());
         Assertions.assertEquals(1, changes[0]);
 

@@ -235,7 +235,7 @@ final class PeerRoutingSimulationTest {
         SybilCluster sybils = new SybilCluster(network, SYBIL_COUNT, SYBIL_FIRST_OCTET, SYBIL_SECOND_OCTET, PROOF_DIFFICULTY);
         MeshPeer victimPeer = victim.getPeer();
 
-        Assertions.assertNull(victim.getNat(), "the victim is a public host");
+        Assertions.assertNull(victim.findNat(), "the victim is a public host");
 
         for (int round = 0; round < ATTACK_ROUNDS; round++) {
             sybils.attack(victim.getAddress(), victimPeer.getId());

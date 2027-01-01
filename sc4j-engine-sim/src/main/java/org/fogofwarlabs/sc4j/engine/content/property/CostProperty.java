@@ -40,7 +40,7 @@ public final class CostProperty extends TypeProperty<ResourceCost> {
      * @return {@link ResourceCost#NONE}
      */
     @Override
-    public @NotNull ResourceCost getDefaultValue() {
+    public @NotNull ResourceCost findDefaultValue() {
         return ResourceCost.NONE;
     }
 

@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit;
  * capture.
  */
 final class AdaptiveSnapshotIntervalTest {
-    private static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(42);
+    private static final @NotNull TickRate TICK_RATE = TickRate.ofMillis(42);
     private static final long CAPTURE_NANOS = 5_000_000L;
     private static final long CHEAP_CAPTURE_NANOS = 100_000L;
     private static final long SIMULATION_NANOS = 7_000_000L;
@@ -29,7 +29,7 @@ final class AdaptiveSnapshotIntervalTest {
      * A tick of 20 ms with a simulation of 10.3 ms and a capture and restore of 3.8 ms each: a rollback frame of 17.9 ms with a snapshot before
      * every tick, of 28.2 ms every second tick.
      */
-    private static final @NotNull TickRate SLOW_GAME_RATE = TickRate.ofMilliseconds(20);
+    private static final @NotNull TickRate SLOW_GAME_RATE = TickRate.ofMillis(20);
     private static final long SLOW_GAME_CAPTURE_NANOS = 3_786_435L;
     private static final long SLOW_GAME_SIMULATION_NANOS = 10_327_699L;
     /**

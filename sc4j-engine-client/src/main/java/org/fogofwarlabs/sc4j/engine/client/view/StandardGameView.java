@@ -171,7 +171,7 @@ public class StandardGameView implements GameView {
             if (slot != null) {
                 int color = teamColors[Math.floorMod(slot.getColorIndex(), teamColors.length)];
 
-                views[player.getIndex()] = new PlayerView(player, slot.getFaction(), slot.getTeam(), slot.getControllerKind(),
+                views[player.getIndex()] = new PlayerView(player, slot.findFaction(), slot.getTeam(), slot.getControllerKind(),
                                                           slot.getColorIndex(), color);
             }
         }
@@ -259,7 +259,7 @@ public class StandardGameView implements GameView {
         this.dyingUnits    = new ArrayList<>();
         this.dyingUnitList = Collections.unmodifiableList(this.dyingUnits);
 
-        this.projectileMotion  = game.getSystem(ProjectileSystem.KEY).getMotionState();
+        this.projectileMotion  = game.getSystem(ProjectileSystem.KEY).findMotionState();
         this.projectileVisuals = animation != null ? animation.findVisuals(Projectile.KIND) : null;
 
         this.projectileViews = new StandardProjectileView[game.getPool(Projectile.KIND).getCapacity() + 1];
@@ -288,7 +288,7 @@ public class StandardGameView implements GameView {
      * @return the player this client plays, or {@code null} for an observer or a replay viewer
      */
     @Override
-    public @Nullable Player getLocalPlayer() {
+    public @Nullable Player findLocalPlayer() {
         return this.localPlayer;
     }
 
@@ -366,7 +366,7 @@ public class StandardGameView implements GameView {
 
         this.units.clear();
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             this.units.add(unit);
         }
 
@@ -374,7 +374,7 @@ public class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the dying units, the retired slots of the unit pool ({@link EntityPool#getFirstRetired()}), in the order they died. They keep their
+     * Returns the dying units, the retired slots of the unit pool ({@link EntityPool#findFirstRetired()}), in the order they died. They keep their
      * owner, type, position and visual until their slot is freed, are not among {@link #getUnits()} and are never found by {@link #findUnits} or
      * {@link #findUnitAt}. The view refills the same list at the next call.
      *
@@ -386,7 +386,7 @@ public class StandardGameView implements GameView {
 
         this.dyingUnits.clear();
 
-        for (Unit unit = pool.getFirstRetired(); unit != null; unit = pool.getNextRetired(unit)) {
+        for (Unit unit = pool.findFirstRetired(); unit != null; unit = pool.findNextRetired(unit)) {
             this.dyingUnits.add(unit);
         }
 
@@ -421,7 +421,7 @@ public class StandardGameView implements GameView {
     /**
      * Returns the projectiles in flight in pool order. The view refills the same list at the next call.
      * <p>
-     * The list is empty if the projectile system gives no motion state ({@link ProjectileSystem#getMotionState()} is {@code null}).
+     * The list is empty if the projectile system gives no motion state ({@link ProjectileSystem#findMotionState()} is {@code null}).
      *
      * @return the projectiles at the time of the call, a read-only list
      */
@@ -440,7 +440,7 @@ public class StandardGameView implements GameView {
             this.projectileViews = Arrays.copyOf(this.projectileViews, pool.getCapacity() + 1);
         }
 
-        for (Projectile projectile = pool.getFirstUsed(); projectile != null; projectile = pool.getNextUsed(projectile)) {
+        for (Projectile projectile = pool.findFirstUsed(); projectile != null; projectile = pool.findNextUsed(projectile)) {
             int index = projectile.getIndex();
             StandardProjectileView view = this.projectileViews[index];
 
@@ -581,7 +581,7 @@ public class StandardGameView implements GameView {
      */
     @Override
     public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind) {
-        return this.game.getSystem(EconomySystem.KEY).getCapacityUsed(player, kind, this.getPlayerView(player).getFaction());
+        return this.game.getSystem(EconomySystem.KEY).getCapacityUsed(player, kind, this.getPlayerView(player).findFaction());
     }
 
     /**
@@ -593,6 +593,6 @@ public class StandardGameView implements GameView {
      */
     @Override
     public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind) {
-        return this.game.getSystem(EconomySystem.KEY).getCapacityProvided(player, kind, this.getPlayerView(player).getFaction());
+        return this.game.getSystem(EconomySystem.KEY).getCapacityProvided(player, kind, this.getPlayerView(player).findFaction());
     }
 }

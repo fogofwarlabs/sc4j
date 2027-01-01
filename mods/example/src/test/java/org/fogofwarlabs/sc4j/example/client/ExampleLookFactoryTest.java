@@ -31,7 +31,7 @@ final class ExampleLookFactoryTest {
                 }
             }
 
-            Assertions.assertEquals(Hotkey.of(Key.R), hotkeys.getRallyHotkey());
+            Assertions.assertEquals(Hotkey.of(Key.R), hotkeys.findRallyHotkey());
         }
     }
 

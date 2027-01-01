@@ -16,6 +16,9 @@ import java.util.function.LongSupplier;
  * A recorder also receives the session commands that the game does not run, such as a chat line ({@link #recordSessionCommand}). These may
  * arrive before the ticks they belong to.
  * <p>
+ * A recorder that is a {@link StatePart} goes back to a saved state with its game. A game with another recorder saves no state
+ * ({@link Simulation#saveState()}).
+ * <p>
  * Determinism contract: a recorder changes neither the game nor the commands.
  */
 public interface TickRecorder extends CommandSink {

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.api;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,7 +21,7 @@ public interface BeaconLink {
     /**
      * @return the run's account, whose name the mod shows as the player's name and the sessions show, or {@code null} for a run without an account
      */
-    @Nullable LinkAccount getAccount();
+    @Nullable LinkAccount findAccount();
 
 
     /**
@@ -33,5 +34,6 @@ public interface BeaconLink {
      * @throws IOException              if the key cannot be read or the socket cannot be opened
      * @throws IllegalArgumentException if the participant identity does not fit a room fingerprint
      */
+    @OpenToMods("Reaches only players of the link.")
     @NotNull BeaconLinkSession open() throws IOException;
 }

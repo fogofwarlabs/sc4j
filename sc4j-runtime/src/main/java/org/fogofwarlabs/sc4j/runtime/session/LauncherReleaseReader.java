@@ -2,12 +2,13 @@ package org.fogofwarlabs.sc4j.runtime.session;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCodecUtils;
-import org.fogofwarlabs.sc4j.catalog.ReleaseReader;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseReader;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -54,10 +55,10 @@ final class LauncherReleaseReader implements ReleaseReader {
      * The version comes from the launcher's answer, or from the fallback reader when the launcher fails the request.
      *
      * @return the version of the latest release, such as {@code 0.1.4}
-     * @throws ReleaseException if the latest release cannot be read, or the wait for the answer times out or is interrupted
+     * @throws IOException if the latest release cannot be read, or the wait for the answer times out or is interrupted
      */
     @Override
-    public @NotNull SemanticVersion readLatestVersion() throws ReleaseException {
+    public @NotNull SemanticVersion readLatestVersion() throws IOException {
         byte[] answer;
 
         try {

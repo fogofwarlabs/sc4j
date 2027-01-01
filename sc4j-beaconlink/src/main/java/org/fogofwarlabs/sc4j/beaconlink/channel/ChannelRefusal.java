@@ -72,7 +72,7 @@ public final class ChannelRefusal extends ChannelSignal {
     /**
      * @return the reason of the failed join check, or {@code null} if the host does not hold the room
      */
-    public @Nullable JoinRefusal getJoinRefusal() {
+    public @Nullable JoinRefusal findJoinRefusal() {
         return this.refusal;
     }
 

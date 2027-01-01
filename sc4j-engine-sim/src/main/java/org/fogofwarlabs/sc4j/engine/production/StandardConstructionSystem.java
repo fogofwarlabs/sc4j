@@ -293,7 +293,7 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
     @Override
     public @Nullable UnitType findConstructionType(@NotNull Unit worker) {
         OrderSystem attachedOrders = requireAttached(this.orders);
-        OrderType orderType = attachedOrders.getOrderType(worker);
+        OrderType orderType = attachedOrders.findOrderType(worker);
 
         if (orderType == null || !this.isBuildOrder(orderType)) {
             return null;
@@ -327,7 +327,7 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @Nullable Unit getConstructedBuilding(@NotNull Unit worker) {
+    public @Nullable Unit findConstructedBuilding(@NotNull Unit worker) {
         return requireAttached(this.constructedBuildings).get(worker.getIndex());
     }
 
@@ -374,7 +374,7 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
      */
     @Override
     public int getConstructionTotalTime(@NotNull Unit building) {
-        UnitType type = building.getType();
+        UnitType type = building.findType();
 
         if (type == null || building.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
             return 0;
@@ -459,7 +459,7 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
     @Override
     public @NotNull ActionVerdict checkConstruction(@NotNull Unit worker, @NotNull UnitType type) {
         ProductionRules attachedRules = requireAttached(this.rules);
-        Player owner = worker.getOwner();
+        Player owner = worker.findOwner();
 
         if (owner == null) {
             return ActionVerdict.NOT_OWNED;
@@ -574,7 +574,7 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
             return verdict;
         }
 
-        ActionVerdict site = this.getPlacementRules().checkSite(worker, type, x, y, worker.getOwner());
+        ActionVerdict site = this.getPlacementRules().checkSite(worker, type, x, y, worker.findOwner());
 
         if (!site.isAllowed()) {
             return site;
@@ -599,7 +599,7 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
      */
     @Override
     public @Nullable Unit placeBuilding(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
-        Player owner = worker.getOwner();
+        Player owner = worker.findOwner();
 
         if (owner == null || !this.checkConstruction(worker, type, x, y).isAllowed()) {
             return null;
@@ -638,7 +638,7 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
     }
 
     /**
-     * Makes a worker the builder of a building it placed ({@link #getConstructedBuilding}).
+     * Makes a worker the builder of a building it placed ({@link #findConstructedBuilding}).
      *
      * @param worker   the worker
      * @param building the building
@@ -650,7 +650,7 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
     }
 
     /**
-     * Ends a worker's part in the building it constructs: the worker constructs no building ({@link #getConstructedBuilding}).
+     * Ends a worker's part in the building it constructs: the worker constructs no building ({@link #findConstructedBuilding}).
      *
      * @param worker the worker
      * @throws IllegalStateException if the system is not attached
@@ -672,8 +672,8 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
      */
     @Override
     public boolean cancelConstruction(@NotNull Unit building) {
-        Player owner = building.getOwner();
-        UnitType type = building.getType();
+        Player owner = building.findOwner();
+        UnitType type = building.findType();
 
         if (building.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION || type == null) {
             return false;
@@ -707,7 +707,7 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
      */
     protected void onUnitConstructionRestarted(@NotNull UnitConstructionRestartedEvent event) {
         Unit unit = event.getUnit();
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (type != null) {
             requireAttached(this.remainingTimes).set(unit.getIndex(), this.getBuildTime(type));
@@ -725,10 +725,10 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
     @Override
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
-        Unit building = pool.getFirstUsed();
+        Unit building = pool.findFirstUsed();
 
         while (building != null) {
-            Unit next = pool.getNextUsed(building);
+            Unit next = pool.findNextUsed(building);
 
             if (building.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
                 this.updateConstruction(building);
@@ -747,9 +747,9 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
         IntColumn remainingTimes = requireAttached(this.remainingTimes);
         int index = building.getIndex();
         int remaining = remainingTimes.get(index);
-        UnitType type = building.getType();
+        UnitType type = building.findType();
 
-        if (remaining <= 0 || building.getOwner() == null || type == null) {
+        if (remaining <= 0 || building.findOwner() == null || type == null) {
             return;
         }
 

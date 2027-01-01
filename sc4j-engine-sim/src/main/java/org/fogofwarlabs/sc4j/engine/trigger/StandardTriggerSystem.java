@@ -263,7 +263,7 @@ public class StandardTriggerSystem implements TriggerSystem, StateHashContributo
          * @return the player whose triggers run, or {@code null} outside the triggers of a player
          */
         @Override
-        public @Nullable Player getCurrentPlayer() {
+        public @Nullable Player findCurrentPlayer() {
             return this.currentPlayer;
         }
 

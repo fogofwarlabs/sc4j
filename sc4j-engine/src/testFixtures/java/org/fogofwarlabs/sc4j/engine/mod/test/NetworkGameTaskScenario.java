@@ -12,12 +12,11 @@ import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,9 +28,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 /**
- * Runs the headless tasks of a mod in runtimes of the test's own process, each in an install folder of its own, and plays the engine's network
- * game task ({@link NetworkGameTask}) with two of them: the host in a thread of its own on the loopback address, the guest once the host wrote its
- * lobby port. Every runtime writes its per-tick state hashes, its outcome and, for a network game, its replay ({@link TaskOutput}).
+ * Runs the tasks of a mod in runtimes of the test's own process, each in a folder of its own with its install and what it writes, and plays
+ * the engine's network game task ({@link NetworkGameTask}) with two of them: the host in a thread of its own on the loopback address, the guest once
+ * the host wrote its lobby port. Every runtime writes its per-tick state hashes, its outcome and, for a network game, its replay
+ * ({@link TaskOutput}).
  */
 public final class NetworkGameTaskScenario {
     /**
@@ -41,6 +41,7 @@ public final class NetworkGameTaskScenario {
 
     private static final @NotNull String HOST_FOLDER = "host";
     private static final @NotNull String GUEST_FOLDER = "guest";
+    private static final @NotNull String INSTALL_FOLDER = "install";
     private static final @NotNull String PORT_FILE = "port.txt";
     private static final @NotNull String TICK_HASHES_FILE = "tick-hashes.txt";
     private static final @NotNull String OUTCOME_FILE = "outcome.txt";
@@ -100,7 +101,7 @@ public final class NetworkGameTaskScenario {
         /**
          * @return the replay of the network game in the mod's replay folder, or {@code null} if the runtime wrote none
          */
-        public byte @Nullable [] getReplay() {
+        public byte @Nullable [] findReplay() {
             return this.replay;
         }
     }
@@ -149,10 +150,10 @@ public final class NetworkGameTaskScenario {
 
 
     /**
-     * Boots the mod in an install folder and runs a task there that writes the per-tick state hashes and the outcome with the options of the
+     * Boots the mod in a folder and runs a task there that writes the per-tick state hashes and the outcome with the options of the
      * network game task ({@link NetworkGameTask#TICK_HASHES_OPTION}, {@link NetworkGameTask#OUTCOME_OPTION}), such as the simulate task.
      *
-     * @param folder    the folder of the runtime's install, created if missing
+     * @param folder    the folder of the runtime, created if missing; its install is the subfolder {@value #INSTALL_FOLDER}
      * @param task      the name of the task
      * @param join      the game the runtime joins, or {@code null}
      * @param arguments the task's arguments beside the files of its hashes and outcome
@@ -173,8 +174,8 @@ public final class NetworkGameTaskScenario {
         Files.createDirectories(folder);
         taskArguments.addAll(List.of(NetworkGameTask.TICK_HASHES_OPTION, tickHashes.toString(), NetworkGameTask.OUTCOME_OPTION, outcome.toString()));
 
-        try (ModHost host = this.opener.open(folder, taskArguments.toArray(String[]::new))) {
-            Path replays = host.getRun().getContext().getFiles().getReplaysDirectory();
+        try (ModHost host = this.opener.open(folder.resolve(INSTALL_FOLDER), taskArguments.toArray(String[]::new))) {
+            Path replays = Path.of(host.getRun().getContext().getFiles().getReplaysFolder().getLocation());
 
             host.launch(new LaunchRequest.Builder().setTask(task).setJoin(join).build());
 
@@ -208,7 +209,7 @@ public final class NetworkGameTaskScenario {
                 }
             });
             int port = readPort(portFile, hostFailure);
-            JoinTarget join = JoinTarget.ofAddress(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
+            JoinTarget join = JoinTarget.ofAddress(NetworkAddress.ofLoopback(port));
             TaskOutput guest = this.runTask(directory.resolve(GUEST_FOLDER), NetworkGameTask.NAME, join, arguments);
 
             if (!hostThread.join(Duration.ofSeconds(WAIT_SECONDS))) {

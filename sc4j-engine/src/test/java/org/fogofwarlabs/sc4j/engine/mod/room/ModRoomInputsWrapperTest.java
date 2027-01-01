@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.mod.room;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -13,10 +13,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rollback.DelayChoice;
 import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
-import org.fogofwarlabs.sc4j.engine.session.InputMode;
-import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
-import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
-import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -119,8 +116,8 @@ final class ModRoomInputsWrapperTest {
 
             this.session   = new RollbackSession(this.simulation, this.wrapper, transports.getTransport(peer), scenario.getCommands(),
                                                  SessionRoster.of(peers, peerPlayers, peer), SessionRules.TICK_STAMPED_DEFAULTS,
-                                                 RoomGameScenario.createFixedPolicy(choice), InputPrediction.NO_COMMANDS, null, null);
-            this.recording = scenario.getReplayFormat().createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
+                                                 RoomGameScenario.createFixedPolicy(choice), InputPrediction.NO_COMMANDS, new NetworkEvents());
+            this.recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
 
             this.simulation.setRecorder(this.recording);
         }
@@ -226,7 +223,7 @@ final class ModRoomInputsWrapperTest {
 
         for (Machine machine : List.of(first, second)) {
             Assertions.assertEquals(1, machine.setupTicks, "the setup tick ran on the game's simulation before the session");
-            Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+            Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getDesyncCount());
         }
     }
 

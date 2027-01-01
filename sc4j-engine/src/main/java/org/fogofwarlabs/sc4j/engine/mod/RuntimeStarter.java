@@ -1,41 +1,37 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
-import org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand;
-import org.fogofwarlabs.sc4j.install.runtime.RuntimeProcess;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
- * Creates the commands of new runs of the runtime with the running mod, such as a mod tool that starts the game on a map it prepared: the
- * runtime program the running runtime was started with, the install, the mod and the mod's files, then the given mod arguments. The mod
- * starts the command with {@link RuntimeProcess}.
- * <p>
- * The host that runs the mod sets it ({@link ModHostOptions.Builder#setRuntimeStarter}); a mod host without one has the unavailable starter
- * ({@link #unavailable()}).
+ * Starts the runtime again with the running mod, such as a mod tool that shows a map it packed. The mod gives only its own arguments; the engine sets
+ * everything else, and the new run has the permissions this run has. Only a tool's run can start another one.
  */
 @FunctionalInterface
 public interface RuntimeStarter {
     /**
-     * Returns the starter of a run that cannot start runtimes: every command it is asked for fails.
+     * Returns the starter of a run that cannot start runtimes: every start fails.
      *
      * @return the unavailable starter
      */
     static @NotNull RuntimeStarter unavailable() {
         return modArguments -> {
-            throw Exceptions.newUnsupportedOperationException("This run starts no runtime.");
+            throw Exceptions.newUnsupportedOperationException("Only a tool can start the mod again.");
         };
     }
 
     /**
-     * Creates the command of a new run of the runtime with the running mod. The arguments of the returned builder end with the mod arguments;
-     * the caller adds JVM options and environment variables and may change the working folder, which is the install folder.
+     * Starts a run that shares the console of this one.
      *
-     * @param modArguments the arguments of the mod in the new run, which only the mod interprets
-     * @return the created {@link RuntimeCommand.Builder} instance
-     * @throws UnsupportedOperationException if the run cannot start runtimes
+     * @param modArguments the arguments of the mod in the new run ({@link ModContext#getArguments()}); a path in them is no permission
+     * @return the started run
+     * @throws IOException                   if the process cannot be started
+     * @throws UnsupportedOperationException if this run cannot start runtimes
      */
-    @NotNull RuntimeCommand.Builder createCommand(@NotNull List<@NotNull String> modArguments);
+    @OpenToMods("Starts only this mod again, with what this run may do.")
+    @NotNull StartedRuntime start(@NotNull List<@NotNull String> modArguments) throws IOException;
 }

@@ -60,7 +60,7 @@ public final class ShapeLayer implements WorldLayer {
         for (int index = 0; index < units.size(); index++) {
             Unit unit = units.get(index);
             UnitView unitView = this.view.getUnitView(unit);
-            Player owner = unitView.getOwner();
+            Player owner = unitView.findOwner();
 
             if (owner == null || !unitView.isPlaced() || player != null && !this.view.isUnitVisible(player, unit)) {
                 continue;

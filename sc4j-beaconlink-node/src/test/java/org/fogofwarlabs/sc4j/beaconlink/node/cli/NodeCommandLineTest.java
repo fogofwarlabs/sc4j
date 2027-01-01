@@ -22,8 +22,8 @@ final class NodeCommandLineTest {
                                                                          "--peer", "[::1]:" + PORT, "--peer", "node.example:" + PORT});
 
         Assertions.assertFalse(commandLine.isHelp());
-        Assertions.assertEquals(Path.of("node-state").toAbsolutePath().normalize(), commandLine.getState());
-        Assertions.assertEquals(new InetSocketAddress(InetAddress.ofLiteral("127.0.0.1"), PORT), commandLine.getBind());
+        Assertions.assertEquals(Path.of("node-state").toAbsolutePath().normalize(), commandLine.findState());
+        Assertions.assertEquals(new InetSocketAddress(InetAddress.ofLiteral("127.0.0.1"), PORT), commandLine.findBind());
         Assertions.assertEquals(List.of(ConfiguredNode.of("::1", PORT, null), ConfiguredNode.of("node.example", PORT, null)), commandLine.getPeers());
         Assertions.assertTrue(NodeCommandLine.parse(new String[]{"--help"}).isHelp());
     }

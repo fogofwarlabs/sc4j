@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.install.ModInstaller;
 import org.fogofwarlabs.sc4j.launcher.install.ModReleaseState;
+import org.fogofwarlabs.sc4j.launcher.install.ModSource;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeRun;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
@@ -124,7 +125,7 @@ public final class RunControl {
      * @return the jar name and the manifest version, joined by {@code @}
      */
     private static @NotNull String getConfirmedVersion(@NotNull ModEntry entry) {
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
 
         return entry.getJarName() + CONFIRMED_VERSION_SEPARATOR + (manifest == null ? "" : manifest.getVersion().toString());
     }
@@ -160,7 +161,7 @@ public final class RunControl {
     /**
      * @return the last run, or {@code null} before the first one
      */
-    public @Nullable RuntimeRun getRun() {
+    public @Nullable RuntimeRun findRun() {
         return this.run;
     }
 
@@ -179,7 +180,7 @@ public final class RunControl {
      * @return {@code true} if the mod can start, {@code false} otherwise
      */
     public boolean canStart(@NotNull ModEntry entry) {
-        return entry.getManifest() != null && this.controller.getAccount() != null && !this.running;
+        return entry.findManifest() != null && this.controller.findAccount() != null && !this.running;
     }
 
     /**
@@ -194,7 +195,7 @@ public final class RunControl {
         ModReleaseState state;
 
         try {
-            state = this.services.getModInstaller().findReleaseState(entry, this.controller.getMods().getUpdate(entry.getJarName()) != null);
+            state = this.services.getModInstaller().findReleaseState(entry, this.controller.getMods().findUpdate(entry.getJarName()) != null);
         } catch (IOException exception) {
             state = ModReleaseState.LATEST;
         }
@@ -221,8 +222,8 @@ public final class RunControl {
      * @return the started run, or {@code null} if the mod cannot start ({@link #canStart})
      */
     public @Nullable RuntimeRun start(@NotNull ModEntry entry, @NotNull SettingsForm form) {
-        ModManifest manifest = entry.getManifest();
-        Account chosen = this.controller.getAccount();
+        ModManifest manifest = entry.findManifest();
+        Account chosen = this.controller.findAccount();
 
         if (manifest == null || chosen == null || this.running) {
             return null;
@@ -232,8 +233,8 @@ public final class RunControl {
         InstallLayout install = this.services.getInstall();
         RuntimeCommandLine commandLine = RuntimeCommandLine.create(install, manifest.getId(), entry.getJar(), chosen.getDirectory(),
                                                                    this.services.getNodeRunner().getSettings().isPortMapping(),
-                                                                   this.services.getLauncherLinkAddress(),
-                                                                   this.services.getTranslation().getActivePresetId(),
+                                                                   this.services.findLauncherLinkAddress(),
+                                                                   this.services.getTranslation().findActivePresetId(),
                                                                    this.services.getTranslation().getDevice(), texts.getLocale(),
                                                                    RuntimeProgram.getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows());
         String failure = null;
@@ -256,8 +257,8 @@ public final class RunControl {
             failure = texts.format("accounts.failed", exception.getMessage());
         }
 
-        RuntimeRun started = new RuntimeRun(texts.localize(manifest.getName()), manifest.getId(), manifest.getVersion().toString(), commandLine,
-                                            settingsText, Instant.now());
+        RuntimeRun started = new RuntimeRun(texts.localize(manifest.getName()), manifest.getId(), manifest.getVersion().toString(),
+                                            this.describeOrigin(entry), commandLine, settingsText, Instant.now());
 
         this.run = started;
 
@@ -301,10 +302,20 @@ public final class RunControl {
      * @param stopped the run
      */
     public void stop(@NotNull RuntimeRun stopped) {
-        RuntimeProcess process = stopped.getProcess();
+        RuntimeProcess process = stopped.findProcess();
 
         if (process != null) {
             process.stop();
+        }
+    }
+
+    private @NotNull String describeOrigin(@NotNull ModEntry entry) {
+        try {
+            ModSource source = this.services.getModInstaller().findSource(entry.getJarName());
+
+            return source == null ? entry.getJarName() : source.getRepository().toString();
+        } catch (IOException exception) {
+            return entry.getJarName();
         }
     }
 
@@ -319,6 +330,7 @@ public final class RunControl {
         target.finish(status, Instant.now());
         this.running = false;
 
+        this.controller.getPrompts().closeAll();
         listener.onRunningChanged();
         listener.onRunFinished(target);
     }

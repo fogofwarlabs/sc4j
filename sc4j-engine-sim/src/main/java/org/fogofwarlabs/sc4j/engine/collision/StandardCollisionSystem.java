@@ -399,7 +399,7 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
         EntityPool<Unit> pool = requireAttached(this.units);
         SpatialIndex index = requireAttached(this.spatialIndex);
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             int slot = unit.getIndex();
             int reach = (Math.max(this.getMotion().getTopSpeed(unit), MINIMUM_PUSH_SPEED) >> FixedPointUtils.FRACTION_BITS) + RELOCATION_MARGIN;
 
@@ -410,14 +410,14 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
             }
         }
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             if (this.isPushable(unit)) {
                 this.leaveUnwalkableCell(unit);
                 this.separate(index, unit);
             }
         }
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             int slot = unit.getIndex();
 
             requireAttached(this.originsX).set(slot, unit.getPositionX());
@@ -439,7 +439,7 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
         }
 
         UnitLayerRules rules = requireAttached(this.layerRules);
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         return rules.hasCollision(type) && !rules.hasTag(type, UnitTag.STRUCTURE);
     }
@@ -816,7 +816,7 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
      */
     private @Nullable TerrainLayer findPassability(@NotNull Unit unit) {
         UnitLayerRules rules = requireAttached(this.layerRules);
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (this.terrain == null || !rules.hasPathing(type)) {
             return null;
@@ -831,7 +831,7 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
     private boolean isPassable(@NotNull Unit unit, int x, int y) {
         GameTerrain attachedTerrain = this.terrain;
 
-        if (attachedTerrain == null || !requireAttached(this.layerRules).hasPathing(unit.getType())) {
+        if (attachedTerrain == null || !requireAttached(this.layerRules).hasPathing(unit.findType())) {
             return true;
         }
 
@@ -847,7 +847,7 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
     private boolean isPassable(@NotNull Unit unit, int left, int top, int right, int bottom) {
         GameTerrain attachedTerrain = this.terrain;
 
-        if (attachedTerrain == null || !requireAttached(this.layerRules).hasPathing(unit.getType())) {
+        if (attachedTerrain == null || !requireAttached(this.layerRules).hasPathing(unit.findType())) {
             return true;
         }
 
@@ -886,7 +886,7 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
             return false;
         }
 
-        return requireAttached(this.layerRules).isColliding(unit.getType(), otherUnit.getType());
+        return requireAttached(this.layerRules).isColliding(unit.findType(), otherUnit.findType());
     }
 
     private @NotNull UnitBounds getBounds() {

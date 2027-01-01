@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Gives the factories of a new game the systems created so far: the first entries of the arrays, up to the created count.
+ * Gives the system factories of a new game the systems created so far: the first entries of the arrays, up to the created count.
  */
 final class SystemCreationContext implements SystemContext {
     private final @NotNull GameSetup setup;
@@ -66,7 +66,7 @@ final class SystemCreationContext implements SystemContext {
 
 
     /**
-     * Returns a system the game created before: for a system factory one registered before its own key, for an event listener factory any system.
+     * Returns a system the game created before: one registered before the factory's own key.
      *
      * @param <S> the system type
      * @param key the key

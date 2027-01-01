@@ -53,7 +53,7 @@ public final class AmountsProperty<K extends ContentType> extends TypeProperty<T
      * @return the amounts without any entry
      */
     @Override
-    public @NotNull TypeAmounts<K> getDefaultValue() {
+    public @NotNull TypeAmounts<K> findDefaultValue() {
         return TypeAmounts.empty();
     }
 

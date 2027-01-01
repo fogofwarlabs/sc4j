@@ -86,15 +86,15 @@ public final class ThemeUtils {
 
         stylesheets.add(getResource(STYLESHEET).toExternalForm());
 
-        if (!THEME_FONT_FILES.stream().allMatch(file -> SYSTEM_FONTS.findFont(List.of(file)) != null)) {
+        if (!THEME_FONT_FILES.stream().allMatch(file -> SYSTEM_FONTS.hasFont(List.of(file)))) {
             stylesheets.add(getResource(PORTABLE_STYLESHEET).toExternalForm());
         }
 
-        if (language == UiLanguage.KOREAN && SYSTEM_FONTS.findFont(List.of(KOREAN_FONT_FILE)) != null) {
+        if (language == UiLanguage.KOREAN && SYSTEM_FONTS.hasFont(List.of(KOREAN_FONT_FILE))) {
             stylesheets.add(getResource(KOREAN_STYLESHEET).toExternalForm());
         }
 
-        if (language == UiLanguage.CHINESE && SYSTEM_FONTS.findFont(List.of(CHINESE_FONT_FILE)) != null) {
+        if (language == UiLanguage.CHINESE && SYSTEM_FONTS.hasFont(List.of(CHINESE_FONT_FILE))) {
             stylesheets.add(getResource(CHINESE_STYLESHEET).toExternalForm());
         }
 

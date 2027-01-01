@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Binds the projectiles to the animation system, the engine default: a projectile shows the visual of its motion profile
  * ({@link MotionProperties#VISUAL}) and plays {@link AnimationKind#IDLE}. A projectile has no visual if its projectile system has no motion
- * state ({@link ProjectileSystem#getMotionState()}).
+ * state ({@link ProjectileSystem#findMotionState()}).
  */
 public final class ProjectileVisualBinding implements VisualBinding<Projectile> {
     private @Nullable TypeTable<MotionProfile> motionProfiles;
@@ -90,13 +90,13 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
             throw Exceptions.newIllegalStateException("The projectile visual binding is not attached.");
         }
 
-        MotionState motion = attachedProjectiles.getMotionState();
+        MotionState motion = attachedProjectiles.findMotionState();
 
         if (motion == null) {
             return null;
         }
 
-        MotionProfile motionProfile = motion.getMotionProfile(projectile);
+        MotionProfile motionProfile = motion.findMotionProfile(projectile);
 
         return motionProfile != null ? attachedMotionProfiles.get(MotionProperties.VISUAL, motionProfile) : null;
     }

@@ -28,7 +28,7 @@ public interface TriggerContext {
     /**
      * @return the player whose triggers run, or {@code null} outside the triggers of a player
      */
-    @Nullable Player getCurrentPlayer();
+    @Nullable Player findCurrentPlayer();
 
     /**
      * Returns the time by which the trigger system counts every {@link TriggerWait} down in the running update, in the wait unit of the

@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
@@ -41,9 +42,17 @@ final class LockstepSessionTest {
     private static final int MOVE_TICK = 600;
     private static final int THIRD_ORDER_TICK = 900;
 
+    /**
+     * The ticks at which states are saved: before the first turn, between two turn steps, with an order in transit and after it ran.
+     */
+    private static final int @NotNull [] SAVE_TICKS = {0, 15, PATROL_TICK + 1, PATROL_TICK + 2, 200};
+    private static final int RESTORE_LEAD_TICKS = 50;
+
     private static final int LEAVE_TICK = 700;
     private static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(7);
-    // The departure comes with the leaver's last turns in transit, at the turn step that runs after them.
+    /**
+     * The tick of the turn step after the last turns that the leaving peer had in transit.
+     */
     private static final int DEPARTURE_TICK = LEAVE_TICK + LockstepGameScenario.LATENCY_TURNS * LockstepGameScenario.TICKS_PER_TURN;
 
     /**
@@ -132,8 +141,8 @@ final class LockstepSessionTest {
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(2, machines.get(0).getExecuted());
         Assertions.assertEquals(2, machines.get(1).getExecuted());
-        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
-        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test
@@ -175,8 +184,8 @@ final class LockstepSessionTest {
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
         });
 
-        Assertions.assertTrue(machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
-        Assertions.assertTrue(machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount() > 0);
+        Assertions.assertTrue(machines.get(1).getSession().getHashExchange().getDesyncMonitor().getDesyncCount() > 0);
     }
 
     @Test
@@ -277,6 +286,87 @@ final class LockstepSessionTest {
         Assertions.assertTrue(refused.getMessage().contains("were not handed over"), refused.getMessage());
     }
 
+    @Test
+    void every_peer_goes_back_to_a_state_with_the_turns_in_transit() throws IOException {
+        for (int saveTick : SAVE_TICKS) {
+            List<LockstepGameScenario.Machine> machines = this.createMachines(LockstepGameScenario.SEED, LockstepGameScenario.SEED);
+
+            LockstepGameScenario.run(machines, saveTick, () -> {
+            });
+
+            List<SimulationState> states = machines.stream().map(machine -> machine.getSession().saveState()).toList();
+
+            LockstepGameScenario.run(machines, MOVE_TICK, () -> {
+            });
+
+            List<Long> firstHashes = List.copyOf(machines.getFirst().getTickHashes());
+
+            // The first peer tries to run a tick before the second one goes back.
+            for (int lead : new int[]{0, 1, LockstepGameScenario.TICKS_PER_TURN, RESTORE_LEAD_TICKS}) {
+                machines.get(0).restore(states.get(0));
+                machines.get(0).step();
+                machines.get(1).restore(states.get(1));
+
+                LockstepGameScenario.run(machines, saveTick + lead, () -> {
+                });
+            }
+
+            LockstepGameScenario.run(machines, MOVE_TICK, () -> {
+            });
+
+            Assertions.assertEquals(firstHashes, machines.get(0).getTickHashes(), () -> "saved at tick " + saveTick);
+
+            LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
+            });
+
+            Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes(), () -> "saved at tick " + saveTick);
+
+            for (LockstepGameScenario.Machine machine : machines) {
+                Assertions.assertEquals(0, machine.getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
+            }
+        }
+    }
+
+    @Test
+    void a_peer_that_goes_back_alone_is_reported_as_a_desync_by_every_participant() throws IOException {
+        List<LockstepGameScenario.Machine> machines = this.createMachines(LockstepGameScenario.SEED, LockstepGameScenario.SEED);
+
+        LockstepGameScenario.run(machines, PATROL_TICK, () -> {
+        });
+
+        SimulationState state = machines.getFirst().getSession().saveState();
+
+        LockstepGameScenario.run(machines, MOVE_TICK, () -> {
+        });
+        machines.getFirst().restore(state);
+
+        for (int round = 0; round < FRAME_COUNT; round++) {
+            machines.forEach(LockstepGameScenario.Machine::step);
+        }
+
+        for (LockstepGameScenario.Machine machine : machines) {
+            Assertions.assertTrue(machine.getSession().getHashExchange().getDesyncMonitor().getDesyncCount() > 0);
+        }
+    }
+
+    @Test
+    void a_state_is_refused_after_a_peer_departed() throws IOException {
+        List<LockstepGameScenario.Machine> machines = this.createMachines(LockstepGameScenario.SEED, LockstepGameScenario.SEED);
+
+        LockstepGameScenario.run(machines, PATROL_TICK, () -> {
+        });
+
+        SimulationState state = machines.getFirst().getSession().saveState();
+
+        machines.getLast().setLeave(LEAVE_TICK, LEAVE_REASON);
+        LockstepGameScenario.run(machines, THIRD_ORDER_TICK, () -> {
+        });
+
+        Assertions.assertEquals(1, machines.getFirst().getDepartures().size());
+        Assertions.assertThrows(IllegalStateException.class, state::restore);
+        Assertions.assertEquals(THIRD_ORDER_TICK, machines.getFirst().getSession().getSimulation().getTick());
+    }
+
     private int findFirstCommandId() {
         CommandRegistry<CommandType<?>> commands = this.scenario.getCommands();
 
@@ -302,7 +392,7 @@ final class LockstepSessionTest {
     /**
      * Creates a machine whose game adds the player of every announced departure to a list.
      */
-    private @NotNull LockstepGameScenario.Machine createAnnouncingMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
+    private LockstepGameScenario.@NotNull Machine createAnnouncingMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
                                                                           @NotNull List<@NotNull String> announced, int orderTick) throws IOException {
         GameDefinition definition = this.scenario.createDefinition()
                                                  .addEventListeners((context, events) -> events.addListener(PlayerDepartedEvent.TYPE,
@@ -313,15 +403,15 @@ final class LockstepSessionTest {
         SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), this.scenario.getScoutPlayer(game)), peer);
         TurnSchedule schedule = new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS);
 
-        return this.scenario.createMachine(game, listener -> new LockstepSession(game, transport, this.scenario.getCommands(), roster, schedule, null,
-                                                                                 listener),
+        return this.scenario.createMachine(game,
+                                           events -> new LockstepSession(game, transport, this.scenario.getCommands(), roster, schedule, events),
                                            orderTick);
     }
 
     /**
      * Creates a machine whose session runs on a simulation created before it, with the wrapper around the session's inputs.
      */
-    private @NotNull LockstepGameScenario.Machine createWrappedMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
+    private LockstepGameScenario.@NotNull Machine createWrappedMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
                                                                        @NotNull SessionInputsWrapper wrapper, int orderTick) throws IOException {
         Simulation simulation = new Simulation(this.scenario.createGame(this.scenario.createSetup(LockstepGameScenario.SEED)));
         Game game = simulation.getGame();
@@ -329,8 +419,8 @@ final class LockstepSessionTest {
         SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), this.scenario.getScoutPlayer(game)), peer);
         TurnSchedule schedule = new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS);
 
-        return this.scenario.createMachine(game, listener -> new LockstepSession(simulation, wrapper, transport, this.scenario.getCommands(), roster,
-                                                                                 schedule, null, listener),
+        return this.scenario.createMachine(game, events -> new LockstepSession(simulation, wrapper, transport, this.scenario.getCommands(), roster,
+                                                                               schedule, events),
                                            orderTick);
     }
 }

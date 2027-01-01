@@ -38,7 +38,7 @@ import java.util.*;
  * Holds the {@link VisualSprite}s of the visual types of a content whose sprite sheets the resources have. A visual's sheet is the one the
  * visual type names ({@link VisualProperties#SPRITE_SHEET}, by default the visual's own name) with its detail sheets
  * ({@link DetailUtils#loadSpriteSheets}), the rows are its facings ({@link VisualProperties#FACINGS}); a clip of the visual's set with its own
- * sheet ({@link AnimationClip#getSheet()}) has a sprite of that sheet with the clip's facings. The standing frame of a sprite is the first frame
+ * sheet ({@link AnimationClip#findSheet()}) has a sprite of that sheet with the clip's facings. The standing frame of a sprite is the first frame
  * its clip shows before it first pauses, the {@link AnimationKind#IDLE} clip for the visual's sheet, {@code 0} without one.
  * <p>
  * Each sheet and its detail sheets are tracked once in a residency pool ({@link ResidencyPool#trackSheet}), by default sampled as
@@ -99,14 +99,14 @@ public final class VisualSprites implements AutoCloseable {
                 AnimationClip idle = set != null ? set.findClip(AnimationKind.IDLE) : null;
                 ResourceKey sheetKey = VisualProperties.getSpriteSheetKey(type, sheetName != null ? sheetName : "");
                 VisualSprite sheetSprite = openSprite(resources, pool, selector, options, tracked, sheetKey, facings != null ? facings : 1,
-                                                      idle != null && idle.getSheet() == null ? idle : null);
+                                                      idle != null && idle.findSheet() == null ? idle : null);
 
                 if (set != null) {
                     sets.put(type, set);
 
                     for (int animation = 0; animation < set.getAnimationCount(); animation++) {
                         AnimationClip clip = set.getClip(animation);
-                        ResourceKey clipSheet = clip.getSheet();
+                        ResourceKey clipSheet = clip.findSheet();
 
                         if (clipSheet != null && !clipSprites.containsKey(clip)) {
                             VisualSprite clipSprite = openSprite(resources, pool, selector, options, tracked, clipSheet, clip.getFacings(), clip);
@@ -122,7 +122,7 @@ public final class VisualSprites implements AutoCloseable {
                     sheetSprites.put(type, sheetSprite);
                 }
 
-                VisualSprite standingSprite = idle != null && idle.getSheet() != null ? clipSprites.get(idle) : sheetSprite;
+                VisualSprite standingSprite = idle != null && idle.findSheet() != null ? clipSprites.get(idle) : sheetSprite;
 
                 if (standingSprite != null) {
                     standingSprites.put(type, standingSprite);
@@ -335,7 +335,7 @@ public final class VisualSprites implements AutoCloseable {
             return this.standingSprites.get(type);
         }
 
-        return clip.getSheet() != null ? this.clipSprites.get(clip) : this.sheetSprites.get(type);
+        return clip.findSheet() != null ? this.clipSprites.get(clip) : this.sheetSprites.get(type);
     }
 
     /**

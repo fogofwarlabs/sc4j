@@ -4,4 +4,7 @@
  * {@link org.fogofwarlabs.sc4j.engine.client.render.RenderPass}. The software device is in
  * {@link org.fogofwarlabs.sc4j.engine.client.render.image}; the OpenGL device is in the module {@code sc4j-engine-client-lwjgl}.
  */
+@OpenToMods("Draws only.")
 package org.fogofwarlabs.sc4j.engine.client.render;
+
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,7 +14,8 @@ import java.security.MessageDigest;
 import java.util.SplittableRandom;
 
 /**
- * Tests the SHA-256 digests: the known digest of a text, the digest length, incremental updates and the digest of a file read in blocks.
+ * Tests the SHA-256 digests: the known digest of a text, the digest length, incremental updates and the digest of a file or the rest of a stream read
+ * in blocks.
  */
 final class DigestUtilsTest {
     private static final byte @NotNull [] TEXT = "abc".getBytes(StandardCharsets.US_ASCII);
@@ -48,5 +50,14 @@ final class DigestUtilsTest {
 
         Assertions.assertArrayEquals(DigestUtils.sha256(contents), DigestUtils.sha256(file));
         Assertions.assertArrayEquals(DigestUtils.sha256(new byte[0]), DigestUtils.sha256(Files.write(folder.resolve("empty"), new byte[0])));
+    }
+
+    @Test
+    void sha256_should_digest_the_rest_of_a_stream() throws IOException {
+        ByteArrayInputStream input = new ByteArrayInputStream("xabc".getBytes(StandardCharsets.US_ASCII));
+
+        input.skipNBytes(1L);
+
+        Assertions.assertArrayEquals(DigestUtils.sha256(TEXT), DigestUtils.sha256(input));
     }
 }

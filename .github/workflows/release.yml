@@ -82,7 +82,8 @@ jobs:
           - platform: macos-arm64
             classifier: macosx-arm64
             runner: macos-latest
-    runs-on: ${{ matrix.runner }}
+    # GitHub has too few macOS machines: a repeated macOS job runs on the Mac of the project, which also repeats the jobs without a machine.
+    runs-on: ${{ matrix.runner == 'macos-latest' && github.run_attempt > 1 && github.repository_owner == 'fogofwarlabs' && 'sc4j-mac' || matrix.runner }}
     timeout-minutes: 120
     defaults:
       run:
@@ -141,14 +142,14 @@ jobs:
           echo "SC4J_WASMTIME_DIR=$RUNNER_TEMP/$folder" >> "$GITHUB_ENV"
 
       # The runners have no GPU, so the OpenGL checks are off; Linux runs the JavaFX tests on a virtual display (Xvfb). The Linux x64 runner
-      # also checks what does not depend on the system: the API listings of the main classes and the published test fixtures, their Javadoc,
-      # the simulation determinism check of the engine sources, the large Beacon.Link simulations on the in-memory network, and the tests
-      # and Javadoc of the mod plugin.
+      # also checks what does not depend on the system: the API listings of the main classes and the published test fixtures, the marks of the
+      # members that reach outside, the package layers, the Javadoc, the simulation determinism check of the engine sources, the large
+      # Beacon.Link simulations on the in-memory network, and the tests and Javadoc of the mod plugin.
       - name: Test and build the user package
         run: |
-          tasks="test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest"
+          tasks="test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :sc4j-engine:wasmtimeTest"
           if [ "$RUNNER_OS-$RUNNER_ARCH" = Linux-X64 ]; then
-            tasks="$tasks apiCheck testFixturesApiCheck javadoc testFixturesJavadoc checkSimulationDeterminism"
+            tasks="$tasks apiCheck testFixturesApiCheck checkOutside layerCheck javadoc testFixturesJavadoc checkSimulationDeterminism"
             tasks="$tasks :sc4j-beaconlink:simulationTest :build-logic:sc4j-mod-plugin:test :build-logic:sc4j-mod-plugin:javadoc"
           fi
           if [ "$RUNNER_OS" = Linux ]; then

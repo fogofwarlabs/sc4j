@@ -6,12 +6,11 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
-import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.InetSocketAddress;
 
 /**
  * Creates the engine default client of a mod's games: the shared services in the look of a {@link LookFactory} ({@link StandardLook} by
@@ -36,6 +35,24 @@ public class StandardClientFactory implements ClientFactory {
         @NotNull ClientLook createLook(@NotNull SceneClient client) throws ModException;
     }
 
+    /**
+     * Joins the room at the address of a launch.
+     */
+    private static @NotNull RoomScene joinAddress(@NotNull StandardClient standard, @NotNull JoinTarget join) throws ModException {
+        try {
+            NetworkAddress address = join.findAddress();
+
+            if (address == null) {
+                throw ModException.create("The engine default client cannot join {0}: it has no address.", join);
+            }
+
+            return new LanScene(standard).join(address);
+        } catch (IOException | UncheckedIOException | IllegalStateException exception) {
+            throw ModException.create(exception, "The engine default client cannot join {0}: {1}", join, LanScene.describe(exception));
+        }
+    }
+
+
     private final @NotNull LookFactory lookFactory;
 
     /**
@@ -59,33 +76,25 @@ public class StandardClientFactory implements ClientFactory {
      *
      * @param client the client the scene runs on
      * @return the created {@link ClientScene} instance, not opened yet
-     * @throws ModException if the mod refuses the launch, the look cannot be created, an address join fails or the run has no Beacon.Link for a Beacon.Link join
+     * @throws ModException if the mod refuses the launch, the look cannot be created, an address join fails or the run has no Beacon.Link for a
+     *                      Beacon.Link join
      */
     @Override
     public @NotNull ClientScene createFirstScene(@NotNull SceneClient client) throws ModException {
-        JoinTarget join = client.getLaunchRequest().getJoin();
-        InetSocketAddress joinAddress = join == null ? null : join.findAddress();
+        JoinTarget join = client.getLaunchRequest().findJoin();
 
-        if (join != null && joinAddress == null && client.getRun().getServices().findBeaconLink() == null) {
+        if (join != null && join.findBeaconLinkRoom() != null && client.getRun().getServices().findBeaconLink() == null) {
             throw ModException.create("The engine default client joins {0} over Beacon.Link, which the run does not have.", join);
         }
 
         StandardClient standard = new StandardClient(client, client.getRun().requireGames(), this.lookFactory.createLook(client));
         StandardMenuScene menu = new StandardMenuScene(standard);
-        ReplayRequest replay = client.getLaunchRequest().getReplay();
+        ReplayRequest replay = client.getLaunchRequest().findReplay();
 
         standard.setMenu(menu);
 
-        if (joinAddress != null) {
-            try {
-                return new LanScene(standard).join(RoomJoin.direct(joinAddress, ""));
-            } catch (IOException | UncheckedIOException | IllegalStateException exception) {
-                throw ModException.create(exception, "The engine default client cannot join {0}: {1}", join, LanScene.describe(exception));
-            }
-        }
-
         if (join != null) {
-            return new LinkScene(standard, join);
+            return join.findBeaconLinkRoom() != null ? new LinkScene(standard, join) : joinAddress(standard, join);
         }
 
         return replay != null ? new StandardReplayScene(standard, replay.getFile()) : menu;

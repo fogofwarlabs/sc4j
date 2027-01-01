@@ -20,20 +20,20 @@ import java.util.List;
  * capacity, the closed rooms (full, started or of another version), the mod's own choices, and that reset passes every room again.
  */
 final class RoomFilterTest {
-    private static final long GOOD_MILLISECONDS = 40;
-    private static final long FAIR_MILLISECONDS = 150;
-    private static final long POOR_MILLISECONDS = 320;
+    private static final long GOOD_MILLIS = 40;
+    private static final long FAIR_MILLIS = 150;
+    private static final long POOR_MILLIS = 320;
 
     private static final int TWO_PLAYERS = 2;
     private static final int FOUR_PLAYERS = 4;
     private static final int EIGHT_PLAYERS = 8;
 
     private static final @NotNull List<@NotNull FoundRoom<LinkParticipant>> ROOMS = List.of(
-            createRoom(1, "beta", EIGHT_PLAYERS, null, LatencyEstimate.of(POOR_MILLISECONDS)),
+            createRoom(1, "beta", EIGHT_PLAYERS, null, LatencyEstimate.of(POOR_MILLIS)),
             createRoom(2, "Duel", TWO_PLAYERS, null, LatencyEstimate.UNKNOWN),
-            createRoom(3, "Old version", FOUR_PLAYERS, JoinRefusal.MOD_VERSION, LatencyEstimate.of(GOOD_MILLISECONDS)),
-            createRoom(4, "Alpha", FOUR_PLAYERS, null, LatencyEstimate.of(FAIR_MILLISECONDS)),
-            createRoom(5, "alpha two", FOUR_PLAYERS, null, LatencyEstimate.of(POOR_MILLISECONDS))
+            createRoom(3, "Old version", FOUR_PLAYERS, JoinRefusal.MOD_VERSION, LatencyEstimate.of(GOOD_MILLIS)),
+            createRoom(4, "Alpha", FOUR_PLAYERS, null, LatencyEstimate.of(FAIR_MILLIS)),
+            createRoom(5, "alpha two", FOUR_PLAYERS, null, LatencyEstimate.of(POOR_MILLIS))
     );
 
     /**
@@ -70,11 +70,11 @@ final class RoomFilterTest {
     void select_should_list_full_and_started_rooms_as_closed_rooms_after_the_joinable_ones() {
         LinkParticipant host = LinkParticipant.of(LinkPlayer.of(new byte[LinkPlayer.KEY_LENGTH]), 1L);
         FoundRoom<LinkParticipant> open = new FoundRoom<>(host, 1, new RoomDescription("Open", "Crossing", 1, TWO_PLAYERS), null,
-                                                          LatencyEstimate.of(POOR_MILLISECONDS));
+                                                          LatencyEstimate.of(POOR_MILLIS));
         FoundRoom<LinkParticipant> full = new FoundRoom<>(host, 2, new RoomDescription("Full", "Crossing", TWO_PLAYERS, TWO_PLAYERS), null,
-                                                          LatencyEstimate.of(GOOD_MILLISECONDS));
+                                                          LatencyEstimate.of(GOOD_MILLIS));
         FoundRoom<LinkParticipant> started = new FoundRoom<>(host, 3, new RoomDescription("Started", "Crossing", 1, TWO_PLAYERS, true, new byte[0]),
-                                                             null, LatencyEstimate.of(GOOD_MILLISECONDS));
+                                                             null, LatencyEstimate.of(GOOD_MILLIS));
         RoomFilter filter = new RoomFilter();
 
         Assertions.assertTrue(open.isJoinable());

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.net.reliable;
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
 import org.fogofwarlabs.sc4j.net.LinkConditions;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.test.LossyDatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -74,9 +74,9 @@ final class ReliableStreamTest {
         return messages;
     }
 
-    private static int takeAccepted(@NotNull ReliablePort<InetSocketAddress> port,
-                                    @NotNull List<@NotNull ReliableStream<InetSocketAddress>> accepted) {
-        for (ReliableStream<InetSocketAddress> stream = port.accept(); stream != null; stream = port.accept()) {
+    private static int takeAccepted(@NotNull ReliablePort<NetworkAddress> port,
+                                    @NotNull List<@NotNull ReliableStream<NetworkAddress>> accepted) {
+        for (ReliableStream<NetworkAddress> stream = port.accept(); stream != null; stream = port.accept()) {
             accepted.add(stream);
         }
 
@@ -96,27 +96,27 @@ final class ReliableStreamTest {
     void framed_messages_arrive_whole_and_in_order_through_loss_and_reordering() throws IOException {
         DatagramEndpoint clientEndpoint = this.network.open();
         DatagramEndpoint serverEndpoint = this.network.open();
-        ReliablePort<InetSocketAddress> client = this.openLossyPort(clientEndpoint, 0, false);
-        ReliablePort<InetSocketAddress> server = this.openLossyPort(serverEndpoint, 1, true);
-        ReliableStream<InetSocketAddress> stream = client.connect(serverEndpoint.getLocalAddress());
+        ReliablePort<NetworkAddress> client = this.openLossyPort(clientEndpoint, 0, false);
+        ReliablePort<NetworkAddress> server = this.openLossyPort(serverEndpoint, 1, true);
+        ReliableStream<NetworkAddress> stream = client.connect(serverEndpoint.getLocalAddress());
         MessageFraming writer = new MessageFraming(MAXIMUM_MESSAGE_LENGTH);
         MessageFraming reader = new MessageFraming(MAXIMUM_MESSAGE_LENGTH);
         List<byte[]> messages = createMessages();
         List<byte[]> received = new ArrayList<>();
-        List<ReliableStream<InetSocketAddress>> accepted = new ArrayList<>();
+        List<ReliableStream<NetworkAddress>> accepted = new ArrayList<>();
 
         for (byte[] message : messages) {
             writer.write(stream, message);
         }
 
         pollUntil(this.clock, () -> {
-            ReliableStream<InetSocketAddress> opened = server.accept();
+            ReliableStream<NetworkAddress> opened = server.accept();
 
             if (opened != null) {
                 accepted.add(opened);
             }
 
-            for (ReliableStream<InetSocketAddress> remote : accepted) {
+            for (ReliableStream<NetworkAddress> remote : accepted) {
                 byte[] message = reader.read(remote);
 
                 while (message != null) {
@@ -142,8 +142,8 @@ final class ReliableStreamTest {
     void accept_should_open_a_stream_only_for_the_first_data_segment_and_close_should_reach_the_other_end() throws IOException {
         DatagramEndpoint clientEndpoint = this.network.open();
         DatagramEndpoint serverEndpoint = this.network.open();
-        ReliablePort<InetSocketAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false);
-        ReliablePort<InetSocketAddress> server = new ReliablePort<>(serverEndpoint, this.clock, true);
+        ReliablePort<NetworkAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false);
+        ReliablePort<NetworkAddress> server = new ReliablePort<>(serverEndpoint, this.clock, true);
         ByteBuffer foreign = ByteBuffer.allocate(ReliableStream.HEADER_LENGTH).put((byte) UNKNOWN_SEGMENT_TYPE).putInt(FOREIGN_STREAM_ID)
                                        .putInt(ReliableStream.NO_STREAM_ID).putInt(0).flip();
 
@@ -152,13 +152,13 @@ final class ReliableStreamTest {
 
         Assertions.assertNull(server.accept(), "only a first data segment opens a stream");
 
-        ReliableStream<InetSocketAddress> stream = client.connect(serverEndpoint.getLocalAddress());
+        ReliableStream<NetworkAddress> stream = client.connect(serverEndpoint.getLocalAddress());
         MessageFraming framing = new MessageFraming(MAXIMUM_MESSAGE_LENGTH);
-        List<ReliableStream<InetSocketAddress>> accepted = new ArrayList<>();
+        List<ReliableStream<NetworkAddress>> accepted = new ArrayList<>();
 
         framing.write(stream, new byte[]{1, 2, 3});
         pollUntil(this.clock, () -> {
-            ReliableStream<InetSocketAddress> opened = server.accept();
+            ReliableStream<NetworkAddress> opened = server.accept();
 
             if (opened != null) {
                 accepted.add(opened);
@@ -182,8 +182,8 @@ final class ReliableStreamTest {
     void flush_should_fail_a_stream_whose_remote_end_stays_silent_for_the_timeout() throws IOException {
         DatagramEndpoint clientEndpoint = this.network.open();
         DatagramEndpoint silentEndpoint = this.network.open();
-        ReliablePort<InetSocketAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false);
-        ReliableStream<InetSocketAddress> stream = client.connect(silentEndpoint.getLocalAddress());
+        ReliablePort<NetworkAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false);
+        ReliableStream<NetworkAddress> stream = client.connect(silentEndpoint.getLocalAddress());
 
         new MessageFraming(MAXIMUM_MESSAGE_LENGTH).write(stream, new byte[]{7});
         client.poll();
@@ -204,8 +204,8 @@ final class ReliableStreamTest {
     void a_stream_without_timeout_should_keep_sending_until_its_remote_end_answers() throws IOException {
         DatagramEndpoint clientEndpoint = this.network.open();
         DatagramEndpoint lateEndpoint = this.network.open();
-        ReliablePort<InetSocketAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false, ReliableStream.NO_TIMEOUT);
-        ReliableStream<InetSocketAddress> stream = client.connect(lateEndpoint.getLocalAddress());
+        ReliablePort<NetworkAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false, ReliableStream.NO_TIMEOUT);
+        ReliableStream<NetworkAddress> stream = client.connect(lateEndpoint.getLocalAddress());
         MessageFraming framing = new MessageFraming(MAXIMUM_MESSAGE_LENGTH);
 
         framing.write(stream, new byte[]{7});
@@ -218,8 +218,8 @@ final class ReliableStreamTest {
         Assertions.assertEquals(ReliableStream.NO_TIMEOUT, stream.getTimeoutMillis());
         Assertions.assertFalse(stream.isClosed(), "a stream without timeout never fails");
 
-        ReliablePort<InetSocketAddress> late = new ReliablePort<>(lateEndpoint, this.clock, false, ReliableStream.NO_TIMEOUT);
-        ReliableStream<InetSocketAddress> answer = late.connect(clientEndpoint.getLocalAddress());
+        ReliablePort<NetworkAddress> late = new ReliablePort<>(lateEndpoint, this.clock, false, ReliableStream.NO_TIMEOUT);
+        ReliableStream<NetworkAddress> answer = late.connect(clientEndpoint.getLocalAddress());
 
         pollUntil(this.clock, () -> answer.getAvailable() > 0 && stream.isFlushed(), client, late);
 
@@ -231,10 +231,10 @@ final class ReliableStreamTest {
     void poll_should_answer_the_remote_end_of_a_closed_stream_until_it_takes_the_close() throws IOException {
         DatagramEndpoint closingEndpoint = this.network.open();
         DatagramEndpoint remoteEndpoint = this.network.open();
-        ReliablePort<InetSocketAddress> closingPort = new ReliablePort<>(closingEndpoint, this.clock, false, ReliableStream.NO_TIMEOUT);
-        ReliablePort<InetSocketAddress> remotePort = new ReliablePort<>(remoteEndpoint, this.clock, false, ReliableStream.NO_TIMEOUT);
-        ReliableStream<InetSocketAddress> closing = closingPort.connect(remoteEndpoint.getLocalAddress());
-        ReliableStream<InetSocketAddress> remote = remotePort.connect(closingEndpoint.getLocalAddress());
+        ReliablePort<NetworkAddress> closingPort = new ReliablePort<>(closingEndpoint, this.clock, false, ReliableStream.NO_TIMEOUT);
+        ReliablePort<NetworkAddress> remotePort = new ReliablePort<>(remoteEndpoint, this.clock, false, ReliableStream.NO_TIMEOUT);
+        ReliableStream<NetworkAddress> closing = closingPort.connect(remoteEndpoint.getLocalAddress());
+        ReliableStream<NetworkAddress> remote = remotePort.connect(closingEndpoint.getLocalAddress());
         ByteBuffer lost = ByteBuffer.allocate(remoteEndpoint.getMaximumDatagramLength());
         int lostCount = 0;
 
@@ -258,11 +258,11 @@ final class ReliableStreamTest {
     void poll_should_replace_the_old_stream_of_a_remote_end_that_opens_again_after_its_close_was_lost() throws IOException {
         DatagramEndpoint serverEndpoint = this.network.open();
         LossyDatagramEndpoint clientEndpoint = new LossyDatagramEndpoint(this.network.open(), LINK_SEED, 0, 0, 0);
-        ReliablePort<InetSocketAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false);
-        ReliablePort<InetSocketAddress> server = new ReliablePort<>(serverEndpoint, this.clock, true);
-        ReliableStream<InetSocketAddress> old = client.connect(serverEndpoint.getLocalAddress());
+        ReliablePort<NetworkAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false);
+        ReliablePort<NetworkAddress> server = new ReliablePort<>(serverEndpoint, this.clock, true);
+        ReliableStream<NetworkAddress> old = client.connect(serverEndpoint.getLocalAddress());
         MessageFraming framing = new MessageFraming(MAXIMUM_MESSAGE_LENGTH);
-        List<ReliableStream<InetSocketAddress>> accepted = new ArrayList<>();
+        List<ReliableStream<NetworkAddress>> accepted = new ArrayList<>();
 
         framing.write(old, new byte[]{1});
         pollUntil(this.clock, () -> takeAccepted(server, accepted) == 1 && old.isFlushed(), client, server);
@@ -271,7 +271,7 @@ final class ReliableStreamTest {
         old.close();
         clientEndpoint.setLossRule(null);
 
-        ReliableStream<InetSocketAddress> again = client.connect(serverEndpoint.getLocalAddress());
+        ReliableStream<NetworkAddress> again = client.connect(serverEndpoint.getLocalAddress());
 
         framing.write(again, new byte[]{2});
         pollUntil(this.clock, () -> takeAccepted(server, accepted) == 2 && again.isFlushed(), client, server);
@@ -284,11 +284,11 @@ final class ReliableStreamTest {
     void datagrams_of_an_old_stream_never_reach_a_new_stream_to_the_same_remote_end() throws IOException {
         DatagramEndpoint clientEndpoint = this.network.open();
         LossyDatagramEndpoint serverEndpoint = new LossyDatagramEndpoint(this.network.open(), LINK_SEED, 0, 0, 0);
-        ReliablePort<InetSocketAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false);
-        ReliablePort<InetSocketAddress> server = new ReliablePort<>(serverEndpoint, this.clock, true);
-        ReliableStream<InetSocketAddress> old = client.connect(serverEndpoint.getLocalAddress());
+        ReliablePort<NetworkAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false);
+        ReliablePort<NetworkAddress> server = new ReliablePort<>(serverEndpoint, this.clock, true);
+        ReliableStream<NetworkAddress> old = client.connect(serverEndpoint.getLocalAddress());
         MessageFraming framing = new MessageFraming(MAXIMUM_MESSAGE_LENGTH);
-        List<ReliableStream<InetSocketAddress>> accepted = new ArrayList<>();
+        List<ReliableStream<NetworkAddress>> accepted = new ArrayList<>();
         List<byte[]> captured = new ArrayList<>();
 
         framing.write(old, new byte[]{1});
@@ -302,7 +302,7 @@ final class ReliableStreamTest {
         old.close();
         pollUntil(this.clock, () -> accepted.getFirst().isClosedByPeer(), client, server);
 
-        ReliableStream<InetSocketAddress> again = client.connect(serverEndpoint.getLocalAddress());
+        ReliableStream<NetworkAddress> again = client.connect(serverEndpoint.getLocalAddress());
 
         framing.write(again, new byte[]{2});
         pollUntil(this.clock, () -> takeAccepted(server, accepted) == 2 && again.isFlushed(), client, server);
@@ -322,7 +322,7 @@ final class ReliableStreamTest {
         Assertions.assertFalse(accepted.getLast().isClosed());
     }
 
-    private @NotNull ReliablePort<InetSocketAddress> openLossyPort(@NotNull DatagramEndpoint endpoint, int seedOffset, boolean accepting) {
+    private @NotNull ReliablePort<NetworkAddress> openLossyPort(@NotNull DatagramEndpoint endpoint, int seedOffset, boolean accepting) {
         return new ReliablePort<>(new DelayedDatagramLink<>(endpoint, this.clock, LINK_SEED + seedOffset,
                                                             new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT)),
                                   this.clock, accepting);

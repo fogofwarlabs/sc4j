@@ -134,7 +134,7 @@ public final class TurnBarrier {
     /**
      * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
      */
-    public @Nullable PeerDeparture getLocalDeparture() {
+    public @Nullable PeerDeparture findLocalDeparture() {
         return this.localDeparture;
     }
 
@@ -184,7 +184,7 @@ public final class TurnBarrier {
     public byte @Nullable [] peekTurn(int index, int sequence) {
         BarrierPeer member = this.members[index];
 
-        return sequence < member.getReadableTurns() ? member.log.getTurn(sequence) : null;
+        return sequence < member.getReadableTurns() ? member.log.findTurn(sequence) : null;
     }
 
     /**
@@ -430,7 +430,7 @@ public final class TurnBarrier {
                 continue;
             }
 
-            member.turn.setTurn(member.log.getTurn(step));
+            member.turn.setTurn(member.log.findTurn(step));
             this.turns.add(member.turn);
         }
 

@@ -124,10 +124,10 @@ public final class ExampleGameScenario implements Closeable {
     public static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner, @NotNull String typeId) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            UnitType type = unit.getType();
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            UnitType type = unit.findType();
 
-            if (unit.getOwner() == owner && type != null && type.getId().getName().equals(typeId)) {
+            if (unit.findOwner() == owner && type != null && type.getId().getName().equals(typeId)) {
                 return unit;
             }
         }
@@ -138,8 +138,8 @@ public final class ExampleGameScenario implements Closeable {
     private static void collectTypes(@NotNull Game game, @NotNull Set<@NotNull String> seenTypes) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            UnitType type = unit.getType();
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            UnitType type = unit.findType();
 
             if (type != null) {
                 seenTypes.add(type.getId().getName());

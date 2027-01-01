@@ -8,7 +8,7 @@ import java.util.Deque;
 
 /**
  * Runs {@link LoadingTask}s one after another on the render thread in time slices. The client's main loop calls {@link #advance(long)} once per frame
- * while {@link #isLoading()} and draws the loading screen from {@link #getTitle()} and {@link #getProgress()} or {@link #getQueueProgress()}.
+ * while {@link #isLoading()} and draws the loading screen from {@link #findTitle()} and {@link #getProgress()} or {@link #getQueueProgress()}.
  */
 public final class LoadingService {
     private final @NotNull Deque<LoadingTask> queue;
@@ -56,7 +56,7 @@ public final class LoadingService {
     /**
      * @return the title of the running task, or {@code null} when idle
      */
-    public @Nullable String getTitle() {
+    public @Nullable String findTitle() {
         return this.current == null ? null : this.current.getTitle();
     }
 
@@ -91,10 +91,10 @@ public final class LoadingService {
     /**
      * Advances the running task within a time budget; a finished task is replaced by the next queued one within the same budget.
      *
-     * @param budgetNanoseconds the render-thread time for this frame in nanoseconds
+     * @param budgetNanos the render-thread time for this frame in nanoseconds
      */
-    public void advance(long budgetNanoseconds) {
-        long deadline = System.nanoTime() + budgetNanoseconds;
+    public void advance(long budgetNanos) {
+        long deadline = System.nanoTime() + budgetNanos;
 
         while (this.current != null) {
             long remaining = deadline - System.nanoTime();

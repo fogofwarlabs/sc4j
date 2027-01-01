@@ -20,6 +20,20 @@ public final class AtomicFileUtils {
     private static final @NotNull String TEMPORARY_SUFFIX = ".tmp";
 
     /**
+     * Fills the temporary file.
+     */
+    @FunctionalInterface
+    private interface Filler {
+        /**
+         * Writes the contents.
+         *
+         * @param temporary the temporary file
+         * @throws IOException if the contents cannot be written
+         */
+        void fill(@NotNull Path temporary) throws IOException;
+    }
+
+    /**
      * Writes a file: the bytes go to a temporary file in the file's folder (created when missing), which then replaces the
      * file, atomically where the file system allows. The temporary file is removed when the write fails.
      *
@@ -28,6 +42,21 @@ public final class AtomicFileUtils {
      * @throws IOException if the path does not name a file or the file cannot be written
      */
     public static void write(@NotNull Path path, byte @NotNull [] contents) throws IOException {
+        replace(path, temporary -> Files.write(temporary, contents));
+    }
+
+    /**
+     * Copies a file as {@link #write} writes one: the copy goes to a temporary file in the target's folder, which then replaces the target.
+     *
+     * @param source the file to copy
+     * @param target the file to replace
+     * @throws IOException if the target does not name a file, or a file cannot be read or written
+     */
+    public static void copy(@NotNull Path source, @NotNull Path target) throws IOException {
+        replace(target, temporary -> Files.copy(source, temporary, StandardCopyOption.REPLACE_EXISTING));
+    }
+
+    private static void replace(@NotNull Path path, @NotNull Filler filler) throws IOException {
         Path directory = path.toAbsolutePath().getParent();
         Path fileName = path.getFileName();
 
@@ -40,7 +69,7 @@ public final class AtomicFileUtils {
         Path temporary = Files.createTempFile(directory, fileName.toString(), TEMPORARY_SUFFIX);
 
         try {
-            Files.write(temporary, contents);
+            filler.fill(temporary);
 
             try {
                 Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);

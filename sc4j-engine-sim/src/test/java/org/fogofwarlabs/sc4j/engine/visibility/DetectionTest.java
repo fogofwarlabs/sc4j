@@ -8,6 +8,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
@@ -15,6 +17,8 @@ import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +33,17 @@ final class DetectionTest {
     private static final int SIGHT_RANGE = 3 * TILE_SIZE;
     private static final int ROGUE_SIGHT_RANGE = 2 * TILE_SIZE;
     private static final int SENTRY_DETECTION_RANGE = TILE_SIZE;
+
+    private static final int UNIT_LIMIT = 4;
+    private static final int PLAYER_COUNT = 5;
+    private static final int RELEASE_TICKS = 3;
+
+    private static final int CROWD_SIZE = 80;
+    private static final int CROWD_TICKS = 20;
+    private static final int PLAYERS_PER_TEAM = 3;
+    private static final int STEP_X = 53;
+    private static final int STEP_Y = 97;
+    private static final int CLOAK_CYCLE = 5;
 
     private final @NotNull UnitType watchtower;
     private final @NotNull UnitType sentry;
@@ -57,14 +72,18 @@ final class DetectionTest {
         Assertions.assertNotNull(tower);
         Assertions.assertNotNull(hidden);
 
+        Assertions.assertFalse(visibility.isCloaked(hidden));
+
         visibility.setCloaked(hidden, true);
 
+        Assertions.assertTrue(visibility.isCloaked(hidden));
         Assertions.assertFalse(visibility.isDetected(game.getPlayer(0), hidden));
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(1), hidden));
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(2), hidden));
 
         simulation.tick();
 
+        Assertions.assertTrue(visibility.isCloaked(hidden), "a detected unit stays cloaked");
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(0), hidden));
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(3), hidden));
         Assertions.assertFalse(visibility.isDetected(game.getPlayer(4), hidden));
@@ -99,6 +118,104 @@ final class DetectionTest {
         simulation.tick();
 
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(4), hidden));
+    }
+
+    @Test
+    void a_unit_in_the_slot_of_a_detected_unit_is_undetected_until_the_next_phase() {
+        Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
+        Unit tower = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.watchtower, 40, 40);
+        Unit detected = SkirmishScenario.spawnUnit(game, game.getPlayer(1), this.rogue, 100, 40);
+
+        Assertions.assertNotNull(tower);
+        Assertions.assertNotNull(detected);
+
+        visibility.setCloaked(detected, true);
+        simulation.tick();
+
+        Assertions.assertTrue(visibility.isDetected(game.getPlayer(0), detected));
+
+        game.getUnitLifecycle().remove(detected, RemovalCause.REMOVED);
+
+        for (int tick = 0; tick < RELEASE_TICKS; tick++) {
+            simulation.tick();
+        }
+
+        Unit successor = null;
+
+        while (successor != detected) {
+            successor = SkirmishScenario.spawnUnit(game, game.getPlayer(1), this.rogue, 40 + 2 * SIGHT_RANGE, 200);
+
+            Assertions.assertNotNull(successor, "the slot of the removed unit is used again");
+        }
+
+        visibility.setCloaked(successor, true);
+
+        Assertions.assertFalse(visibility.isDetected(game.getPlayer(0), successor));
+
+        simulation.tick();
+
+        Assertions.assertFalse(visibility.isDetected(game.getPlayer(0), successor));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {4, 40, 70})
+    void detection_should_be_the_same_with_and_without_a_listener(int playerCount) {
+        Game unheard = this.createCrowd(playerCount, (context, events) -> {
+        });
+        Game heard = this.createCrowd(playerCount, (context, events) -> events.addListener(UnitConcealingEvent.TYPE, event -> {
+        }));
+        Simulation unheardSimulation = new Simulation(unheard);
+        Simulation heardSimulation = new Simulation(heard);
+        int detectedCount = 0;
+
+        for (int tick = 0; tick < CROWD_TICKS; tick++) {
+            moveCrowd(unheard, tick);
+            moveCrowd(heard, tick);
+            unheardSimulation.tick();
+            heardSimulation.tick();
+
+            for (int index = 1; index <= CROWD_SIZE; index++) {
+                for (int player = 0; player < playerCount; player++) {
+                    boolean detected = isEnemyDetected(unheard, player, index);
+
+                    Assertions.assertEquals(detected, isEnemyDetected(heard, player, index),
+                                            "tick " + tick + ", player " + player + ", unit " + index);
+
+                    detectedCount += detected ? 1 : 0;
+                }
+            }
+
+            Assertions.assertEquals(unheard.computeStateHash(), heard.computeStateHash());
+        }
+
+        Assertions.assertTrue(detectedCount > 0, "detectors reach cloaked units of other teams");
+    }
+
+    @Test
+    void a_detection_range_a_listener_changes_counts_from_the_next_phase() {
+        List<Game> games = new ArrayList<>();
+        Game game = this.createGame((context, events) -> events.addListener(UnitConcealingEvent.TYPE, event -> {
+            games.getFirst().getContent().getTable(UnitType.KIND).set(UnitProperties.SIGHT_RANGE, this.watchtower, 0);
+        }));
+        Simulation simulation = new Simulation(game);
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
+        Unit tower = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.watchtower, 40, 40);
+        Unit hidden = SkirmishScenario.spawnUnit(game, game.getPlayer(1), this.rogue, 100, 40);
+
+        Assertions.assertNotNull(tower);
+        Assertions.assertNotNull(hidden);
+
+        games.add(game);
+        visibility.setCloaked(hidden, true);
+        simulation.tick();
+
+        Assertions.assertTrue(visibility.isDetected(game.getPlayer(0), hidden));
+
+        simulation.tick();
+
+        Assertions.assertFalse(visibility.isDetected(game.getPlayer(0), hidden));
     }
 
     @Test
@@ -147,6 +264,29 @@ final class DetectionTest {
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(4), hidden));
     }
 
+    /**
+     * Moves every unit of a crowd and changes which of them are cloaked, the same way in every game at the same tick.
+     */
+    private static void moveCrowd(@NotNull Game game, int tick) {
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
+
+        for (int index = 1; index <= CROWD_SIZE; index++) {
+            Unit unit = game.getPool(Unit.KIND).get(index);
+
+            unit.setPosition((index + tick) * STEP_X % (MAP_TILES * TILE_SIZE), (index + 2 * tick) * STEP_Y % (MAP_TILES * TILE_SIZE));
+            visibility.setCloaked(unit, (index + tick) % CLOAK_CYCLE != 0);
+        }
+    }
+
+    private static boolean isEnemyDetected(@NotNull Game game, int playerIndex, int unitIndex) {
+        Player player = game.getPlayer(playerIndex);
+        Unit unit = game.getPool(Unit.KIND).get(unitIndex);
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
+        Player owner = unit.findOwner();
+
+        return owner != null && visibility.isCloaked(unit) && !game.getRelations().sharesVision(owner, player) && visibility.isDetected(player, unit);
+    }
+
     private void keepDetectingSet(@NotNull UnitConcealingEvent event) {
         if (event.isConcealed()) {
             this.detectingSets.add(event.getDetectingPlayers());
@@ -156,9 +296,9 @@ final class DetectionTest {
     private void answerConcealing(@NotNull UnitConcealingEvent event) {
         Unit unit = event.getUnit();
 
-        this.asked.add(unit.getOwner() + " " + event.isConcealed() + " " + event.getDetectingPlayers());
+        this.asked.add(unit.findOwner() + " " + event.isConcealed() + " " + event.getDetectingPlayers());
 
-        if (unit.getType() == this.watchtower) {
+        if (unit.findType() == this.watchtower) {
             event.setConcealed(true);
         } else {
             event.setDetectingPlayers(PlayerSet.all(event.getDetectingPlayers().getPlayerCount()));
@@ -171,8 +311,34 @@ final class DetectionTest {
     }
 
     private @NotNull Game createGame(@NotNull EventListenerFactory listeners) {
+        return this.createGame(listeners, UNIT_LIMIT, new Team[]{Team.of(0), Team.of(1), Team.of(1), Team.of(0), Team.of(2)});
+    }
+
+    /**
+     * Creates a game of teams of {@link #PLAYERS_PER_TEAM} players whose {@link #CROWD_SIZE} units belong to the players in turn.
+     */
+    private @NotNull Game createCrowd(int playerCount, @NotNull EventListenerFactory listeners) {
+        Team[] teams = new Team[playerCount];
+        List<UnitType> types = List.of(this.watchtower, this.sentry, this.rogue);
+
+        for (int player = 0; player < playerCount; player++) {
+            teams[player] = Team.of(player / PLAYERS_PER_TEAM);
+        }
+
+        Game game = this.createGame(listeners, CROWD_SIZE, teams);
+
+        for (int index = 0; index < CROWD_SIZE; index++) {
+            Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(index % playerCount), types.get(index % types.size()), 0, 0);
+
+            Assertions.assertNotNull(unit);
+        }
+
+        return game;
+    }
+
+    private @NotNull Game createGame(@NotNull EventListenerFactory listeners, int unitLimit, @NotNull Team @NotNull [] teams) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setPoolCapacity(Unit.KIND, 4)
+                .setPoolCapacity(Unit.KIND, unitLimit)
                 .setMaps(setup -> SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
@@ -193,14 +359,12 @@ final class DetectionTest {
                                                                                              .set(UnitProperties.SIGHT_RANGE, ROGUE_SIGHT_RANGE)
                                                                                              .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.of(0), 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.of(1), 1, null))
-                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, Team.of(1), 2, null))
-                .addPlayer(new PlayerSlot(3, ControllerKind.HUMAN, Team.of(0), 3, null))
-                .addPlayer(new PlayerSlot(4, ControllerKind.HUMAN, Team.of(2), 4, null))
-                .build();
+        GameSetup.Builder setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]));
 
-        return Game.create(builder.build(), setup);
+        for (int player = 0; player < teams.length; player++) {
+            setup.addPlayer(new PlayerSlot(player, ControllerKind.HUMAN, teams[player], player, null));
+        }
+
+        return Game.create(builder.build(), setup.build());
     }
 }

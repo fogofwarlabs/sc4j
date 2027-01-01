@@ -32,7 +32,7 @@ public interface QueuedOrder {
     @Nullable Unit findTargetUnit();
 
     /**
-     * @return the content operand of the order ({@link OrderTarget#getOperand()}), or {@code null} if it has none
+     * @return the content operand of the order ({@link OrderTarget#findOperand()}), or {@code null} if it has none
      */
     @Nullable ContentType findOperand();
 }

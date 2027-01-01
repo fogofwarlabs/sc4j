@@ -73,7 +73,7 @@ public final class PicturePreparation implements GpuPreparation<UploadedTexture>
         MemorySegment requested;
         long stagedBytes;
 
-        if (this.picture.getTeamMask() == null) {
+        if (this.picture.findTeamMask() == null) {
             PixelStorage color = this.picture.getColor();
             ByteContent content = color.getLevel(0);
 

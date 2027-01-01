@@ -34,7 +34,7 @@ final class KeyRouter {
     /**
      * @return the focused widget, or {@code null}
      */
-    @Nullable Widget getFocused() {
+    @Nullable Widget findFocused() {
         return this.focused;
     }
 
@@ -72,7 +72,7 @@ final class KeyRouter {
 
         next.setFocused(true);
 
-        for (Container parent = next.getParent(); parent != null; parent = parent.getParent()) {
+        for (Container parent = next.findParent(); parent != null; parent = parent.findParent()) {
             parent.onDescendantFocused(next);
         }
     }
@@ -155,7 +155,7 @@ final class KeyRouter {
         }
 
         for (Widget widget : this.layer.getAllWidgets()) {
-            if (widget.getHotkey() == hotkey && widget.isInteractive()) {
+            if (widget.findHotkey() == hotkey && widget.isInteractive()) {
                 return this.activate(widget);
             }
         }
@@ -171,7 +171,7 @@ final class KeyRouter {
      */
     boolean handleComposition(@NotNull InputEvent event) {
         Widget current = this.focused;
-        TextComposition composition = event.getComposition();
+        TextComposition composition = event.findComposition();
 
         if (current == null || !current.isInteractive()) {
             return false;
@@ -180,7 +180,7 @@ final class KeyRouter {
         return switch (event.getType()) {
             case COMPOSITION_CHANGED -> composition != null && current.handleCompositionChanged(composition);
             case COMPOSITION_COMMITTED -> current.handleCompositionCommitted(event.getText());
-            case COMPOSITION_CANCELED -> current.handleCompositionCanceled();
+            case COMPOSITION_CANCELLED -> current.handleCompositionCancelled();
             default -> false;
         };
     }

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.testmod;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
@@ -9,30 +10,25 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * A test mod whose headless task opens a Beacon.Link session with the nodes of the run's command line
- * ({@link BeaconLink#open()}), polls it until a node registered it and writes {@value #RUN_FILE} into its storage: the address the node
- * observed, the player key and the connection number in hexadecimal. With the mod argument {@value #HOLD_ARGUMENT} and a file, the session
- * stays open and polled until that file exists. A session that fails, that no node registers within {@value #REGISTRATION_TIMEOUT_MILLIS} ms
- * or that is held longer than that refuses the run with the reason.
+ * A test mod whose task opens a Beacon.Link session with the nodes of the run's command line
+ * ({@link BeaconLink#open()}), polls it until a node registered it and writes {@value #RUN_FILE} into its storage: the player key and the
+ * connection number in hexadecimal. With the mod argument {@value #HOLD_ARGUMENT} and a file, the session stays open and polled until that
+ * file exists. A session that fails, that no node registers within {@value #REGISTRATION_TIMEOUT_MILLIS} ms or that is held longer than that
+ * refuses the run with the reason.
  */
 public final class BeaconLinkMod implements Mod {
     /**
-     * The storage file the headless task writes once a node registered the session.
+     * The storage file the task writes once a node registered the session.
      */
     public static final @NotNull String RUN_FILE = "beaconlink-run.txt";
     /**
-     * The first word of {@value #RUN_FILE}, followed by the address the node observed.
+     * The first word of {@value #RUN_FILE}, followed by the player key.
      */
     public static final @NotNull String REGISTERED = "registered";
     /**
@@ -40,7 +36,6 @@ public final class BeaconLinkMod implements Mod {
      */
     public static final @NotNull String HOLD_ARGUMENT = "--hold";
 
-    private static final @NotNull String WRITING_SUFFIX = ".writing";
     private static final long REGISTRATION_TIMEOUT_MILLIS = 60_000L;
     private static final long POLL_PAUSE_NANOS = TimeUnit.MILLISECONDS.toNanos(10L);
 
@@ -60,7 +55,7 @@ public final class BeaconLinkMod implements Mod {
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
-        registration.registerHeadlessTask(new TestTask((run, request) -> openSession(run)));
+        registration.registerTask(new TestTask((run, request) -> openSession(run)));
     }
 
     private static void openSession(@NotNull ModRun run) throws ModException {
@@ -73,12 +68,10 @@ public final class BeaconLinkMod implements Mod {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(REGISTRATION_TIMEOUT_MILLIS);
 
         try (BeaconLinkSession session = beaconLink.open()) {
-            InetSocketAddress observed = session.getObservedAddress();
-
-            while (observed == null) {
+            while (!session.isRegistered()) {
                 session.poll();
 
-                LinkFailure failure = session.getFailure();
+                LinkFailure failure = session.findFailure();
 
                 if (failure != null) {
                     throw ModException.create("Beacon.Link is not available: {0} ({1})", failure, failure.getTranslationKey());
@@ -89,21 +82,18 @@ public final class BeaconLinkMod implements Mod {
                 }
 
                 LockSupport.parkNanos(POLL_PAUSE_NANOS);
-                observed = session.getObservedAddress();
             }
 
             LinkParticipant participant = session.getParticipant();
-            Path runFile = run.getContext().getFiles().resolve(RUN_FILE);
-            Path writtenFile = runFile.resolveSibling(RUN_FILE + WRITING_SUFFIX);
+            LocalFile runFile = run.getContext().getFiles().getFile(RUN_FILE);
+            LocalFile release = findHoldFile(run.getContext().getArguments());
 
-            Files.writeString(writtenFile, REGISTERED + ' ' + observed + ' ' + HexFormat.of().formatHex(participant.getPlayer().getKey()) + ' ' +
-                                           Long.toHexString(participant.getConnection()), StandardCharsets.UTF_8);
-            Files.move(writtenFile, runFile, StandardCopyOption.ATOMIC_MOVE);
+            runFile.writeText(REGISTERED + ' ' + HexFormat.of().formatHex(participant.getPlayer().getKey()) + ' ' +
+                              Long.toHexString(participant.getConnection()));
 
-            Path release = findHoldFile(run.getContext().getArguments());
             long holdDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(REGISTRATION_TIMEOUT_MILLIS);
 
-            while (release != null && !Files.exists(release)) {
+            while (release != null && !release.exists()) {
                 session.poll();
 
                 if (System.nanoTime() > holdDeadline) {
@@ -117,10 +107,11 @@ public final class BeaconLinkMod implements Mod {
         }
     }
 
-    private static @Nullable Path findHoldFile(@NotNull List<@NotNull String> arguments) {
-        int index = arguments.indexOf(HOLD_ARGUMENT);
+    private static @Nullable LocalFile findHoldFile(@NotNull ProgramArguments arguments) {
+        List<String> texts = arguments.getTexts();
+        int index = texts.indexOf(HOLD_ARGUMENT);
 
-        return index < 0 || index + 1 >= arguments.size() ? null : Path.of(arguments.get(index + 1));
+        return index < 0 || index + 1 >= texts.size() ? null : arguments.getFile(texts.get(index + 1));
     }
 
     /**

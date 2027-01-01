@@ -64,7 +64,7 @@ public class StandardOutcomeScene implements ClientScene {
         this.standard = standard;
 
         this.outcome = shown;
-        this.faction = person.getFaction();
+        this.faction = person.findFaction();
 
         dialog.addText(standard.describe(setup));
         dialog.addText(texts.format(AppText.OUTCOME_TIME, GameTimeUtils.format(gameTime, tickRate)));

@@ -21,10 +21,10 @@ final class EngineSettingsTest {
         SettingDefinition<VsyncMode> vsync = requireDefinition(EngineSettings.VSYNC);
         SettingDefinition<DisplayMode> windowMode = requireDefinition(EngineSettings.WINDOW_MODE);
 
-        Assertions.assertEquals(VsyncMode.OFF, vsync.getDefaultValue());
+        Assertions.assertEquals(VsyncMode.OFF, vsync.findDefaultValue());
         Assertions.assertEquals(VsyncMode.ADAPTIVE, vsync.convert("adaptive"));
         Assertions.assertNull(vsync.convert("ADAPTIVE"));
-        Assertions.assertEquals(DisplayMode.WINDOWED, windowMode.getDefaultValue());
+        Assertions.assertEquals(DisplayMode.WINDOWED, windowMode.findDefaultValue());
         Assertions.assertEquals("borderless", windowMode.toJson(DisplayMode.BORDERLESS));
         Assertions.assertEquals(EngineSettings.WINDOW_MODE_OPTIONS, ((EnumSetting<DisplayMode>) windowMode).getOptions());
     }

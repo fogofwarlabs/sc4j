@@ -30,8 +30,9 @@ import java.util.List;
 /**
  * Shows the selected mod. A mod that can be started shows its banner, the details of its manifest, its screenshots and the generated
  * settings form with the Run button; a mod with an error shows the reasons and cannot be started. A problem of the whole settings file is
- * shown above the form. Either view offers Change version and Remove, and a newer release of a mod installed from a release is shown with its Update
- * button. A mod that can be started also offers one button for each folder its manifest declares, in declared order.
+ * shown above the form. Either view offers Change version and Remove, and a newer release of a mod installed from a release is shown with
+ * its Update button. A mod that can be started also offers one button for each folder its manifest declares, in declared order, and one for
+ * what it is allowed for always.
  */
 public final class ModDetailView {
     private static final @NotNull BackgroundSize BANNER_COVER = new BackgroundSize(BackgroundSize.AUTO, BackgroundSize.AUTO, true, true, false, true);
@@ -74,6 +75,13 @@ public final class ModDetailView {
          * @param folder the folder, an entry of the manifest's folders
          */
         void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder);
+
+        /**
+         * Called when the user opens what the mod is allowed for always.
+         *
+         * @param entry the mod
+         */
+        void onOpenPermissions(@NotNull ModEntry entry);
 
         /**
          * Called when the user updates the mod to its newer release.
@@ -122,7 +130,8 @@ public final class ModDetailView {
      * @param actions           receives the actions
      */
     public ModDetailView(@NotNull ModEntry entry, @Nullable String updateRelease, @Nullable SettingsForm form, @NotNull LauncherTexts texts,
-                         @NotNull ModArt art, @NotNull ObservableBooleanValue running, @NotNull Runnable onSettingsChanged, @NotNull Actions actions) {
+                         @NotNull ModArt art, @NotNull ObservableBooleanValue running, @NotNull Runnable onSettingsChanged,
+                         @NotNull Actions actions) {
         this.entry         = entry;
         this.updateRelease = updateRelease;
 
@@ -172,6 +181,14 @@ public final class ModDetailView {
         return new Notice(Tone.ACCENT, this.texts.format("mods.update.available", release), update);
     }
 
+    private @NotNull Button createPermissionsButton() {
+        Button permissions = ButtonUtils.createSmallButton(this.texts.get("mods.permissions"), ButtonRole.SECONDARY);
+
+        permissions.setOnAction(event -> this.actions.onOpenPermissions(this.entry));
+
+        return permissions;
+    }
+
     private @NotNull Button createVersionButton() {
         Button version = ButtonUtils.createButton(this.texts.get("mods.version.change"), ButtonRole.SECONDARY);
 
@@ -190,14 +207,14 @@ public final class ModDetailView {
 
     private @NotNull StackPane createBanner() {
         ModManifest manifest = this.requireManifest();
-        Image bannerImage = this.art.getBanner(this.entry);
+        Image bannerImage = this.art.findBanner(this.entry);
         VBox heading = LayoutUtils.createColumn(Spacing.XS,
                                                 LabelUtils.createLabel(this.texts.localize(manifest.getName()), "text-display"),
                                                 LabelUtils.createLabel(this.texts.format("detail.version.line", manifest.getVersion(),
                                                                                          String.join(", ", manifest.getAuthors())),
                                                                        "text-subtitle", "text-muted"));
         HBox caption = LayoutUtils.createRow(Spacing.L,
-                                             new Thumbnail(this.art.getIcon(this.entry, BANNER_ICON_SIZE), BANNER_ICON_SIZE, BANNER_ICON_SIZE),
+                                             new Thumbnail(this.art.findIcon(this.entry, BANNER_ICON_SIZE), BANNER_ICON_SIZE, BANNER_ICON_SIZE),
                                              heading,
                                              LayoutUtils.createGrowingSpacer(),
                                              ModStatusUtils.createBadge(this.entry.getStatus(), this.texts));
@@ -227,16 +244,16 @@ public final class ModDetailView {
     private @NotNull VBox createAboutPanel() {
         ModManifest manifest = this.requireManifest();
         MetaGrid meta = new MetaGrid();
-        LocalizedText description = manifest.getDescription();
-        String website = manifest.getWebsite();
+        LocalizedText description = manifest.findDescription();
+        String website = manifest.findWebsite();
 
         meta.addEntry(this.texts.get("detail.id"), manifest.getId());
         meta.addEntry(this.texts.get("detail.version"), manifest.getVersion().toString());
         meta.addEntry(this.texts.get("detail.engine"), manifest.getEngine().toString());
         meta.addEntry(this.texts.get("detail.authors"), String.join(", ", manifest.getAuthors()));
 
-        if (manifest.getLicense() != null) {
-            meta.addEntry(this.texts.get("detail.license"), manifest.getLicense());
+        if (manifest.findLicense() != null) {
+            meta.addEntry(this.texts.get("detail.license"), manifest.findLicense());
         }
 
         meta.addEntry(this.texts.get("detail.file"), this.entry.getJarName());
@@ -256,24 +273,23 @@ public final class ModDetailView {
 
         body.getChildren().add(meta);
 
-        if (!manifest.getFolders().isEmpty()) {
-            VBox folders = LayoutUtils.createColumn(Spacing.S);
+        VBox buttons = LayoutUtils.createColumn(Spacing.S);
 
-            for (ModFolder folder : manifest.getFolders()) {
-                Button open = ButtonUtils.createSmallButton(this.texts.localize(folder.getLabel()), ButtonRole.SECONDARY);
+        for (ModFolder folder : manifest.getFolders()) {
+            Button open = ButtonUtils.createSmallButton(this.texts.localize(folder.getLabel()), ButtonRole.SECONDARY);
 
-                open.setOnAction(event -> this.actions.onOpenFolder(this.entry, folder));
-                folders.getChildren().add(open);
-            }
-
-            body.getChildren().add(folders);
+            open.setOnAction(event -> this.actions.onOpenFolder(this.entry, folder));
+            buttons.getChildren().add(open);
         }
+
+        buttons.getChildren().add(this.createPermissionsButton());
+        body.getChildren().add(buttons);
 
         if (!manifest.getImages().getScreenshots().isEmpty()) {
             HBox screenshots = LayoutUtils.createRow(Spacing.S);
 
             for (String screenshot : manifest.getImages().getScreenshots()) {
-                screenshots.getChildren().add(new Thumbnail(this.art.getImage(this.entry, screenshot, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT),
+                screenshots.getChildren().add(new Thumbnail(this.art.findImage(this.entry, screenshot, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT),
                                                             SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT));
             }
 
@@ -299,7 +315,7 @@ public final class ModDetailView {
         Region blockerIcon = new Region();
 
         for (ModIssue issue : this.entry.getIssues()) {
-            if (issue instanceof SettingsIssue settingsIssue && settingsIssue.getDefinition() == null) {
+            if (issue instanceof SettingsIssue settingsIssue && settingsIssue.findDefinition() == null) {
                 body.getChildren().add(new Notice(Tone.WARNING, issue.describe(this.texts)));
             }
         }
@@ -335,13 +351,13 @@ public final class ModDetailView {
     }
 
     private @NotNull Region createUnusableView() {
-        ModManifest manifest = this.entry.getManifest();
+        ModManifest manifest = this.entry.findManifest();
         VBox identityText = LayoutUtils.createColumn(Spacing.XS,
                                                      LabelUtils.createLabel(ModArt.getName(this.entry, this.texts), "text-title"),
                                                      LabelUtils.createLabel(this.entry.getJar().toString(), "text-mono", "text-muted"));
         HBox badgeRow = LayoutUtils.createRow(Spacing.S, ModStatusUtils.createBadge(this.entry.getStatus(), this.texts));
         HBox identity = LayoutUtils.createRow(Spacing.L,
-                                              new Thumbnail(this.art.getIcon(this.entry, ICON_SIZE), ICON_SIZE, ICON_SIZE),
+                                              new Thumbnail(this.art.findIcon(this.entry, ICON_SIZE), ICON_SIZE, ICON_SIZE),
                                               identityText);
         VBox report = PanelUtils.createDangerPanel(LabelUtils.createLabel(this.texts.get("detail.error.title"), "text-subtitle", "text-danger"));
         List<String> details = new ArrayList<>();
@@ -388,7 +404,7 @@ public final class ModDetailView {
     }
 
     private @NotNull ModManifest requireManifest() {
-        ModManifest manifest = this.entry.getManifest();
+        ModManifest manifest = this.entry.findManifest();
 
         if (manifest == null) {
             throw Exceptions.newIllegalStateException("The mod {0} has no valid manifest.", this.entry.getJar());

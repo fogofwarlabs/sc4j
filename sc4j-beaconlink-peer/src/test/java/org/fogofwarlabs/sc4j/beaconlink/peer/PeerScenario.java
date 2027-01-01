@@ -118,7 +118,7 @@ final class PeerScenario implements AutoCloseable {
                 return null;
             }
 
-            Envelope envelope = Envelope.decode(this.buffer.array(), this.buffer.position()).getEnvelope();
+            Envelope envelope = Envelope.decode(this.buffer.array(), this.buffer.position()).findEnvelope();
 
             Assertions.assertNotNull(envelope, "a datagram the client cannot decode");
 

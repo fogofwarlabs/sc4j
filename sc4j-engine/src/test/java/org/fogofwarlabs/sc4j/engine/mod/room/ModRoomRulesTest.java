@@ -95,7 +95,7 @@ final class ModRoomRulesTest {
             Assertions.assertEquals(SlotState.OPEN, slot.getState());
             Assertions.assertEquals(Team.NONE, slot.getTeam());
             Assertions.assertEquals(slot.getIndex(), slot.getColorIndex());
-            Assertions.assertNull(slot.getFaction());
+            Assertions.assertNull(slot.findFaction());
         }
 
         Assertions.assertEquals(List.of(RoomGameScenario.FIRST_SLOT, RoomGameScenario.SECOND_SLOT), slots.stream().map(RoomSlot::getIndex).toList());
@@ -145,9 +145,9 @@ final class ModRoomRulesTest {
         Assertions.assertEquals(SEED, people.getSeed());
         Assertions.assertEquals(ControllerKind.HUMAN, people.getPlayers().get(0).getControllerKind());
         Assertions.assertEquals(ControllerKind.COMPUTER, computers.getPlayers().get(0).getControllerKind());
-        Assertions.assertSame(scenario.getScenario().getWardens(), people.getPlayers().get(0).getFaction(), "the mod's faction of the slot");
+        Assertions.assertSame(scenario.getScenario().getWardens(), people.getPlayers().get(0).findFaction(), "the mod's faction of the slot");
         Assertions.assertEquals(ControllerKind.COMPUTER, people.getPlayers().get(1).getControllerKind());
-        Assertions.assertSame(scenario.getScenario().getWardens(), people.getPlayers().get(1).getFaction(), "the slot's own faction");
+        Assertions.assertSame(scenario.getScenario().getWardens(), people.getPlayers().get(1).findFaction(), "the slot's own faction");
         Assertions.assertEquals(ControllerKind.NEUTRAL, people.getPlayers().get(2).getControllerKind());
     }
 

@@ -49,21 +49,21 @@ public final class CommandCardSetup {
     /**
      * @return the action of a right press on the map, or {@code null} for none
      */
-    public @Nullable CommandAction getDefaultAction() {
+    public @Nullable CommandAction findDefaultAction() {
         return this.defaultAction;
     }
 
     /**
      * @return the action the production queue panel's slots cancel with, or {@code null} for none
      */
-    public @Nullable CancelAction getCancelAction() {
+    public @Nullable CancelAction findCancelAction() {
         return this.cancelAction;
     }
 
     /**
      * @return the texts of the current orders in the selection panel, or {@code null} for none
      */
-    public @Nullable OrderTexts getOrderTexts() {
+    public @Nullable OrderTexts findOrderTexts() {
         return this.orderTexts;
     }
 }

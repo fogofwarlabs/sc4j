@@ -48,7 +48,7 @@ final class ListWidgetTest {
      * Creates a layer of the list alone that notes its changes and activations with the selected row.
      */
     private static @NotNull UiLayer host(@NotNull ListWidget<?> list, @NotNull List<@NotNull String> events) {
-        UiLayer layer = new UiLayer("list", Theme.builder().set(Widget.ROW_HEIGHT, (float) ROW_HEIGHT).build(), false);
+        UiLayer layer = new UiLayer("list", new Theme.Builder().set(Widget.ROW_HEIGHT, (float) ROW_HEIGHT).build(), false);
 
         list.setBounds(0, 0, WIDTH, HEIGHT);
         layer.setBounds(0, 0, WIDTH, HEIGHT);

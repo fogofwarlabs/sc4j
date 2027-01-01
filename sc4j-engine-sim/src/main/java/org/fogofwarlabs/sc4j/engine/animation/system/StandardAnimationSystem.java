@@ -327,7 +327,7 @@ public class StandardAnimationSystem implements AnimationSystem, TickPhase {
     public boolean play(@NotNull Entity entity, @NotNull AnimationKind kind) {
         AnimationInterpreter attachedInterpreter = this.requireInterpreter();
         VisualState state = this.requireVisuals(entity);
-        AnimationSet set = this.findAnimationSet(state.getVisualType(entity));
+        AnimationSet set = this.findAnimationSet(state.findVisualType(entity));
 
         return set != null && attachedInterpreter.start(state, entity, set, kind);
     }
@@ -390,20 +390,20 @@ public class StandardAnimationSystem implements AnimationSystem, TickPhase {
     private <E extends Entity> void animate(@NotNull VisualBinding<E> binding, boolean animationKept, @NotNull VisualState state) {
         AnimationInterpreter attachedInterpreter = this.requireInterpreter();
         EntityPool<E> pool = this.requireGame().getPool(binding.getKind());
-        E entity = pool.getFirstUsed();
+        E entity = pool.findFirstUsed();
 
         while (entity != null) {
-            E next = pool.getNextUsed(entity);
+            E next = pool.findNextUsed(entity);
 
             this.animate(attachedInterpreter, binding, animationKept, state, entity);
 
             entity = next;
         }
 
-        entity = pool.getFirstRetired();
+        entity = pool.findFirstRetired();
 
         while (entity != null) {
-            E next = pool.getNextRetired(entity);
+            E next = pool.findNextRetired(entity);
 
             this.animate(attachedInterpreter, binding, animationKept, state, entity);
 
@@ -417,11 +417,11 @@ public class StandardAnimationSystem implements AnimationSystem, TickPhase {
         this.selection.reset();
         binding.bind(entity, this.selection);
 
-        VisualType type = this.selection.getVisualType();
-        AnimationKind kind = this.selection.getAnimationKind();
+        VisualType type = this.selection.findVisualType();
+        AnimationKind kind = this.selection.findAnimationKind();
         boolean restarted = this.selection.isRestarted();
 
-        if (type != state.getVisualType(entity)) {
+        if (type != state.findVisualType(entity)) {
             if (animationKept) {
                 state.setVisualTypeKeepingAnimation(entity, type);
             } else {
@@ -451,7 +451,7 @@ public class StandardAnimationSystem implements AnimationSystem, TickPhase {
 
         AnimationKind wanted = set.contains(selected) ? selected : AnimationKind.IDLE;
 
-        if (restarted || wanted != state.getAnimationKind(entity)) {
+        if (restarted || wanted != state.findAnimationKind(entity)) {
             attachedInterpreter.start(state, entity, set, wanted);
         }
     }

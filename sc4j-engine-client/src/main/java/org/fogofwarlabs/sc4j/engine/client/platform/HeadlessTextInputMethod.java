@@ -65,7 +65,7 @@ public final class HeadlessTextInputMethod implements TextInputMethod {
      * @return the locale set with {@link #setCompositionLocale} while text input is enabled, or {@code null}
      */
     @Override
-    public @Nullable Locale getCompositionLocale() {
+    public @Nullable Locale findCompositionLocale() {
         return this.enabled ? this.compositionLocale : null;
     }
 
@@ -144,7 +144,7 @@ public final class HeadlessTextInputMethod implements TextInputMethod {
             return false;
         }
 
-        receiver.onCompositionCanceled();
+        receiver.onCompositionCancelled();
 
         return true;
     }

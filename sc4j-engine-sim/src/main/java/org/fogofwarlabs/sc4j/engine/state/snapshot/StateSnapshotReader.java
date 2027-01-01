@@ -114,7 +114,7 @@ public final class StateSnapshotReader {
         StateSnapshotWriter frame = capture.getFrame();
         Capture parts = new Capture(capture, partMatch);
 
-        return new StateSnapshotReader(types, players, frame.getBuffer(), 0, frame.getLength(), frame.getConstants(), parts);
+        return new StateSnapshotReader(types, players, frame.getBuffer(), 0, frame.getLength(), frame.findConstants(), parts);
     }
 
     private final @NotNull TypeResolver types;
@@ -254,7 +254,7 @@ public final class StateSnapshotReader {
         this.values    = partWriter.getBuffer();
         this.position  = 0;
         this.limit     = partWriter.getLength();
-        this.constants = partWriter.getConstants();
+        this.constants = partWriter.findConstants();
         this.nextPart  = index + 1;
         this.partDepth = 1;
 

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.scripted.ScrollStepTable;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,7 @@ final class CameraScrollTest {
     private static final int SCREEN_HEIGHT = 600;
     private static final int CONTINUOUS_EDGE_WIDTH = 4;
     private static final float SPEED = 1000;
-    private static final long MILLISECONDS = 100;
+    private static final long MILLIS = 100;
     private static final float DISTANCE = 100;
     private static final float DELTA = 0.001f;
 
@@ -46,7 +47,7 @@ final class CameraScrollTest {
 
     private static void update(@NotNull CameraScroll scroll, @NotNull CameraControl camera, int keyX, int keyY,
                                int pointerX, int pointerY, boolean pointerInside) {
-        scroll.update(camera, keyX, keyY, pointerX, pointerY, pointerInside, WIDTH, HEIGHT, MILLISECONDS);
+        scroll.update(camera, keyX, keyY, pointerX, pointerY, pointerInside, WIDTH, HEIGHT, MILLIS);
     }
 
     private static int step(int index) {
@@ -73,6 +74,27 @@ final class CameraScrollTest {
         update(scroll, camera, 1, 0, CENTER_X, CENTER_Y, true);
 
         Assertions.assertEquals(stopped + step(1), camera.getX(), "a still update resets the step");
+    }
+
+    @Test
+    void a_scroll_goes_back_to_its_saved_acceleration() {
+        CameraScroll scroll = new CameraScroll(EDGE_WIDTH, new SteppedScrollRate(STEPS));
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(START, START, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
+
+        update(scroll, camera, 0, 0, WIDTH - 1, CENTER_Y, true);
+
+        StatePart.SavedValues saved = scroll.saveValues();
+
+        update(scroll, camera, 0, 0, CENTER_X, CENTER_Y, true);
+        saved.restore();
+
+        Assertions.assertEquals(RIGHT, scroll.getEdgeDirection());
+
+        float x = camera.getX();
+
+        update(scroll, camera, 0, 0, WIDTH - 1, CENTER_Y, true);
+
+        Assertions.assertEquals(x + step(2), camera.getX(), "the second update after the save takes step 2");
     }
 
     @Test
@@ -170,11 +192,11 @@ final class CameraScrollTest {
         float x = camera.getX();
         float y = camera.getY();
 
-        scroll.update(camera, 0, 0, SCREEN_WIDTH / 2f, SCREEN_HEIGHT / 2f, true, SCREEN_WIDTH, SCREEN_HEIGHT, MILLISECONDS);
+        scroll.update(camera, 0, 0, SCREEN_WIDTH / 2f, SCREEN_HEIGHT / 2f, true, SCREEN_WIDTH, SCREEN_HEIGHT, MILLIS);
 
         Assertions.assertEquals(x, camera.getX(), DELTA, "no edge, no keys");
 
-        scroll.update(camera, 0, 0, SCREEN_WIDTH - 1, 0, true, SCREEN_WIDTH, SCREEN_HEIGHT, MILLISECONDS);
+        scroll.update(camera, 0, 0, SCREEN_WIDTH - 1, 0, true, SCREEN_WIDTH, SCREEN_HEIGHT, MILLIS);
 
         Assertions.assertEquals(x + DISTANCE, camera.getX(), DELTA);
         Assertions.assertEquals(y - DISTANCE, camera.getY(), DELTA);
@@ -184,7 +206,7 @@ final class CameraScrollTest {
         x = camera.getX();
         y = camera.getY();
 
-        scroll.update(camera, -1, 1, SCREEN_WIDTH - 1, 0, true, SCREEN_WIDTH, SCREEN_HEIGHT, MILLISECONDS);
+        scroll.update(camera, -1, 1, SCREEN_WIDTH - 1, 0, true, SCREEN_WIDTH, SCREEN_HEIGHT, MILLIS);
 
         Assertions.assertEquals(x - DISTANCE / 2, camera.getX(), DELTA, "held keys before the edge, the speed in screen pixels");
         Assertions.assertEquals(y + DISTANCE / 2, camera.getY(), DELTA);

@@ -46,7 +46,7 @@ public class StandardSelectionRules implements SelectionRules<Unit> {
         UnitView unitView = this.view.getUnitView(unit);
         Player player = this.view.findViewedPlayer();
 
-        return unit.isInGame() && unitView.isPlaced() && unitView.getOwner() != null && (player == null || this.view.isUnitVisible(player, unit));
+        return unit.isInGame() && unitView.isPlaced() && unitView.findOwner() != null && (player == null || this.view.isUnitVisible(player, unit));
     }
 
     /**
@@ -57,9 +57,9 @@ public class StandardSelectionRules implements SelectionRules<Unit> {
      */
     @Override
     public boolean canJoinMultipleSelection(@NotNull Unit unit) {
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findLocalPlayer();
 
-        return player == null || this.view.getUnitView(unit).getOwner() == player;
+        return player == null || this.view.getUnitView(unit).findOwner() == player;
     }
 
     /**
@@ -85,6 +85,6 @@ public class StandardSelectionRules implements SelectionRules<Unit> {
         UnitView unitView = this.view.getUnitView(unit);
         UnitView clickedView = this.view.getUnitView(clicked);
 
-        return unitView.getOwner() == clickedView.getOwner() && unitView.getType() == clickedView.getType();
+        return unitView.findOwner() == clickedView.findOwner() && unitView.findType() == clickedView.findType();
     }
 }

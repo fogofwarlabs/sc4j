@@ -35,7 +35,7 @@ public interface RoomSearch<A> {
 
     /**
      * Returns the rooms of another version or content of the run's mod found so far, each with the refusal its host gives this machine
-     * ({@link FoundRoom#getJoinRefusal()}). The list is complete when {@link #isComplete()} is {@code true}.
+     * ({@link FoundRoom#findJoinRefusal()}). The list is complete when {@link #isComplete()} is {@code true}.
      *
      * @return the rooms, in the order the network lists them
      */

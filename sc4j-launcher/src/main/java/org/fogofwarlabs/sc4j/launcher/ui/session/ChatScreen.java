@@ -166,14 +166,14 @@ public final class ChatScreen {
     /**
      * @return the name of the channel the screen shows, or {@code null} while it shows a whisper conversation or nothing
      */
-    public @Nullable String getShownChannel() {
+    public @Nullable String findShownChannel() {
         return this.shownChannel;
     }
 
     /**
      * @return the friend code of the player whose whisper conversation the screen shows, or {@code null} while it shows a channel or nothing
      */
-    public @Nullable FriendCode getShownPlayer() {
+    public @Nullable FriendCode findShownPlayer() {
         Conversation conversation = this.shownConversation;
 
         return conversation == null ? null : conversation.getCode();
@@ -187,7 +187,7 @@ public final class ChatScreen {
         SelfView self = this.session.getSelf();
 
         if (self.getState() != SessionState.CONNECTED) {
-            String text = self.getState() == SessionState.CONNECTING || self.getFailure() == null
+            String text = self.getState() == SessionState.CONNECTING || self.findFailure() == null
                           ? this.playerTexts.describe(self)
                           : this.texts.get("session.not.connected") + " " + this.playerTexts.describe(self);
 
@@ -378,7 +378,7 @@ public final class ChatScreen {
         List<FriendView> members = List.of();
 
         if (channel != null) {
-            List<ChatEntryView> entries = this.session.getChatEntries().stream().filter(entry -> channel.equals(entry.getChannel())).toList();
+            List<ChatEntryView> entries = this.session.getChatEntries().stream().filter(entry -> channel.equals(entry.findChannel())).toList();
 
             source = entries;
             lines  = new ArrayList<>(entries.size());
@@ -443,8 +443,8 @@ public final class ChatScreen {
      * @return the created line
      */
     private @NotNull ChatLog.Line createLine(@NotNull ChatEntryView entry) {
-        FriendCode code = entry.getPlayer();
-        String playerName = entry.getPlayerName() == null ? "" : entry.getPlayerName();
+        FriendCode code = entry.findPlayer();
+        String playerName = entry.findPlayerName() == null ? "" : entry.findPlayerName();
 
         if (Conversations.isOtherLine(entry, this.session.getFriendCode())) {
             boolean emote = entry.getKind() == ChatEntryKind.EMOTE;

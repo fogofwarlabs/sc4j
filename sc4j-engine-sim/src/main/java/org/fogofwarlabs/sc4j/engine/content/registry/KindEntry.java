@@ -95,7 +95,7 @@ final class KindEntry<T extends ContentType> {
      * @param playerProperty the per-player property
      * @return the property of the types, or {@code null} for the default of the per-player property
      */
-    @Nullable TypeProperty<?> getInitialValues(@NotNull TypeProperty<?> playerProperty) {
+    @Nullable TypeProperty<?> findInitialValues(@NotNull TypeProperty<?> playerProperty) {
         for (int index = 0; index < this.playerProperties.size(); index++) {
             if (this.playerProperties.get(index) == playerProperty) {
                 return this.initialValues.get(index);

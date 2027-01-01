@@ -91,11 +91,11 @@ public final class RallyAction implements CommandAction {
 
         Player player = issuer.requirePlayer();
         ActionRequest request = this.commandRequest.getPreview(player);
-        Unit targetUnit = target.getUnit();
+        Unit targetUnit = target.findUnit();
         boolean issued = false;
 
         for (Unit unit : issuer.getSelection().getUnits()) {
-            if (unit.getOwner() != player || !this.isProducer(unit) || !this.actions.checkRallyPoint(request, unit).isAllowed()) {
+            if (unit.findOwner() != player || !this.isProducer(unit) || !this.actions.checkRallyPoint(request, unit).isAllowed()) {
                 continue;
             }
 

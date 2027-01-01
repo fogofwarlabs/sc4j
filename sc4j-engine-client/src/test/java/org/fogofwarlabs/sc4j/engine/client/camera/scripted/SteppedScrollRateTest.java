@@ -14,7 +14,7 @@ final class SteppedScrollRateTest {
     private static final int KEY_SPEED = 1;
     private static final int EDGE_SPEED = 5;
     private static final int STEP = 3;
-    private static final long MILLISECONDS = 250;
+    private static final long MILLIS = 250;
     private static final float ZOOM = 2;
 
     private static final int SMALL_SPEED_COUNT = 3;
@@ -32,14 +32,14 @@ final class SteppedScrollRateTest {
         rate.setKeySpeed(KEY_SPEED);
         rate.setEdgeSpeed(EDGE_SPEED);
 
-        Assertions.assertEquals(table.getStep(KEY_SPEED, STEP), rate.getKeyDistance(STEP, MILLISECONDS, ZOOM));
+        Assertions.assertEquals(table.getStep(KEY_SPEED, STEP), rate.getKeyDistance(STEP, MILLIS, ZOOM));
         Assertions.assertEquals(table.getStep(EDGE_SPEED, STEP), rate.getEdgeDistance(STEP, 0, 1), "time and zoom do not count");
 
         rate.setKeySpeed(SPEED_COUNT);
         rate.setEdgeSpeed(-1);
 
-        Assertions.assertEquals(table.getStep(SPEED_COUNT - 1, STEP), rate.getKeyDistance(STEP, MILLISECONDS, ZOOM));
-        Assertions.assertEquals(table.getStep(0, STEP), rate.getEdgeDistance(STEP, MILLISECONDS, ZOOM));
+        Assertions.assertEquals(table.getStep(SPEED_COUNT - 1, STEP), rate.getKeyDistance(STEP, MILLIS, ZOOM));
+        Assertions.assertEquals(table.getStep(0, STEP), rate.getEdgeDistance(STEP, MILLIS, ZOOM));
     }
 
     @Test
@@ -52,7 +52,7 @@ final class SteppedScrollRateTest {
 
         rate.setKeySpeed(SPEED_COUNT - 1);
 
-        Assertions.assertEquals(table.getStep(SMALL_SPEED_COUNT - 1, STEP), rate.getKeyDistance(STEP, MILLISECONDS, ZOOM),
+        Assertions.assertEquals(table.getStep(SMALL_SPEED_COUNT - 1, STEP), rate.getKeyDistance(STEP, MILLIS, ZOOM),
                                 "a row past the third reads the third");
     }
 }

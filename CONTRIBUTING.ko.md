@@ -13,14 +13,15 @@
 
 | 경로 | 내용 |
 |---|---|
-| `sc4j-base` | 예외, 로깅, 작업 서비스, 바이너리·파일·JSON·텍스트 도우미, 세션 정체성 |
+| `sc4j-base` | 예외, 로깅, 작업 서비스, 바이너리·JSON·텍스트 도우미, 파일과 권한, 세션 정체성 |
 | `sc4j-install` | 설치 구조, 소유자(모드, 런처, Beacon.Link, 번역)별 파일, 설치 기록 |
-| `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 설정, 버전 |
+| `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 설정, 버전, 릴리즈 상태 |
+| `sc4j-mod-check` | 모드의 클래스 파일을 불러오기 전에 하는 검사: JDK, 엔진, 표시가 모드에 여는 것 |
 | `sc4j-engine-core` | 고정소수점 수학, 플레이어 |
 | `sc4j-engine-asset` | 리소스 모델, 타입별 리소스 제공자, 표준 데이터 팩 리소스 |
 | `sc4j-engine-sim` | 게임, 유닛, 상태 해시와 스냅샷, 지형, 맵 격자, 콘텐츠, 기본 시스템, 명령, 커맨드, 컴퓨터 플레이어, 트리거, 팩 콘텐츠, 맵, 락스텝과 롤백, 리플레이, 저장 게임 |
-| `sc4j-net` | 시뮬레이션 없는 네트워크 계층: 데이터그램 링크와 포트, 로컬 네트워크, 방 키 태그, 신뢰 스트림, 페이로드 전송, 방 목록 |
-| `sc4j-net-nat` | 포트 매핑(PCP, NAT-PMP, UPnP)과 읽기 전용 방화벽 검사 |
+| `sc4j-net` | 시뮬레이션 없는 네트워크 계층: 데이터그램 링크와 포트, 로컬 네트워크, 방, 모드 자신의 소켓, 방 키 태그, 신뢰 스트림, 페이로드 전송, 방 목록 |
+| `sc4j-net-nat` | 포트 매핑(PCP, NAT-PMP, UPnP), 들어오는 연결의 방화벽 규칙 확인과 프로그램 허용 요청 |
 | `sc4j-engine-net` | 네트워크 게임 계층: 락스텝 전송, 방과 로비, 헤드리스 네트워크 게임 |
 | `sc4j-engine-client` | 플랫폼 계약, 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, UI 도구, HUD, 콘솔, 카메라, 월드 뷰, 오디오, 동영상 |
 | `sc4j-engine-client-lwjgl` | 데스크톱 플랫폼: GLFW, OpenGL, OpenAL, Ogg Vorbis |
@@ -33,13 +34,13 @@
 | `sc4j-translate` | 모드가 보는 번역 계약: 번역기, 문맥(텍스트 종류, 설명, 용어집)을 담은 요청, 번역, 상태 |
 | `sc4j-translate-service` | 채팅 번역: 모델 프리셋과 그 내려받기, Index-Translate-2B 프리셋(llama-java를 거친 llama.cpp, GPU 또는 CPU), NLLB 프리셋(SentencePiece, CTranslate2), fastText 언어 식별기, 서비스와 캐시 |
 | `sc4j-translate-link` | 런처 링크 위의 번역 서비스: 런처가 런타임에 주는 서비스, 그 서비스로 보내는 런타임의 번역기 |
-| `sc4j-catalog` | 게시된 데이터: GitHub 릴리즈, 새 릴리즈 확인, 모드 카탈로그. 런처, 런타임, 모드가 씁니다 |
+| `sc4j-catalog` | 게시된 데이터: GitHub 릴리즈, 새 릴리즈 확인, 모드 카탈로그. 런처와 런타임이 씁니다 |
 | `sc4j-beaconlink-protocol`, `-peer`, `-node`, `sc4j-beaconlink` | Beacon.Link 와이어 프로토콜, 피어 라이브러리, 헤드리스 노드, 클라이언트 |
 | `sc4j-beaconlink-api`, `sc4j-beaconlink-chat` | Beacon.Link와 커뮤니티 인터페이스. 채널 채팅과 커뮤니티 텍스트(시뮬레이션 없음) |
 | [`build-logic/`](build-logic/) | 빌드 규칙과 모드 Gradle 플러그인 |
 | [`mods/example/`](mods/example/) | 엔진 기본 클라이언트를 쓰는 예제 모드 |
 | [`mods/example-client/`](mods/example-client/) | 자체 클라이언트를 가진 예제 모드 |
-| [`tools/`](tools/) | `api-check`(API 목록), `determinism-check`(런타임 프로세스 사이에서 모드의 게임 비교), `windows-manifest`(Windows 프로그램의 UTF-8 코드 페이지) |
+| [`tools/`](tools/) | `api-check`(API 목록, 바깥에 닿는 멤버의 표시), `layer-check`(패키지 계층), `determinism-check`(런타임 프로세스 사이에서 모드의 게임 비교), `windows-manifest`(Windows 프로그램의 UTF-8 코드 페이지) |
 | [`docs/`](docs/README.ko.md) | 가이드와 참조 문서 |
 | [`licenses/`](licenses/) | 서드파티 라이선스 전문 |
 
@@ -47,12 +48,12 @@
 
 | 명령 | 실행 내용 |
 |---|---|
-| `.\gradlew.bat build` | 컴파일, 단위 테스트(`test`), `check`: API 목록, 결정성 검사, 런타임 프로세스 사이의 예제 모드 게임 비교(`determinismCheck`), 모드 이름 검사 |
+| `.\gradlew.bat build` | 컴파일, 단위 테스트(`test`), `check`: API 목록, 모드용 표시(`checkOutside`), 패키지 계층(`layerCheck`), 결정성 검사, 런타임 프로세스 사이의 예제 모드 게임 비교(`determinismCheck`), 모드 이름 검사 |
 | `.\gradlew.bat :sc4j-engine-sim:test` | 모듈 하나의 테스트 |
 | `.\gradlew.bat :mods:example:test --tests org.fogofwarlabs.sc4j.example.ExampleModTest` | 테스트 클래스 하나 |
 | `.\gradlew.bat :sc4j-runtime:distributionTest` | 사용자 패키지를 만들어 풀고 그 런타임을 헤드리스로 시작 |
 | `.\gradlew.bat :sc4j-beaconlink:simulationTest` | 메모리 안 네트워크의 Beacon.Link 시뮬레이션, 피어 최대 약 천 개(각각 몇 초에서 몇 분) |
-| `.\gradlew.bat :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest` | wasmtime 위의 스크립트 호스트 테스트 |
+| `.\gradlew.bat :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :sc4j-engine:wasmtimeTest` | wasmtime 위의 스크립트 호스트 테스트와 클라이언트 제어 스크립트 테스트 |
 
 `sc4j-engine-client-lwjgl`의 OpenGL, GLFW 검사는 Gradle 속성 `sc4j.render.smoke`가 `true`(`gradle.properties`의 기본값)인 동안 숨은 창을 엽니다. `-Psc4j.render.smoke=false`로 끄며, macOS에서는 늘 꺼져 있습니다.
 
@@ -87,7 +88,7 @@ QuickJS 빌드 `quickjs.wasm`과 `quickjs-debug.wasm`은 저장소에 들어 있
 - 주석은 쉽게 알 수 없는 코드가 하는 일을 적고, 변경의 경과는 적지 않습니다.
 - 엔진 모듈은 어떤 모드도 이름으로 쓰지 않습니다. `mods/`의 모드는 다른 게임의 이름을 쓰지 않습니다.
 - 시뮬레이션 코드는 결정적입니다(모드 제작 가이드의 [결정성](docs/mod-guide.ko.md#31-결정성-공유-상태와-로컬-상태)).
-- 엔진 API를 바꾸면 목록을 갱신합니다([API 정책](docs/api-policy.ko.md#6-목록-갱신)).
+- 파일, 네트워크, 다른 프로그램, 네이티브 코드에 닿는 공개 멤버에는 `@OpenToMods`나 `@ClosedToMods`를 붙입니다([API 정책](docs/api-policy.ko.md#22-모드에-닫힌-요소)).
 - 테스트 클래스는 `<Subject>Test`입니다. 테스트 메서드는 확인하는 내용을 말하는 `snake_case` 이름입니다.
 
 ## 커밋과 풀 리퀘스트
@@ -97,11 +98,11 @@ QuickJS 빌드 `quickjs.wasm`과 `quickjs-debug.wasm`은 저장소에 들어 있
 - 버전 변경 커밋은 ``Bump version to `X.Y.Z` ``입니다.
 - 풀 리퀘스트는 `develop`으로 보내며 squash로 병합합니다. 풀 리퀘스트 제목이 커밋 제목이 됩니다.
 - 풀 리퀘스트 전에 `.\gradlew.bat build`가 통과해야 합니다. 실행한 테스트를 적습니다.
-- API 변경은 다시 생성한 `.api` 파일을 함께 커밋하고 버전 영향을 커밋 메시지에 적습니다.
+- API 변경은 다시 생성한 `.api` 파일을 함께 커밋하고 버전 영향을 커밋 메시지에 적습니다([API 정책](docs/api-policy.ko.md#6-목록-갱신)).
 - 동작 변경에는 테스트를 함께 넣습니다.
 - 빌드 결과물, 로컬 경로, 게임 데이터는 커밋하지 않습니다.
 - 새 에셋은 모드에 담아 재배포할 수 있는 라이선스여야 합니다. 라이선스 파일과 고지문을 옆에 두고 [NOTICE](NOTICE)에 항목을 추가합니다.
-- CI는 `main`이나 `develop`으로 들어오는 모든 풀 리퀘스트에서 Windows, Linux, macOS의 테스트, 결정성 검사, 모드 이름 검사를 실행하고, Linux에서는 API 검사, Javadoc, 시뮬레이션 결정성 검사, 모드 플러그인 테스트도 실행하며, Windows와 Linux에서 QuickJS 빌드를 검사합니다. 병합 전에 `test` 검사가 통과해야 합니다.
+- CI는 `main`이나 `develop`으로 들어오는 모든 풀 리퀘스트에서 Windows, Linux, macOS의 테스트, 결정성 검사, 모드 이름 검사를 실행하고, Linux에서는 API 검사, 표시와 패키지 계층 검사, Javadoc, 시뮬레이션 결정성 검사, 모드 플러그인 테스트도 실행하며, Windows와 Linux에서 QuickJS 빌드를 검사합니다. 병합 전에 `test` 검사가 통과해야 합니다.
 
 ## 릴리즈
 

@@ -121,13 +121,13 @@ final class ChannelSignalTest {
         Assertions.assertTrue(largest.length <= SignalMessage.MAXIMUM_PAYLOAD_LENGTH);
         Assertions.assertTrue(offer.isJoin());
         Assertions.assertEquals(0xffffffffL, offer.getRoomNumber());
-        Assertions.assertEquals(identity, offer.getIdentity());
-        Assertions.assertArrayEquals(proof, offer.getProof());
-        Assertions.assertNull(withoutProof.getProof());
+        Assertions.assertEquals(identity, offer.findIdentity());
+        Assertions.assertArrayEquals(proof, offer.findProof());
+        Assertions.assertNull(withoutProof.findProof());
         Assertions.assertFalse(withoutRoom.isJoin());
-        Assertions.assertEquals(JoinRefusal.ENGINE_VERSION, refusal.getJoinRefusal());
+        Assertions.assertEquals(JoinRefusal.ENGINE_VERSION, refusal.findJoinRefusal());
         Assertions.assertEquals(3L, refusal.getOfferNumber());
-        Assertions.assertNull(missing.getJoinRefusal());
+        Assertions.assertNull(missing.findJoinRefusal());
         Assertions.assertEquals(SENDER_CONNECTION, refusal.getSenderConnection());
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> new ChannelOffer(SENDER_CONNECTION, 3L, key, ChannelOffer.NO_ROOM, identity, CANDIDATES));

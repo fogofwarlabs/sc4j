@@ -44,10 +44,10 @@ final class StandardCombatViewTest {
 
         GameView view = new StandardGameView.Builder(game).setLocalPlayer(player).build();
         Unit unit = view.getUnits().stream()
-                        .filter(candidate -> candidate.getOwner() == player && candidate.getType() != null)
+                        .filter(candidate -> candidate.findOwner() == player && candidate.findType() != null)
                         .findFirst()
                         .orElseThrow();
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
         CombatView combat = StandardCombatView.create(game, unit);
 
         Assertions.assertNotNull(type);

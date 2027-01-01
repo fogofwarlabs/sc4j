@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
@@ -40,6 +41,7 @@ final class StandardPathfindingSystemTest {
 
     private static final int WALL_COLUMN = 8;
     private static final int WALL_END_ROW = 12;
+    private static final int EXTENDED_WALL_END_ROW = 14;
 
     private static final int LEG_LIMIT = StandardPathfindingSystem.WAYPOINT_CAPACITY + 1;
     private static final int SAMPLE_DISTANCE = 2;
@@ -247,6 +249,46 @@ final class StandardPathfindingSystemTest {
     }
 
     @Test
+    void a_unit_that_searches_after_a_terrain_change_of_the_same_tick_gets_a_new_path() {
+        List<Unit> units = new ArrayList<>();
+        int targetX = (WALL_COLUMN + 4) * TILE_SIZE;
+        int targetY = 2 * TILE_SIZE;
+        Game game = this.createGame(createWalledTerrain(WALL_END_ROW), tickGame -> {
+            PathfindingSystem paths = tickGame.getSystem(PathfindingSystem.KEY);
+
+            Assertions.assertTrue(paths.updatePath(units.getFirst(), targetX, targetY));
+
+            for (int walkY = WALL_END_ROW * TILE_SIZE / WALK_CELL_SIZE; walkY < EXTENDED_WALL_END_ROW * TILE_SIZE / WALK_CELL_SIZE; walkY++) {
+                for (int walkX = WALL_COLUMN * TILE_SIZE / WALK_CELL_SIZE; walkX < (WALL_COLUMN + 1) * TILE_SIZE / WALK_CELL_SIZE; walkX++) {
+                    tickGame.getTerrain().setPassable(MovementLayer.GROUND, walkX, walkY, false);
+                }
+            }
+
+            Assertions.assertTrue(paths.updatePath(units.getLast(), targetX, targetY));
+        });
+        Unit second = this.createUnit(game, this.soldier, 6 * TILE_SIZE + WALK_CELL_SIZE, targetY);
+        StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getSystem(PathfindingSystem.KEY);
+        MutablePoint waypoint = new MutablePoint();
+
+        units.add(this.createUnit(game, this.soldier, 6 * TILE_SIZE, targetY));
+        units.add(second);
+        new Simulation(game).tick();
+
+        Assertions.assertEquals(2, paths.getSearchCount(), "the path of the first unit is of the terrain before the change");
+        Assertions.assertTrue(paths.getWaypoint(second, waypoint));
+
+        this.assertLegClear(game, null, second.getPositionX(), second.getPositionY(), waypoint.getX(), waypoint.getY());
+    }
+
+    @Test
+    void a_query_between_two_ticks_leaves_the_next_tick_as_it_is() {
+        long unasked = this.runTowerTick(false);
+        long asked = this.runTowerTick(true);
+
+        Assertions.assertEquals(unasked, asked);
+    }
+
+    @Test
     void the_same_game_gives_the_same_paths() {
         List<List<int[]>> paths = new ArrayList<>();
 
@@ -284,6 +326,36 @@ final class StandardPathfindingSystemTest {
 
             Assertions.assertTrue(terrain.isPassable(this.naval, column, row), "a waypoint on land at " + waypoint[0] + "," + waypoint[1]);
         }
+    }
+
+    /**
+     * Runs a tick, asks for room between the ticks or not, and runs a tick that builds a tower and searches a path past it.
+     *
+     * @param asked whether to ask between the ticks
+     * @return the state hash after the second tick
+     */
+    private long runTowerTick(boolean asked) {
+        List<Unit> units = new ArrayList<>();
+        int unitY = 6 * TILE_SIZE;
+        Game game = this.createGame(createWalledTerrain(WALL_END_ROW), tickGame -> {
+            if (tickGame.getClock().getTick() == 1) {
+                this.createUnit(tickGame, this.tower, 4 * TILE_SIZE, unitY);
+
+                Assertions.assertTrue(tickGame.getSystem(PathfindingSystem.KEY).updatePath(units.getFirst(), 6 * TILE_SIZE, unitY));
+            }
+        });
+        Simulation simulation = new Simulation(game);
+
+        units.add(this.createUnit(game, this.soldier, 2 * TILE_SIZE, unitY));
+        simulation.tick();
+
+        if (asked) {
+            Assertions.assertTrue(game.getSystem(PathfindingSystem.KEY).hasRoom(units.getFirst(), TILE_SIZE, TILE_SIZE));
+        }
+
+        simulation.tick();
+
+        return game.computeSharedStateHash();
     }
 
     /**
@@ -396,11 +468,22 @@ final class StandardPathfindingSystemTest {
     }
 
     private @NotNull Game createGame(@NotNull TerrainGrid terrain, @NotNull EventListenerFactory listeners) {
+        return this.createGame(terrain, listeners, game -> {
+        });
+    }
+
+    private @NotNull Game createGame(@NotNull TerrainGrid terrain, @NotNull TickPhase phase) {
+        return this.createGame(terrain, (context, events) -> {
+        }, phase);
+    }
+
+    private @NotNull Game createGame(@NotNull TerrainGrid terrain, @NotNull EventListenerFactory listeners, @NotNull TickPhase phase) {
         MapModel map = new MapModel.Builder("walled", terrain).build();
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setMaps(setup -> map)
                 .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem())
+                .addTickPhase(phase)
                 .addEventListeners(listeners);
 
         builder.getContent().register(this.soldier,

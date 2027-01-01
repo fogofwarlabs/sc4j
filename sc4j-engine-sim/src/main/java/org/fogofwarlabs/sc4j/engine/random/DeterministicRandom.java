@@ -60,6 +60,31 @@ public interface DeterministicRandom extends StateHashContributor, SnapshotContr
     int nextRange(int minimum, int maximum);
 
     /**
+     * Draws random bits: the high bits of as many values of {@link #next} as the count needs, the first value in the highest bits. A value whose
+     * bits are only used in part gives its highest ones.
+     *
+     * @param count the number of bits, {@code 1} up to {@link Long#SIZE}
+     * @return the drawn bits, as the low {@code count} bits of the value
+     * @throws IllegalArgumentException if the count is out of its range
+     */
+    default long nextBits(int count) {
+        if (count < 1 || count > Long.SIZE) {
+            throw Exceptions.newIllegalArgumentException("Invalid number of random bits: {0}", count);
+        }
+
+        int outputBits = this.getOutputBits();
+        long bits = 0L;
+
+        for (int collected = 0; collected < count; collected += outputBits) {
+            int taken = Math.min(outputBits, count - collected);
+
+            bits = bits << taken | Integer.toUnsignedLong(this.next()) >>> outputBits - taken;
+        }
+
+        return bits;
+    }
+
+    /**
      * Saves the generator state, without the active flag.
      *
      * @return the saved state

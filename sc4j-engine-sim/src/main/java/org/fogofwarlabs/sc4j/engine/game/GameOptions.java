@@ -107,7 +107,7 @@ public final class GameOptions {
      */
     public <T> @NotNull T get(@NotNull GameOption<T> option) {
         int index = findIndex(this.options, option);
-        T defaultValue = option.getDefaultValue();
+        T defaultValue = option.findDefaultValue();
 
         if (index >= 0) {
             return option.getType().cast(this.values.get(index));

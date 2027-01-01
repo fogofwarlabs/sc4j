@@ -14,5 +14,5 @@ public interface PeerDepartureListener {
      * @param departure the departure
      * @param tick      the tick about to run, the same on every machine for another participant's departure
      */
-    void onDeparture(@NotNull PeerDeparture departure, int tick);
+    void onDeparted(@NotNull PeerDeparture departure, int tick);
 }

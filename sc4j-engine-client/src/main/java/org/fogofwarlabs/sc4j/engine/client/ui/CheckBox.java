@@ -12,7 +12,7 @@ import java.util.Objects;
 
 /**
  * Holds a checked state on a {@link CheckModel}. When activated, a check box toggles; an option button ({@link #isOption}) checks itself and
- * clears the other option buttons of its layer in the same group ({@link #getGroup}). Both report a change of the checked state
+ * clears the other option buttons of its layer in the same group ({@link #findGroup}). Both report a change of the checked state
  * ({@link #reportChanged}).
  * <p>
  * Its look is the theme's {@link #SKIN}; the plain skin draws the box at the left edge, a square of the widget's height, with the text right
@@ -77,7 +77,7 @@ public class CheckBox extends TextWidget {
     /**
      * @return the option group, or {@code null} for the layer's unnamed group
      */
-    public final @Nullable String getGroup() {
+    public final @Nullable String findGroup() {
         return this.group;
     }
 
@@ -131,7 +131,7 @@ public class CheckBox extends TextWidget {
      */
     @Override
     public boolean activate() {
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
 
         if (this.model.isOption() && layer != null) {
             for (Widget widget : layer.getAllWidgets()) {

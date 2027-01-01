@@ -9,13 +9,12 @@ import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
@@ -62,7 +61,7 @@ final class NetworkGameTaskTest {
         return new NetworkGameTaskScenario((folder, arguments) -> {
             ModManifest manifest = ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8));
 
-            return TestModHost.open(manifest, new SkirmishMod(new RoomGameScenario()), folder, arguments);
+            return TestModHost.open(manifest, new SkirmishMod(new RoomGameScenario()), folder.resolve("sc4j"), arguments);
         });
     }
 
@@ -70,8 +69,8 @@ final class NetworkGameTaskTest {
         Assertions.assertEquals(ticks, host.getTickHashes().size(), "the host runs every tick");
         Assertions.assertEquals(host.getTickHashes(), guest.getTickHashes(), "both machines reach the same state after every tick");
         Assertions.assertEquals(host.getOutcome(), guest.getOutcome());
-        Assertions.assertNotNull(host.getReplay(), "the host writes its replay");
-        Assertions.assertArrayEquals(host.getReplay(), guest.getReplay(), "both machines write the same replay");
+        Assertions.assertNotNull(host.findReplay(), "the host writes its replay");
+        Assertions.assertArrayEquals(host.findReplay(), guest.findReplay(), "both machines write the same replay");
     }
 
 
@@ -107,7 +106,7 @@ final class NetworkGameTaskTest {
     @Test
     void the_task_refuses_a_run_that_hosts_or_joins_no_game_or_lacks_beacon_link(@TempDir @NotNull Path directory) {
         NetworkGameTaskScenario scenario = createScenario();
-        JoinTarget join = JoinTarget.ofAddress(new InetSocketAddress(InetAddress.getLoopbackAddress(), 1));
+        JoinTarget join = JoinTarget.ofAddress(NetworkAddress.ofLoopback(1));
 
         Assertions.assertThrows(ModException.class, () -> scenario.runTask(directory.resolve("none"), NetworkGameTask.NAME, null));
         Assertions.assertThrows(ModException.class, () -> scenario.runTask(directory.resolve("link"), NetworkGameTask.NAME, null,

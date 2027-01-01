@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
@@ -72,7 +74,7 @@ public class UiLayer extends Container {
     }
 
     private static boolean isWithin(@NotNull Widget widget, @NotNull Widget ancestor) {
-        for (Widget current = widget; current != null; current = current.getParent()) {
+        for (Widget current = widget; current != null; current = current.findParent()) {
             if (current == ancestor) {
                 return true;
             }
@@ -97,6 +99,7 @@ public class UiLayer extends Container {
     private final @NotNull KeyRouter keyRouter;
 
     private @NotNull Theme theme;
+    private @NotNull TextClipboard clipboard;
 
     private @Nullable Widget hovered;
     private @Nullable Widget pressed;
@@ -105,9 +108,9 @@ public class UiLayer extends Container {
 
     /**
      * Creates an empty {@link UiLayer} instance at the origin with the fixed placement, a controller without bindings, the hover kept while a
-     * press is held and {@link MoveRouting#PRESS_HOLDER}.
+     * press is held, {@link MoveRouting#PRESS_HOLDER} and a clipboard that holds no text.
      *
-     * @param name  the layer name, its widget name ({@link #getName}), for diagnostics
+     * @param name  the layer name, its widget name ({@link #findName}), for diagnostics
      * @param theme the theme its widgets draw in
      * @param modal {@code true} if the layer takes all input while on a stack
      */
@@ -127,7 +130,8 @@ public class UiLayer extends Container {
         this.controller = new LayerController(this);
         this.keyRouter  = new KeyRouter(this);
 
-        this.theme = theme;
+        this.theme     = theme;
+        this.clipboard = new WindowClipboard(() -> null);
 
         this.hovered     = null;
         this.pressed     = null;
@@ -272,6 +276,23 @@ public class UiLayer extends Container {
     }
 
     /**
+     * @return the clipboard its text inputs cut to, copy to and paste from
+     */
+    public final @NotNull TextClipboard getClipboard() {
+        return this.clipboard;
+    }
+
+    /**
+     * Sets the clipboard its text inputs cut to, copy to and paste from. A stack sets its own when the layer opens
+     * ({@link UiLayerStack#getClipboard}).
+     *
+     * @param clipboard the clipboard
+     */
+    public final void setClipboard(@NotNull TextClipboard clipboard) {
+        this.clipboard = clipboard;
+    }
+
+    /**
      * @return the controller that runs the handlers bound to the layer's widgets
      */
     public final @NotNull LayerController getController() {
@@ -298,7 +319,7 @@ public class UiLayer extends Container {
     /**
      * @return the hovered widget, or {@code null}
      */
-    public final @Nullable Widget getHovered() {
+    public final @Nullable Widget findHovered() {
         return this.hovered;
     }
 
@@ -328,15 +349,15 @@ public class UiLayer extends Container {
     /**
      * @return the widget holding the press, or {@code null}
      */
-    public final @Nullable Widget getPressed() {
+    public final @Nullable Widget findPressed() {
         return this.pressed;
     }
 
     /**
      * @return the focused widget, or {@code null}
      */
-    public final @Nullable Widget getFocused() {
-        return this.keyRouter.getFocused();
+    public final @Nullable Widget findFocused() {
+        return this.keyRouter.findFocused();
     }
 
     /**
@@ -428,7 +449,7 @@ public class UiLayer extends Container {
      */
     public @Nullable Widget findWidget(@NotNull String name) {
         for (Widget widget : this.getAllWidgets()) {
-            if (name.equals(widget.getName())) {
+            if (name.equals(widget.findName())) {
                 return widget;
             }
         }
@@ -451,14 +472,14 @@ public class UiLayer extends Container {
      * @throws IllegalArgumentException if the widget is not one of this layer's, or the replacement is in a container, has children, or cannot take the replaced widget's children
      */
     public final <T extends Widget> @NotNull T replaceWidget(@NotNull Widget widget, @NotNull T replacement) {
-        Container parent = widget.getParent();
+        Container parent = widget.findParent();
         boolean replacedChildren = widget instanceof Container container && !container.getChildren().isEmpty();
 
-        if (widget.getLayer() != this || parent == null) {
-            throw Exceptions.newIllegalArgumentException("The widget {0} is not a widget of the layer {1}.", widget.getId(), this.getName());
+        if (widget.findLayer() != this || parent == null) {
+            throw Exceptions.newIllegalArgumentException("The widget {0} is not a widget of the layer {1}.", widget.getId(), this.findName());
         }
 
-        if (replacement.getParent() != null || replacement instanceof Container target && !target.getChildren().isEmpty() ||
+        if (replacement.findParent() != null || replacement instanceof Container target && !target.getChildren().isEmpty() ||
             replacedChildren && !(replacement instanceof Container)) {
             throw Exceptions.newIllegalArgumentException("The replacement of the widget {0} must be in no container and take its children.",
                                                          widget.getId());
@@ -466,12 +487,12 @@ public class UiLayer extends Container {
 
         boolean wasHovered = this.hovered == widget;
         boolean wasPressed = this.pressed == widget;
-        boolean wasFocused = this.keyRouter.getFocused() == widget;
+        boolean wasFocused = this.keyRouter.findFocused() == widget;
 
         this.dropState(widget);
 
         replacement.setId(widget.getId());
-        replacement.setName(widget.getName());
+        replacement.setName(widget.findName());
         replacement.setBounds(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
         replacement.setVisible(widget.isVisible());
         replacement.setEnabled(widget.isEnabled());
@@ -523,7 +544,7 @@ public class UiLayer extends Container {
             this.cancelPress();
         }
 
-        Widget currentFocused = this.keyRouter.getFocused();
+        Widget currentFocused = this.keyRouter.findFocused();
 
         if (currentFocused != null && isWithin(currentFocused, widget)) {
             this.setFocused(null);
@@ -643,7 +664,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Ends the held press without a release: nothing activates and the widget hears the cancel ({@link Widget#onPressCanceled}).
+     * Ends the held press without a release: nothing activates and the widget hears the cancel ({@link Widget#onPressCancelled}).
      * <p>
      * The press is also cancelled by a new press of the layer, a left press elsewhere on its stack, the pressed widget being hidden or leaving
      * the layer, and the layer leaving its stack.
@@ -655,7 +676,7 @@ public class UiLayer extends Container {
 
         if (widget != null) {
             widget.setPressed(false);
-            widget.onPressCanceled();
+            widget.onPressCancelled();
         }
     }
 
@@ -761,9 +782,9 @@ public class UiLayer extends Container {
      * @return {@code true} if a widget used the steps, {@code false} otherwise
      */
     public boolean handleWheel(int steps) {
-        Widget currentFocused = this.keyRouter.getFocused();
+        Widget currentFocused = this.keyRouter.findFocused();
 
-        for (Widget widget = this.hovered; widget != null && widget != this; widget = widget.getParent()) {
+        for (Widget widget = this.hovered; widget != null && widget != this; widget = widget.findParent()) {
             if (widget.handleWheel(steps)) {
                 return true;
             }
@@ -796,14 +817,14 @@ public class UiLayer extends Container {
             return switch (event.getType()) {
                 case POINTER_MOVED -> this.movePointer(x, y);
                 case BUTTON_PRESSED -> {
-                    if (event.getButton() != PointerButton.LEFT) {
+                    if (event.findButton() != PointerButton.LEFT) {
                         yield this.findSolidAt(x, y) != null;
                     }
 
                     yield this.pressAt(x, y) != null || this.modal || this.findSolidAt(x, y) != null;
                 }
                 case BUTTON_RELEASED -> {
-                    if (event.getButton() != PointerButton.LEFT) {
+                    if (event.findButton() != PointerButton.LEFT) {
                         yield this.findSolidAt(x, y) != null;
                     }
 
@@ -830,16 +851,16 @@ public class UiLayer extends Container {
 
                     yield steps != 0 && this.handleWheel(steps);
                 }
-                case COMPOSITION_CHANGED, COMPOSITION_COMMITTED, COMPOSITION_CANCELED -> this.handleComposition(event);
+                case COMPOSITION_CHANGED, COMPOSITION_COMMITTED, COMPOSITION_CANCELLED -> this.handleComposition(event);
                 case FILES_DROPPED -> {
                     Widget target = this.findWidgetAt(x, y);
                     Widget solid = this.findSolidAt(x, y);
 
-                    if (target != null && target.handleFilesDropped(event.getFiles())) {
+                    if (target != null && target.handleFilesDropped(event.getFiles(), event.getFolders())) {
                         yield true;
                     }
 
-                    if (solid != null && solid != target && solid.handleFilesDropped(event.getFiles())) {
+                    if (solid != null && solid != target && solid.handleFilesDropped(event.getFiles(), event.getFolders())) {
                         yield true;
                     }
 

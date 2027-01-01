@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * Holds how long a step of a headless task may wait in real time, such as for a room, a turn or the final ticks of a network game: the step
+ * Holds how long a step of a task may wait in real time, such as for a room, a turn or the final ticks of a network game: the step
  * waits briefly between its polls, and fails once its time from the last restart is over.
  */
 final class TaskDeadline {

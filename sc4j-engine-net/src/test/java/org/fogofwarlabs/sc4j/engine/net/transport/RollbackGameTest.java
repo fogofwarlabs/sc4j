@@ -267,7 +267,7 @@ final class RollbackGameTest {
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT),
                                 machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
-        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
         Assertions.assertTrue(network.getLostCount() > 0, "the links lose datagrams");
     }
 
@@ -289,7 +289,7 @@ final class RollbackGameTest {
         Assertions.assertEquals(departures, machines.get(2).getDepartures());
         Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT),
                                 machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
-        Assertions.assertEquals(0, machines.get(2).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(2).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test
@@ -351,7 +351,7 @@ final class RollbackGameTest {
             Assertions.assertEquals(machines.getFirst().getConfirmedHashes().subList(0, FRAME_COUNT),
                                     machines.get(index).getConfirmedHashes().subList(0, FRAME_COUNT), "machine " + index);
             Assertions.assertArrayEquals(replay, this.scenario.writeReplay(recorders.get(index)), "machine " + index);
-            Assertions.assertEquals(0, machines.get(index).getSession().getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+            Assertions.assertEquals(0, machines.get(index).getSession().getHashExchange().getDesyncMonitor().getDesyncCount(), "machine " + index);
         }
 
         Assertions.assertTrue(policies.getFirst().openingChoices > 0 && policies.getFirst().laterChoices > 0, "choices in and after the opening");
@@ -394,7 +394,7 @@ final class RollbackGameTest {
 
         LockstepPeer first = network.getPeers().get(0);
         LockstepPeer second = network.getPeers().get(1);
-        PeerTiming timing = network.getTransport(first).getPeerTiming();
+        PeerTiming timing = network.getTransport(first).findPeerTiming();
 
         Assertions.assertNotNull(timing);
         Assertions.assertTrue(timing.getRoundTripMillis(second) >= network.getConditions(first, second).getLatencyMillis() +
@@ -424,7 +424,7 @@ final class RollbackGameTest {
 
             Assertions.assertEquals(referenceHashes, machines.get(index).getConfirmedHashes().subList(0, FRAME_COUNT), "machine " + index);
             Assertions.assertArrayEquals(referenceReplay, this.scenario.writeReplay(recorders.get(index)), "machine " + index);
-            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getDesyncCount(), "machine " + index);
         }
 
         return machines;
@@ -456,7 +456,7 @@ final class RollbackGameTest {
             peers.add(new LockstepPeer(index));
         }
 
-        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(peers, SessionKind.TICK_STAMPED, TIMEOUTS, LINK_SEED);
+        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(peers, InputExchange.TICK_STAMPED, TIMEOUTS, LINK_SEED);
 
         this.networks.add(network);
 

@@ -583,6 +583,9 @@ public final class ScriptDebugger {
      * Evaluates code in a scope object, a console: names resolve in the scope, then in the code's earlier declarations, then in the global
      * object. The declarations of the code stay for the later code of the same scope until code of the scope runs out of memory or budget; an
      * assignment to a name that none of them has defines it on the scope. Code of a scope whose earlier code is paused throws an error.
+     * <p>
+     * Reading a name that does not exist throws a {@code ReferenceError}. {@code typeof} of such a name returns {@code "undefined"} if the scope is
+     * the global object ({@link #getGlobalObject}); in any other scope it throws a {@code ReferenceError}.
      *
      * @param scope     the scope object
      * @param thisValue the {@code this} value of the code, or {@code null} for {@code undefined}
@@ -645,7 +648,7 @@ public final class ScriptDebugger {
      * @param arguments   the arguments: values of this debugger, or host values as {@link ScriptMachine#call} takes them
      * @return the result of the function, or the value it or the compilation threw
      * @throws ScriptException          if the memory or the budget runs out
-     * @throws IllegalArgumentException if an argument is a released value or a value that scripts cannot take
+     * @throws IllegalArgumentException if an argument is a released value or a value that scripts do not accept
      * @throws IllegalStateException    if the machine is closed or waits for a restored snapshot
      */
     public @NotNull ScriptDebugResult callFunction(@NotNull String declaration, @Nullable ScriptDebugValue thisValue,
@@ -712,7 +715,7 @@ public final class ScriptDebugger {
     }
 
     /**
-     * Reads a value as a plain value by the value rule of {@link ScriptMachine} ({@link ScriptCall#getPlainValue}).
+     * Reads a value as a plain value by the value rule of {@link ScriptMachine} ({@link ScriptCall#findPlainValue}).
      *
      * @param value the value
      * @return the plain value, {@code null} for {@code undefined}
@@ -720,13 +723,13 @@ public final class ScriptDebugger {
      * @throws IllegalArgumentException if the value is released
      * @throws IllegalStateException    if the machine is closed
      */
-    public @Nullable Object getPlainValue(@NotNull ScriptDebugValue value) throws ScriptException {
-        if (value.getOwner() == null) {
+    public @Nullable Object findPlainValue(@NotNull ScriptDebugValue value) throws ScriptException {
+        if (value.findOwner() == null) {
             if (value.getType() == ScriptDebugValue.Type.NULL) {
                 return ScriptNull.INSTANCE;
             }
 
-            return value.getPrimitive() instanceof Double number ? ScriptPlainValueUtils.toHostNumber(number) : value.getPrimitive();
+            return value.findPrimitive() instanceof Double number ? ScriptPlainValueUtils.toHostNumber(number) : value.findPrimitive();
         }
 
         return this.run(() -> {
@@ -747,7 +750,7 @@ public final class ScriptDebugger {
      * @throws IllegalStateException if the machine is closed
      */
     public void release(@NotNull ScriptDebugValue value) {
-        if (value.getOwner() != this) {
+        if (value.findOwner() != this) {
             return;
         }
 
@@ -1423,8 +1426,8 @@ public final class ScriptDebugger {
             return this.machine.toValue(argument);
         }
 
-        if (value.getOwner() != null) {
-            if (value.getOwner() != this || value.getEpoch() != this.epoch || value.getObject() == ScriptValueUtils.UNDEFINED) {
+        if (value.findOwner() != null) {
+            if (value.findOwner() != this || value.getEpoch() != this.epoch || value.getObject() == ScriptValueUtils.UNDEFINED) {
                 throw Exceptions.newIllegalArgumentException("The value {0} is released", value.getDescription());
             }
 
@@ -1433,7 +1436,7 @@ public final class ScriptDebugger {
 
         return switch (value.getType()) {
             case NULL -> ScriptValueUtils.NULL;
-            case BOOLEAN, NUMBER, STRING -> this.machine.toValue(value.getPrimitive());
+            case BOOLEAN, NUMBER, STRING -> this.machine.toValue(value.findPrimitive());
             default -> ScriptValueUtils.UNDEFINED;
         };
     }

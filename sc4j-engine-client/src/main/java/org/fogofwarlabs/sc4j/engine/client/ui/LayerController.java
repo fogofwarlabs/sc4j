@@ -111,7 +111,7 @@ public final class LayerController {
                 return this.id == candidate.getId();
             }
 
-            return this.name == null || this.name.equals(candidate.getName());
+            return this.name == null || this.name.equals(candidate.findName());
         }
 
         private void handle(@NotNull Event event, @NotNull Widget candidate) {
@@ -139,13 +139,13 @@ public final class LayerController {
     }
 
     private static @NotNull String describe(@NotNull Widget widget) {
-        String name = widget.getName();
+        String name = widget.findName();
 
         return name != null ? name : Integer.toString(widget.getId());
     }
 
     private static boolean isWithin(@NotNull Widget widget, @NotNull Widget ancestor) {
-        for (Widget current = widget; current != null; current = current.getParent()) {
+        for (Widget current = widget; current != null; current = current.findParent()) {
             if (current == ancestor) {
                 return true;
             }
@@ -200,11 +200,11 @@ public final class LayerController {
 
     private <W extends Widget> @NotNull W require(@Nullable Widget widget, @NotNull String selector, @NotNull Class<W> type) {
         if (widget == null) {
-            throw Exceptions.newIllegalStateException("The layer {0} has no widget {1}.", this.layer.getName(), selector);
+            throw Exceptions.newIllegalStateException("The layer {0} has no widget {1}.", this.layer.findName(), selector);
         }
 
         if (!type.isInstance(widget)) {
-            throw Exceptions.newIllegalStateException("The widget {0} of the layer {1} is a {2}, not a {3}.", selector, this.layer.getName(),
+            throw Exceptions.newIllegalStateException("The widget {0} of the layer {1} is a {2}, not a {3}.", selector, this.layer.findName(),
                                                       widget.getClass().getSimpleName(), type.getSimpleName());
         }
 

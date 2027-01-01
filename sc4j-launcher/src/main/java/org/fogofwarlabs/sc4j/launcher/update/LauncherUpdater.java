@@ -207,7 +207,7 @@ public final class LauncherUpdater {
                                                                                        release.getTag(), packageName));
         }
 
-        return new LauncherRelease(latest, release.getPublishedAt(), release.getNotes(), packageFile, checksumFile);
+        return new LauncherRelease(latest, release.findPublishedAt(), release.getNotes(), packageFile, checksumFile);
     }
 
     /**

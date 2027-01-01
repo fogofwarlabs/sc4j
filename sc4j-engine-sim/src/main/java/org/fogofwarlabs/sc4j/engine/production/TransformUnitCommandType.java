@@ -20,9 +20,9 @@ import java.io.IOException;
 
 /**
  * Transforms a player's unit into a unit type in place. A game with a transformation system ({@link TransformationSystem}) registers it in its
- * {@link CommandRegistry} under the id of its command stream, such as a mod command of the standard commands.
+ * {@link CommandRegistry} under the id of its command stream, as the standard commands do.
  * {@snippet :
- * TransformUnitCommandType transform = new TransformUnitCommandType(StandardCommands.FIRST_MOD_ID);
+ * TransformUnitCommandType transform = commands.getTransformCommand();
  * sink.submit(player, transform, transform.create(game, unit, type));
  *}
  * <p>

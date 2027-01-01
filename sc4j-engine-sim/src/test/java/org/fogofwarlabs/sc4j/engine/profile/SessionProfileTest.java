@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
  * describe.
  */
 final class SessionProfileTest {
-    private static final int TICK_MILLISECONDS = 10;
+    private static final int TICK_MILLIS = 10;
     private static final long FIRST_SECONDS = 4;
     private static final long SECOND_SECONDS = 6;
 
@@ -74,7 +74,7 @@ final class SessionProfileTest {
         }
 
         @Override
-        public @Nullable WaitingState getWaitingState() {
+        public @Nullable WaitingState findWaitingState() {
             return null;
         }
 
@@ -108,14 +108,14 @@ final class SessionProfileTest {
         commands.freeze();
 
         return SessionFactory.createNetwork(new DirectWorkService().getRoot(), new PlainDriver(new Simulation(game, local)),
-                                            commands, null, local, status);
+                                            commands, game.getPlayer(0), local, status, new NetworkEvents());
     }
 
     @Test
     void the_session_report_describes_the_network_session_and_the_sources_are_detached_after_it() {
         Profile profile = new Profile("test", Duration.ofSeconds(100), () -> 0L);
         SessionProfile measured = new SessionProfile(profile, null);
-        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
         SessionStatistics statistics = new SessionStatistics(12, 10, 2, InputMode.DELAY, 3, 14, 1, 0,
                                                              SessionStatistics.UNKNOWN, SessionStatistics.UNKNOWN, SessionStatistics.UNKNOWN);
         SessionStatus status = new FixedStatus(statistics);
@@ -124,7 +124,7 @@ final class SessionProfileTest {
 
         Assertions.assertTrue(profile.isSessionRunning());
         Assertions.assertTrue(measured.isMeasuring());
-        Assertions.assertSame(measured.getPacerProfile(), pacer.getObserver());
+        Assertions.assertSame(measured.getPacerProfile(), pacer.findObserver());
 
         profile.beginFrame();
         profile.endFrame();
@@ -138,7 +138,7 @@ final class SessionProfileTest {
         Assertions.assertEquals(new SessionProfileSource(status).describe(), report.getNotes().getFirst().getText());
         Assertions.assertFalse(profile.isSessionRunning());
         Assertions.assertFalse(measured.isMeasuring());
-        Assertions.assertNull(pacer.getObserver(), "the pacer is detached");
+        Assertions.assertNull(pacer.findObserver(), "the pacer is detached");
         Assertions.assertNull(measured.end(), "an ended session is not ended again");
 
         profile.startSession();
@@ -154,16 +154,16 @@ final class SessionProfileTest {
         long[] now = {0L};
         Profile profile = new Profile("test", Duration.ofSeconds(100), () -> now[0]);
         SessionProfile measured = new SessionProfile(profile, null);
-        SimulationPacer first = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
-        SimulationPacer second = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+        SimulationPacer first = new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
+        SimulationPacer second = new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
 
         measured.start(createSession(null), first);
         now[0] += TimeUnit.SECONDS.toNanos(FIRST_SECONDS);
         measured.start(createSession(null), second);
         now[0] += TimeUnit.SECONDS.toNanos(SECOND_SECONDS);
 
-        Assertions.assertNull(first.getObserver(), "the pacer measured before is detached");
-        Assertions.assertSame(measured.getPacerProfile(), second.getObserver());
+        Assertions.assertNull(first.findObserver(), "the pacer measured before is detached");
+        Assertions.assertSame(measured.getPacerProfile(), second.findObserver());
 
         ProfileReport report = measured.end();
 

@@ -169,9 +169,9 @@ final class SettingsPresenter {
         this.updateView = shownUpdate;
         this.showUpdateStatus();
 
-        return new OptionsScreen(this.window.getShell(), texts, settings.getLanguage(), settings.isChatSoundMuted(),
+        return new OptionsScreen(this.window.getShell(), texts, settings.findLanguage(), settings.isChatSoundMuted(),
                                  settings.isHighPerformanceGpu(), this.services.getGraphicsPreference().isSupported(), shownUpdate,
-                                 this.controller.getNodes(), this.controller.getNodesProblem(), this.services.getNodeRunner(),
+                                 this.controller.getNodes(), this.controller.findNodesProblem(), this.services.getNodeRunner(),
                                  this.services.getTranslation(), this.services.getBackgroundLane(), actions);
     }
 
@@ -189,8 +189,8 @@ final class SettingsPresenter {
         UpdateView shown = this.updateView;
         LauncherTexts texts = this.window.getTexts();
         LauncherUpdates updates = this.controller.getUpdates();
-        LauncherRelease available = updates.getAvailable();
-        ReleaseProblem problem = updates.getProblem();
+        LauncherRelease available = updates.findAvailable();
+        ReleaseProblem problem = updates.findProblem();
 
         if (shown == null) {
             return;

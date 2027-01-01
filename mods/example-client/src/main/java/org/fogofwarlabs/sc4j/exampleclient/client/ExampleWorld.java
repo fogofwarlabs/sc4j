@@ -5,14 +5,14 @@ import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.GroundLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Shows a game's world without pictures in the example's own way: the world from above ({@link SquareProjection}), the terrain in sand and
- * slate colours ({@link TerrainLayer}) and the units as diamonds ({@link ShapeLayer}). It uploads nothing; closing it stops the terrain layer
+ * slate colours ({@link GroundLayer}) and the units as diamonds ({@link ShapeLayer}). It uploads nothing; closing it stops the terrain layer
  * listening to the game's terrain.
  */
 public final class ExampleWorld implements GameWorld {
@@ -22,7 +22,7 @@ public final class ExampleWorld implements GameWorld {
     private final @NotNull WorldProjection projection;
     private final @NotNull TerrainColors terrainColors;
 
-    private final @NotNull TerrainLayer terrainLayer;
+    private final @NotNull GroundLayer terrainLayer;
     private final @NotNull WorldLayer unitLayer;
 
     /**
@@ -37,7 +37,7 @@ public final class ExampleWorld implements GameWorld {
         this.projection    = new SquareProjection();
         this.terrainColors = colors;
 
-        this.terrainLayer = new TerrainLayer(canvas, view, colors);
+        this.terrainLayer = new GroundLayer(canvas, view, colors);
         this.unitLayer    = new ShapeLayer(canvas, view);
     }
 

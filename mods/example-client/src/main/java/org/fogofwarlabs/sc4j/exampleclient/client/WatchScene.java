@@ -88,7 +88,7 @@ public final class WatchScene extends LocalGameScene {
     /**
      * @return the popup that names the winner, or {@code null} while the game is undecided or after it closed
      */
-    public @Nullable UiLayer getOutcomePopup() {
+    public @Nullable UiLayer findOutcomePopup() {
         return this.outcomePopup;
     }
 

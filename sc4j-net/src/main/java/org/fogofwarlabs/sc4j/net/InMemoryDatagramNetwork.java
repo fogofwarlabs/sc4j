@@ -7,8 +7,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,12 +45,12 @@ public final class InMemoryDatagramNetwork {
      */
     private static final class Arrival implements Comparable<Arrival> {
         private final byte @NotNull [] bytes;
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
 
         private final long arrivalTime;
         private final long order;
 
-        private Arrival(byte @NotNull [] bytes, @NotNull InetSocketAddress source, long arrivalTime, long order) {
+        private Arrival(byte @NotNull [] bytes, @NotNull NetworkAddress source, long arrivalTime, long order) {
             this.bytes  = bytes;
             this.source = source;
 
@@ -86,14 +84,14 @@ public final class InMemoryDatagramNetwork {
      */
     private final class Endpoint implements DatagramEndpoint {
         private final int index;
-        private final @NotNull InetSocketAddress address;
+        private final @NotNull NetworkAddress address;
 
         private final @NotNull List<@Nullable Link> links;
 
         private final @NotNull PriorityQueue<@NotNull Arrival> arrivals;
         private boolean closed;
 
-        private Endpoint(int index, @NotNull InetSocketAddress address) {
+        private Endpoint(int index, @NotNull NetworkAddress address) {
             this.index   = index;
             this.address = address;
 
@@ -108,7 +106,7 @@ public final class InMemoryDatagramNetwork {
          * @throws IOException if the endpoint is closed
          */
         @Override
-        public @NotNull InetSocketAddress getLocalAddress() throws IOException {
+        public @NotNull NetworkAddress getLocalAddress() throws IOException {
             this.requireOpen();
 
             return this.address;
@@ -150,7 +148,7 @@ public final class InMemoryDatagramNetwork {
          * @throws IOException if the endpoint is closed or the datagram is too long
          */
         @Override
-        public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
+        public void send(@NotNull ByteBuffer datagram, @NotNull NetworkAddress target) throws IOException {
             this.requireOpen();
 
             if (datagram.remaining() > this.getMaximumDatagramLength()) {
@@ -177,7 +175,7 @@ public final class InMemoryDatagramNetwork {
          * @throws IOException if the endpoint is closed
          */
         @Override
-        public @Nullable InetSocketAddress receive(@NotNull ByteBuffer buffer) throws IOException {
+        public @Nullable NetworkAddress receive(@NotNull ByteBuffer buffer) throws IOException {
             this.requireOpen();
 
             Arrival arrival = this.arrivals.peek();
@@ -291,7 +289,7 @@ public final class InMemoryDatagramNetwork {
      */
     public @NotNull DatagramEndpoint open() {
         int index = this.endpoints.size();
-        Endpoint endpoint = new Endpoint(index, new InetSocketAddress(InetAddress.getLoopbackAddress(), FIRST_PORT + index));
+        Endpoint endpoint = new Endpoint(index, NetworkAddress.ofLoopback(FIRST_PORT + index));
 
         this.endpoints.add(endpoint);
 

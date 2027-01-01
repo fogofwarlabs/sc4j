@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.video;
 
-import org.jetbrains.annotations.NotNull;
+import org.fogofwarlabs.sc4j.engine.client.audio.AudioStream;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -8,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  * has one.
  * <p>
  * {@link #readNextLoopedFrame()} loops and {@link #readNextFrame()} stops at the end. Timed playback uses {@link #readFrameAt(long)} and the
- * optional signed 16-bit audio of {@link #readAudio(long)}.
+ * optional audio of {@link #readAudio(long)}, whose clips an {@link AudioStream} queues.
  * <p>
  * {@link VideoDecoder#open} opens a stream; the caller closes it.
  */
@@ -26,12 +27,12 @@ public interface VideoStream extends AutoCloseable {
     /**
      * @return the frame period in milliseconds from the stream frame rate
      */
-    long getFrameMilliseconds();
+    long getFrameMillis();
 
     /**
      * @return the presentation time in milliseconds of the frame last read by {@link #readNextFrame} or {@link #readNextLoopedFrame}, {@code -1} if none
      */
-    long getLastFrameMilliseconds();
+    long getLastFrameMillis();
 
     /**
      * @return the audio channels of {@link #readAudio} ({@code 1} or {@code 2}), or {@code 0} without audio
@@ -49,20 +50,21 @@ public interface VideoStream extends AutoCloseable {
     boolean isFinished();
 
     /**
-     * Reads ahead until the audio is decoded up to a time and returns the PCM decoded since the last call.
+     * Reads ahead until the audio is decoded up to a time and returns the samples decoded since the last call, in the format of
+     * {@link #getAudioSampleRate} and {@link #getAudioChannels}.
      *
-     * @param untilMilliseconds the time the audio should reach
-     * @return little-endian signed {@code 16}-bit interleaved samples, possibly empty
+     * @param untilMillis the time the audio should reach
+     * @return the samples, or {@code null} if none were decoded
      */
-    byte @NotNull [] readAudio(long untilMilliseconds);
+    @Nullable SoundClip readAudio(long untilMillis);
 
     /**
      * Decodes the frame that is due at a time: the last frame whose presentation time is not later.
      *
-     * @param milliseconds the playback time
+     * @param millis the playback time
      * @return the RGBA pixels of a new frame, or {@code null} if the shown frame stays
      */
-    byte @Nullable [] readFrameAt(long milliseconds);
+    byte @Nullable [] readFrameAt(long millis);
 
     /**
      * Decodes the next frame, starting over at the end of the clip.

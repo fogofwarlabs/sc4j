@@ -13,10 +13,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.session.GameSession;
-import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
-import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
-import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
+import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.jetbrains.annotations.NotNull;
@@ -118,10 +115,10 @@ final class StandardCommandIssuerTest {
 
         Assertions.assertTrue(issuer.handleInput(createKey(Key.S)));
         Assertions.assertTrue(issuer.handleInput(createKey(Key.A)));
-        Assertions.assertSame(attack, issuer.getPendingAction());
+        Assertions.assertSame(attack, issuer.findPendingAction());
         Assertions.assertFalse(issuer.handleInput(createPress(PointerButton.LEFT, HUD_Y, 0)), "the HUD is no target");
         Assertions.assertTrue(issuer.handleInput(createPress(PointerButton.LEFT, POINTER_Y, KeyModifier.SHIFT.getMask())));
-        Assertions.assertNull(issuer.getPendingAction());
+        Assertions.assertNull(issuer.findPendingAction());
         Assertions.assertTrue(issuer.handleInput(createPress(PointerButton.RIGHT, POINTER_Y, 0)));
 
         issuer.handleInput(createKey(Key.A));
@@ -152,21 +149,21 @@ final class StandardCommandIssuerTest {
 
             @Override
             public boolean issue(@NotNull CommandIssuer owner, @Nullable CommandTarget target, boolean queued) {
-                Assertions.assertSame(this, owner.getPendingAction(), "the action is still pending while it is issued");
+                Assertions.assertSame(this, owner.findPendingAction(), "the action is still pending while it is issued");
                 Assertions.assertNotNull(target);
 
-                issued.add(target.getX() + "," + target.getY() + (target.getUnit() != null ? " unit" : ""));
+                issued.add(target.getX() + "," + target.getY() + (target.findUnit() != null ? " unit" : ""));
 
-                return target.getUnit() == null;
+                return target.findUnit() == null;
             }
         };
 
         selection.select(new Unit(2));
         targeting.start(place);
 
-        Assertions.assertSame(place, issuer.getPendingAction(), "the interface started the action in the shared mode");
+        Assertions.assertSame(place, issuer.findPendingAction(), "the interface started the action in the shared mode");
         Assertions.assertTrue(issuer.handleInput(createPress(PointerButton.LEFT, POINTER_Y, 0)), "the refused press is taken");
-        Assertions.assertSame(place, targeting.getAction(), "a refused target keeps the action waiting");
+        Assertions.assertSame(place, targeting.findAction(), "a refused target keeps the action waiting");
 
         selection.clear();
 
@@ -210,13 +207,13 @@ final class StandardCommandIssuerTest {
 
         selection.select(new Unit(1));
 
-        Assertions.assertNull(observer.getPlayer(), "an observer's issuer of a fixed player");
-        Assertions.assertNull(issuer.getPlayer());
+        Assertions.assertNull(observer.findPlayer(), "an observer's issuer of a fixed player");
+        Assertions.assertNull(issuer.findPlayer());
         Assertions.assertFalse(issuer.run(submit, false), "the supplier gives no player: an observer runs nothing");
 
         shown.set(first);
 
-        Assertions.assertSame(first, issuer.getPlayer());
+        Assertions.assertSame(first, issuer.findPlayer());
         Assertions.assertTrue(issuer.run(submit, false));
 
         shown.set(second);
@@ -231,11 +228,11 @@ final class StandardCommandIssuerTest {
                                                          (x, y) -> null);
         RecordingAction move = new RecordingAction("move", true, new ArrayList<>());
 
-        Assertions.assertNull(issuer.getDefaultAction());
+        Assertions.assertNull(issuer.findDefaultAction());
 
         issuer.setDefaultAction(move);
 
-        Assertions.assertSame(move, issuer.getDefaultAction());
+        Assertions.assertSame(move, issuer.findDefaultAction());
     }
 
     @Test
@@ -317,8 +314,8 @@ final class StandardCommandIssuerTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         GameView view = skirmish.getView();
-        Player local = session.getLocalPlayer();
-        CommandSink sink = session.getCommandSink();
+        Player local = session.findLocalPlayer();
+        CommandSink sink = session.findCommandSink();
 
         skirmish.runTicks(TICKS);
 
@@ -338,12 +335,12 @@ final class StandardCommandIssuerTest {
         move.issue(issuer, CommandTarget.at(TARGET_X, TARGET_Y), false);
 
         Assertions.assertEquals(1, ((LocalInputs) sink).getQueuedCount());
-        Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType(), "nothing changes before the tick");
+        Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).findOrderType(), "nothing changes before the tick");
 
         session.runTick();
 
         Assertions.assertEquals(0, ((LocalInputs) sink).getQueuedCount());
-        Assertions.assertSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType());
+        Assertions.assertSame(skirmish.getScenario().getMove(), view.getUnitView(scout).findOrderType());
     }
 
     @Test
@@ -354,8 +351,8 @@ final class StandardCommandIssuerTest {
 
         Assertions.assertEquals(GameSession.Kind.REPLAY, replay.getKind());
         Assertions.assertSame(skirmish.getCommands(), replay.getCommands());
-        Assertions.assertNull(replay.getLocalPlayer());
-        Assertions.assertNull(replay.getCommandSink());
+        Assertions.assertNull(replay.findLocalPlayer());
+        Assertions.assertNull(replay.findCommandSink());
 
         replay.runTick();
 
@@ -373,9 +370,9 @@ final class StandardCommandIssuerTest {
         Player local = game.getPlayer(SkirmishSessionScenario.LOCAL_SLOT);
         SessionRoster roster = SessionRoster.of(List.of(peer), List.of(local), peer);
         LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), commands, roster, new TurnSchedule(1, LATENCY_TURNS),
-                                                       null, null);
+                                                       new NetworkEvents());
         GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, local);
-        CommandSink sink = session.getCommandSink();
+        CommandSink sink = session.findCommandSink();
 
         for (int tick = 0; tick < TICKS; tick++) {
             Assertions.assertTrue(session.runTick());
@@ -386,7 +383,7 @@ final class StandardCommandIssuerTest {
         OrderAction move = new OrderAction(game, skirmish.getOrders(), skirmish.getScenario().getMove(), true);
 
         Assertions.assertEquals(GameSession.Kind.NETWORK, session.getKind());
-        Assertions.assertSame(lockstep, session.getNetworkStatus());
+        Assertions.assertSame(lockstep, session.findNetworkStatus());
         Assertions.assertSame(lockstep.getOutgoingSink(), sink);
         Assertions.assertNotNull(sink);
         Assertions.assertNotNull(scout);
@@ -399,11 +396,11 @@ final class StandardCommandIssuerTest {
             session.runTick();
         }
 
-        Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType(), "the turn is in transit");
+        Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).findOrderType(), "the turn is in transit");
 
         session.runTick();
 
-        Assertions.assertSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType());
+        Assertions.assertSame(skirmish.getScenario().getMove(), view.getUnitView(scout).findOrderType());
     }
 
     @Test
@@ -420,8 +417,8 @@ final class StandardCommandIssuerTest {
         OrderAction move = new OrderAction(game, skirmish.getOrders(), skirmish.getScenario().getMove(), true);
 
         Assertions.assertEquals(GameSession.Kind.LOCAL, session.getKind());
-        Assertions.assertSame(local, session.getLocalPlayer());
-        Assertions.assertSame(outgoing, session.getCommandSink());
+        Assertions.assertSame(local, session.findLocalPlayer());
+        Assertions.assertSame(outgoing, session.findCommandSink());
         Assertions.assertSame(turns, session.getSimulation().getInputs());
         Assertions.assertNotNull(scout);
 
@@ -431,13 +428,13 @@ final class StandardCommandIssuerTest {
         session.runTick();
 
         Assertions.assertEquals(1, outgoing.getQueuedCount(), "the simulation asks only the session's inputs");
-        Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType());
+        Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).findOrderType());
 
         move.issue(new StandardCommandIssuer(local, turns, selection, new KeyBindingTable<>(), (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y)),
                    CommandTarget.at(TARGET_X, TARGET_Y), false);
         session.runTick();
 
         Assertions.assertEquals(0, turns.getQueuedCount());
-        Assertions.assertSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType());
+        Assertions.assertSame(skirmish.getScenario().getMove(), view.getUnitView(scout).findOrderType());
     }
 }

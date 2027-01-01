@@ -74,7 +74,7 @@ public class Unit extends PositionedEntity {
     /**
      * @return the owner, or {@code null} if no player owns the unit
      */
-    public final @Nullable Player getOwner() {
+    public final @Nullable Player findOwner() {
         return this.owner;
     }
 
@@ -91,7 +91,7 @@ public class Unit extends PositionedEntity {
     /**
      * @return the unit type, or {@code null} before one is set
      */
-    public final @Nullable UnitType getType() {
+    public final @Nullable UnitType findType() {
         return this.type;
     }
 

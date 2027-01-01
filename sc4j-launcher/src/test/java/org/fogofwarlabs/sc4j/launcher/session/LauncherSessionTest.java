@@ -167,7 +167,7 @@ final class LauncherSessionTest {
     }
 
     private static boolean hasLine(@NotNull LauncherSessionView session, @NotNull String channel, @NotNull String author, @NotNull String text) {
-        return session.getChatEntries().stream().anyMatch(entry -> channel.equals(entry.getChannel()) && entry.getKind() == ChatEntryKind.SAY &&
+        return session.getChatEntries().stream().anyMatch(entry -> channel.equals(entry.findChannel()) && entry.getKind() == ChatEntryKind.SAY &&
                                                                    entry.getPrefix().startsWith(author) && entry.getText().equals(text));
     }
 
@@ -216,9 +216,9 @@ final class LauncherSessionTest {
 
             Assertions.assertNotNull(aliceAtBob);
             Assertions.assertEquals(launchers.alice.getTaggedName(), aliceAtBob.getTaggedName());
-            Assertions.assertNull(aliceAtBob.getModId(), "the launcher is no mod");
+            Assertions.assertNull(aliceAtBob.findModId(), "the launcher is no mod");
             Assertions.assertEquals(1, alice.getSelf().getDeviceCount());
-            Assertions.assertNull(alice.getSelf().getFailure());
+            Assertions.assertNull(alice.getSelf().findFailure());
 
             // My status: Away with a text reaches the friend, and Online again.
             alice.setStatus(SelfStatus.AWAY, AWAY_TEXT);
@@ -294,7 +294,7 @@ final class LauncherSessionTest {
                 LauncherSessionScenario.await(List.of(game), () -> isShown(bob, aliceCode, FriendState.IN_GAME, 2),
                                               "Bob sees Alice in a game on two devices");
 
-                Assertions.assertEquals(GAME_MOD_ID, requireFriend(bob, aliceCode).getModId());
+                Assertions.assertEquals(GAME_MOD_ID, requireFriend(bob, aliceCode).findModId());
 
                 LauncherSessionScenario.await(List.of(game), () -> alice.getSelf().getDeviceCount() == 2, "Alice's launcher counts her game");
                 game.close();
@@ -324,10 +324,10 @@ final class LauncherSessionTest {
                 LauncherSessionScenario.await(List.of(game), () -> isRegistered(game) && alice.getSelf().getDeviceCount() == 2,
                                               "Alice's game connects beside her launcher");
                 alice.signOutOtherDevices();
-                LauncherSessionScenario.await(List.of(game), () -> game.getFailure() == LinkFailure.SIGNED_OUT, "the game is signed out");
+                LauncherSessionScenario.await(List.of(game), () -> game.findFailure() == LinkFailure.SIGNED_OUT, "the game is signed out");
 
                 Assertions.assertEquals(SessionState.CONNECTED, alice.getSelf().getState(), "the launcher stays online");
-                Assertions.assertNull(alice.getSelf().getFailure());
+                Assertions.assertNull(alice.getSelf().findFailure());
                 Assertions.assertNotEquals(FriendState.OFFLINE, requireFriend(launchers.bobSession, aliceCode).getState(), "Bob still sees Alice");
             }
         }
@@ -368,7 +368,7 @@ final class LauncherSessionTest {
         LauncherSession session = LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, Runnable::run, ProtocolClock.SYSTEM, work);
 
         try {
-            LauncherSessionScenario.await(() -> session.getSelf().getFailure() == SessionFailure.NO_NODES, "the session finds no node");
+            LauncherSessionScenario.await(() -> session.getSelf().findFailure() == SessionFailure.NO_NODES, "the session finds no node");
 
             Assertions.assertEquals(SessionState.OFFLINE, session.getSelf().getState());
             Assertions.assertEquals(0, session.getSelf().getDeviceCount());
@@ -400,16 +400,16 @@ final class LauncherSessionTest {
         session = LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, Runnable::run, clock, work);
 
         try {
-            LauncherSessionScenario.await(() -> session.getSelf().getFailure() == SessionFailure.NOT_STARTED, "the first try fails");
+            LauncherSessionScenario.await(() -> session.getSelf().findFailure() == SessionFailure.NOT_STARTED, "the first try fails");
 
             Files.move(movedKeyFile, keyFile);
             clock.advance(LauncherSession.RECONNECT_MILLIS - 1);
             awaitPass(session, "first");
 
-            Assertions.assertEquals(SessionFailure.NOT_STARTED, session.getSelf().getFailure(), "the session waits for the reconnect time");
+            Assertions.assertEquals(SessionFailure.NOT_STARTED, session.getSelf().findFailure(), "the session waits for the reconnect time");
 
             clock.advance(1);
-            LauncherSessionScenario.await(() -> session.getSelf().getFailure() == SessionFailure.NO_NODES, "the second try opens the connection");
+            LauncherSessionScenario.await(() -> session.getSelf().findFailure() == SessionFailure.NO_NODES, "the second try opens the connection");
         } finally {
             session.close();
         }

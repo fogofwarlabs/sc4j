@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
@@ -43,12 +44,12 @@ import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
@@ -69,6 +70,10 @@ final class LanClientScenario implements AutoCloseable {
      * The loopback address every network of the scenario binds.
      */
     static final @NotNull String LOOPBACK = "127.0.0.1";
+    /**
+     * The port with which the system chooses a free one.
+     */
+    static final int ANY_PORT = 0;
 
     private static final long FRAME_MILLIS = 16L;
     private static final long WAIT_SECONDS = 60L;
@@ -105,7 +110,7 @@ final class LanClientScenario implements AutoCloseable {
             this.definition = content.createDefinition(this.model).build();
             this.commands   = new StandardCommands.Builder().build().getRegistry();
             this.setupCodec = new GameSetupCodec(List.of(content.getWardens(), content.getRaiders()), List.of());
-            this.lobbyMaps  = new FolderLobbyMaps(MapFolders.of(List.of(mapFolder), MapFolders.DOWNLOAD_FOLDER), MAP_EXTENSION);
+            this.lobbyMaps  = new FolderLobbyMaps(MapFolders.of(List.of(LocalFolder.of(mapFolder)), MapFolders.DOWNLOAD_FOLDER), MAP_EXTENSION);
 
             Files.createDirectories(mapFolder);
 
@@ -287,7 +292,7 @@ final class LanClientScenario implements AutoCloseable {
      * @throws IOException  if the map cannot be read, a folder cannot be created or the account cannot be written
      * @throws ModException if the mod cannot be booted
      */
-    LanClientScenario(@NotNull Path storage, boolean mapHeld, @NotNull LaunchRequest request, @Nullable InetSocketAddress node,
+    LanClientScenario(@NotNull Path storage, boolean mapHeld, @NotNull LaunchRequest request, @Nullable NetworkAddress node,
                       @NotNull String accountName) throws IOException, ModException {
         SkirmishScenario skirmish = new SkirmishScenario();
         SkirmishGames created = new SkirmishGames(skirmish, storage.resolve("maps"), mapHeld);
@@ -318,7 +323,8 @@ final class LanClientScenario implements AutoCloseable {
     private @NotNull BeaconLink openBeaconLink(@NotNull ClientSetup setup, @NotNull ModIdentity identity) {
         ClientConfiguration configuration = new ClientConfiguration.Builder().setRetryMillis(NODE_RETRY_MILLIS).build();
         ClientBeaconLink link = new ClientBeaconLink(setup, ParticipantIdentity.of(identity), configuration,
-                                                     new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM, new DirectWorkService().getRoot());
+                                                     NetworkAddress.ofLoopback(ANY_PORT).toSocketAddress(), ProtocolClock.SYSTEM,
+                                                     new DirectWorkService().getRoot());
 
         this.beaconLinks.add(link);
 
@@ -368,7 +374,7 @@ final class LanClientScenario implements AutoCloseable {
      * @return the current scene
      */
     <S extends ClientScene> @NotNull S requireScene(@NotNull Class<S> type) {
-        return Assertions.assertInstanceOf(type, this.client.getScenes().getScene());
+        return Assertions.assertInstanceOf(type, this.client.getScenes().findScene());
     }
 
     /**
@@ -378,7 +384,7 @@ final class LanClientScenario implements AutoCloseable {
      * @return the created {@link LanScene} instance
      */
     @NotNull LanScene createLanScene(int port) {
-        return new LanScene(this.standard, new InetSocketAddress(LOOPBACK, port));
+        return new LanScene(this.standard, NetworkAddress.parse(LOOPBACK, port));
     }
 
 

@@ -124,8 +124,8 @@ public final class AbilityCast {
         this.ability = ability;
 
         switch (targetKind) {
-            case NONE -> this.target.setNone().setOperand(target.getOperand());
-            case POINT -> this.target.setPoint(target.getX(), target.getY()).setOperand(target.getOperand());
+            case NONE -> this.target.setNone().setOperand(target.findOperand());
+            case POINT -> this.target.setPoint(target.getX(), target.getY()).setOperand(target.findOperand());
             case UNIT, POINT_OR_UNIT -> this.target.set(target);
         }
 

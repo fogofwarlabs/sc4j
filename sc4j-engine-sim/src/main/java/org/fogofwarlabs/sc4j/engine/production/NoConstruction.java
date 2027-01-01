@@ -161,7 +161,7 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
      * @return {@code null}: no worker constructs
      */
     @Override
-    public @Nullable Unit getConstructedBuilding(@NotNull Unit worker) {
+    public @Nullable Unit findConstructedBuilding(@NotNull Unit worker) {
         return null;
     }
 

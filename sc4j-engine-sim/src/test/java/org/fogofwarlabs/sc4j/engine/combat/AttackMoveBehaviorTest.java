@@ -34,7 +34,7 @@ final class AttackMoveBehaviorTest {
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
     private static void updateOrders(@NotNull Game game) {
-        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
+        for (Unit unit = game.getPool(Unit.KIND).findFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).findNextUsed(unit)) {
             game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
@@ -70,12 +70,12 @@ final class AttackMoveBehaviorTest {
 
         orders.assignOrder(unit, this.attackMove, OrderTarget.ofPoint(400, 100));
 
-        for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(unit) != this.idle; tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && orders.findOrderType(unit) != this.idle; tick++) {
             simulation.tick();
         }
 
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(enemy.getIndex()));
-        Assertions.assertSame(this.idle, orders.getOrderType(unit));
+        Assertions.assertSame(this.idle, orders.findOrderType(unit));
         Assertions.assertTrue(Math.abs(unit.getPositionX() - 400) <= ARRIVAL_DISTANCE);
         Assertions.assertTrue(Math.abs(unit.getPositionY() - 100) <= ARRIVAL_DISTANCE);
     }
@@ -99,7 +99,7 @@ final class AttackMoveBehaviorTest {
         }
 
         Assertions.assertTrue(returned);
-        Assertions.assertSame(this.patrol, orders.getOrderType(unit));
+        Assertions.assertSame(this.patrol, orders.findOrderType(unit));
     }
 
     @Test
@@ -124,7 +124,7 @@ final class AttackMoveBehaviorTest {
         Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(far.getIndex()));
         Assertions.assertEquals(100, unit.getPositionX());
         Assertions.assertEquals(100, unit.getPositionY());
-        Assertions.assertSame(this.holdPosition, orders.getOrderType(unit));
+        Assertions.assertSame(this.holdPosition, orders.findOrderType(unit));
     }
 
     private void runTicks(@NotNull Game game, int count) {

@@ -37,7 +37,7 @@ final class UnitVisualBindingTest {
     }
 
     private static void assertAnimation(@NotNull VisualState state, @NotNull Unit unit, @NotNull AnimationKind kind, int frame) {
-        Assertions.assertSame(kind, state.getAnimationKind(unit), () -> "animation of unit " + unit.getIndex());
+        Assertions.assertSame(kind, state.findAnimationKind(unit), () -> "animation of unit " + unit.getIndex());
         Assertions.assertEquals(frame, state.getFrame(unit), () -> "frame of unit " + unit.getIndex());
         Assertions.assertTrue(state.isRunning(unit));
     }
@@ -53,7 +53,7 @@ final class UnitVisualBindingTest {
         Game game = this.createGame();
         Simulation simulation = new Simulation(game);
         VisualState state = game.getSystem(AnimationSystem.KEY).findVisuals(Unit.KIND);
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        MotionState motion = game.getSystem(MovementSystem.KEY).findMotionState();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Player wardens = game.getPlayer(0);
         OrderType move = this.scenario.getMove();
@@ -70,22 +70,22 @@ final class UnitVisualBindingTest {
         game.getUnitLifecycle().beginConstruction(keep);
         orders.assignOrder(walker, move, OrderTarget.ofPoint(300 + MOVE_DISTANCE, 500));
 
-        for (int tick = 0; tick < TICK_LIMIT && (motion.getCurrentSpeed(walker) == 0 || orders.getOrderTargetUnit(spearman) != brute); tick++) {
+        for (int tick = 0; tick < TICK_LIMIT && (motion.getCurrentSpeed(walker) == 0 || orders.findOrderTargetUnit(spearman) != brute); tick++) {
             simulation.tick();
         }
 
-        Assertions.assertSame(brute, orders.getOrderTargetUnit(spearman));
+        Assertions.assertSame(brute, orders.findOrderTargetUnit(spearman));
         Assertions.assertEquals(UnitLifecycleState.UNDER_CONSTRUCTION, keep.getLifecycleState());
         assertAnimation(state, walker, AnimationKind.WALK, SkirmishScenario.WALK_FRAME);
         assertAnimation(state, keep, AnimationKind.CONSTRUCT, SkirmishScenario.CONSTRUCT_FRAME);
         assertAnimation(state, spearman, AnimationKind.ATTACK, SkirmishScenario.ATTACK_FRAME);
         assertAnimation(state, idle, AnimationKind.IDLE, SkirmishScenario.IDLE_FRAME);
-        Assertions.assertSame(this.scenario.getFigure(), state.getVisualType(idle));
-        Assertions.assertNull(state.getVisualType(scout));
-        Assertions.assertNull(state.getAnimationKind(scout));
+        Assertions.assertSame(this.scenario.getFigure(), state.findVisualType(idle));
+        Assertions.assertNull(state.findVisualType(scout));
+        Assertions.assertNull(state.findAnimationKind(scout));
         Assertions.assertFalse(state.isRunning(scout));
 
-        for (int tick = 0; tick < TICK_LIMIT && (motion.getCurrentSpeed(walker) > 0 || orders.getOrderType(walker) == move); tick++) {
+        for (int tick = 0; tick < TICK_LIMIT && (motion.getCurrentSpeed(walker) > 0 || orders.findOrderType(walker) == move); tick++) {
             simulation.tick();
         }
 
@@ -97,7 +97,7 @@ final class UnitVisualBindingTest {
         int[] shotTick = {NO_SHOT};
         UnitType spearmanType = this.scenario.getSpearman();
         GameInitializer shots = created -> created.getEvents().addListener(WeaponFiredEvent.TYPE, event -> {
-            if (event.getAttackerUnit().getType() == spearmanType) {
+            if (event.getAttackerUnit().findType() == spearmanType) {
                 shotTick[0] = created.getTick();
             }
         });
@@ -115,7 +115,7 @@ final class UnitVisualBindingTest {
         for (int tick = 0; tick < TICK_LIMIT && brute.getLifecycleState() == UnitLifecycleState.COMPLETE; tick++) {
             simulation.tick();
 
-            if (brute.getLifecycleState() != UnitLifecycleState.COMPLETE || orders.getOrderTargetUnit(spearman) != brute || shotTick[0] == NO_SHOT) {
+            if (brute.getLifecycleState() != UnitLifecycleState.COMPLETE || orders.findOrderTargetUnit(spearman) != brute || shotTick[0] == NO_SHOT) {
                 continue;
             }
 
@@ -124,7 +124,7 @@ final class UnitVisualBindingTest {
 
             AnimationKind expected = afterShot ? AnimationKind.ATTACK : AnimationKind.IDLE;
 
-            Assertions.assertSame(expected, state.getAnimationKind(spearman), "animation at tick " + ranTick);
+            Assertions.assertSame(expected, state.findAnimationKind(spearman), "animation at tick " + ranTick);
 
             if (afterShot) {
                 attackTicks++;

@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the letter, digit, keypad digit and function key numbering of the engine keys and the characters they type on a US layout.
+ * Tests the letter, digit, keypad digit and function key numbering of the engine keys, the characters they type on a US layout and their codes.
  */
 final class KeyTest {
     private static final int LAST_LETTER_INDEX = 25;
@@ -68,5 +68,53 @@ final class KeyTest {
         Assertions.assertEquals(Key.KEYPAD_ADD, Key.findOfCharacter('+'));
         Assertions.assertNull(Key.findOfCharacter('!'), "no key types it without Shift");
         Assertions.assertNull(Key.findOfCharacter(0));
+    }
+
+    @Test
+    void find_typed_character_should_apply_the_modifiers() {
+        int shift = KeyModifier.SHIFT.getMask();
+
+        Assertions.assertEquals('q', Key.Q.findTypedCharacter(0));
+        Assertions.assertEquals('Q', Key.Q.findTypedCharacter(shift));
+        Assertions.assertEquals('1', Key.DIGIT_1.findTypedCharacter(shift));
+        Assertions.assertEquals(' ', Key.SPACE.findTypedCharacter(0));
+        Assertions.assertEquals(0, Key.Q.findTypedCharacter(shift | KeyModifier.CONTROL.getMask()));
+        Assertions.assertEquals(0, Key.Q.findTypedCharacter(KeyModifier.ALT.getMask()));
+        Assertions.assertEquals(0, Key.ENTER.findTypedCharacter(shift));
+    }
+
+    @Test
+    void every_key_is_found_by_its_code() {
+        for (Key key : Key.values()) {
+            Assertions.assertEquals(key == Key.UNKNOWN ? null : key, Key.findOfCode(key.getCode()), key::name);
+        }
+    }
+
+    @Test
+    void find_of_code_should_name_the_keys_as_a_web_browser_does() {
+        Assertions.assertEquals(Key.Q, Key.findOfCode("KeyQ"));
+        Assertions.assertEquals(Key.DIGIT_1, Key.findOfCode("Digit1"));
+        Assertions.assertEquals(Key.KEYPAD_0, Key.findOfCode("Numpad0"));
+        Assertions.assertEquals(Key.F5, Key.findOfCode("F5"));
+        Assertions.assertEquals(Key.LEFT, Key.findOfCode("ArrowLeft"));
+        Assertions.assertEquals(Key.LEFT_SHIFT, Key.findOfCode("ShiftLeft"));
+        Assertions.assertEquals(Key.RIGHT_SUPER, Key.findOfCode("MetaRight"));
+        Assertions.assertEquals(Key.SPACE, Key.findOfCode("Space"));
+        Assertions.assertNull(Key.findOfCode("q"));
+        Assertions.assertNull(Key.findOfCode("keyq"));
+        Assertions.assertNull(Key.findOfCode(""));
+    }
+
+    @Test
+    void find_of_name_should_read_the_names_of_an_input_script() {
+        for (Key key : Key.values()) {
+            Assertions.assertEquals(key == Key.UNKNOWN ? null : key, Key.findOfName(key.name()), key::name);
+        }
+
+        Assertions.assertEquals(Key.Q, Key.findOfName("q"));
+        Assertions.assertEquals(Key.DIGIT_0, Key.findOfName("0"));
+        Assertions.assertEquals(Key.KEYPAD_1, Key.findOfName("kp_1"));
+        Assertions.assertNull(Key.findOfName(""));
+        Assertions.assertNull(Key.findOfName("KeyQ"));
     }
 }

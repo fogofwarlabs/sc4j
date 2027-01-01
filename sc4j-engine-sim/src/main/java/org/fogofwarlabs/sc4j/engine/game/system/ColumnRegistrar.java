@@ -16,6 +16,11 @@ public interface ColumnRegistrar {
     @NotNull ContentDefinition getContentDefinition();
 
     /**
+     * @return the number of players of the game, for a column with values per player
+     */
+    int getPlayerCount();
+
+    /**
      * Checks whether the game definition registers an entity kind.
      *
      * @param kind the entity kind

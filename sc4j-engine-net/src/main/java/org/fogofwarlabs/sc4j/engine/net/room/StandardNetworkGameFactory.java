@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.net.room;
 
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory;
 import org.fogofwarlabs.sc4j.engine.net.game.PeerMessages;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
@@ -105,7 +105,7 @@ public class StandardNetworkGameFactory<A> implements NetworkGameFactory<A> {
     /**
      * Creates the recorder of this machine's game, which hears every tick and command from the first tick on, for example a replay recorder
      * ({@link GameFileFormat#createRecording}). The start holds the members of the room in peer number order with their names and players,
-     * and the session's rules ({@link NetworkGameStart#createRecordingStart}).
+     * and the session's rules ({@link NetworkGameStart#createFileStart}).
      * <p>
      * Creates the recording of the game in the replay format with a state hash checkpoint every {@value RoomSession#CHECKPOINT_INTERVAL}
      * ticks. The recording time is the host's start time ({@link NetworkGameStart#getStartMillis}), so every machine records the same replay.
@@ -114,7 +114,7 @@ public class StandardNetworkGameFactory<A> implements NetworkGameFactory<A> {
      * @return the created recording, or {@code null} without a replay format or if the format records no games
      */
     @Override
-    public @Nullable GameRecording createRecorder(@NotNull RecordingStart start) {
+    public @Nullable GameRecording createRecorder(@NotNull GameFileStart start) {
         return this.format == null ? null : this.format.createRecording(start, RoomSession.CHECKPOINT_INTERVAL);
     }
 

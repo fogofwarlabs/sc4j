@@ -135,7 +135,7 @@ public final class PackContent {
     /**
      * @return the animation library of the content file, or {@code null} if the file declares no animation kinds and sets
      */
-    public @Nullable AnimationLibrary getAnimations() {
+    public @Nullable AnimationLibrary findAnimations() {
         return this.animations;
     }
 

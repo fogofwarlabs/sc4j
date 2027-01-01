@@ -4,18 +4,14 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.session.SessionKind;
-import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
-import org.fogofwarlabs.sc4j.net.LinkConditions;
-import org.fogofwarlabs.sc4j.net.NetworkClock;
-import org.fogofwarlabs.sc4j.net.PeerReachability;
+import org.fogofwarlabs.sc4j.engine.session.InputExchange;
+import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,7 +38,7 @@ public final class SimulatedLockstepNetwork implements Closeable {
 
     private final @NotNull InMemoryDatagramNetwork network;
     private final @NotNull List<@NotNull DatagramEndpoint> endpoints;
-    private final @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports;
+    private final @NotNull List<@NotNull DatagramLockstepTransport<NetworkAddress>> transports;
     private final boolean @NotNull [] disconnected;
 
     private long millis;
@@ -50,20 +46,20 @@ public final class SimulatedLockstepNetwork implements Closeable {
     /**
      * Creates a {@link SimulatedLockstepNetwork} instance with one transport per participant over perfect links, at time {@code 0}.
      *
-     * @param peers    the participants in execution order, copied
-     * @param kind     the kind of the session the transports carry
-     * @param timeouts the timing of the transports
-     * @param seed     the seed of the links' jitter and loss choices
+     * @param peers         the participants in execution order, copied
+     * @param inputExchange how the session that the transports carry exchanges the inputs
+     * @param timeouts      the timing of the transports
+     * @param seed          the seed of the links' jitter and loss choices
      * @throws IllegalArgumentException if the list is empty or names a participant twice
      */
-    public SimulatedLockstepNetwork(@NotNull List<@NotNull LockstepPeer> peers, @NotNull SessionKind kind, @NotNull TransportTimeouts timeouts,
-                                    long seed) {
+    public SimulatedLockstepNetwork(@NotNull List<@NotNull LockstepPeer> peers, @NotNull InputExchange inputExchange,
+                                    @NotNull TransportTimeouts timeouts, long seed) {
         if (peers.isEmpty()) {
             throw Exceptions.newIllegalArgumentException("A simulated lockstep network needs a participant.");
         }
 
         int count = peers.size();
-        List<PeerRoute<InetSocketAddress>> routes = new ArrayList<>(count);
+        List<PeerRoute<NetworkAddress>> routes = new ArrayList<>(count);
 
         this.peers = List.copyOf(peers);
 
@@ -82,7 +78,7 @@ public final class SimulatedLockstepNetwork implements Closeable {
         }
 
         for (int index = 0; index < count; index++) {
-            TurnDelivery delivery = kind == SessionKind.TICK_STAMPED ? new RedundantDelivery() : new ResendDelivery();
+            TurnDelivery delivery = inputExchange == InputExchange.TICK_STAMPED ? new RedundantDelivery() : new ResendDelivery();
 
             this.transports.add(new DatagramLockstepTransport<>(this.endpoints.get(index), PeerReachability.direct(), this::getMillis, timeouts,
                                                                 delivery, SESSION_ID, routes, this.peers.get(index)));
@@ -103,7 +99,7 @@ public final class SimulatedLockstepNetwork implements Closeable {
      * @return the participant's transport
      * @throws IllegalArgumentException if the peer does not take part
      */
-    public @NotNull DatagramLockstepTransport<InetSocketAddress> getTransport(@NotNull LockstepPeer peer) {
+    public @NotNull DatagramLockstepTransport<NetworkAddress> getTransport(@NotNull LockstepPeer peer) {
         return this.transports.get(this.requireIndex(peer));
     }
 
@@ -210,7 +206,7 @@ public final class SimulatedLockstepNetwork implements Closeable {
         }
     }
 
-    private @NotNull InetSocketAddress getAddress(@NotNull DatagramEndpoint endpoint) {
+    private @NotNull NetworkAddress getAddress(@NotNull DatagramEndpoint endpoint) {
         try {
             return endpoint.getLocalAddress();
         } catch (IOException exception) {

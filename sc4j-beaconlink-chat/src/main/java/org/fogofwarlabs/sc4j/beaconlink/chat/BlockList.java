@@ -62,7 +62,7 @@ final class BlockList {
             return;
         }
 
-        if (player.equals(this.whispers.getTarget())) {
+        if (player.equals(this.whispers.findTarget())) {
             this.whispers.setTarget(null);
         }
 
@@ -105,7 +105,7 @@ final class BlockList {
         }
 
         if (ignored) {
-            if (player.getPlayer().equals(this.whispers.getTarget())) {
+            if (player.getPlayer().equals(this.whispers.findTarget())) {
                 this.whispers.setTarget(null);
             }
 

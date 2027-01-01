@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Properties;
 
 /**
@@ -60,6 +61,18 @@ final class NativeLibraryUtilsTest {
         Assertions.assertEquals("true", properties.getProperty(JAVACPP_PATHS_FIRST));
         Assertions.assertEquals("false", properties.getProperty(JAVACPP_CACHE_LIBRARIES));
         Assertions.assertEquals(PRESET_CACHE, properties.getProperty(JAVACPP_CACHE_DIRECTORY), "a set property keeps its value");
+    }
+
+    @Test
+    void create_options_should_name_the_set_properties_only() {
+        Properties properties = new Properties();
+
+        properties.setProperty(WASMTIME_LIBRARY_PATH, "scripts");
+        properties.setProperty(LWJGL_LIBRARY_PATH, "natives");
+        properties.setProperty("user.home", "elsewhere");
+
+        Assertions.assertEquals(List.of("-D" + LWJGL_LIBRARY_PATH + "=natives", "-D" + WASMTIME_LIBRARY_PATH + "=scripts"),
+                                NativeLibraryUtils.createOptions(properties));
     }
 
     @Test

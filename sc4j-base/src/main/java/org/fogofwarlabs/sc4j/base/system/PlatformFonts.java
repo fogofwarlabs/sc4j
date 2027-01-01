@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.base.system;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -45,6 +46,7 @@ public final class PlatformFonts {
      *
      * @return the created {@link PlatformFonts} instance; without the folders' environment it has fewer folders, or none
      */
+    @OpenToMods("Gives only the contents of installed fonts.")
     public static @NotNull PlatformFonts ofSystem() {
         if (OperatingSystemUtils.isCurrentSystemWindows()) {
             return ofWindows(parsePath(System.getenv(SYSTEM_ROOT_VARIABLE)), parsePath(System.getenv(LOCAL_APPLICATION_DATA_VARIABLE)));
@@ -106,6 +108,15 @@ public final class PlatformFonts {
 
         return new PlatformFonts(List.of(Path.of(LINUX_SYSTEM_FONT_FOLDER), Path.of(LINUX_LOCAL_FONT_FOLDER),
                                          home.resolve(LINUX_HOME_FONT_FOLDER), data.resolve(LINUX_DATA_FONT_FOLDER)));
+    }
+
+    /**
+     * Creates a {@link PlatformFonts} instance without fonts.
+     *
+     * @return the created {@link PlatformFonts} instance
+     */
+    public static @NotNull PlatformFonts ofNone() {
+        return new PlatformFonts(List.of());
     }
 
     private static @Nullable Path parsePath(@Nullable String text) {
@@ -173,32 +184,39 @@ public final class PlatformFonts {
      */
     private @Nullable List<@NotNull Map<@NotNull String, @NotNull Path>> listedFiles;
 
-    /**
-     * Creates a {@link PlatformFonts} instance.
-     *
-     * @param folders the font folders in search order
-     */
-    public PlatformFonts(@NotNull List<@NotNull Path> folders) {
+    private PlatformFonts(@NotNull List<@NotNull Path> folders) {
         this.folders = List.copyOf(folders);
 
         this.listedFiles = null;
     }
 
+
     /**
-     * @return the font folders in search order
+     * Checks whether the operating system has one of the candidate font files.
+     *
+     * @param fileNames the candidate file names, such as {@code malgun.ttf}
+     * @return {@code true} if a font folder holds one of the names, {@code false} otherwise
      */
-    public @NotNull List<@NotNull Path> getFolders() {
-        return this.folders;
+    @OpenToMods("Gives only the contents of installed fonts.")
+    public boolean hasFont(@NotNull List<@NotNull String> fileNames) {
+        return this.findFile(fileNames) != null;
     }
 
-
     /**
-     * Finds the first of the candidate font files: the first name, in the folders in their order, then the next name.
+     * Finds the first of the candidate font files, the first name in the folders in their order, then the next name, and reads it.
      *
      * @param fileNames the candidate file names in order of preference, such as {@code malgun.ttf}
-     * @return the font file, or {@code null} if no folder holds any of the names
+     * @return the contents of the font file, or {@code null} if no folder holds any of the names
+     * @throws IOException if the font file cannot be read
      */
-    public synchronized @Nullable Path findFont(@NotNull List<@NotNull String> fileNames) {
+    @OpenToMods("Gives only the contents of installed fonts.")
+    public byte @Nullable [] findFont(@NotNull List<@NotNull String> fileNames) throws IOException {
+        Path file = this.findFile(fileNames);
+
+        return file == null ? null : Files.readAllBytes(file);
+    }
+
+    private synchronized @Nullable Path findFile(@NotNull List<@NotNull String> fileNames) {
         for (String fileName : fileNames) {
             for (int index = 0; index < this.folders.size(); index++) {
                 Path file = this.findFontInFolder(index, fileName);
@@ -217,8 +235,13 @@ public final class PlatformFonts {
         Path direct;
 
         try {
-            direct = folder.resolve(fileName);
+            direct = folder.resolve(fileName).normalize();
         } catch (InvalidPathException exception) {
+            return null;
+        }
+
+        // Only the name of a file directly in a font folder: any program text may stand here.
+        if (!folder.normalize().equals(direct.getParent())) {
             return null;
         }
 

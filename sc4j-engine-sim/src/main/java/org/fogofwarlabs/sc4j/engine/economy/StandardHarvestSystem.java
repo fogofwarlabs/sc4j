@@ -48,7 +48,7 @@ import java.util.List;
  * A drop-off is a completed unit of the worker's owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts the carried kind
  * ({@link UnitProperties#ACCEPTED_RESOURCES}, every kind if it names none). A delivery adds to the owner's amount
  * ({@link EconomySystem#setAmount}). Searches use the Euclidean distance between unit positions and visit the unit pool in allocation order
- * ({@link EntityPool#getFirstUsed()}); the first of equally near units is found. A unit in the game off the map ({@link Unit#isInWorld()}) is
+ * ({@link EntityPool#findFirstUsed()}); the first of equally near units is found. A unit in the game off the map ({@link Unit#isInWorld()}) is
  * skipped by the searches and reaches nothing.
  * <p>
  * The events ({@link ResourcesGatheredEvent}, {@link ResourcesDeliveredEvent}) are filled only while they have a listener.
@@ -289,7 +289,7 @@ public class StandardHarvestSystem implements HarvestSystem {
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @Nullable ResourceKind getResourceKind(@NotNull Unit container) {
+    public @Nullable ResourceKind findResourceKind(@NotNull Unit container) {
         return this.findKind(requireAttached(this.resourceKindColumn).get(container.getIndex()));
     }
 
@@ -313,7 +313,7 @@ public class StandardHarvestSystem implements HarvestSystem {
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @Nullable ResourceKind getCarriedKind(@NotNull Unit worker) {
+    public @Nullable ResourceKind findCarriedKind(@NotNull Unit worker) {
         return this.findKind(requireAttached(this.carriedKinds).get(worker.getIndex()));
     }
 
@@ -351,7 +351,7 @@ public class StandardHarvestSystem implements HarvestSystem {
         Unit nearest = null;
         long nearestDistance = (long) range * range;
 
-        for (Unit candidate = pool.getFirstUsed(); candidate != null; candidate = pool.getNextUsed(candidate)) {
+        for (Unit candidate = pool.findFirstUsed(); candidate != null; candidate = pool.findNextUsed(candidate)) {
             int index = candidate.getIndex();
 
             if (kinds.get(index) == NONE || amounts.get(index) <= 0 || kind != null && kinds.get(index) != kindValue || isOffMap(candidate)) {
@@ -404,7 +404,7 @@ public class StandardHarvestSystem implements HarvestSystem {
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @Nullable Unit getGatherTarget(@NotNull Unit worker) {
+    public @Nullable Unit findGatherTarget(@NotNull Unit worker) {
         Unit container = requireAttached(this.gatherTargets).get(worker.getIndex());
 
         return container != null && this.getResourceAmount(container) > 0 && !isOffMap(container) ? container : null;
@@ -494,7 +494,7 @@ public class StandardHarvestSystem implements HarvestSystem {
         int index = worker.getIndex();
         ResourceKind kind = this.findKind(kinds.get(index));
         int amount = amounts.get(index);
-        Player owner = worker.getOwner();
+        Player owner = worker.findOwner();
         Game attachedGame = requireAttached(this.game);
 
         kinds.set(index, NONE);
@@ -536,7 +536,7 @@ public class StandardHarvestSystem implements HarvestSystem {
         IntColumn tagColumn = requireAttached(this.tags);
         IntColumn acceptedColumn = requireAttached(this.acceptedResources);
         int carriedKindIndex = requireAttached(this.carriedKinds).get(worker.getIndex()) - 1;
-        Player owner = worker.getOwner();
+        Player owner = worker.findOwner();
         Unit nearest = null;
         long nearestDistance = Long.MAX_VALUE;
 
@@ -544,11 +544,11 @@ public class StandardHarvestSystem implements HarvestSystem {
             return null;
         }
 
-        for (Unit candidate = pool.getFirstUsed(); candidate != null; candidate = pool.getNextUsed(candidate)) {
-            UnitType type = candidate.getType();
+        for (Unit candidate = pool.findFirstUsed(); candidate != null; candidate = pool.findNextUsed(candidate)) {
+            UnitType type = candidate.findType();
             int typeIndex = type != null ? table.indexOf(type) : TypeRegistry.NO_INDEX;
 
-            if (candidate.getOwner() != owner || typeIndex == TypeRegistry.NO_INDEX ||
+            if (candidate.findOwner() != owner || typeIndex == TypeRegistry.NO_INDEX ||
                 !TypeSetProperty.contains(tagColumn, this.tagWordCount, typeIndex, this.depotTagIndex) ||
                 !this.accepts(acceptedColumn, typeIndex, carriedKindIndex) || !candidate.isComplete() || isOffMap(candidate)) {
                 continue;
@@ -580,7 +580,7 @@ public class StandardHarvestSystem implements HarvestSystem {
             return MINIMUM_GATHER_AMOUNT;
         }
 
-        UnitType type = worker.getType();
+        UnitType type = worker.findType();
         int typeIndex = type != null ? requireAttached(this.unitTypes).indexOf(type) : TypeRegistry.NO_INDEX;
         int kindCount = requireAttached(this.resourceKinds).getCount();
         int amount = typeIndex != TypeRegistry.NO_INDEX ? requireAttached(this.workerGatherAmounts).get(typeIndex * kindCount + kindIndex) : 0;

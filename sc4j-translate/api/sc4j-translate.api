@@ -18,7 +18,7 @@ public final class org.fogofwarlabs.sc4j.translate.Translation {
   public boolean isTranslated();
   public java.lang.String getOriginalText();
   public java.lang.String getTranslatedText();
-  public java.util.Locale getSource();
+  public java.util.Locale findSource();
   public org.fogofwarlabs.sc4j.translate.Translation(java.lang.String, java.lang.String, java.util.Locale, org.fogofwarlabs.sc4j.translate.TranslationStatus);
   public org.fogofwarlabs.sc4j.translate.TranslationStatus getStatus();
   public static org.fogofwarlabs.sc4j.translate.Translation untranslated(java.lang.String, java.util.Locale, org.fogofwarlabs.sc4j.translate.TranslationStatus);
@@ -55,7 +55,7 @@ public final class org.fogofwarlabs.sc4j.translate.TranslationRequest {
   public java.lang.String getText();
   public java.util.List<org.fogofwarlabs.sc4j.translate.ProtectedSpan> getProtectedSpans();
   public java.util.Locale getTarget();
-  public org.fogofwarlabs.sc4j.translate.TranslationContext getContext();
+  public org.fogofwarlabs.sc4j.translate.TranslationContext findContext();
   public org.fogofwarlabs.sc4j.translate.TranslationPriority getPriority();
 }
 

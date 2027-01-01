@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -52,12 +53,12 @@ final class LoadBehaviorTest {
         Unit scout = spawn(game, 0, this.scenario.getScout(), CONTAINER_X, ROW_Y);
         Unit keeper = spawn(game, 0, this.scenario.getKeeper(), UNIT_X, ROW_Y);
 
-        orders.assignOrder(scout, standard.getLoad(), OrderTarget.ofUnit(keeper));
+        orders.assignOrder(scout, standard.getType(StandardOrder.LOAD), OrderTarget.ofUnit(keeper));
         runUntilLoaded(game, keeper);
 
         Assertions.assertSame(scout, keeper.findContainer());
-        Assertions.assertSame(standard.getIdle(), orders.getOrderType(scout));
-        Assertions.assertSame(standard.getIdle(), orders.getOrderType(keeper));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(scout));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(keeper));
     }
 
     @Test
@@ -68,12 +69,12 @@ final class LoadBehaviorTest {
         Unit scout = spawn(game, 0, this.scenario.getScout(), CONTAINER_X, ROW_Y);
         Unit keeper = spawn(game, 0, this.scenario.getKeeper(), UNIT_X, ROW_Y);
 
-        orders.assignOrder(keeper, standard.getLoad(), OrderTarget.ofUnit(scout));
+        orders.assignOrder(keeper, standard.getType(StandardOrder.LOAD), OrderTarget.ofUnit(scout));
         runUntilLoaded(game, keeper);
 
         Assertions.assertSame(scout, keeper.findContainer());
-        Assertions.assertSame(standard.getIdle(), orders.getOrderType(keeper));
-        Assertions.assertSame(standard.getIdle(), orders.getOrderType(scout));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(keeper));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(scout));
     }
 
     @Test
@@ -84,10 +85,10 @@ final class LoadBehaviorTest {
         Unit scout = spawn(game, 0, this.scenario.getScout(), CONTAINER_X, ROW_Y);
         Unit enemy = spawn(game, 1, this.scenario.getBrute(), UNIT_X, ROW_Y);
 
-        orders.assignOrder(scout, standard.getLoad(), OrderTarget.ofUnit(enemy));
+        orders.assignOrder(scout, standard.getType(StandardOrder.LOAD), OrderTarget.ofUnit(enemy));
         new Simulation(game).tick();
 
-        Assertions.assertSame(standard.getIdle(), orders.getOrderType(scout));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(scout));
         Assertions.assertTrue(enemy.isInWorld());
     }
 

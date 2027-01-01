@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod.task;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -8,14 +9,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Writes what the engine's default tasks and a mod's own headless tasks report: the per-tick state hashes, one hexadecimal number per line,
+ * Writes what the engine's default tasks and a mod's own tasks report: the per-tick state hashes, one hexadecimal number per line,
  * and the outcome of a game, {@code ticks <n>} and a line of space-separated {@code <slot index>=<outcome>} entries.
  */
 public final class TaskOutputUtils {
@@ -75,7 +73,7 @@ public final class TaskOutputUtils {
      * @param tickHashes the hash after each tick, in tick order
      * @throws IOException if the file cannot be written
      */
-    public static void writeTickHashes(@Nullable Path file, @NotNull List<@NotNull Long> tickHashes) throws IOException {
+    public static void writeTickHashes(@Nullable LocalFile file, @NotNull List<@NotNull Long> tickHashes) throws IOException {
         if (file == null) {
             return;
         }
@@ -86,7 +84,7 @@ public final class TaskOutputUtils {
             text.append(Long.toHexString(hash)).append(LINE_END);
         }
 
-        Files.writeString(file, text, StandardCharsets.UTF_8);
+        file.writeText(text.toString());
     }
 
     /**
@@ -96,29 +94,12 @@ public final class TaskOutputUtils {
      * @param game the game
      * @throws IOException if the file cannot be written
      */
-    public static void writeOutcome(@Nullable Path file, @NotNull Game game) throws IOException {
+    public static void writeOutcome(@Nullable LocalFile file, @NotNull Game game) throws IOException {
         if (file == null) {
             return;
         }
 
-        Files.writeString(file, TICKS_PREFIX + game.getClock().getTick() + LINE_END + describeOutcome(game) + LINE_END, StandardCharsets.UTF_8);
-    }
-
-    /**
-     * Writes a file, its folders created when missing.
-     *
-     * @param file     the file
-     * @param contents the contents
-     * @throws IOException if the file cannot be written
-     */
-    public static void writeFile(@NotNull Path file, byte @NotNull [] contents) throws IOException {
-        Path folder = file.toAbsolutePath().getParent();
-
-        if (folder != null) {
-            Files.createDirectories(folder);
-        }
-
-        Files.write(file, contents);
+        file.writeText(TICKS_PREFIX + game.getClock().getTick() + LINE_END + describeOutcome(game) + LINE_END);
     }
 
 

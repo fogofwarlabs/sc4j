@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -54,6 +55,42 @@ final class OrderedSelectionTest {
         Assertions.assertEquals(List.of(second, first), groups.getUnits(1));
         Assertions.assertEquals(List.of(third), selection.getUnits());
         Assertions.assertThrows(IllegalArgumentException.class, () -> new OrderedSelection(0));
+    }
+
+    @Test
+    void a_selection_goes_back_to_its_saved_units() {
+        OrderedSelection selection = new OrderedSelection(2);
+        Unit first = new Unit(1);
+        Unit second = new Unit(2);
+
+        selection.select(List.of(second, first));
+
+        StatePart.SavedValues saved = selection.saveValues();
+
+        for (int count = 0; count < 2; count++) {
+            selection.select(new Unit(3));
+            saved.restore();
+
+            Assertions.assertEquals(List.of(second, first), selection.getUnits());
+        }
+    }
+
+    @Test
+    void control_groups_go_back_to_their_saved_units() {
+        ControlGroups groups = new ControlGroups(GROUPS);
+        Unit first = new Unit(1);
+        Unit second = new Unit(2);
+
+        groups.assign(0, List.of(second, first));
+
+        StatePart.SavedValues saved = groups.saveValues();
+
+        groups.assign(0, List.of(first));
+        groups.assign(1, List.of(second));
+        saved.restore();
+
+        Assertions.assertEquals(List.of(second, first), groups.getUnits(0));
+        Assertions.assertEquals(List.of(), groups.getUnits(1));
     }
 
     @Test

@@ -140,18 +140,18 @@ public final class PlayingSound implements SoundPlayback {
      * ({@link AudioMixer#update}). A new fade or {@link #setGain} replaces a running fade; the fade ends when the sound no longer holds its
      * channel, and a sound that no longer holds it takes the target gain at once.
      *
-     * @param gain         the target gain
-     * @param milliseconds the time of the fade; {@code 0} or less sets the gain at once
+     * @param gain   the target gain
+     * @param millis the time of the fade; {@code 0} or less sets the gain at once
      * @throws IllegalStateException if the device fails
      */
-    public void fadeTo(float gain, long milliseconds) {
-        if (milliseconds <= 0 || !this.channels.holds(this)) {
+    public void fadeTo(float gain, long millis) {
+        if (millis <= 0 || !this.channels.holds(this)) {
             this.setGain(gain);
 
             return;
         }
 
-        this.fade = new GainFade(this.gain, gain, milliseconds);
+        this.fade = new GainFade(this.gain, gain, millis);
 
         this.channels.startFades();
     }
@@ -169,20 +169,20 @@ public final class PlayingSound implements SoundPlayback {
     /**
      * Advances the fade of the gain.
      *
-     * @param nowMilliseconds the frame clock in milliseconds
+     * @param nowMillis the frame clock in milliseconds
      * @return {@code true} if the fade goes on, {@code false} otherwise
      * @throws IllegalStateException if the device fails
      */
-    boolean advanceFade(long nowMilliseconds) {
+    boolean advanceFade(long nowMillis) {
         GainFade current = this.fade;
 
         if (current == null) {
             return false;
         }
 
-        this.applyGain(current.update(nowMilliseconds));
+        this.applyGain(current.update(nowMillis));
 
-        if (current.isDone(nowMilliseconds)) {
+        if (current.isDone(nowMillis)) {
             this.fade = null;
 
             return false;

@@ -1,10 +1,11 @@
 package org.fogofwarlabs.sc4j.beaconlink.api;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,9 +35,14 @@ public interface BeaconLinkSession extends Closeable {
     @NotNull List<@NotNull LinkNode> getNodes();
 
     /**
+     * @return {@code true} if a node is registered, so that rooms are listed, hosted and joined, {@code false} otherwise
+     */
+    boolean isRegistered();
+
+    /**
      * @return the address the first registered node observed for this session, or {@code null} while no node is registered
      */
-    @Nullable InetSocketAddress getObservedAddress();
+    @Nullable InetSocketAddress findObservedAddress();
 
     /**
      * Returns what the session knows of its network's direct connections. {@link #poll()} updates it; once settled, it keeps its last settled
@@ -49,7 +55,7 @@ public interface BeaconLinkSession extends Closeable {
     /**
      * @return why the session cannot reach Beacon.Link, or {@code null} while a node is registered or still being contacted for the first time
      */
-    @Nullable LinkFailure getFailure();
+    @Nullable LinkFailure findFailure();
 
     /**
      * Returns what the computer's firewall does with connections that other machines start to the process's executable, which a direct
@@ -88,6 +94,7 @@ public interface BeaconLinkSession extends Closeable {
      *
      * @throws IOException if the socket fails
      */
+    @OpenToMods("Reaches only players of the link.")
     void poll() throws IOException;
 
     /**
@@ -97,6 +104,7 @@ public interface BeaconLinkSession extends Closeable {
      * @return the published room
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
+    @OpenToMods("Reaches only players of the link.")
     default @NotNull HostedRoom publishRoom(@NotNull RoomDescription description) {
         return this.publishRoom(description, "");
     }
@@ -111,6 +119,7 @@ public interface BeaconLinkSession extends Closeable {
      * @return the published room
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
+    @OpenToMods("Reaches only players of the link.")
     @NotNull HostedRoom publishRoom(@NotNull RoomDescription description, @NotNull String password);
 
     /**
@@ -131,6 +140,7 @@ public interface BeaconLinkSession extends Closeable {
      * @throws IllegalArgumentException if the participant is the session's own
      * @throws IllegalStateException    if the session holds the most channels it allows
      */
+    @OpenToMods("Reaches only players of the link.")
     @NotNull ParticipantChannel openChannel(@NotNull LinkParticipant peer);
 
     /**
@@ -141,13 +151,14 @@ public interface BeaconLinkSession extends Closeable {
      * @throws IllegalArgumentException if the room is the session's own
      * @throws IllegalStateException    if the session holds the most channels it allows
      */
+    @OpenToMods("Reaches only players of the link.")
     default @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom<LinkParticipant> room) {
         return this.joinRoom(room, "");
     }
 
     /**
      * Joins a room: opens a channel to the room's host and asks it to let this participant join. The host checks the session identity
-     * against its own and refuses a room guest that differs ({@link ChannelFailure#JOIN_REFUSED} with {@link ParticipantChannel#getJoinRefusal()}),
+     * against its own and refuses a room guest that differs ({@link ChannelFailure#JOIN_REFUSED} with {@link ParticipantChannel#findJoinRefusal()}),
      * a guest of a private room that does not prove its password ({@link JoinRefusal#WRONG_PASSWORD}), a room guest while it holds the most
      * channels it allows ({@link JoinRefusal#ROOM_FULL}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). A channel the
      * session already has to the host closes first (an open one tells the host), and the host replaces its own.
@@ -158,6 +169,7 @@ public interface BeaconLinkSession extends Closeable {
      * @throws IllegalArgumentException if the room is the session's own
      * @throws IllegalStateException    if the session holds the most channels it allows
      */
+    @OpenToMods("Reaches only players of the link.")
     @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password);
 
     /**
@@ -169,6 +181,7 @@ public interface BeaconLinkSession extends Closeable {
      *
      * @throws IllegalStateException if the session is closed or signed out
      */
+    @OpenToMods("Reaches only players of the link.")
     void signOutOtherDevices();
 
     /**
@@ -179,6 +192,7 @@ public interface BeaconLinkSession extends Closeable {
      * @return the community part
      * @throws IllegalStateException if the session is closed
      */
+    @OpenToMods("Reaches only players of the link.")
     @NotNull CommunitySession getCommunity();
 
     /**
@@ -194,6 +208,7 @@ public interface BeaconLinkSession extends Closeable {
      * Closes the channels, withdraws the published rooms, removes the registrations (all without waiting for answers), remembers the learned
      * nodes and closes the socket. Calling it again does nothing.
      */
+    @OpenToMods("Reaches only players of the link.")
     @Override
     void close();
 }

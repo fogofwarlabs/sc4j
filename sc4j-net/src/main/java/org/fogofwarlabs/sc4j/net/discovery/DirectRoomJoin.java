@@ -37,7 +37,7 @@ final class DirectRoomJoin<A> implements RoomJoin<A> {
      * @return {@code null}: the network does not check joins itself
      */
     @Override
-    public @Nullable JoinRefusal getRefusal() {
+    public @Nullable JoinRefusal findRefusal() {
         return null;
     }
 }

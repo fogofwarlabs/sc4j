@@ -183,7 +183,7 @@ final class CombatWeapons implements WeaponFire {
         }
 
         TypeTable<WeaponType> weaponTable = this.tables.getWeaponTable();
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
         int cooldown = weaponTable.get(WeaponProperties.COOLDOWN, weapon);
 
         if (owner != null) {

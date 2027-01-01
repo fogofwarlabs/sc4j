@@ -55,7 +55,7 @@ public final class SybilCluster {
 
         @Override
         public void receive(byte @NotNull [] datagram, @NotNull InetSocketAddress source) {
-            Envelope envelope = Envelope.decode(datagram, datagram.length).getEnvelope();
+            Envelope envelope = Envelope.decode(datagram, datagram.length).findEnvelope();
             DatagramSink output = this.sink;
 
             if (envelope == null || envelope.isReply() || output == null) {

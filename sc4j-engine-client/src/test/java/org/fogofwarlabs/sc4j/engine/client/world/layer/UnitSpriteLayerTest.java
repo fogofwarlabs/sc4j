@@ -91,7 +91,7 @@ final class UnitSpriteLayerTest {
         }
 
         private void add(@NotNull String name, int frameCount) {
-            SpriteLayout.Builder layout = SpriteLayout.builder(1, 1, frameCount, 1);
+            SpriteLayout.Builder layout = new SpriteLayout.Builder(1, 1, frameCount, 1);
 
             for (int frame = 0; frame < frameCount; frame++) {
                 layout.addFrame(new SpriteFrame(0, 0, 1, 1, frame, 0));
@@ -235,7 +235,7 @@ final class UnitSpriteLayerTest {
          * Orders a unit to move and runs the game's ticks until it moves.
          */
         private void startWalking(@NotNull Simulation simulation, @NotNull Unit unit) {
-            MotionState motion = this.game.getSystem(MovementSystem.KEY).getMotionState();
+            MotionState motion = this.game.getSystem(MovementSystem.KEY).findMotionState();
             OrderTarget target = OrderTarget.ofPoint(STRIDER_X + MOVE_DISTANCE, STRIDER_Y);
 
             Assertions.assertNotNull(motion);
@@ -271,7 +271,7 @@ final class UnitSpriteLayerTest {
             Assertions.assertNotNull(standing);
             Assertions.assertNotNull(walking);
             Assertions.assertNotSame(standing, walking);
-            Assertions.assertSame(AnimationKind.IDLE, unitView.getAnimationKind());
+            Assertions.assertSame(AnimationKind.IDLE, unitView.findAnimationKind());
 
             layer.draw(viewport);
 
@@ -279,7 +279,7 @@ final class UnitSpriteLayerTest {
 
             world.startWalking(simulation, unit);
 
-            Assertions.assertSame(AnimationKind.WALK, unitView.getAnimationKind());
+            Assertions.assertSame(AnimationKind.WALK, unitView.findAnimationKind());
 
             layer.draw(viewport);
 
@@ -309,8 +309,8 @@ final class UnitSpriteLayerTest {
         Sighting sighting = memory.findSighting(strider);
 
         Assertions.assertNotNull(sighting, "the memory holds the walking unit in sight");
-        Assertions.assertSame(world.visual, sighting.getVisualType());
-        Assertions.assertSame(AnimationKind.WALK, sighting.getAnimationKind(), "the sighting keeps the clip the unit played");
+        Assertions.assertSame(world.visual, sighting.findVisualType());
+        Assertions.assertSame(AnimationKind.WALK, sighting.findAnimationKind(), "the sighting keeps the clip the unit played");
 
         game.getUnitLifecycle().remove(strider, RemovalCause.REMOVED, 0);
 

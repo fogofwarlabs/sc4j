@@ -53,7 +53,7 @@ final class DesyncMonitorTest {
         SyncMismatch different = mismatches.get(0);
         SyncMismatch unreadable = mismatches.get(1);
 
-        Assertions.assertEquals(2, monitor.getMismatchCount());
+        Assertions.assertEquals(2, monitor.getDesyncCount());
         Assertions.assertEquals(List.of(CURRENT_TICK, CURRENT_TICK + 1), currentTicks);
         Assertions.assertSame(peer, different.getPeer());
         Assertions.assertEquals(CHECKED_TICK, different.getTick());

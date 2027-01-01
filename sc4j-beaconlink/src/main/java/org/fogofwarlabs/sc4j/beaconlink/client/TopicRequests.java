@@ -107,7 +107,7 @@ final class TopicRequests implements RequestOwner {
             this.requests.put(request, new CommunityRequest(Purpose.SUBSCRIPTION, topic, 0L, null, registrationCount));
         }
 
-        PresenceRecord own = topic.getOwnPresence();
+        PresenceRecord own = topic.findOwnPresence();
 
         if (own != null && state.isPresenceDue(own.getSequence(), registrationCount)) {
             long request = nodeRequests.send(node, new PublishRecordMessage(own), false, this);

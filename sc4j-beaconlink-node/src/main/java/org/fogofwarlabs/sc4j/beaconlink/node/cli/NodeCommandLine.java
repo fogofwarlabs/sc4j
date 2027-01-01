@@ -179,14 +179,14 @@ public final class NodeCommandLine {
     /**
      * @return the absolute state folder ({@code --state}), or {@code null} only with {@code --help}
      */
-    public @Nullable Path getState() {
+    public @Nullable Path findState() {
         return this.state;
     }
 
     /**
      * @return the bind address ({@code --bind}), resolved, or {@code null} only with {@code --help}
      */
-    public @Nullable InetSocketAddress getBind() {
+    public @Nullable InetSocketAddress findBind() {
         return this.bind;
     }
 

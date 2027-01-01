@@ -44,15 +44,15 @@ public class StandardResourceView implements ResourceView {
      */
     @Override
     public boolean isPresent() {
-        return this.unit.getType() != null && (this.getHeldAmount() > 0 || this.getCarriedAmount() > 0);
+        return this.unit.findType() != null && (this.getHeldAmount() > 0 || this.getCarriedAmount() > 0);
     }
 
     /**
      * @return the kind of resource the unit holds, or {@code null} if it holds none
      */
     @Override
-    public @Nullable ResourceKind getHeldKind() {
-        return this.harvest.getResourceKind(this.unit);
+    public @Nullable ResourceKind findHeldKind() {
+        return this.harvest.findResourceKind(this.unit);
     }
 
     /**
@@ -67,8 +67,8 @@ public class StandardResourceView implements ResourceView {
      * @return the kind of resource the unit carries, or {@code null} if it carries none
      */
     @Override
-    public @Nullable ResourceKind getCarriedKind() {
-        return this.harvest.getCarriedKind(this.unit);
+    public @Nullable ResourceKind findCarriedKind() {
+        return this.harvest.findCarriedKind(this.unit);
     }
 
     /**

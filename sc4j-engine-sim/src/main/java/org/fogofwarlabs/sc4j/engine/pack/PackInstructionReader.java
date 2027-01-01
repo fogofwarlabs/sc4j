@@ -62,7 +62,7 @@ public final class PackInstructionReader {
     /**
      * @return the parsed value of the keyword field: a {@link Long}, {@link Double}, {@link String}, {@link Boolean}, {@link List} or {@link Map}
      */
-    public @Nullable Object getValue() {
+    public @Nullable Object findValue() {
         return this.instruction.get(this.keyword);
     }
 
@@ -111,8 +111,8 @@ public final class PackInstructionReader {
      * @throws IOException if the value is not {@code true}
      */
     public void requireTrueValue() throws IOException {
-        if (!Boolean.TRUE.equals(this.getValue())) {
-            throw this.createException("expected true, found {0}", this.getValue());
+        if (!Boolean.TRUE.equals(this.findValue())) {
+            throw this.createException("expected true, found {0}", this.findValue());
         }
     }
 

@@ -5,4 +5,7 @@
  * PCM samples ({@link org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip}) that the client mixer plays. The mixer itself belongs to the client
  * framework.
  */
+@OpenToMods("Decodes bytes in memory.")
 package org.fogofwarlabs.sc4j.engine.resource.audio;
+
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;

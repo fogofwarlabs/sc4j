@@ -67,15 +67,15 @@ final class SceneLoadingTask implements LoadingTask {
 
 
     /**
-     * Does up to about {@code budgetNanoseconds} of work on the render thread with the graphics context current.
+     * Does up to about {@code budgetNanos} of work on the render thread with the graphics context current.
      * <p>
      * Runs the next step once; a step that throws ends the task with its failure.
      *
-     * @param budgetNanoseconds the time budget in nanoseconds
+     * @param budgetNanos the time budget in nanoseconds
      * @return the progress from {@code 0} to {@code 1}
      */
     @Override
-    public float advance(long budgetNanoseconds) {
+    public float advance(long budgetNanos) {
         if (this.isFinished()) {
             return 1;
         }

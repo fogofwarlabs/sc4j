@@ -25,12 +25,12 @@ public interface UnitView {
     /**
      * @return the unit's type, or {@code null} for a free pool slot
      */
-    @Nullable UnitType getType();
+    @Nullable UnitType findType();
 
     /**
      * @return the owner, or {@code null} for a free pool slot
      */
-    @Nullable Player getOwner();
+    @Nullable Player findOwner();
 
     /**
      * Checks whether the unit's type holds a tag. The default returns {@code false}.
@@ -89,12 +89,12 @@ public interface UnitView {
     /**
      * @return the current order type, or {@code null} if the unit has no order
      */
-    @Nullable OrderType getOrderType();
+    @Nullable OrderType findOrderType();
 
     /**
      * @return the unit the current order aims at, or {@code null} if the order has no target unit
      */
-    @Nullable Unit getOrderTarget();
+    @Nullable Unit findOrderTarget();
 
     /**
      * Returns the orders queued after the current order, first to last, as the order system reads them ({@link OrderSystem#getQueuedOrders}).
@@ -121,7 +121,7 @@ public interface UnitView {
     /**
      * @return the visual type the unit shows, or {@code null} for none (a unit drawn as its shape)
      */
-    @Nullable VisualType getVisualType();
+    @Nullable VisualType findVisualType();
 
     /**
      * @return the frame the unit's visual shows; the facing row comes from the heading
@@ -134,7 +134,7 @@ public interface UnitView {
      *
      * @return the kind of the running or last animation, or {@code null} for none or a kind the view does not know
      */
-    default @Nullable AnimationKind getAnimationKind() {
+    default @Nullable AnimationKind findAnimationKind() {
         return null;
     }
 

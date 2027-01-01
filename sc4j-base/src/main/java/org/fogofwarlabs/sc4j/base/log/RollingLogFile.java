@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.base.log;
 
+import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
@@ -16,6 +17,7 @@ import java.nio.file.StandardOpenOption;
  * {@code name.2.log}, and the oldest beyond the kept count is deleted. A program attaches it with {@link Logging#addSink} and closes it
  * after {@link Logging#removeSink}.
  */
+@ClosedToMods("The engine keeps the logs.")
 public final class RollingLogFile implements LogSink, Closeable {
     /**
      * The file name of the current log of {@link #open}; rolled files insert their index, as {@code sc4j.1.log}.

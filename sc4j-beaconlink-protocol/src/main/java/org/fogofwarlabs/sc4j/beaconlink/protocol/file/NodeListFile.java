@@ -209,7 +209,7 @@ public final class NodeListFile {
         List<Object> entries = new ArrayList<>(nodes.size());
 
         for (ConfiguredNode node : nodes) {
-            IdentityKey key = node.getKey();
+            IdentityKey key = node.findKey();
 
             if (key == null) {
                 entries.add(node.toString());

@@ -285,8 +285,8 @@ public class StandardTransformationSystem implements TransformationSystem, TickP
      */
     @Override
     public @NotNull ActionVerdict checkTransformation(@NotNull Unit unit, @NotNull UnitType type) {
-        Player owner = unit.getOwner();
-        UnitType previousType = unit.getType();
+        Player owner = unit.findOwner();
+        UnitType previousType = unit.findType();
 
         if (owner == null) {
             return ActionVerdict.NOT_OWNED;
@@ -347,8 +347,8 @@ public class StandardTransformationSystem implements TransformationSystem, TickP
     @Override
     public @NotNull ActionVerdict startTransformation(@NotNull Unit unit, @NotNull UnitType type) {
         ActionVerdict verdict = this.checkTransformation(unit, type);
-        Player owner = unit.getOwner();
-        UnitType previousType = unit.getType();
+        Player owner = unit.findOwner();
+        UnitType previousType = unit.findType();
 
         if (!verdict.isAllowed() || owner == null || previousType == null) {
             return verdict;
@@ -409,7 +409,7 @@ public class StandardTransformationSystem implements TransformationSystem, TickP
     public boolean cancelTransformation(@NotNull Unit unit) {
         UnitType previousType = this.findPreviousType(unit);
         Transformation transformation = this.findRunningTransformation(unit);
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
 
         if (previousType == null || transformation == null) {
             return false;
@@ -461,7 +461,7 @@ public class StandardTransformationSystem implements TransformationSystem, TickP
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             if (unit.isInWorld() && this.isTransforming(unit)) {
                 this.updateTransformation(unit);
             }
@@ -611,7 +611,7 @@ public class StandardTransformationSystem implements TransformationSystem, TickP
     private void giveIdleOrder(@NotNull Unit unit) {
         OrderSystem attachedOrders = requireAttached(this.orders);
 
-        if (attachedOrders.getOrderType(unit) == null) {
+        if (attachedOrders.findOrderType(unit) == null) {
             attachedOrders.finishOrder(unit);
         }
     }

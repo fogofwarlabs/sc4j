@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Builds an engine-only game of one player whose projectile system keeps its own motion model: it gives no engine motion state
- * ({@link ProjectileSystem#getMotionState()} is {@code null}) and places its projectiles where the scenario says.
+ * ({@link ProjectileSystem#findMotionState()} is {@code null}) and places its projectiles where the scenario says.
  */
 public final class OwnMotionProjectileScenario {
     private static final int PROJECTILE_LIMIT = 4;

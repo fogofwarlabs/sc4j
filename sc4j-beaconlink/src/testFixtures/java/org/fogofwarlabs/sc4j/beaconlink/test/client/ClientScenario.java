@@ -21,7 +21,9 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackHosts;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.udp.EndpointSettings;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 
@@ -130,6 +132,16 @@ public final class ClientScenario implements AutoCloseable {
         byte[] digest = new byte[DIGEST_LENGTH];
 
         return SessionIdentity.of(engineVersion, modId, SemanticVersion.parse(version), digest, digest);
+    }
+
+    /**
+     * Opens an endpoint on 127.0.0.1 at any free port.
+     *
+     * @return the endpoint, which the caller closes
+     * @throws IOException if the socket cannot be bound
+     */
+    public static @NotNull UdpDatagramEndpoint openEndpoint() throws IOException {
+        return UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT)).build());
     }
 
     /**
@@ -267,7 +279,7 @@ public final class ClientScenario implements AutoCloseable {
      * @throws IOException if the socket cannot be bound
      */
     public @NotNull BeaconLinkClient openClient(@NotNull ParticipantIdentity identity, @NotNull List<@NotNull ConfiguredNode> listed) throws IOException {
-        return this.openClient(identity, listed, UdpDatagramEndpoint.open(new InetSocketAddress(LOOPBACK, 0)));
+        return this.openClient(identity, listed, openEndpoint());
     }
 
     /**
@@ -337,7 +349,7 @@ public final class ClientScenario implements AutoCloseable {
             throw Exceptions.newIllegalArgumentException("The client {0} is not of this scenario.", account.getParticipant());
         }
 
-        return this.openClient(keyPair, stamp, identity, listed, UdpDatagramEndpoint.open(new InetSocketAddress(LOOPBACK, 0)), clock);
+        return this.openClient(keyPair, stamp, identity, listed, openEndpoint(), clock);
     }
 
     /**

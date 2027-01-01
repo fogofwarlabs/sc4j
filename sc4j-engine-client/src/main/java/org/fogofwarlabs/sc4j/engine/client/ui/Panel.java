@@ -78,7 +78,7 @@ public class Panel extends Container {
     /**
      * @return the picture drawn over the panel's bounds, or {@code null}
      */
-    public final @Nullable Texture getImage() {
+    public final @Nullable Texture findImage() {
         return this.image;
     }
 

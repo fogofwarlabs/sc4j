@@ -48,7 +48,7 @@ public interface ConstructionSystem extends GameSystem {
     /**
      * The key of the construction system.
      */
-    @NotNull SystemKey<ConstructionSystem> KEY = SystemKey.of("construction", ConstructionSystem.class);
+    @NotNull SystemKey<ConstructionSystem> KEY = SystemKey.of("construction", ConstructionSystem.class, NoConstruction::new);
 
     /**
      * @return the rules of where buildings may stand
@@ -80,7 +80,7 @@ public interface ConstructionSystem extends GameSystem {
      * @param worker the worker
      * @return the building, or {@code null} if the worker has placed none or it left the game
      */
-    @Nullable Unit getConstructedBuilding(@NotNull Unit worker);
+    @Nullable Unit findConstructedBuilding(@NotNull Unit worker);
 
     /**
      * Returns the ticks a building under construction still needs.
@@ -203,7 +203,7 @@ public interface ConstructionSystem extends GameSystem {
     @Nullable Unit placeBuilding(@NotNull Unit worker, @NotNull UnitType type, int x, int y);
 
     /**
-     * Makes a worker the builder of a building it placed ({@link #getConstructedBuilding}). A step of the build order.
+     * Makes a worker the builder of a building it placed ({@link #findConstructedBuilding}). A step of the build order.
      *
      * @param worker   the worker
      * @param building the building
@@ -212,7 +212,7 @@ public interface ConstructionSystem extends GameSystem {
     void attachBuilder(@NotNull Unit worker, @NotNull Unit building);
 
     /**
-     * Ends a worker's part in the building it constructs: the worker constructs no building ({@link #getConstructedBuilding}). A step of the
+     * Ends a worker's part in the building it constructs: the worker constructs no building ({@link #findConstructedBuilding}). A step of the
      * build order.
      *
      * @param worker the worker

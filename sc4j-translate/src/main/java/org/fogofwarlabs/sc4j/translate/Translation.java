@@ -60,7 +60,7 @@ public final class Translation {
     /**
      * @return the source language, or {@code null} when it was not decided
      */
-    public @Nullable Locale getSource() {
+    public @Nullable Locale findSource() {
         return this.source;
     }
 

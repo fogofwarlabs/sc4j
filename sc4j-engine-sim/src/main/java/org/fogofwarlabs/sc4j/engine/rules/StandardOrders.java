@@ -7,76 +7,51 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.value.OrderTargetKind;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Names the content order types {@link StandardRuleset} gives its engine behaviors to: idle, guard, move, stop, attack, attack-move, patrol, hold
- * position, gather, return resources, build, load and unload. The order types are content of the mod's namespace with the default names
- * ({@code idle}, {@code guard}, {@code move}, {@code stop}, {@code attack}, {@code attack-move}, {@code patrol}, {@code hold-position},
- * {@code gather}, {@code return-resources}, {@code build}, {@code load}, {@code unload}).
+ * Holds the content order types of the engine orders ({@link StandardOrder}) in one namespace, which {@link StandardRuleset} gives its engine
+ * behaviors to and the engine's command card shows.
  * <p>
- * {@link #find} takes them from a content that declares them; {@link #create} makes new ones, which {@link #register} registers with the
- * default definitions: target kind none for idle, guard, stop, hold position and return resources, point for attack-move, patrol, build and
- * unload, unit for attack, gather and load, point or unit for move; every order interruptible and queueable.
+ * {@link #create} makes a type for every engine order, which {@link #register} registers with the default definitions: the order's target kind,
+ * interruptible and queueable. {@link #find} takes the types a content declares; the content needs only {@link StandardOrder#MOVE}.
+ * {@link #getType} returns the type of an order the content declares, {@link #findType} tells whether it does.
  */
 public final class StandardOrders {
     /**
-     * The default names in the order of {@link #getTypes()}.
-     */
-    private static final @NotNull List<@NotNull String> NAMES = List.of("idle", "guard", "move", "stop", "attack", "attack-move", "patrol",
-                                                                        "hold-position", "gather", "return-resources", "build", "load",
-                                                                        "unload");
-    /**
-     * The target kinds of the default definitions in the order of {@link #NAMES}.
-     */
-    private static final @NotNull List<@NotNull OrderTargetKind> TARGET_KINDS = List.of(
-            OrderTargetKind.NONE, OrderTargetKind.NONE, OrderTargetKind.POINT_OR_UNIT, OrderTargetKind.NONE, OrderTargetKind.UNIT,
-            OrderTargetKind.POINT, OrderTargetKind.POINT, OrderTargetKind.NONE, OrderTargetKind.UNIT, OrderTargetKind.NONE, OrderTargetKind.POINT,
-            OrderTargetKind.UNIT, OrderTargetKind.POINT
-    );
-    /**
-     * The default name of the move order type, whose namespace {@link #find(ContentSchema)} searches.
-     */
-    private static final @NotNull String MOVE_NAME = "move";
-
-    /**
-     * Creates a {@link StandardOrders} instance with new order types of the default names in a namespace.
+     * Creates a {@link StandardOrders} instance with a new order type for every engine order in a namespace.
      *
      * @param namespace the namespace of the mod's content
      * @return the created {@link StandardOrders} instance
      * @throws IllegalArgumentException if the namespace is not valid
      */
     public static @NotNull StandardOrders create(@NotNull String namespace) {
-        OrderType[] types = new OrderType[NAMES.size()];
+        StandardOrder[] orders = StandardOrder.values();
+        OrderType[] types = new OrderType[orders.length];
 
         for (int index = 0; index < types.length; index++) {
-            types[index] = new OrderType(ContentId.of(namespace, NAMES.get(index)));
+            types[index] = new OrderType(ContentId.of(namespace, orders[index].getName()));
         }
 
-        return new StandardOrders(types);
+        return new StandardOrders(namespace, types);
     }
 
     /**
-     * Creates a {@link StandardOrders} instance of the order types of the default names that a content declares in the namespace of its first
-     * order type named {@code move}.
+     * Creates a {@link StandardOrders} instance of the engine orders that a content declares in the namespace of its first order type named
+     * {@code move}.
      *
      * @param schema the content with the order types registered
-     * @return the created {@link StandardOrders} instance, or {@code null} if the content has no {@code move} order type or its namespace lacks a default name
+     * @return the created {@link StandardOrders} instance, or {@code null} if the content has no order type named {@code move}
      */
     public static @Nullable StandardOrders find(@NotNull ContentSchema schema) {
         for (OrderType type : schema.getTypes(OrderType.KIND).getTypes()) {
-            if (!type.getId().getName().equals(MOVE_NAME)) {
-                continue;
-            }
-
-            try {
+            if (type.getId().getName().equals(StandardOrder.MOVE.getName())) {
                 return find(schema, type.getId().getNamespace());
-            } catch (IllegalArgumentException exception) {
-                return null;
             }
         }
 
@@ -84,146 +59,94 @@ public final class StandardOrders {
     }
 
     /**
-     * Creates a {@link StandardOrders} instance of the order types of the default names in a namespace that a content declares.
+     * Creates a {@link StandardOrders} instance of the engine orders that a content declares in a namespace.
      *
      * @param schema    the content with the order types registered
      * @param namespace the namespace of the order types
      * @return the created {@link StandardOrders} instance
-     * @throws IllegalArgumentException if the content lacks an order type of a default name
+     * @throws IllegalArgumentException if the content has no order type {@code move} in the namespace
      */
     public static @NotNull StandardOrders find(@NotNull ContentSchema schema, @NotNull String namespace) {
-        OrderType[] types = new OrderType[NAMES.size()];
+        TypeRegistry<OrderType> registry = schema.getTypes(OrderType.KIND);
+        StandardOrder[] orders = StandardOrder.values();
+        OrderType[] types = new OrderType[orders.length];
 
         for (int index = 0; index < types.length; index++) {
-            ContentId id = ContentId.of(namespace, NAMES.get(index));
-            OrderType type = schema.getTypes(OrderType.KIND).find(id);
-
-            if (type == null) {
-                throw Exceptions.newIllegalArgumentException("The content has no order type {0}.", id);
-            }
-
-            types[index] = type;
+            types[index] = registry.find(ContentId.of(namespace, orders[index].getName()));
         }
 
-        return new StandardOrders(types);
+        if (types[StandardOrder.MOVE.ordinal()] == null) {
+            throw Exceptions.newIllegalArgumentException("The content has no order type {0}.", ContentId.of(namespace, StandardOrder.MOVE.getName()));
+        }
+
+        return new StandardOrders(namespace, types);
     }
 
-    private final @NotNull OrderType @NotNull [] types;
+    private final @NotNull String namespace;
+    private final @Nullable OrderType @NotNull [] types;
 
-    private StandardOrders(@NotNull OrderType @NotNull [] types) {
-        this.types = types;
+    private StandardOrders(@NotNull String namespace, @Nullable OrderType @NotNull [] types) {
+        this.namespace = namespace;
+        this.types     = types;
     }
 
     /**
-     * @return the order types in the order of the default names: idle, guard, move, stop, attack, attack-move, patrol, hold position, gather, return resources, build, load, unload
+     * @return the declared order types in the order of {@link StandardOrder}
      */
     public @NotNull List<@NotNull OrderType> getTypes() {
-        return List.of(this.types);
+        List<OrderType> declared = new ArrayList<>(this.types.length);
+
+        for (OrderType type : this.types) {
+            if (type != null) {
+                declared.add(type);
+            }
+        }
+
+        return List.copyOf(declared);
     }
 
+
     /**
-     * @return the idle order type, which has no behavior
+     * Returns the order type of an engine order.
+     *
+     * @param order the engine order
+     * @return the order type
+     * @throws IllegalStateException if the content does not declare it
      */
-    public @NotNull OrderType getIdle() {
-        return this.types[0];
+    public @NotNull OrderType getType(@NotNull StandardOrder order) {
+        OrderType type = this.findType(order);
+
+        if (type == null) {
+            throw Exceptions.newIllegalStateException("The content has no order type {0}.", ContentId.of(this.namespace, order.getName()));
+        }
+
+        return type;
     }
 
     /**
-     * @return the guard order type, which attacks what comes near
+     * Finds the order type of an engine order.
+     *
+     * @param order the engine order
+     * @return the order type, or {@code null} if the content does not declare it
      */
-    public @NotNull OrderType getGuard() {
-        return this.types[1];
+    public @Nullable OrderType findType(@NotNull StandardOrder order) {
+        return this.types[order.ordinal()];
     }
 
     /**
-     * @return the move order type, also used for rally points
-     */
-    public @NotNull OrderType getMove() {
-        return this.types[2];
-    }
-
-    /**
-     * @return the stop order type
-     */
-    public @NotNull OrderType getStop() {
-        return this.types[3];
-    }
-
-    /**
-     * @return the attack order type, which attacks one target
-     */
-    public @NotNull OrderType getAttack() {
-        return this.types[4];
-    }
-
-    /**
-     * @return the attack-move order type, which moves and fights the enemies on the way
-     */
-    public @NotNull OrderType getAttackMove() {
-        return this.types[5];
-    }
-
-    /**
-     * @return the patrol order type
-     */
-    public @NotNull OrderType getPatrol() {
-        return this.types[6];
-    }
-
-    /**
-     * @return the hold position order type
-     */
-    public @NotNull OrderType getHoldPosition() {
-        return this.types[7];
-    }
-
-    /**
-     * @return the gather order type
-     */
-    public @NotNull OrderType getGather() {
-        return this.types[8];
-    }
-
-    /**
-     * @return the return resources order type, which carries a worker's load to a drop-off
-     */
-    public @NotNull OrderType getReturnResources() {
-        return this.types[9];
-    }
-
-    /**
-     * @return the build order type
-     */
-    public @NotNull OrderType getBuild() {
-        return this.types[10];
-    }
-
-    /**
-     * @return the load order type, which brings a unit and its target unit together and loads one into the other
-     */
-    public @NotNull OrderType getLoad() {
-        return this.types[11];
-    }
-
-    /**
-     * @return the unload order type, which sets a container's passengers down at a point
-     */
-    public @NotNull OrderType getUnload() {
-        return this.types[12];
-    }
-
-
-    /**
-     * Registers the order types in a content with their default definitions.
+     * Registers the declared order types in a content with their default definitions.
      *
      * @param content the open content registry of the mod
      * @throws IllegalArgumentException if a type is already registered
      * @throws IllegalStateException    if the registration is closed
      */
     public void register(@NotNull ContentRegistry content) {
-        for (int index = 0; index < this.types.length; index++) {
-            content.register(this.types[index],
-                             new TypeDefinition.Builder<>(OrderType.KIND).set(OrderProperties.TARGET_KIND, TARGET_KINDS.get(index)).build());
+        for (StandardOrder order : StandardOrder.values()) {
+            OrderType type = this.findType(order);
+
+            if (type != null) {
+                content.register(type, new TypeDefinition.Builder<>(OrderType.KIND).set(OrderProperties.TARGET_KIND, order.getTargetKind()).build());
+            }
         }
     }
 }

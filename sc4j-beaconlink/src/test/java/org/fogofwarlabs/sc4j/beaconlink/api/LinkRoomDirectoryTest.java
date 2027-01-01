@@ -72,7 +72,7 @@ final class LinkRoomDirectoryTest {
         BeaconLinkClient client = this.scenario.openClient(ParticipantIdentity.of(IDENTITY), List.of(ClientScenario.listed(node)),
                                                            this.scenario.openNat(type).openEndpoint());
 
-        this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
+        this.scenario.await(() -> client.findObservedAddress() != null, "the client registers");
 
         return client;
     }
@@ -102,7 +102,7 @@ final class LinkRoomDirectoryTest {
         Assertions.assertEquals(List.of(joiner.getParticipant()), admission.admitted);
         Assertions.assertEquals(1, admission.failures.size());
         Assertions.assertInstanceOf(IllegalStateException.class, admission.failures.getFirst());
-        Assertions.assertEquals(ChannelFailure.CLOSED_BY_PEER, join.getFailure());
+        Assertions.assertEquals(ChannelFailure.CLOSED_BY_PEER, join.findFailure());
 
         hostDirectory.close();
     }

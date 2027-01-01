@@ -25,7 +25,7 @@ public final class ListFieldView implements FieldView {
     private static final @NotNull String REMOVE_TEXT = "-";
 
     private static @NotNull List<@NotNull Object> readElements(@NotNull FormField field) {
-        return field.getValue() instanceof List<?> elements ? new ArrayList<>(elements) : new ArrayList<>();
+        return field.findValue() instanceof List<?> elements ? new ArrayList<>(elements) : new ArrayList<>();
     }
 
 
@@ -158,13 +158,13 @@ public final class ListFieldView implements FieldView {
     }
 
     private void addElement() {
-        if (!this.element.setInput(this.input.getText()) || this.element.getValue() == null) {
+        if (!this.element.setInput(this.input.getText()) || this.element.findValue() == null) {
             return;
         }
 
         List<Object> elements = readElements(this.field);
 
-        elements.add(this.element.getValue());
+        elements.add(this.element.findValue());
         this.field.setInput(elements);
         this.input.setText("");
         this.showValue();

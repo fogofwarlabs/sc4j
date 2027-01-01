@@ -119,7 +119,7 @@ public class SightingMemory implements LocalSnapshotContributor {
 
     private static @NotNull UnitFilter createStructureFilter(@NotNull TypeTable<UnitType> table) {
         return unit -> {
-            UnitType type = unit.getType();
+            UnitType type = unit.findType();
 
             return type != null && table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE);
         };
@@ -158,7 +158,7 @@ public class SightingMemory implements LocalSnapshotContributor {
         TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
         MovementSystem movement = game.findSystem(MovementSystem.KEY);
-        MotionState motionState = movement != null ? movement.getMotionState() : null;
+        MotionState motionState = movement != null ? movement.findMotionState() : null;
 
         this.game   = game;
         this.player = player;
@@ -250,7 +250,7 @@ public class SightingMemory implements LocalSnapshotContributor {
             this.sightings.get(index).setSeen(false);
         }
 
-        for (Unit unit = this.units.getFirstUsed(); unit != null; unit = this.units.getNextUsed(unit)) {
+        for (Unit unit = this.units.findFirstUsed(); unit != null; unit = this.units.findNextUsed(unit)) {
             if (this.isRemembered(unit) && visibility.isUnitVisible(this.player, unit)) {
                 this.see(unit, time);
             }
@@ -295,15 +295,15 @@ public class SightingMemory implements LocalSnapshotContributor {
             writer.writeLong(sighting.getUnitReference());
             writer.writeInt(sighting.getUnitIndex());
             writer.writeType(sighting.getType());
-            writer.writePlayer(sighting.getOwner());
+            writer.writePlayer(sighting.findOwner());
             writer.writeInt(sighting.getX());
             writer.writeInt(sighting.getY());
             writer.writeInt(sighting.getLeft());
             writer.writeInt(sighting.getTop());
             writer.writeInt(sighting.getRight());
             writer.writeInt(sighting.getBottom());
-            writer.writeType(sighting.getVisualType());
-            writer.writeType(sighting.getAnimationKind());
+            writer.writeType(sighting.findVisualType());
+            writer.writeType(sighting.findAnimationKind());
             writer.writeInt(sighting.getVisualFrame());
             writer.writeInt(sighting.getHeading().getStep());
             writer.writeInt(sighting.getSeenTime());
@@ -365,7 +365,7 @@ public class SightingMemory implements LocalSnapshotContributor {
      * @return {@code true} if the memory remembers the unit, {@code false} otherwise
      */
     protected boolean isRemembered(@NotNull Unit unit) {
-        return unit.isInGame() && unit.getType() != null && unit.getOwner() != this.player && this.bounds.isPlaced(unit) &&
+        return unit.isInGame() && unit.findType() != null && unit.findOwner() != this.player && this.bounds.isPlaced(unit) &&
                this.unitFilter.accepts(unit);
     }
 
@@ -373,7 +373,7 @@ public class SightingMemory implements LocalSnapshotContributor {
      * Adds or refreshes the sighting of a seen unit.
      */
     private void see(@NotNull Unit unit, int time) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
         VisualState visualState = this.visuals;
         MotionState motionState = this.motion;
         int index = unit.getIndex();
@@ -395,10 +395,10 @@ public class SightingMemory implements LocalSnapshotContributor {
             this.unitSightings[index] = sighting;
         }
 
-        sighting.show(type, unit.getOwner(), time);
+        sighting.show(type, unit.findOwner(), time);
 
         if (visualState != null) {
-            sighting.pose(visualState.getVisualType(unit), visualState.getAnimationKind(unit), visualState.getFrame(unit), heading);
+            sighting.pose(visualState.findVisualType(unit), visualState.findAnimationKind(unit), visualState.getFrame(unit), heading);
         } else {
             sighting.pose(null, null, 0, heading);
         }

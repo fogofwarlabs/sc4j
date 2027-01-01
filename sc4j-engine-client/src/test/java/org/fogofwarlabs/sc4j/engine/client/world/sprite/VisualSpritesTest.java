@@ -68,7 +68,7 @@ final class VisualSpritesTest {
 
         private @NotNull SpriteSheet add(@NotNull String name, int frameCount, int frameSize) {
             int width = frameCount * frameSize;
-            SpriteLayout.Builder layout = SpriteLayout.builder(frameSize, frameSize, width, frameSize);
+            SpriteLayout.Builder layout = new SpriteLayout.Builder(frameSize, frameSize, width, frameSize);
 
             for (int frame = 0; frame < frameCount; frame++) {
                 layout.addFrame(new SpriteFrame(0, 0, frameSize, frameSize, frame * frameSize, 0));

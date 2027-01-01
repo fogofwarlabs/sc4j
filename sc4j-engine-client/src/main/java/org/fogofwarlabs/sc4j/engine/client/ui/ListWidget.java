@@ -113,7 +113,7 @@ public abstract class ListWidget<T> extends Widget {
      */
     @Override
     protected boolean onPressed(float x, float y) {
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
         int selection = this.model.getSelection();
         boolean onRow = this.model.selectAt(y - this.getRowsTop(), this.getRowHeight(), this.getVisibleRowCount());
         boolean activating = onRow && this.model.getSelection() == selection && layer != null && layer.isDoublePress();

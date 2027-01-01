@@ -81,14 +81,8 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
      */
     @SuppressWarnings("unchecked")
     public <T extends ContentType> @NotNull TypeTable<T> getTable(@NotNull ContentKind<T> kind) {
-        for (TypeTable<?> table : this.tables) {
-            if (table.getKind() == kind) {
-                // The table of a kind holds the types of the kind.
-                return (TypeTable<T>) table;
-            }
-        }
-
-        throw Exceptions.newIllegalArgumentException("The content has no kind {0}.", kind);
+        // The table of a kind holds the types of the kind.
+        return (TypeTable<T>) this.tables[this.requireKindIndex(kind)];
     }
 
     /**
@@ -101,14 +95,18 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
      */
     @SuppressWarnings("unchecked")
     public <T extends ContentType> @NotNull PlayerTable<T> getPlayerTable(@NotNull ContentKind<T> kind) {
-        for (PlayerTable<?> table : this.playerTables) {
-            if (table.getKind() == kind) {
-                // The table of a kind holds the types of the kind.
-                return (PlayerTable<T>) table;
-            }
+        // The table of a kind holds the types of the kind.
+        return (PlayerTable<T>) this.playerTables[this.requireKindIndex(kind)];
+    }
+
+    private int requireKindIndex(@NotNull ContentKind<?> kind) {
+        int index = this.definition.findKindIndex(kind);
+
+        if (index == ContentDefinition.NO_KIND) {
+            throw Exceptions.newIllegalArgumentException("The content has no kind {0}.", kind);
         }
 
-        throw Exceptions.newIllegalArgumentException("The content has no kind {0}.", kind);
+        return index;
     }
 
 

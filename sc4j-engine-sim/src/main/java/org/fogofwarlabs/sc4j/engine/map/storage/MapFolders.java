@@ -1,7 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.map.storage;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.io.LocalPathUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,8 +14,8 @@ import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.*;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Holds the map folders of a mod: the ordered folders maps are searched in and the folder received maps are saved to.
@@ -55,39 +59,35 @@ public final class MapFolders {
      * @param saveSubfolder the name of the subfolder of the first map folder that received maps are saved to
      * @return the created {@link MapFolders} instance, without a save folder when no folder is given
      */
-    public static @NotNull MapFolders of(@NotNull List<Path> readFolders, @NotNull String saveSubfolder) {
-        return new MapFolders(readFolders, readFolders.isEmpty() ? null : readFolders.getFirst().resolve(saveSubfolder));
+    public static @NotNull MapFolders of(@NotNull List<@NotNull LocalFolder> readFolders, @NotNull String saveSubfolder) {
+        return new MapFolders(readFolders, readFolders.isEmpty() ? null : readFolders.getFirst().getFolder(saveSubfolder));
     }
 
 
     /**
      * Searches one folder: its files in listing order, then its subfolders the same way. A folder that cannot be read is skipped.
      */
-    private static @Nullable Path searchFolder(@NotNull Path folder, @NotNull MapFileMatch match) {
-        List<Path> entries = new ArrayList<>();
+    private static @Nullable LocalFile searchFolder(@NotNull LocalFolder folder, @NotNull MapFileMatch match) {
+        List<LocalFile> files;
+        List<LocalFolder> folders;
 
-        try (DirectoryStream<Path> children = Files.newDirectoryStream(folder)) {
-            for (Path child : children) {
-                entries.add(child);
-            }
+        try {
+            files   = folder.getFiles();
+            folders = folder.getFolders();
         } catch (IOException | RuntimeException exception) {
             LOGGER.debug("MAP SEARCH: {0} skipped: {1}", folder, exception.getMessage());
 
             return null;
         }
 
-        for (Path entry : entries) {
-            if (Files.isRegularFile(entry) && !isPartialFile(entry) && isMatchingFile(entry, match)) {
-                return entry;
+        for (LocalFile file : files) {
+            if (!isPartialFile(file) && isMatchingFile(file, match)) {
+                return file;
             }
         }
 
-        for (Path entry : entries) {
-            if (!Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) {
-                continue;
-            }
-
-            Path found = searchFolder(entry, match);
+        for (LocalFolder subfolder : folders) {
+            LocalFile found = isLink(subfolder) ? null : searchFolder(subfolder, match);
 
             if (found != null) {
                 return found;
@@ -98,9 +98,20 @@ public final class MapFolders {
     }
 
     /**
+     * Checks whether a folder is a symbolic link or a junction, which a search does not enter; one that cannot be read counts as a link.
+     */
+    private static boolean isLink(@NotNull LocalFolder folder) {
+        try {
+            return LocalPathUtils.isLink(Path.of(folder.getLocation()));
+        } catch (IOException exception) {
+            return true;
+        }
+    }
+
+    /**
      * Checks a file with a match; a file that cannot be read does not match.
      */
-    private static boolean isMatchingFile(@NotNull Path file, @NotNull MapFileMatch match) {
+    private static boolean isMatchingFile(@NotNull LocalFile file, @NotNull MapFileMatch match) {
         try {
             return match.matches(file);
         } catch (IOException | RuntimeException exception) {
@@ -113,8 +124,8 @@ public final class MapFolders {
     /**
      * Checks whether a file is a partial file of a save folder.
      */
-    private static boolean isPartialFile(@NotNull Path file) {
-        String name = file.getFileName().toString();
+    private static boolean isPartialFile(@NotNull LocalFile file) {
+        String name = file.getName();
 
         return name.startsWith(PARTIAL_PREFIX) && name.endsWith(PARTIAL_SUFFIX);
     }
@@ -124,8 +135,8 @@ public final class MapFolders {
      *
      * @return {@code true} if the file was deleted, {@code false} if a run holds it
      */
-    private static boolean deleteUnheldFile(@NotNull Path file) throws IOException {
-        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE)) {
+    private static boolean deleteUnheldFile(@NotNull LocalFile file) throws IOException {
+        try (FileChannel channel = FileChannel.open(file.resolvePath(true), StandardOpenOption.WRITE)) {
             FileLock lock;
 
             try {
@@ -139,7 +150,7 @@ public final class MapFolders {
                 return false;
             }
 
-            Files.delete(file);
+            file.delete();
 
             return true;
         }
@@ -148,9 +159,9 @@ public final class MapFolders {
     /**
      * Checks whether two files hold the same contents; a file that cannot be read does not.
      */
-    private static boolean hasSameContents(@NotNull Path file, @NotNull Path other) {
+    private static boolean hasSameContents(@NotNull LocalFile file, @NotNull LocalFile other) {
         try {
-            return Files.size(file) == Files.size(other) && Files.mismatch(file, other) < 0L;
+            return file.getSize() == other.getSize() && Files.mismatch(file.resolvePath(false), other.resolvePath(false)) < 0L;
         } catch (IOException exception) {
             return false;
         }
@@ -174,31 +185,25 @@ public final class MapFolders {
     /**
      * Moves a complete file to the first save name that is free or holds the same contents; a file moved onto the same contents is deleted.
      */
-    private static @NotNull Path placeFile(@NotNull Path folder, @NotNull String fileName, @NotNull Path file) throws IOException {
+    private static @NotNull LocalFile placeFile(@NotNull LocalFolder folder, @NotNull String fileName, @NotNull LocalFile file) throws IOException {
         for (int number = 1; number <= SAVE_NAME_LIMIT; number++) {
-            Path target = folder.resolve(getSaveName(fileName, number));
+            LocalFile target = folder.getFile(getSaveName(fileName, number));
+            Path path = target.resolvePath(true);
 
-            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
-                if (hasSameContents(target, file)) {
-                    Files.delete(file);
+            if (Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) {
+                try {
+                    Files.move(file.resolvePath(true), path);
 
                     return target;
+                } catch (FileAlreadyExistsException exception) {
+                    // Another run took the name: its file is checked as any other.
                 }
-
-                continue;
             }
 
-            try {
-                Files.move(file, target);
+            if (hasSameContents(target, file)) {
+                file.delete();
 
                 return target;
-            } catch (FileAlreadyExistsException exception) {
-                // Another run took the name: reuse its file if the contents match, else try the next name.
-                if (hasSameContents(target, file)) {
-                    Files.delete(file);
-
-                    return target;
-                }
             }
         }
 
@@ -206,8 +211,8 @@ public final class MapFolders {
     }
 
 
-    private final @NotNull List<Path> readFolders;
-    private final @Nullable Path saveFolder;
+    private final @NotNull List<@NotNull LocalFolder> readFolders;
+    private final @Nullable LocalFolder saveFolder;
 
     /**
      * Creates a {@link MapFolders} instance.
@@ -215,7 +220,7 @@ public final class MapFolders {
      * @param readFolders the map folders in search order
      * @param saveFolder  the folder received maps are saved to, or {@code null} for none
      */
-    public MapFolders(@NotNull List<Path> readFolders, @Nullable Path saveFolder) {
+    public MapFolders(@NotNull List<@NotNull LocalFolder> readFolders, @Nullable LocalFolder saveFolder) {
         this.readFolders = List.copyOf(readFolders);
         this.saveFolder  = saveFolder;
     }
@@ -223,14 +228,14 @@ public final class MapFolders {
     /**
      * @return the map folders in search order
      */
-    public @NotNull List<Path> getReadFolders() {
+    public @NotNull List<@NotNull LocalFolder> getReadFolders() {
         return this.readFolders;
     }
 
     /**
      * @return the folder received maps are saved to, or {@code null} for none
      */
-    public @Nullable Path getSaveFolder() {
+    public @Nullable LocalFolder findSaveFolder() {
         return this.saveFolder;
     }
 
@@ -241,13 +246,10 @@ public final class MapFolders {
      * @param match the match of the wanted map
      * @return the first matching file, or {@code null} if no folder holds one
      */
-    public @Nullable Path findFile(@NotNull MapFileMatch match) {
-        for (Path folder : this.readFolders) {
-            if (!Files.isDirectory(folder)) {
-                continue;
-            }
-
-            Path found = searchFolder(folder, match);
+    @OpenToMods("Uses LocalFile of the run.")
+    public @Nullable LocalFile findFile(@NotNull MapFileMatch match) {
+        for (LocalFolder folder : this.readFolders) {
+            LocalFile found = folder.exists() ? searchFolder(folder, match) : null;
 
             if (found != null) {
                 return found;
@@ -262,13 +264,13 @@ public final class MapFolders {
      * missing.
      *
      * @param key the key of the received map, such as its digest; must make one name directly inside the folder
-     * @return the absolute, normalized partial file, which may already hold received bytes
+     * @return the partial file, which may already hold received bytes
      * @throws IOException if there is no save folder, the key makes no single name inside it, or the folder cannot be created
      */
-    public @NotNull Path getPartialFile(@NotNull String key) throws IOException {
+    public @NotNull LocalFile getPartialFile(@NotNull String key) throws IOException {
         String fileName = PARTIAL_PREFIX + key + PARTIAL_SUFFIX;
 
-        return this.requireSaveFolder(fileName).resolve(fileName);
+        return this.requireSaveFolder(fileName).getFile(fileName);
     }
 
 
@@ -279,29 +281,30 @@ public final class MapFolders {
      * @param nowMillis the current wall-clock time in milliseconds since the epoch
      * @return the number of deleted files; {@code 0} without a save folder or when the folder does not exist
      */
+    @OpenToMods("Uses LocalFile of the run.")
     public int deleteStalePartialFiles(long nowMillis) {
-        Path folder = this.saveFolder;
+        LocalFolder folder = this.saveFolder;
 
-        if (folder == null || !Files.isDirectory(folder)) {
+        if (folder == null || !folder.exists()) {
             return 0;
         }
 
-        long staleTime = nowMillis - STALE_PARTIAL_FILE_MILLIS;
+        long staleMillis = nowMillis - STALE_PARTIAL_FILE_MILLIS;
         int deleted = 0;
 
-        try (DirectoryStream<Path> children = Files.newDirectoryStream(folder)) {
-            for (Path child : children) {
-                if (!isPartialFile(child) || !Files.isRegularFile(child, LinkOption.NOFOLLOW_LINKS)) {
+        try {
+            for (LocalFile file : folder.getFiles()) {
+                if (!isPartialFile(file)) {
                     continue;
                 }
 
                 try {
-                    if (Files.getLastModifiedTime(child).toMillis() < staleTime && deleteUnheldFile(child)) {
+                    if (file.getModifiedTime().toEpochMilli() < staleMillis && deleteUnheldFile(file)) {
                         deleted++;
-                        LOGGER.debug("MAP FOLDERS: the stale partial file {0} is deleted.", child);
+                        LOGGER.debug("MAP FOLDERS: the stale partial file {0} is deleted.", file);
                     }
                 } catch (IOException exception) {
-                    LOGGER.debug("MAP FOLDERS: the partial file {0} is skipped: {1}", child, exception.getMessage());
+                    LOGGER.debug("MAP FOLDERS: the partial file {0} is skipped: {1}", file, exception.getMessage());
                 }
             }
         } catch (IOException | RuntimeException exception) {
@@ -319,19 +322,20 @@ public final class MapFolders {
      *
      * @param fileName the received file name
      * @param contents the map file contents
-     * @return the absolute, normalized file that holds the contents
+     * @return the file that holds the contents
      * @throws IOException if there is no save folder, the name is no single name inside it, writing fails, or every name holds another file
      */
-    public @NotNull Path saveFile(@NotNull String fileName, byte @NotNull [] contents) throws IOException {
-        Path folder = this.requireSaveFolder(fileName);
-        Path partial = Files.createTempFile(folder, PARTIAL_PREFIX, PARTIAL_SUFFIX);
+    @OpenToMods("Uses LocalFile of the run.")
+    public @NotNull LocalFile saveFile(@NotNull String fileName, byte @NotNull [] contents) throws IOException {
+        LocalFolder folder = this.requireSaveFolder(fileName);
+        LocalFile partial = folder.getFile(PARTIAL_PREFIX + UUID.randomUUID() + PARTIAL_SUFFIX);
 
         try {
-            Files.write(partial, contents);
+            partial.write(contents);
 
             return placeFile(folder, fileName, partial);
         } finally {
-            Files.deleteIfExists(partial);
+            partial.delete();
         }
     }
 
@@ -341,35 +345,36 @@ public final class MapFolders {
      *
      * @param fileName the received file name
      * @param file     the complete received file, which stays where it is if the move fails
-     * @return the absolute, normalized file that holds the contents
+     * @return the file that holds the contents
      * @throws IOException if there is no save folder, the name is no single name inside it, moving fails, or every name holds another file
      */
-    public @NotNull Path moveFile(@NotNull String fileName, @NotNull Path file) throws IOException {
+    @OpenToMods("Uses LocalFile of the run.")
+    public @NotNull LocalFile moveFile(@NotNull String fileName, @NotNull LocalFile file) throws IOException {
         return placeFile(this.requireSaveFolder(fileName), fileName, file);
     }
 
     /**
      * Returns the save folder, created if missing, after checking that a file name is one name directly inside it.
      */
-    private @NotNull Path requireSaveFolder(@NotNull String fileName) throws IOException {
-        Path folder = this.saveFolder;
+    private @NotNull LocalFolder requireSaveFolder(@NotNull String fileName) throws IOException {
+        LocalFolder folder = this.saveFolder;
 
         if (folder == null) {
             throw Exceptions.newIOException("There is no folder to save the map {0} to.", fileName);
         }
 
-        Path base = folder.toAbsolutePath().normalize();
-
         try {
-            Path name = base.getFileSystem().getPath(fileName);
+            LocalFile file = folder.getFile(fileName);
 
-            if (name.isAbsolute() || name.getRoot() != null || name.getNameCount() != 1 || !base.equals(base.resolve(name).normalize().getParent())) {
+            if (!file.getName().equals(fileName) || !folder.equals(file.findFolder())) {
                 throw Exceptions.newIOException("The map file name {0} is not a name inside the save folder.", fileName);
             }
-        } catch (InvalidPathException exception) {
+        } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "Invalid map file name: {0}", fileName);
         }
 
-        return Files.createDirectories(base);
+        folder.create();
+
+        return folder;
     }
 }

@@ -72,7 +72,7 @@ final class EngineReplayFormatTest {
         Assertions.assertEquals(recorded.getSetup().getMap().getName(), setup.getMap().getName());
         Assertions.assertArrayEquals(recorded.getSetup().getMap().getDigest(), setup.getMap().getDigest());
         Assertions.assertEquals(0, read.getStartTick());
-        Assertions.assertNull(read.getStartSnapshot(), "a game recorded from its first tick has no start snapshot");
+        Assertions.assertNull(read.findStartSnapshot(), "a game recorded from its first tick has no start snapshot");
         Assertions.assertEquals(TICK_COUNT, read.getEndTick());
         Assertions.assertEquals(ReplayGameScenario.ORDER_TICKS.length, read.getCommandCount());
         Assertions.assertEquals((TICK_COUNT - 1) / ReplayGameScenario.CHECKPOINT_INTERVAL, read.getCheckpointCount());
@@ -102,7 +102,7 @@ final class EngineReplayFormatTest {
         GameFileFormat<?> fileFormat = this.format;
         Game recordedGame = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
         Simulation recording = new Simulation(recordedGame);
-        GameRecording recorder = fileFormat.createRecording(RecordingStart.of(recordedGame), ReplayGameScenario.CHECKPOINT_INTERVAL);
+        GameRecording recorder = fileFormat.createRecording(GameFileStart.of(recordedGame), ReplayGameScenario.CHECKPOINT_INTERVAL);
 
         Assertions.assertNotNull(recorder);
 
@@ -133,13 +133,13 @@ final class EngineReplayFormatTest {
     }
 
     @Test
-    void the_summary_holds_the_members_and_the_recording_time_of_the_recording_start() throws IOException {
+    void the_summary_holds_the_members_and_the_recording_time_of_the_start() throws IOException {
         Game recordedGame = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
         PlayerSlot firstSlot = GameFileSummary.findPlayingSlots(recordedGame.getSetup().getPlayers()).getFirst();
-        RecordingStart start = new RecordingStart.Builder(recordedGame).addMember("first", recordedGame.getPlayer(firstSlot.getSlotIndex()))
-                                                                       .addMember("watcher", null)
-                                                                       .setRecordingMillis(RECORDING_MILLIS)
-                                                                       .build();
+        GameFileStart start = new GameFileStart.Builder(recordedGame).addMember("first", recordedGame.getPlayer(firstSlot.getSlotIndex()))
+                                                                     .addMember("watcher", null)
+                                                                     .setRecordingMillis(RECORDING_MILLIS)
+                                                                     .build();
         GameRecording recording = this.format.createRecording(start, ReplayGameScenario.CHECKPOINT_INTERVAL);
         byte[] contents = recording.write();
         GameFileSummary summary = this.format.readSummary(contents);

@@ -46,11 +46,11 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
     }
 
     private <V> void copyInitialValues(@NotNull ContentDefinition content, @NotNull ContentKind<T> kind, @NotNull TypeProperty<V> property) {
-        TypeProperty<V> source = content.getInitialValues(kind, property);
+        TypeProperty<V> source = content.findInitialValues(kind, property);
         int typeCount = this.getTypeCount();
 
         for (int typeIndex = 0; typeIndex < typeCount; typeIndex++) {
-            V value = source != null ? content.getDefinition(kind, typeIndex).get(source) : property.getDefaultValue();
+            V value = source != null ? content.getDefinition(kind, typeIndex).get(source) : property.findDefaultValue();
 
             for (int player = 0; player < this.playerCount; player++) {
                 this.initialize(property, player * typeCount + typeIndex, value);

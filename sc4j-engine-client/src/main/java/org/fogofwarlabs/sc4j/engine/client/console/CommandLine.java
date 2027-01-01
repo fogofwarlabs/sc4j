@@ -2,46 +2,48 @@ package org.fogofwarlabs.sc4j.engine.client.console;
 
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditModel;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Consumer;
 
 /**
- * Holds the line a player types, without drawing it: the input model of the {@link Console}. While open it takes typed characters and the text
- * an input method commits, shows the input method's composition after the line, and hands a submitted non-blank line to its receiver.
+ * Holds the line a player types, without drawing it: the input model of the {@link Console}. While open it edits the line through a
+ * {@link TextEditModel}, with the keys of {@link TextEditKey} and {@link TextEditOperation} and the text and composition of an input method, and
+ * passes a submitted non-blank line to its receiver.
  */
 public class CommandLine {
     private final @NotNull Consumer<@NotNull String> receiver;
+    private final @NotNull TextClipboard clipboard;
 
-    private final @NotNull StringBuilder text;
-    private @NotNull String composition;
+    private final @NotNull TextEditModel editor;
     private boolean open;
 
     /**
      * Creates a closed {@link CommandLine} instance with an empty line.
      *
-     * @param receiver the receiver of a submitted line
+     * @param receiver      the receiver of a submitted line
+     * @param maximumLength the most code points of the line, or {@link TextEditModel#UNLIMITED}
+     * @param clipboard     the clipboard the line cuts to, copies to and pastes from
      */
-    public CommandLine(@NotNull Consumer<@NotNull String> receiver) {
-        this.receiver = receiver;
+    public CommandLine(@NotNull Consumer<@NotNull String> receiver, int maximumLength, @NotNull TextClipboard clipboard) {
+        this.receiver  = receiver;
+        this.clipboard = clipboard;
 
-        this.text        = new StringBuilder();
-        this.composition = "";
-        this.open        = false;
+        this.editor = new TextEditModel("", maximumLength, "");
+        this.open   = false;
     }
 
     /**
-     * @return the typed line
+     * @return the typed line with its caret, its selection and the composition of the input method
      */
-    public @NotNull String getText() {
-        return this.text.toString();
-    }
-
-    /**
-     * @return the composition of the input method shown after the typed line, not part of it; empty without one
-     */
-    public @NotNull String getComposition() {
-        return this.composition;
+    public @NotNull TextEditModel getEditor() {
+        return this.editor;
     }
 
     /**
@@ -56,27 +58,23 @@ public class CommandLine {
      * Opens the line empty.
      */
     public void open() {
-        this.text.setLength(0);
-
-        this.composition = "";
-        this.open        = true;
+        this.editor.setText("");
+        this.open = true;
     }
 
     /**
      * Closes the line and drops the typed text.
      */
     public void close() {
-        this.text.setLength(0);
-
-        this.composition = "";
-        this.open        = false;
+        this.editor.setText("");
+        this.open = false;
     }
 
     /**
-     * Closes the line and hands the typed text to the receiver unless it is blank.
+     * Closes the line and passes the typed text to the receiver unless it is blank.
      */
     public void submit() {
-        String line = this.text.toString();
+        String line = this.editor.getText();
 
         this.close();
 
@@ -86,8 +84,10 @@ public class CommandLine {
     }
 
     /**
-     * Handles an input event while the line is open: typed characters and committed composed text join the line, a changed composition
-     * shows after it, Backspace removes the last character, Enter submits ({@link #submit}), Escape closes.
+     * Handles an input event while the line is open: typed characters and committed composed text replace the selection or are inserted at the
+     * caret, and a changed composition is shown there. The editing keys ({@link TextEditKey#ofKey}) edit the line, with Shift extending the
+     * selection, and the keys of the edit operations ({@link TextEditOperation#ofKey}) apply the operation. Enter submits ({@link #submit}),
+     * Escape closes.
      *
      * @param event the event
      * @return {@code true} if the line is open and used the event, {@code false} otherwise
@@ -99,25 +99,22 @@ public class CommandLine {
 
         switch (event.getType()) {
             case CHARACTER_TYPED -> {
-                this.text.appendCodePoint(event.getCodePoint());
+                this.editor.type(event.getCodePoint());
 
                 return true;
             }
             case COMPOSITION_CHANGED -> {
-                TextComposition changed = event.getComposition();
+                TextComposition changed = event.findComposition();
 
-                this.composition = changed != null ? changed.getText() : "";
-
-                return true;
+                return changed != null && this.editor.compose(changed);
             }
             case COMPOSITION_COMMITTED -> {
-                this.composition = "";
-                this.text.append(event.getText());
+                this.editor.commitComposition(event.getText());
 
                 return true;
             }
-            case COMPOSITION_CANCELED -> {
-                this.composition = "";
+            case COMPOSITION_CANCELLED -> {
+                this.editor.cancelComposition();
 
                 return true;
             }
@@ -129,12 +126,23 @@ public class CommandLine {
             return false;
         }
 
-        switch (event.getKey()) {
-            case BACKSPACE -> {
-                if (!this.text.isEmpty()) {
-                    this.text.setLength(this.text.offsetByCodePoints(this.text.length(), -1));
-                }
-            }
+        Key key = event.getKey();
+        TextEditOperation operation = TextEditOperation.ofKey(key, event.getModifiers());
+        TextEditKey editing = TextEditKey.ofKey(key);
+
+        if (operation != null) {
+            this.editor.apply(operation, this.clipboard);
+
+            return true;
+        }
+
+        if (editing != null) {
+            this.editor.press(editing, KeyModifier.SHIFT.isIn(event.getModifiers()));
+
+            return true;
+        }
+
+        switch (key) {
             case ENTER, KEYPAD_ENTER -> this.submit();
             case ESCAPE -> this.close();
             default -> {

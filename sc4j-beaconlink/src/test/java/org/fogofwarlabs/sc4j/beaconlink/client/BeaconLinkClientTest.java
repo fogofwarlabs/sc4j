@@ -16,9 +16,9 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol;
 import org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario;
@@ -133,11 +133,11 @@ final class BeaconLinkClientTest {
     }
 
     private static boolean isRegistered(@NotNull BeaconLinkClient client) {
-        return client.getObservedAddress() != null;
+        return client.findObservedAddress() != null;
     }
 
     private static @NotNull InetSocketAddress requireObservedAddress(@NotNull BeaconLinkClient client) {
-        InetSocketAddress address = client.getObservedAddress();
+        InetSocketAddress address = client.findObservedAddress();
 
         Assertions.assertNotNull(address, "the client is registered");
 
@@ -165,7 +165,7 @@ final class BeaconLinkClientTest {
 
         this.scenario.await(search::isComplete, "the search completes");
 
-        Assertions.assertNull(search.getFailure());
+        Assertions.assertNull(search.findFailure());
 
         return search.getRooms();
     }
@@ -198,19 +198,19 @@ final class BeaconLinkClientTest {
 
         try (GatewayScenario gateway = GatewayScenario.open(MAPPED_ADDRESS);
              ObservingNodeScenario node = new ObservingNodeScenario(this.scenario, observed)) {
-            UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new InetSocketAddress(ClientScenario.LOOPBACK, 0));
+            UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
             BeaconLinkClient client = this.openConfiguredClient(createMappedConfiguration(gateway), List.of(node.getListed()), endpoint);
             int port = endpoint.getLocalAddress().getPort();
 
-            this.scenario.await(() -> isRegistered(client) && client.getReachability().getMappedAddress() != null,
+            this.scenario.await(() -> isRegistered(client) && client.getReachability().findMappedAddress() != null,
                                 "the client registers and maps its port");
 
-            Assertions.assertEquals(List.of(new InetSocketAddress(MAPPED_ADDRESS, port), observed, endpoint.getLocalAddress()),
+            Assertions.assertEquals(List.of(new InetSocketAddress(MAPPED_ADDRESS, port), observed, endpoint.getLocalAddress().toSocketAddress()),
                                     client.getReachability().getCandidates());
 
             client.close();
 
-            Assertions.assertNull(client.getReachability().getMappedAddress());
+            Assertions.assertNull(client.getReachability().findMappedAddress());
             Assertions.assertEquals(List.of(MAPPING_LEASE_SECONDS, 0), gateway.getRequestedLifetimes(MappingProtocol.PCP),
                                     "the close releases the mapping");
         }
@@ -221,14 +221,14 @@ final class BeaconLinkClientTest {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
 
         try (GatewayScenario gateway = GatewayScenario.open(MAPPED_ADDRESS)) {
-            UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new InetSocketAddress(ClientScenario.LOOPBACK, 0));
+            UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
             BeaconLinkClient client = this.openConfiguredClient(createMappedConfiguration(gateway), List.of(ClientScenario.listed(node)), endpoint);
 
             this.scenario.await(() -> isRegistered(client) && !gateway.getRequestedLifetimes(MappingProtocol.PCP).isEmpty(),
                                 "the client registers and the router maps its port");
 
-            Assertions.assertNull(client.getReachability().getMappedAddress(), "the loopback address the node observed chooses no mapping");
-            Assertions.assertEquals(List.of(endpoint.getLocalAddress()), client.getReachability().getCandidates());
+            Assertions.assertNull(client.getReachability().findMappedAddress(), "the loopback address the node observed chooses no mapping");
+            Assertions.assertEquals(List.of(endpoint.getLocalAddress().toSocketAddress()), client.getReachability().getCandidates());
 
             client.close();
 
@@ -254,7 +254,7 @@ final class BeaconLinkClientTest {
             int port = endpoint.getLocalAddress().getPort();
 
             try {
-                this.scenario.await(() -> client.getReachability().getMappedAddress() != null &&
+                this.scenario.await(() -> client.getReachability().findMappedAddress() != null &&
                                           client.getNodes().stream().allMatch(linked -> linked.getState() == LinkNodeState.REGISTERED),
                                     "the client registers at every node and maps its port");
 
@@ -272,7 +272,7 @@ final class BeaconLinkClientTest {
     void session_checks_the_firewall_for_its_executable_requests_the_allow_and_tells_the_listeners() throws IOException {
         Path program = InboundFirewall.findCurrentProgram();
         RecordingFirewall firewall = new RecordingFirewall(FirewallState.BLOCKED, FirewallState.ALLOWED);
-        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new InetSocketAddress(ClientScenario.LOOPBACK, 0));
+        UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
         BeaconLinkClient client = this.openConfiguredClient(new ClientConfiguration.Builder().setFirewall(firewall), List.of(), endpoint);
         List<FirewallState> heard = new ArrayList<>();
 
@@ -302,7 +302,7 @@ final class BeaconLinkClientTest {
     @Test
     void session_registers_and_learns_the_observed_address() throws IOException {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
-        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new InetSocketAddress(ClientScenario.LOOPBACK, 0));
+        UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
         BeaconLinkClient client = this.scenario.openClient(IDENTITY, List.of(ClientScenario.listed(node)), endpoint);
 
         this.scenario.await(() -> isRegistered(client), "the client registers");
@@ -311,8 +311,8 @@ final class BeaconLinkClientTest {
 
         Assertions.assertEquals(LinkNodeState.REGISTERED, linked.getState());
         Assertions.assertEquals("127.0.0.1:" + node.getLocalAddress().getPort(), linked.getAddress());
-        Assertions.assertEquals(endpoint.getLocalAddress(), client.getObservedAddress());
-        Assertions.assertNull(client.getFailure());
+        Assertions.assertEquals(endpoint.getLocalAddress().toSocketAddress(), client.findObservedAddress());
+        Assertions.assertNull(client.findFailure());
         Assertions.assertArrayEquals(client.getKey().getBytes(), client.getParticipant().getPlayer().getKey());
     }
 
@@ -332,7 +332,7 @@ final class BeaconLinkClientTest {
 
         BeaconLinkClient beyond = this.scenario.openConnection(first, IDENTITY, listed);
 
-        this.scenario.await(() -> beyond.getFailure() == LinkFailure.TOO_MANY_CONNECTIONS, "the connection beyond the limit is refused");
+        this.scenario.await(() -> beyond.findFailure() == LinkFailure.TOO_MANY_CONNECTIONS, "the connection beyond the limit is refused");
 
         Assertions.assertEquals(LinkNodeState.TOO_MANY_CONNECTIONS, getState(beyond, 0));
         Assertions.assertTrue(connections.stream().allMatch(BeaconLinkClientTest::isRegistered), "the other connections stay registered");
@@ -387,7 +387,7 @@ final class BeaconLinkClientTest {
         this.scenario.await(() -> room.getState() == HostedRoomState.PUBLISHED && isRegistered(player), "the room behind the NAT is published");
 
         Assertions.assertEquals(nat.getPublicAddresses(), List.of(requireObservedAddress(host)));
-        Assertions.assertNotEquals(endpoint.getLocalAddress(), host.getObservedAddress());
+        Assertions.assertNotEquals(endpoint.getLocalAddress(), host.findObservedAddress());
         Assertions.assertEquals(1, this.search(player).size());
 
         this.scenario.advance(REGISTRATION_REFRESH_MILLIS);
@@ -407,7 +407,7 @@ final class BeaconLinkClientTest {
 
         InetSocketAddress first = requireObservedAddress(client);
 
-        this.scenario.advanceUntil(() -> isRegistered(client) && !first.equals(client.getObservedAddress()), REGISTRATION_REFRESH_MILLIS,
+        this.scenario.advanceUntil(() -> isRegistered(client) && !first.equals(client.findObservedAddress()), REGISTRATION_REFRESH_MILLIS,
                                    "the client registers at its new public address");
 
         Assertions.assertEquals(nat.getPublicAddresses(), List.of(requireObservedAddress(client)));
@@ -428,7 +428,7 @@ final class BeaconLinkClientTest {
         this.scenario.advanceUntil(() -> getState(host, 0) == LinkNodeState.NOT_ANSWERING, NODE_DEATH_MILLIS, "the dead node is noticed");
 
         Assertions.assertEquals(LinkNodeState.REGISTERED, getState(host, 1));
-        Assertions.assertNull(host.getFailure());
+        Assertions.assertNull(host.findFailure());
         Assertions.assertEquals(HostedRoomState.PUBLISHED, room.getState());
         Assertions.assertEquals(1, this.search(player).size());
     }
@@ -455,7 +455,7 @@ final class BeaconLinkClientTest {
     void session_reports_why_no_node_registered_it() throws IOException {
         BeaconLinkClient unlisted = this.scenario.openClient(IDENTITY, List.of());
 
-        Assertions.assertEquals(LinkFailure.NO_NODES_CONFIGURED, unlisted.getFailure());
+        Assertions.assertEquals(LinkFailure.NO_NODES_CONFIGURED, unlisted.findFailure());
         Assertions.assertEquals(HostedRoomState.FAILED, unlisted.publishRoom(SETTINGS).getState());
 
         int closedPort;
@@ -469,14 +469,14 @@ final class BeaconLinkClientTest {
         BeaconLinkClient silent = this.scenario.openClient(IDENTITY, List.of(ConfiguredNode.parse("127.0.0.1:" + closedPort, null)));
         LinkRoomSearch search = silent.searchRooms();
 
-        Assertions.assertNull(silent.getFailure());
+        Assertions.assertNull(silent.findFailure());
 
-        this.scenario.advanceUntil(() -> silent.getFailure() != null, TIMEOUT_MILLIS, "the silent node times out");
+        this.scenario.advanceUntil(() -> silent.findFailure() != null, TIMEOUT_MILLIS, "the silent node times out");
 
-        Assertions.assertEquals(LinkFailure.NO_NODE_ANSWERED, silent.getFailure());
+        Assertions.assertEquals(LinkFailure.NO_NODE_ANSWERED, silent.findFailure());
         Assertions.assertEquals(LinkNodeState.NOT_ANSWERING, getState(silent, 0));
         Assertions.assertTrue(search.isComplete());
-        Assertions.assertEquals(LinkFailure.NO_NODE_ANSWERED, search.getFailure());
+        Assertions.assertEquals(LinkFailure.NO_NODE_ANSWERED, search.findFailure());
 
         PeerSocket full = this.scenario.openNode(ClientScenario.createNodeBuilder().setMaximumRegistrations(1).build());
         PeerSocket impostor = this.scenario.openNode(ClientScenario.createNodeConfiguration());
@@ -488,9 +488,9 @@ final class BeaconLinkClientTest {
                                                      IdentityKeyPair.generate(new SecureRandom()).getPublicKey());
         BeaconLinkClient refused = this.scenario.openClient(IDENTITY, List.of(ClientScenario.listed(full), pinned));
 
-        this.scenario.await(() -> refused.getFailure() != null, "both nodes refuse the second client");
+        this.scenario.await(() -> refused.findFailure() != null, "both nodes refuse the second client");
 
-        Assertions.assertEquals(LinkFailure.ALL_NODES_REFUSED, refused.getFailure());
+        Assertions.assertEquals(LinkFailure.ALL_NODES_REFUSED, refused.findFailure());
         Assertions.assertEquals(LinkNodeState.REFUSED, getState(refused, 0));
         Assertions.assertEquals(LinkNodeState.WRONG_KEY, getState(refused, 1));
     }
@@ -502,7 +502,7 @@ final class BeaconLinkClientTest {
 
         this.scenario.await(() -> isRegistered(client), "the client registers");
 
-        InetSocketAddress target = client.getObservedAddress();
+        InetSocketAddress target = client.findObservedAddress();
         MessageEncoder forger = new MessageEncoder(IdentityKeyPair.generate(new SecureRandom()), this.scenario.getClock(),
                                                    new SplittableRandom(ClientScenario.RANDOM_SEED));
         int dropped = client.getDroppedCount();

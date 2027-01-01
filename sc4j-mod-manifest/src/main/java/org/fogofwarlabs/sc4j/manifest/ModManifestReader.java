@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.manifest;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.text.WebAddressUtils;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
@@ -19,8 +20,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /**
  * Reads a mod jar as a zip file: its manifest {@value #FILE_NAME} at the jar root and the images the manifest names. It never loads or runs a
@@ -31,11 +30,13 @@ import java.util.zip.ZipFile;
  * <li>no object of the manifest has a field this reader does not know;</li>
  * <li>the required fields {@code format}, {@code id}, {@code name}, {@code version}, {@code engine} and {@code entry}, their syntax, and the
  * types of the optional fields;</li>
+ * <li>{@code website}: an {@code http} or {@code https} address ({@link WebAddressUtils#parse});</li>
  * <li>{@code requires}: each entry has an id of the mod id's syntax, unique within the list and not the mod's own, and a version;</li>
  * <li>{@code settings}: the pre-run settings schema ({@link SettingsSchema#read});</li>
  * <li>{@code engineDefaults}: engine setting keys with values that pass the settings' checks;</li>
  * <li>{@code engineSettings}: the engine setting keys the launcher's form shows, each listed once;</li>
- * <li>{@code tools}: each entry has an id of the mod id's syntax, unique within the list, and an optional description;</li>
+ * <li>{@code tools}: each entry has an id of the mod id's syntax, unique within the list, an entry class and an optional description; the tools of
+ * a mod whose engine version this release does not support are not read;</li>
  * <li>{@code folders}: each entry has an id of the setting key syntax, unique within the list, a relative path inside the mod's storage
  * folder and a label;</li>
  * <li>every named image is a PNG file in the jar of at most {@link #MAXIMUM_IMAGE_SIZE} bytes.</li>
@@ -94,6 +95,7 @@ public final class ModManifestReader {
     private static final @NotNull String ENGINE_SETTINGS_FIELD = "engineSettings";
     private static final @NotNull String TOOLS_FIELD = "tools";
     private static final @NotNull String TOOL_ID_FIELD = "id";
+    private static final @NotNull String TOOL_ENTRY_FIELD = "entry";
     private static final @NotNull String TOOL_DESCRIPTION_FIELD = "description";
     private static final @NotNull String REQUIRES_FIELD = "requires";
     private static final @NotNull String REQUIREMENT_ID_FIELD = "id";
@@ -111,14 +113,28 @@ public final class ModManifestReader {
      * @throws ManifestException if the jar cannot be read as a zip file, has no manifest, the manifest is invalid or a named image is missing, too large or not a PNG file
      */
     public static @NotNull ModArchive read(@NotNull Path jar) throws ManifestException {
-        try (ZipFile zip = new ZipFile(jar.toFile())) {
-            ZipEntry manifestEntry = zip.getEntry(FILE_NAME);
+        try (ModJar opened = ModJar.open(jar)) {
+            return read(opened);
+        } catch (IOException exception) {
+            throw createException(ProblemCode.ARCHIVE_UNREADABLE, jar.toString(),
+                                  "The mod jar cannot be read as a zip file: {0}", exception.getMessage());
+        }
+    }
 
-            if (manifestEntry == null || manifestEntry.isDirectory()) {
+    /**
+     * Reads and validates the manifest and images of an opened mod jar, which stays open.
+     *
+     * @param jar the opened mod jar
+     * @return the archive with the validated manifest and the image contents
+     * @throws ManifestException if the jar has no manifest, the manifest is invalid or a named image is missing, too large or not a PNG file
+     */
+    public static @NotNull ModArchive read(@NotNull ModJar jar) throws ManifestException {
+        try {
+            if (!jar.getEntryNames().contains(FILE_NAME)) {
                 throw createException(ProblemCode.MANIFEST_MISSING, FILE_NAME, "The jar has no {0} at its root.", FILE_NAME);
             }
 
-            byte[] contents = readEntry(zip, manifestEntry, MAXIMUM_MANIFEST_SIZE);
+            byte[] contents = readEntry(jar, FILE_NAME, MAXIMUM_MANIFEST_SIZE);
 
             if (contents == null) {
                 throw createException(ProblemCode.MANIFEST_SYNTAX, FILE_NAME, "The manifest is larger than {0} bytes.", MAXIMUM_MANIFEST_SIZE);
@@ -129,7 +145,7 @@ public final class ModManifestReader {
             Map<String, byte[]> images = new LinkedHashMap<>();
 
             for (String imageEntry : manifest.getImages().getEntries()) {
-                byte[] image = readImage(zip, imageEntry, problems);
+                byte[] image = readImage(jar, imageEntry, problems);
 
                 if (image != null) {
                     images.put(imageEntry, image);
@@ -140,9 +156,9 @@ public final class ModManifestReader {
                 throw new ManifestException(problems.build());
             }
 
-            return new ModArchive(jar, manifest, images);
+            return new ModArchive(jar.getPath(), manifest, images);
         } catch (IOException exception) {
-            throw createException(ProblemCode.ARCHIVE_UNREADABLE, jar.toString(),
+            throw createException(ProblemCode.ARCHIVE_UNREADABLE, jar.getPath().toString(),
                                   "The mod jar cannot be read as a zip file: {0}", exception.getMessage());
         }
     }
@@ -186,25 +202,19 @@ public final class ModManifestReader {
         SemanticVersion version = parseVersion(root.readRequiredString(VERSION_FIELD), problems);
         EngineVersion engine = parseEngine(root.readRequiredString(ENGINE_FIELD), problems);
         List<ModRequirement> requirements = readRequirements(root, id);
-        String entry = root.readRequiredString(ENTRY_FIELD);
-
-        if (entry != null && !ENTRY_PATTERN.matcher(entry).matches()) {
-            problems.add(ProblemCode.ENTRY_SYNTAX, ENTRY_FIELD,
-                         "Invalid entry {0}: expected a Java class name such as org.example.ExampleMod.", entry);
-        }
-
+        String entry = readEntryClass(root, ENTRY_FIELD);
         LocalizedText name = root.readRequiredLocalizedText(NAME_FIELD);
         LocalizedText description = root.readOptionalLocalizedText(DESCRIPTION_FIELD);
         List<String> authors = root.readOptionalStringList(AUTHORS_FIELD);
         String license = root.readOptionalString(LICENSE_FIELD);
         List<LocalizedText> notices = root.readOptionalLocalizedTextList(NOTICES_FIELD);
-        String website = root.readOptionalString(WEBSITE_FIELD);
+        String website = parseWebsite(root.readOptionalString(WEBSITE_FIELD), problems);
         ModImages images = readImages(root.readOptionalObject(IMAGES_FIELD));
 
         SettingsSchema settings = SettingsSchema.read(root.readOptionalList(SETTINGS_FIELD), SETTINGS_FIELD, problems);
         SettingsSchema engineSettings = EngineSettings.SCHEMA.readDefaults(root.readOptionalObject(ENGINE_DEFAULTS_FIELD));
         SettingsSchema shownEngineSettings = readShownEngineSettings(root, engineSettings);
-        List<ModToolEntry> tools = readTools(root);
+        List<ModToolEntry> tools = readTools(root, engine);
         List<ModFolder> folders = readFolders(root);
 
         root.checkNoOtherFields();
@@ -217,6 +227,26 @@ public final class ModManifestReader {
                                name, description, authors == null ? List.of() : authors, license,
                                notices == null ? List.of() : notices, website, images,
                                settings, engineSettings, shownEngineSettings, tools, folders);
+    }
+
+    /**
+     * Reads the required name of a class that the mod jar provides to the engine.
+     *
+     * @param object the manifest object with the field
+     * @param field  the field name
+     * @return the binary name of the class, or {@code null} after a problem
+     */
+    private static @Nullable String readEntryClass(@NotNull JsonFieldReader object, @NotNull String field) {
+        String entry = object.readRequiredString(field);
+
+        if (entry != null && !ENTRY_PATTERN.matcher(entry).matches()) {
+            object.getProblems().add(ProblemCode.ENTRY_SYNTAX, object.getPath(field),
+                                     "Invalid entry {0}: expected a Java class name such as org.example.ExampleMod.", entry);
+
+            return null;
+        }
+
+        return entry;
     }
 
     /**
@@ -313,10 +343,19 @@ public final class ModManifestReader {
     }
 
     /**
-     * Reads the optional {@code tools}: a list of objects, each with an {@code id} of the mod id's syntax, unique within the list, and an
-     * optional localized {@code description}.
+     * Reads the optional {@code tools}: a list of objects, each with an {@code id} of the mod id's syntax, unique within the list, the class name
+     * {@code entry} and an optional localized {@code description}. The tools of a mod for an engine version that this release does not support are
+     * not read, whatever the field holds.
+     *
+     * @param root   the manifest's root object
+     * @param engine the engine API version of the mod, or {@code null} if it is missing or invalid
+     * @return the tools in listed order, empty when the manifest lists none or they are not read
      */
-    private static @NotNull List<@NotNull ModToolEntry> readTools(@NotNull JsonFieldReader root) {
+    private static @NotNull List<@NotNull ModToolEntry> readTools(@NotNull JsonFieldReader root, @Nullable EngineVersion engine) {
+        if (!root.has(TOOLS_FIELD) || engine != null && !EngineVersion.CURRENT.supports(engine)) {
+            return List.of();
+        }
+
         List<?> entries = root.readOptionalList(TOOLS_FIELD);
 
         if (entries == null) {
@@ -334,6 +373,7 @@ public final class ModManifestReader {
             }
 
             String toolId = tool.readRequiredString(TOOL_ID_FIELD);
+            String entry = readEntryClass(tool, TOOL_ENTRY_FIELD);
             LocalizedText description = tool.readOptionalLocalizedText(TOOL_DESCRIPTION_FIELD);
 
             tool.checkNoOtherFields();
@@ -347,8 +387,8 @@ public final class ModManifestReader {
                 toolId = null;
             }
 
-            if (toolId != null) {
-                tools.add(new ModToolEntry(toolId, description));
+            if (toolId != null && entry != null) {
+                tools.add(new ModToolEntry(toolId, entry, description));
             }
         }
 
@@ -474,6 +514,22 @@ public final class ModManifestReader {
         }
     }
 
+    private static @Nullable String parseWebsite(@Nullable String text, @NotNull ValidationResult.Builder problems) {
+        if (text == null) {
+            return null;
+        }
+
+        try {
+            WebAddressUtils.parse(text);
+
+            return text;
+        } catch (IllegalArgumentException exception) {
+            problems.add(ProblemCode.FIELD_VALUE, WEBSITE_FIELD, "Invalid website {0}: expected an http or https address.", text);
+
+            return null;
+        }
+    }
+
     private static @NotNull ModImages readImages(@Nullable JsonFieldReader images) {
         if (images == null) {
             return ModImages.NONE;
@@ -511,16 +567,14 @@ public final class ModManifestReader {
         return entry;
     }
 
-    private static byte @Nullable [] readImage(@NotNull ZipFile zip, @NotNull String imageEntry, @NotNull ValidationResult.Builder problems) throws IOException {
-        ZipEntry entry = zip.getEntry(imageEntry);
-
-        if (entry == null || entry.isDirectory()) {
+    private static byte @Nullable [] readImage(@NotNull ModJar jar, @NotNull String imageEntry, @NotNull ValidationResult.Builder problems) throws IOException {
+        if (!jar.getEntryNames().contains(imageEntry)) {
             problems.add(ProblemCode.IMAGE_MISSING, imageEntry, "The image is not in the jar.");
 
             return null;
         }
 
-        byte[] contents = readEntry(zip, entry, MAXIMUM_IMAGE_SIZE);
+        byte[] contents = readEntry(jar, imageEntry, MAXIMUM_IMAGE_SIZE);
 
         if (contents == null) {
             problems.add(ProblemCode.IMAGE_MISSING, imageEntry, "The image is larger than {0} bytes.", MAXIMUM_IMAGE_SIZE);
@@ -537,8 +591,8 @@ public final class ModManifestReader {
         return contents;
     }
 
-    private static byte @Nullable [] readEntry(@NotNull ZipFile zip, @NotNull ZipEntry entry, int maximumSize) throws IOException {
-        try (InputStream input = zip.getInputStream(entry)) {
+    private static byte @Nullable [] readEntry(@NotNull ModJar jar, @NotNull String entryName, int maximumSize) throws IOException {
+        try (InputStream input = jar.openEntry(entryName)) {
             byte[] contents = input.readNBytes(maximumSize + 1);
 
             return contents.length > maximumSize ? null : contents;

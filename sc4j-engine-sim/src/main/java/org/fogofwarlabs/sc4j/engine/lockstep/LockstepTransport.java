@@ -51,14 +51,14 @@ public interface LockstepTransport {
      *
      * @return the waiting state, or {@code null} if the transport never drops a participant
      */
-    default @Nullable WaitingState getWaitingState() {
+    default @Nullable WaitingState findWaitingState() {
         return null;
     }
 
     /**
      * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
      */
-    default @Nullable PeerDeparture getLocalDeparture() {
+    default @Nullable PeerDeparture findLocalDeparture() {
         return null;
     }
 
@@ -79,7 +79,7 @@ public interface LockstepTransport {
      *         the accepted ones at its next receive.
      */
     default void dropWaitingPeers() {
-        WaitingState waiting = this.getWaitingState();
+        WaitingState waiting = this.findWaitingState();
 
         if (waiting == null) {
             return;

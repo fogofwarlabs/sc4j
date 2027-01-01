@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
 import org.fogofwarlabs.sc4j.beaconlink.channel.ChannelSignal;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper;
 import org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping;
@@ -79,15 +79,15 @@ final class ClientReachability {
      */
     ClientReachability(@NotNull BeaconLinkClient client) {
         ClientConfiguration configuration = client.getConfiguration();
-        InetSocketAddress local = client.getLocalAddress();
-        PortMappingConfiguration mapping = configuration.getPortMapping();
-        InboundFirewall checkedFirewall = configuration.getFirewall();
+        InetSocketAddress local = client.findLocalAddress();
+        PortMappingConfiguration mapping = configuration.findPortMapping();
+        InboundFirewall checkedFirewall = configuration.findFirewall();
         Path program = checkedFirewall == null ? null : InboundFirewall.findCurrentProgram();
 
         this.client = client;
 
         this.connectivityCheck = new ConnectivityCheck();
-        this.portMapper        = mapping != null && local != null && (!local.getAddress().isLoopbackAddress() || mapping.getGateways() != null)
+        this.portMapper        = mapping != null && local != null && (!local.getAddress().isLoopbackAddress() || mapping.findGateways() != null)
                                  ? PortMapper.start(local.getPort(), mapping, client.getWork())
                                  : null;
 
@@ -134,8 +134,8 @@ final class ClientReachability {
     /**
      * @return the external address of the session's port mapping kept for the observed address, or {@code null} while none is kept
      */
-    @Nullable InetSocketAddress getMappedAddress() {
-        PortMapping mapping = this.portMapper == null ? null : this.portMapper.getMapping();
+    @Nullable InetSocketAddress findMappedAddress() {
+        PortMapping mapping = this.portMapper == null ? null : this.portMapper.findMapping();
 
         return mapping == null ? null : mapping.getExternalAddress();
     }
@@ -149,7 +149,7 @@ final class ClientReachability {
      */
     @NotNull List<@NotNull InetSocketAddress> getCandidates() {
         Set<InetSocketAddress> candidates = new LinkedHashSet<>();
-        InetSocketAddress mapped = this.getMappedAddress();
+        InetSocketAddress mapped = this.findMappedAddress();
 
         if (mapped != null) {
             candidates.add(mapped);
@@ -157,7 +157,7 @@ final class ClientReachability {
 
         candidates.addAll(this.client.getNodeSessions().getObservedAddresses());
 
-        InetSocketAddress local = this.client.getLocalAddress();
+        InetSocketAddress local = this.client.findLocalAddress();
 
         if (local != null && !local.getAddress().isAnyLocalAddress()) {
             candidates.add(local);

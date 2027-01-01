@@ -48,7 +48,7 @@ public final class ModArchive {
      * @param entry the jar entry, such as {@code meta/icon.png} ({@link ModImages})
      * @return a copy of the PNG contents, or {@code null} when the manifest names no such image
      */
-    public byte @Nullable [] getImage(@NotNull String entry) {
+    public byte @Nullable [] findImage(@NotNull String entry) {
         byte[] contents = this.images.get(entry);
 
         return contents == null ? null : contents.clone();

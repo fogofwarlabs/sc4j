@@ -79,7 +79,7 @@ final class SettingValuesFileTest {
 
         SettingValues values = SettingValues.resolve(schema, file.read());
 
-        Assertions.assertEquals(directory, values.get(SettingKey.of("folder", Path.class)));
+        Assertions.assertEquals(directory.toString(), values.get(SettingKey.of("folder", String.class)));
         Assertions.assertEquals("ko-KR", values.get(SettingKey.of("locale", String.class)));
         Assertions.assertFalse(values.get(SettingKey.of("music", Boolean.class)));
         Assertions.assertEquals(5, values.get(SettingKey.of("speed", Integer.class)));
@@ -201,7 +201,7 @@ final class SettingValuesFileTest {
     }
 
     @Test
-    void resolve_should_give_the_default_for_each_invalid_value_and_keep_the_others() throws IOException, SettingValuesException {
+    void resolve_should_give_the_default_for_each_invalid_value_and_keep_the_others() {
         Map<String, Object> saved = Map.of("graphics.quality", "medium", "input.sensitivity", 2.0, "maps.recent", List.of(1L));
         ValidationResult.Builder problems = new ValidationResult.Builder();
         SettingValues values = SettingValues.resolve(OPTIONS, saved, problems);
@@ -211,12 +211,19 @@ final class SettingValuesFileTest {
         Assertions.assertEquals(2.0, values.get(SENSITIVITY.getKey()));
         Assertions.assertEquals(List.of(), values.get(RECENT_MAPS.getKey()));
         Assertions.assertEquals(List.of("graphics.quality", "maps.recent"), result.getProblems().stream().map(ValidationProblem::getSubject).toList());
+    }
 
+    @Test
+    void resolve_should_leave_a_required_setting_without_a_usable_value_and_a_default_without_a_value() throws IOException {
         SettingsSchema schema = readSchema();
-        Map<String, Object> invalidFolder = Map.of("folder", 5L);
+        SettingKey<String> folder = SettingKey.of("folder", String.class);
+        ValidationResult.Builder missing = new ValidationResult.Builder();
+        ValidationResult.Builder invalid = new ValidationResult.Builder();
 
-        Assertions.assertThrows(SettingValuesException.class, () -> SettingValues.resolve(schema, invalidFolder, new ValidationResult.Builder()),
-                                "a required setting without a default has nothing to fall back to");
+        Assertions.assertFalse(SettingValues.resolve(schema, Map.of(), missing).hasValue(folder));
+        Assertions.assertTrue(missing.isValid(), "a missing value is no problem");
+        Assertions.assertFalse(SettingValues.resolve(schema, Map.of("folder", 5L), invalid).hasValue(folder));
+        Assertions.assertEquals(List.of(ProblemCode.VALUE_TYPE), invalid.build().getProblems().stream().map(ValidationProblem::getCode).toList());
     }
 
     @Test

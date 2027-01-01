@@ -76,7 +76,7 @@ public final class FindPeersMessage extends Message {
     /**
      * @return the sending peer's card, or {@code null} if a client sent the request
      */
-    public @Nullable PeerCard getCard() {
+    public @Nullable PeerCard findCard() {
         return this.card;
     }
 

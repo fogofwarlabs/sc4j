@@ -101,7 +101,7 @@ final class TooltipTest {
         float gap = 2;
 
         tooltip.addLine("Worker", TEXT_COLOR);
-        draw(tooltip, Theme.builder().set(Tooltip.GAP, gap).build(), CANVAS_HEIGHT, 10, 80, 90);
+        draw(tooltip, new Theme.Builder().set(Tooltip.GAP, gap).build(), CANVAS_HEIGHT, 10, 80, 90);
 
         Assertions.assertEquals(80 - gap - BOX_HEIGHT + PADDING, font.positions.getFirst()[1]);
     }
@@ -135,7 +135,7 @@ final class TooltipTest {
     void draw_should_wrap_lines_wider_than_the_maximum_width() {
         RecordingFont font = new RecordingFont();
         Tooltip tooltip = new Tooltip(font);
-        Theme theme = Theme.builder().set(Tooltip.MAXIMUM_WIDTH, 5 * CHARACTER_WIDTH).build();
+        Theme theme = new Theme.Builder().set(Tooltip.MAXIMUM_WIDTH, 5 * CHARACTER_WIDTH).build();
 
         tooltip.addLine("Barracks", TEXT_COLOR);
         tooltip.addLine("150 gold 50 wood", COST_COLOR);
@@ -150,10 +150,10 @@ final class TooltipTest {
     void draw_should_wrap_a_styled_line_with_the_colours_of_its_spans() {
         RecordingFont font = new RecordingFont();
         Tooltip tooltip = new Tooltip(font);
-        Theme theme = Theme.builder().set(Tooltip.MAXIMUM_WIDTH, 6 * CHARACTER_WIDTH).build();
+        Theme theme = new Theme.Builder().set(Tooltip.MAXIMUM_WIDTH, 6 * CHARACTER_WIDTH).build();
 
         tooltip.addLine(StyledText.EMPTY, TEXT_COLOR);
-        tooltip.addLine(StyledText.builder().append("an ").append("iron wall", SPAN_COLOR).build(), TEXT_COLOR);
+        tooltip.addLine(new StyledText.Builder().append("an ").append("iron wall", SPAN_COLOR).build(), TEXT_COLOR);
         draw(tooltip, theme, CANVAS_HEIGHT, 10, 80, 90);
 
         Assertions.assertEquals(List.of("an", "iron", "wall"), font.lines);
@@ -178,7 +178,7 @@ final class TooltipTest {
         Tooltip tooltip = new Tooltip(font);
 
         tooltip.addLine("one\r\n\ntwo", TEXT_COLOR);
-        tooltip.addLine(StyledText.builder().append("a\nb", SPAN_COLOR).build(), TEXT_COLOR);
+        tooltip.addLine(new StyledText.Builder().append("a\nb", SPAN_COLOR).build(), TEXT_COLOR);
         draw(tooltip, Theme.EMPTY, CANVAS_HEIGHT, 10, 80, 90);
 
         Assertions.assertEquals(List.of("one", "", "two", "a", "b"), font.lines);

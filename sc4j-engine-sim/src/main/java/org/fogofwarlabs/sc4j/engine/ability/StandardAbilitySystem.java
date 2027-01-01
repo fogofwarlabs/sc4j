@@ -426,7 +426,7 @@ public class StandardAbilitySystem implements AbilitySystem {
         int orderIndex = requireAttached(this.orderTypes).requireIndex(ability);
         OrderTargetKind kind = requireAttached(this.targetKinds)[orderIndex];
         long range = requireAttached(this.castRanges)[orderIndex];
-        Unit targetUnit = target.getUnit();
+        Unit targetUnit = target.findUnit();
 
         if (kind == OrderTargetKind.NONE || target.isNone()) {
             return true;
@@ -496,7 +496,7 @@ public class StandardAbilitySystem implements AbilitySystem {
     protected boolean isSelected(@NotNull Unit caster, @NotNull OrderType ability, @NotNull Unit unit) {
         int typeIndex = unit.getTypeIndex();
         TargetFilter.Resolved filter = requireAttached(this.filters)[requireAttached(this.orderTypes).requireIndex(ability)];
-        TargetRelation relation = TargetRelation.of(requireAttached(this.game).getRelations(), caster.getOwner(), unit.getOwner());
+        TargetRelation relation = TargetRelation.of(requireAttached(this.game).getRelations(), caster.findOwner(), unit.findOwner());
 
         if (!unit.isInWorld() || typeIndex == TypeRegistry.NO_INDEX || relation == null) {
             return false;
@@ -515,7 +515,7 @@ public class StandardAbilitySystem implements AbilitySystem {
      */
     protected void onUnitTypeChanged(@NotNull UnitTypeChangedEvent event) {
         Unit unit = event.getUnit();
-        UnitType previousType = event.getPreviousType();
+        UnitType previousType = event.findPreviousType();
         IntColumn column = requireAttached(this.readyTicks);
         int[] kept = requireAttached(this.keptReadyTicks);
         OrderType[] previous = previousType != null ? this.getAbilities(requireAttached(this.unitTypes).indexOf(previousType)) : NO_ABILITIES;
@@ -536,7 +536,7 @@ public class StandardAbilitySystem implements AbilitySystem {
      * Checks the caster of an ability whatever the target: owner, game, listed ability, completion, energy and cooldown.
      */
     private @NotNull ActionVerdict checkCaster(@NotNull Unit caster, @NotNull OrderType ability, int orderIndex) {
-        if (caster.getOwner() == null) {
+        if (caster.findOwner() == null) {
             return ActionVerdict.NOT_OWNED;
         }
 
@@ -562,7 +562,7 @@ public class StandardAbilitySystem implements AbilitySystem {
      * Checks a target against the target kind and filter of an ability.
      */
     private boolean isValidTarget(@NotNull Unit caster, @NotNull OrderType ability, int orderIndex, @NotNull OrderTarget target) {
-        Unit targetUnit = target.getUnit();
+        Unit targetUnit = target.findUnit();
 
         return switch (requireAttached(this.targetKinds)[orderIndex]) {
             case NONE -> true;

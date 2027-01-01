@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.mod.task;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
@@ -13,7 +14,6 @@ import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -32,7 +32,7 @@ import java.util.Set;
  *}
  * Two runs of the same mod, map and seed write the same files on every machine.
  */
-public final class SimulateTask implements HeadlessTask {
+public final class SimulateTask implements ModTask {
     /**
      * The name of the task.
      */
@@ -88,8 +88,8 @@ public final class SimulateTask implements HeadlessTask {
      * Creates the start of the recording: every playing slot is a member named {@code Player} and its slot index plus one, without recording
      * time, so that two runs write the same replay.
      */
-    private static @NotNull RecordingStart createRecordingStart(@NotNull Game game) {
-        RecordingStart.Builder start = new RecordingStart.Builder(game);
+    private static @NotNull GameFileStart createFileStart(@NotNull Game game) {
+        GameFileStart.Builder start = new GameFileStart.Builder(game);
 
         for (PlayerSlot slot : GameFileSummary.findPlayingSlots(game.getSetup().getPlayers())) {
             start.addMember(MEMBER_NAME + (slot.getSlotIndex() + 1), game.getPlayer(slot.getSlotIndex()));
@@ -99,8 +99,8 @@ public final class SimulateTask implements HeadlessTask {
     }
 
     private static @NotNull GameRecording createRecording(@NotNull ModRun run, @NotNull Game game) throws ModException {
-        GameFileFormat<?> format = run.findRecordingFormat();
-        GameRecording recording = format == null ? null : format.createRecording(createRecordingStart(game), CHECKPOINT_INTERVAL);
+        GameFileFormat<?> format = run.getReplays().findWritingFormat();
+        GameRecording recording = format == null ? null : format.createRecording(createFileStart(game), CHECKPOINT_INTERVAL);
 
         if (recording == null) {
             throw ModException.create("The task {0} records replays in the first replay format of the mod, which records no games: {1}.", NAME,
@@ -137,38 +137,40 @@ public final class SimulateTask implements HeadlessTask {
      */
     @Override
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
-        TaskArguments arguments = TaskArguments.parse(NAME, run.getContext().getArguments(), VALUE_OPTIONS, Set.of());
+        ProgramOptions options = run.getContext().getArguments().parseOptions(NAME, VALUE_OPTIONS, Set.of());
         ModGames games = run.requireGames();
-        MapReference map = TaskOutputUtils.requireMap(NAME, games, arguments.find(MAP_OPTION));
-        long seed = arguments.readLong(SEED_OPTION, DEFAULT_SEED);
-        int tickLimit = arguments.readInt(TICKS_OPTION, DEFAULT_TICK_LIMIT, 0, Integer.MAX_VALUE);
-        Path recordFile = arguments.findPath(RECORD_OPTION);
+        MapReference map = TaskOutputUtils.requireMap(NAME, games, options.find(MAP_OPTION));
+        long seed = options.readLong(SEED_OPTION, DEFAULT_SEED);
+        int tickLimit = options.readInt(TICKS_OPTION, DEFAULT_TICK_LIMIT, 0, Integer.MAX_VALUE);
+        LocalFile recordFile = options.findSaveFile(RECORD_OPTION);
 
         GameSetup setup = games.createSetup(map, seed);
-        Game game = games.createGame(setup);
-        Simulation simulation = new Simulation(game);
-        GameRecording recording = recordFile == null ? null : createRecording(run, game);
-        List<Long> tickHashes = new ArrayList<>();
 
-        simulation.setRecorder(recording);
+        try (Game game = games.createGame(setup)) {
+            Simulation simulation = new Simulation(game);
+            GameRecording recording = recordFile == null ? null : createRecording(run, game);
+            List<Long> tickHashes = new ArrayList<>();
 
-        while (!game.getOutcome().isGameOver() && simulation.getTick() < tickLimit) {
-            simulation.tick();
-            tickHashes.add(simulation.computeSharedTickHash());
-        }
+            simulation.setRecorder(recording);
 
-        try {
-            TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
-            TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), game);
-
-            if (recordFile != null && recording != null) {
-                TaskOutputUtils.writeFile(recordFile, recording.write());
+            while (!game.getOutcome().isGameOver() && simulation.getTick() < tickLimit) {
+                simulation.tick();
+                tickHashes.add(simulation.computeSharedTickHash());
             }
-        } catch (IOException exception) {
-            throw ModException.create(exception, "The task {0} cannot write its files: {1}", NAME, exception.getMessage());
-        }
 
-        run.getContext().getLogger().info("TASK {0}: {1} with seed {2} ended after {3} ticks: {4}", NAME, map.getName(), seed,
-                                          game.getClock().getTick(), TaskOutputUtils.describeOutcome(game));
+            try {
+                TaskOutputUtils.writeTickHashes(options.findSaveFile(TICK_HASHES_OPTION), tickHashes);
+                TaskOutputUtils.writeOutcome(options.findSaveFile(OUTCOME_OPTION), game);
+
+                if (recordFile != null && recording != null) {
+                    recordFile.write(recording.write());
+                }
+            } catch (IOException exception) {
+                throw ModException.create(exception, "The task {0} cannot write its files: {1}", NAME, exception.getMessage());
+            }
+
+            run.getContext().getLogger().info("TASK {0}: {1} with seed {2} ended after {3} ticks: {4}", NAME, map.getName(), seed,
+                                              game.getClock().getTick(), TaskOutputUtils.describeOutcome(game));
+        }
     }
 }

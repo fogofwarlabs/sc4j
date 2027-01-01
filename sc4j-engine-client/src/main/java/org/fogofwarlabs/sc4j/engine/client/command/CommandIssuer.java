@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,9 +15,9 @@ import org.jetbrains.annotations.Nullable;
  * ({@link #submit}). The engine default is {@link StandardCommandIssuer}.
  * <p>
  * An issuer without a player (an observer or a replay viewer) issues nothing. Its listeners ({@link #addListener}) hear the submitted commands and
- * the refused actions.
+ * the refused actions. Its saved values ({@link #saveValues}) hold the pending action.
  */
-public interface CommandIssuer {
+public interface CommandIssuer extends StatePart {
     /**
      * Receives the commands an issuer submits and the actions it refuses, for feedback such as order marks, sounds and messages.
      */
@@ -44,7 +45,7 @@ public interface CommandIssuer {
     /**
      * @return the local player who issues the commands, or {@code null} for an observer
      */
-    @Nullable Player getPlayer();
+    @Nullable Player findPlayer();
 
     /**
      * Returns the local player who issues the commands.
@@ -53,7 +54,7 @@ public interface CommandIssuer {
      * @throws IllegalStateException if the issuer has no player
      */
     default @NotNull Player requirePlayer() {
-        Player current = this.getPlayer();
+        Player current = this.findPlayer();
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("An observer's issuer issues no command.");
@@ -75,7 +76,7 @@ public interface CommandIssuer {
     /**
      * @return the action of a right press on the map, or {@code null} if a right press issues nothing
      */
-    @Nullable CommandAction getDefaultAction();
+    @Nullable CommandAction findDefaultAction();
 
     /**
      * Sets the action of a right press on the map.
@@ -87,7 +88,7 @@ public interface CommandIssuer {
     /**
      * @return the targeted action waiting for its target, or {@code null} if none
      */
-    @Nullable CommandAction getPendingAction();
+    @Nullable CommandAction findPendingAction();
 
 
     /**

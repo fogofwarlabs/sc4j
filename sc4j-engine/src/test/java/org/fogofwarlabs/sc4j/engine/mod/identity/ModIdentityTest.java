@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.mod.identity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.manifest.ModJar;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
@@ -31,10 +32,16 @@ final class ModIdentityTest {
     private static final @NotNull String DATA_ENTRY = "data/units.json";
     private static final @NotNull String RULES_ENTRY = "data/rules.json";
 
+    private static byte @NotNull [] computeDigest(@NotNull Path jar) throws IOException {
+        try (ModJar opened = ModJar.open(jar)) {
+            return ModContentDigestUtils.compute(opened);
+        }
+    }
+
     private static @NotNull ModIdentity createIdentity(@NotNull Path jar, @NotNull List<byte[]> identityData) throws IOException, ManifestException {
         ModManifest manifest = ModManifestReader.read(jar).getManifest();
 
-        return ModIdentity.create(EngineVersion.CURRENT, manifest, ModContentDigestUtils.compute(jar), identityData);
+        return ModIdentity.create(EngineVersion.CURRENT, manifest, computeDigest(jar), identityData);
     }
 
     private static @NotNull Path writeJar(@NotNull Path jar, boolean reversed, @NotNull String units) throws IOException {
@@ -92,7 +99,7 @@ final class ModIdentityTest {
         Path changed = writeJar(directory.resolve("changed.jar"), false, "units!");
         ModIdentity identity = createIdentity(original, List.of());
         ModManifest manifest = ModManifestReader.read(original).getManifest();
-        ModIdentity otherEngine = ModIdentity.create(EngineVersion.parse("2.0"), manifest, ModContentDigestUtils.compute(original), List.of());
+        ModIdentity otherEngine = ModIdentity.create(EngineVersion.parse("2.0"), manifest, computeDigest(original), List.of());
 
         Assertions.assertNull(identity.findMismatch(createIdentity(original, List.of())));
         Assertions.assertEquals(SessionIdentityMismatch.ENGINE_VERSION, identity.findMismatch(otherEngine));

@@ -1,9 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.transfer.TransferDownload;
 import org.fogofwarlabs.sc4j.net.transfer.TransferFailure;
@@ -18,7 +21,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -211,7 +213,7 @@ final class MapExchangeTest {
     private final @NotNull ManualNetworkClock clock;
 
     private final @NotNull List<@NotNull LanNetwork> networks;
-    private final @NotNull List<@NotNull MapExchange<InetSocketAddress>> exchanges;
+    private final @NotNull List<@NotNull MapExchange<NetworkAddress>> exchanges;
 
     MapExchangeTest() {
         this.memory = new InMemoryDatagramNetwork();
@@ -223,7 +225,7 @@ final class MapExchangeTest {
 
     @AfterEach
     void close() {
-        for (MapExchange<InetSocketAddress> exchange : this.exchanges) {
+        for (MapExchange<NetworkAddress> exchange : this.exchanges) {
             exchange.close();
         }
 
@@ -237,8 +239,8 @@ final class MapExchangeTest {
         GeneratedContents contents = new GeneratedContents(PATTERN_SEED, VAST_MAP_LENGTH);
         MapReference vast = createReference("vast plains", contents);
         GeneratedMaps guestMaps = new GeneratedMaps(null, contents, Long.MAX_VALUE, 0L);
-        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(vast, contents, Long.MAX_VALUE, 0L));
-        MapExchange<InetSocketAddress> guest = this.open(guestMaps);
+        MapExchange<NetworkAddress> host = this.open(new GeneratedMaps(vast, contents, Long.MAX_VALUE, 0L));
+        MapExchange<NetworkAddress> guest = this.open(guestMaps);
 
         host.offer(vast);
 
@@ -264,8 +266,8 @@ final class MapExchangeTest {
         GeneratedContents contents = new GeneratedContents(PATTERN_SEED, SMALL_MAP_LENGTH);
         MapReference small = createReference("small plains", contents);
         GeneratedMaps guestMaps = new GeneratedMaps(null, contents, SMALL_MAP_LENGTH, HELD_BYTES);
-        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(small, contents, Long.MAX_VALUE, 0L));
-        MapExchange<InetSocketAddress> guest = this.open(guestMaps);
+        MapExchange<NetworkAddress> host = this.open(new GeneratedMaps(small, contents, Long.MAX_VALUE, 0L));
+        MapExchange<NetworkAddress> guest = this.open(guestMaps);
 
         host.offer(small);
         guest.request(this.networks.getFirst().getLocalAddress(), small);
@@ -283,20 +285,20 @@ final class MapExchangeTest {
         GeneratedContents contents = new GeneratedContents(PATTERN_SEED, SMALL_MAP_LENGTH);
         MapReference small = createReference("small plains", contents);
         GeneratedMaps guestMaps = new GeneratedMaps(null, contents, SMALL_MAP_LENGTH - 1L, 0L);
-        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(small, contents, Long.MAX_VALUE, 0L));
-        MapExchange<InetSocketAddress> guest = this.open(guestMaps);
+        MapExchange<NetworkAddress> host = this.open(new GeneratedMaps(small, contents, Long.MAX_VALUE, 0L));
+        MapExchange<NetworkAddress> guest = this.open(guestMaps);
 
         host.offer(small);
         guest.request(this.networks.getFirst().getLocalAddress(), small);
 
-        TransferDownload<InetSocketAddress> download = Objects.requireNonNull(guest.getDownload());
+        TransferDownload<NetworkAddress> download = Objects.requireNonNull(guest.findDownload());
 
         this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
 
         CheckingReceiver receiver = guestMaps.receivers.getFirst();
 
         Assertions.assertEquals(LobbyMapState.MISSING, guest.getState());
-        Assertions.assertEquals(TransferFailure.TOO_LARGE, download.getFailure());
+        Assertions.assertEquals(TransferFailure.TOO_LARGE, download.findFailure());
         Assertions.assertEquals(0L, receiver.writtenBytes, "no byte is written");
         Assertions.assertFalse(receiver.kept);
         Assertions.assertTrue(receiver.closed);
@@ -310,18 +312,18 @@ final class MapExchangeTest {
         GeneratedContents contents = new GeneratedContents(PATTERN_SEED, SMALL_MAP_LENGTH);
         MapReference small = createReference("small plains", contents);
         GeneratedMaps guestMaps = new GeneratedMaps(null, contents, Long.MAX_VALUE, 0L);
-        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(small, contents, Long.MAX_VALUE, 0L));
-        MapExchange<InetSocketAddress> guest = this.open(guestMaps);
-        InetSocketAddress hostAddress = this.networks.getFirst().getLocalAddress();
+        MapExchange<NetworkAddress> host = this.open(new GeneratedMaps(small, contents, Long.MAX_VALUE, 0L));
+        MapExchange<NetworkAddress> guest = this.open(guestMaps);
+        NetworkAddress hostAddress = this.networks.getFirst().getLocalAddress();
 
         guest.request(hostAddress, small);
 
-        TransferDownload<InetSocketAddress> refused = Objects.requireNonNull(guest.getDownload());
+        TransferDownload<NetworkAddress> refused = Objects.requireNonNull(guest.findDownload());
 
         this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
 
         Assertions.assertEquals(LobbyMapState.MISSING, guest.getState(), "the host offers no map yet");
-        Assertions.assertEquals(TransferFailure.REFUSED, refused.getFailure());
+        Assertions.assertEquals(TransferFailure.REFUSED, refused.findFailure());
 
         host.offer(small);
 
@@ -340,8 +342,8 @@ final class MapExchangeTest {
         MapReference save = createReference("first save", contents);
         GeneratedMaps guestSaves = new GeneratedMaps(null, contents, Long.MAX_VALUE, 0L);
         GeneratedMaps guestMaps = new GeneratedMaps(null, contents, Long.MAX_VALUE, 0L);
-        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(null, contents, Long.MAX_VALUE, 0L));
-        MapExchange<InetSocketAddress> guest = this.open(guestMaps);
+        MapExchange<NetworkAddress> host = this.open(new GeneratedMaps(null, contents, Long.MAX_VALUE, 0L));
+        MapExchange<NetworkAddress> guest = this.open(guestMaps);
 
         host.setStore(savedGame, new GeneratedMaps(save, contents, Long.MAX_VALUE, 0L));
         guest.setStore(savedGame, guestSaves);
@@ -350,7 +352,7 @@ final class MapExchangeTest {
         this.pollUntil(() -> guest.getState(savedGame) != LobbyMapState.TRANSFERRING);
 
         Assertions.assertEquals(LobbyMapState.PRESENT, guest.getState(savedGame));
-        Assertions.assertEquals(save, guest.getRequestedMap(savedGame));
+        Assertions.assertEquals(save, guest.findRequestedMap(savedGame));
         Assertions.assertTrue(guestSaves.receivers.getFirst().kept);
         Assertions.assertEquals(LobbyMapState.UNKNOWN, guest.getState(), "the map stays unasked");
         Assertions.assertEquals(List.of(), guestMaps.receivers);
@@ -364,18 +366,18 @@ final class MapExchangeTest {
         GeneratedContents other = new GeneratedContents(OTHER_PATTERN_SEED, SMALL_MAP_LENGTH);
         MapReference small = createReference("small plains", contents);
         GeneratedMaps guestMaps = new GeneratedMaps(null, other, Long.MAX_VALUE, 0L);
-        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(small, other, Long.MAX_VALUE, 0L));
-        MapExchange<InetSocketAddress> guest = this.open(guestMaps);
+        MapExchange<NetworkAddress> host = this.open(new GeneratedMaps(small, other, Long.MAX_VALUE, 0L));
+        MapExchange<NetworkAddress> guest = this.open(guestMaps);
 
         host.offer(small);
         guest.request(this.networks.getFirst().getLocalAddress(), small);
 
-        TransferDownload<InetSocketAddress> download = Objects.requireNonNull(guest.getDownload());
+        TransferDownload<NetworkAddress> download = Objects.requireNonNull(guest.findDownload());
 
         this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
 
         Assertions.assertEquals(LobbyMapState.MISSING, guest.getState());
-        Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.getFailure());
+        Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.findFailure());
         Assertions.assertFalse(guestMaps.receivers.getFirst().kept);
     }
 
@@ -385,8 +387,8 @@ final class MapExchangeTest {
         MapReference small = createReference("small plains", contents);
         MapReference longer = new MapReference(small.getName(), SMALL_MAP_LENGTH + 1L, small.getDigest());
         GeneratedMaps guestMaps = new GeneratedMaps(null, contents, Long.MAX_VALUE, HELD_BYTES);
-        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(longer, contents, Long.MAX_VALUE, 0L));
-        MapExchange<InetSocketAddress> guest = this.open(guestMaps);
+        MapExchange<NetworkAddress> host = this.open(new GeneratedMaps(longer, contents, Long.MAX_VALUE, 0L));
+        MapExchange<NetworkAddress> guest = this.open(guestMaps);
 
         host.offer(longer);
         guest.request(this.networks.getFirst().getLocalAddress(), longer);
@@ -401,46 +403,46 @@ final class MapExchangeTest {
     }
 
     @Test
-    void request_should_resume_a_canceled_download_and_drop_the_bytes_of_a_failed_one(@TempDir @NotNull Path folder) throws IOException {
+    void request_should_resume_a_cancelled_download_and_drop_the_bytes_of_a_failed_one(@TempDir @NotNull Path folder) throws IOException {
         GeneratedContents contents = new GeneratedContents(PATTERN_SEED, SMALL_MAP_LENGTH);
         GeneratedContents other = new GeneratedContents(OTHER_PATTERN_SEED, SMALL_MAP_LENGTH);
         MapReference small = createReference("small plains", contents);
         MapReference missing = createReference("missing plains", other);
-        MapFolders folders = MapFolders.of(List.of(folder), DOWNLOAD_FOLDER);
-        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(small, other, Long.MAX_VALUE, 0L));
-        MapExchange<InetSocketAddress> guest = this.open(new FolderLobbyMaps(folders, MAP_EXTENSION));
-        InetSocketAddress hostAddress = this.networks.getFirst().getLocalAddress();
-        Path partial = folders.getPartialFile(HexFormat.of().formatHex(small.getDigest()));
+        MapFolders folders = MapFolders.of(List.of(LocalFolder.of(folder)), DOWNLOAD_FOLDER);
+        MapExchange<NetworkAddress> host = this.open(new GeneratedMaps(small, other, Long.MAX_VALUE, 0L));
+        MapExchange<NetworkAddress> guest = this.open(new FolderLobbyMaps(folders, MAP_EXTENSION));
+        NetworkAddress hostAddress = this.networks.getFirst().getLocalAddress();
+        LocalFile partial = folders.getPartialFile(HexFormat.of().formatHex(small.getDigest()));
 
         host.offer(small);
         guest.request(hostAddress, small);
         this.pollUntil(() -> guest.getProgress() > 0);
 
         Assertions.assertEquals(LobbyMapState.TRANSFERRING, guest.getState());
-        Assertions.assertTrue(Files.size(partial) > 0L, "the download writes into the partial file");
+        Assertions.assertTrue(partial.getSize() > 0L, "the download writes into the partial file");
 
         guest.request(hostAddress, missing);
 
-        long held = Files.size(partial);
+        long held = partial.getSize();
 
-        Assertions.assertTrue(held > 0L, "the canceled download leaves its bytes");
+        Assertions.assertTrue(held > 0L, "the cancelled download leaves its bytes");
 
         guest.request(hostAddress, small);
 
-        Assertions.assertEquals(held, Files.size(partial), "the next download resumes after the bytes left behind");
+        Assertions.assertEquals(held, partial.getSize(), "the next download resumes after the bytes left behind");
 
-        TransferDownload<InetSocketAddress> download = Objects.requireNonNull(guest.getDownload());
+        TransferDownload<NetworkAddress> download = Objects.requireNonNull(guest.findDownload());
 
         this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
 
         Assertions.assertEquals(LobbyMapState.MISSING, guest.getState());
-        Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.getFailure());
+        Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.findFailure());
         Assertions.assertEquals(List.of(), listNames(folder.resolve(DOWNLOAD_FOLDER)), "the download that failed the digest deletes its partial file");
     }
 
-    private @NotNull MapExchange<InetSocketAddress> open(@NotNull LobbyMaps maps) throws IOException {
+    private @NotNull MapExchange<NetworkAddress> open(@NotNull LobbyMaps maps) throws IOException {
         LanNetwork network = new LanNetwork(this.memory.open());
-        MapExchange<InetSocketAddress> exchange = MapExchange.open(network, this.clock, maps);
+        MapExchange<NetworkAddress> exchange = MapExchange.open(network, this.clock, maps);
 
         this.networks.add(network);
         this.exchanges.add(exchange);
@@ -453,7 +455,7 @@ final class MapExchangeTest {
      */
     private void pollUntil(@NotNull BooleanSupplier condition) throws IOException {
         for (int round = 0; round < ROUND_LIMIT && !condition.getAsBoolean(); round++) {
-            for (MapExchange<InetSocketAddress> exchange : this.exchanges) {
+            for (MapExchange<NetworkAddress> exchange : this.exchanges) {
                 exchange.poll();
             }
 

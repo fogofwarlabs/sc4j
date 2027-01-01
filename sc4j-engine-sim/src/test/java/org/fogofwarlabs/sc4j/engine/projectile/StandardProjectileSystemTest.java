@@ -60,7 +60,7 @@ final class StandardProjectileSystemTest {
      */
     private static final class OwnMotionMovement implements MovementSystem, TickPhase {
         @Override
-        public @Nullable MotionState getMotionState() {
+        public @Nullable MotionState findMotionState() {
             return null;
         }
 
@@ -106,7 +106,7 @@ final class StandardProjectileSystemTest {
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
             game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
@@ -215,7 +215,7 @@ final class StandardProjectileSystemTest {
 
         Assertions.assertEquals(0, projectiles.getActiveCount());
         Assertions.assertEquals(ARCHER_HIT_POINTS * POINT, combat.getHitPoints(bystander));
-        Assertions.assertSame(this.guard, orders.getOrderType(attacker));
+        Assertions.assertSame(this.guard, orders.findOrderType(attacker));
     }
 
     @Test
@@ -408,10 +408,10 @@ final class StandardProjectileSystemTest {
         Unit attacker = this.createUnit(game, 0, 10, 40);
         Unit target = this.createUnit(game, 1, 10, 40);
 
-        Assertions.assertNull(game.getSystem(MovementSystem.KEY).getMotionState());
+        Assertions.assertNull(game.getSystem(MovementSystem.KEY).findMotionState());
         Assertions.assertNotNull(projectiles.launch(this.bow, attacker, target));
 
-        MotionState motion = projectiles.getMotionState();
+        MotionState motion = projectiles.findMotionState();
         Projectile projectile = this.findProjectile(game);
 
         Assertions.assertNotNull(motion);
@@ -420,11 +420,11 @@ final class StandardProjectileSystemTest {
     }
 
     private void recordLaunch(@NotNull ProjectileLaunchedEvent event) {
-        WeaponType weapon = event.getCredit().getWeapon();
-        Player player = event.getCredit().getAttackerPlayer();
+        WeaponType weapon = event.getCredit().findWeapon();
+        Player player = event.getCredit().findAttackerPlayer();
 
         this.launches.add((weapon != null ? weapon.getId().toString() : "none") + " of " + (player != null ? player.getIndex() : "nobody") + " at " +
-                          event.getTargetX() + "," + event.getTargetY() + (event.getTargetUnit() != null ? " on a unit" : ""));
+                          event.getTargetX() + "," + event.getTargetY() + (event.findTargetUnit() != null ? " on a unit" : ""));
 
         if (this.launchAction != null) {
             this.launchAction.accept(event);
@@ -432,11 +432,11 @@ final class StandardProjectileSystemTest {
     }
 
     private void recordFire(@NotNull WeaponFiredEvent event) {
-        this.firedProjectiles.add(event.getProjectile());
+        this.firedProjectiles.add(event.findProjectile());
     }
 
     private void recordEnd(@NotNull ProjectileEndedEvent event) {
-        WeaponType weapon = event.getCredit().getWeapon();
+        WeaponType weapon = event.getCredit().findWeapon();
 
         this.ends.add((weapon != null ? weapon.getId().toString() : "none") + (event.isHit() ? " hit" : " vanished"));
 
@@ -446,7 +446,7 @@ final class StandardProjectileSystemTest {
     }
 
     private @NotNull Projectile findProjectile(@NotNull Game game) {
-        Projectile projectile = game.getPool(Projectile.KIND).getFirstUsed();
+        Projectile projectile = game.getPool(Projectile.KIND).findFirstUsed();
 
         Assertions.assertNotNull(projectile);
 

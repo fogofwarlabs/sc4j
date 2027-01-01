@@ -227,7 +227,7 @@ final class BitmapFontTest {
 
             canvas.begin(CANVAS_UNITS * DETAIL_MULTIPLE, CANVAS_UNITS * DETAIL_MULTIPLE);
             Assertions.assertEquals(1, font.findDrawnMultiple(canvas, TextStyle.DEFAULT), "one pixel per unit draws the font's own face");
-            Assertions.assertEquals(DETAIL_MULTIPLE, font.findDrawnMultiple(canvas, TextStyle.builder().setScale(1.5f).build()));
+            Assertions.assertEquals(DETAIL_MULTIPLE, font.findDrawnMultiple(canvas, new TextStyle.Builder().setScale(1.5f).build()));
             canvas.end();
 
             canvas.begin(UiSurface.of(CANVAS_UNITS * DETAIL_MULTIPLE, CANVAS_UNITS * DETAIL_MULTIPLE, DisplayScale.of(DETAIL_MULTIPLE, 1)));
@@ -270,8 +270,8 @@ final class BitmapFontTest {
 
     @Test
     void draw_should_switch_back_after_a_restore_code_of_the_color_table() {
-        TextColorTable table = TextColorTable.builder().setColor(GREEN_CODE, GREEN).setRestoreCode(RESTORE_CODE).build();
-        TextStyle style = TextStyle.builder().setColors(table).build();
+        TextColorTable table = new TextColorTable.Builder().setColor(GREEN_CODE, GREEN).setRestoreCode(RESTORE_CODE).build();
+        TextStyle style = new TextStyle.Builder().setColors(table).build();
         RecordingCanvas recording = new RecordingCanvas(1, 1);
 
         try (BitmapFont font = new BitmapFont(recording.device, createFace(), BitmapFont.NO_KERNING, style)) {
@@ -288,8 +288,8 @@ final class BitmapFontTest {
         try (BitmapFont font = new BitmapFont(recording.device, createFace(), KERNING, TextStyle.DEFAULT)) {
             Assertions.assertEquals(KERNING, font.getKerning());
 
-            TextStyle scaled = TextStyle.builder().setScale(SCALE).build();
-            TextStyle unkerned = TextStyle.builder(scaled).setKerning(false).build();
+            TextStyle scaled = new TextStyle.Builder().setScale(SCALE).build();
+            TextStyle unkerned = new TextStyle.Builder(scaled).setKerning(false).build();
 
             Assertions.assertEquals(ADVANCE + KERNING + SPACE_ADVANCE + ADVANCE + KERNING, font.measure("A B"));
             Assertions.assertEquals((ADVANCE + KERNING + SPACE_ADVANCE + ADVANCE + KERNING) * SCALE, font.measure("A B", scaled));
@@ -313,7 +313,7 @@ final class BitmapFontTest {
         RecordingCanvas recording = new RecordingCanvas(1, 1);
 
         try (BitmapFont font = new BitmapFont(recording.device, createFace(), BitmapFont.NO_KERNING, TextStyle.DEFAULT)) {
-            TextStyle snapped = TextStyle.builder().setPixelSnapped(true).build();
+            TextStyle snapped = new TextStyle.Builder().setPixelSnapped(true).build();
 
             float exactPen = font.draw(recording.canvas, "AB", FRACTIONAL_LEFT, FRACTIONAL_TOP, RED);
             float snappedPen = font.draw(recording.canvas, "AB", FRACTIONAL_LEFT, FRACTIONAL_TOP, RED, snapped);
@@ -333,7 +333,7 @@ final class BitmapFontTest {
         RecordingCanvas recording = new RecordingCanvas(pixelScale, pixelScale);
 
         try (BitmapFont font = new BitmapFont(recording.device, createFace(), BitmapFont.NO_KERNING, TextStyle.DEFAULT)) {
-            TextStyle snapped = TextStyle.builder().setPixelSnapped(true).build();
+            TextStyle snapped = new TextStyle.Builder().setPixelSnapped(true).build();
             float pen = font.draw(recording.canvas, "AB A", HALF_PIXEL_LEFT, HALF_PIXEL_TOP, RED, snapped);
 
             Assertions.assertEquals(HALF_PIXEL_LEFT + font.measure("AB A"), pen, "the pen keeps its exact position");
@@ -346,7 +346,7 @@ final class BitmapFontTest {
         RecordingCanvas recording = new RecordingCanvas(FRACTIONAL_PIXEL_SCALE, UNEVEN_PIXEL_SCALE_Y);
 
         try (BitmapFont font = new BitmapFont(recording.device, createFace(), BitmapFont.NO_KERNING, TextStyle.DEFAULT)) {
-            font.draw(recording.canvas, "AB A", HALF_PIXEL_LEFT, HALF_PIXEL_TOP, RED, TextStyle.builder().setPixelSnapped(true).build());
+            font.draw(recording.canvas, "AB A", HALF_PIXEL_LEFT, HALF_PIXEL_TOP, RED, new TextStyle.Builder().setPixelSnapped(true).build());
 
             assertWholePixels(recording, FRACTIONAL_PIXEL_SCALE, UNEVEN_PIXEL_SCALE_Y);
         }

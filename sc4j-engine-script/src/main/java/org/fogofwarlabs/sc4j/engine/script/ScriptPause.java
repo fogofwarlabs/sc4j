@@ -97,14 +97,14 @@ public final class ScriptPause {
     /**
      * @return the breakpoint the code reached, or {@code null} if the pause has another reason
      */
-    public @Nullable ScriptBreakpoint getBreakpoint() {
+    public @Nullable ScriptBreakpoint findBreakpoint() {
         return this.breakpoint;
     }
 
     /**
      * @return the thrown value of an exception pause, or {@code null} if the pause has another reason
      */
-    public @Nullable ScriptDebugValue getException() {
+    public @Nullable ScriptDebugValue findException() {
         return this.exception;
     }
 

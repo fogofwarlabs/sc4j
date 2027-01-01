@@ -30,7 +30,7 @@ final class ChatChannels {
     /**
      * @return the current channel, or {@code null} without one
      */
-    @Nullable ChatChannel getCurrent() {
+    @Nullable ChatChannel findCurrent() {
         return this.current;
     }
 
@@ -56,7 +56,7 @@ final class ChatChannels {
      * @param chatChannel the channel
      * @return the names, which the caller may change, or {@code null} if the chat is not in the channel
      */
-    @Nullable Map<@NotNull LinkPlayer, @NotNull String> getMemberNames(@NotNull ChatChannel chatChannel) {
+    @Nullable Map<@NotNull LinkPlayer, @NotNull String> findMemberNames(@NotNull ChatChannel chatChannel) {
         return this.memberNames.get(chatChannel);
     }
 

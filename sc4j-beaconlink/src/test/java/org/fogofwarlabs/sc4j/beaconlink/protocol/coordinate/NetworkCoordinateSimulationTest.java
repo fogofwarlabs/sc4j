@@ -172,8 +172,10 @@ final class NetworkCoordinateSimulationTest {
                 roomCount++;
 
                 if (estimate.isKnown()) {
-                    roomErrors.add(findRelativeError(estimate.getRoundTripMillis(),
-                                                     network.getRoundTripMillis(searcher.getLocalAddress(), host.getLocalAddress())));
+                    double roundTripMillis = network.getRoundTripMillis(searcher.getLocalAddress().toSocketAddress(),
+                                                                        host.getLocalAddress().toSocketAddress());
+
+                    roomErrors.add(findRelativeError(estimate.getRoundTripMillis(), roundTripMillis));
                 }
             }
         }

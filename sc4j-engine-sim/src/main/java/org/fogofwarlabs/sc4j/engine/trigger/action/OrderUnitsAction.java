@@ -45,7 +45,7 @@ public final class OrderUnitsAction extends UnitAction {
     /**
      * @return the region the order is aimed at, or {@code null} for an order aimed at nothing
      */
-    public @Nullable WorldRegion getDestination() {
+    public @Nullable WorldRegion findDestination() {
         return this.destination;
     }
 

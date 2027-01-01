@@ -38,7 +38,7 @@ public final class ConstantProperty<V> extends TypeProperty<V> {
      * @return the value of a type whose definition does not set the property
      */
     @Override
-    public @NotNull V getDefaultValue() {
+    public @NotNull V findDefaultValue() {
         return this.defaultValue;
     }
 

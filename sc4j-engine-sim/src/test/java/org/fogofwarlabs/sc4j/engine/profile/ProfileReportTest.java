@@ -215,7 +215,7 @@ final class ProfileReportTest {
                 profile.endFrame();
             }
 
-            report  = profile.getLastReport();
+            report  = profile.findLastReport();
             session = profile.endSession();
 
             Assertions.assertNotNull(report, "the interval is over after the last frame");

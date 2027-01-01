@@ -25,7 +25,7 @@ abstract class DedicatedThread extends ServiceThread {
     DedicatedThread(@NotNull WorkScope scope, @NotNull ThreadSpec spec) {
         super(scope);
 
-        this.binding = spec.getBinding();
+        this.binding = spec.findBinding();
         this.thread  = scope.getService().createThread(spec, this::run);
     }
 

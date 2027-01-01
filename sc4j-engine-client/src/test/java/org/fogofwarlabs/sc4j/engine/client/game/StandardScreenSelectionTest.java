@@ -34,13 +34,13 @@ final class StandardScreenSelectionTest {
         skirmish.runTicks(TICKS);
 
         GameView view = skirmish.getView();
-        Player local = view.getLocalPlayer();
+        Player local = view.findLocalPlayer();
         Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
         StandardScreenSelection selection = new StandardScreenSelection(view, camera, new PointerCapture());
         Unit unit = null;
 
         for (Unit candidate : view.getUnits()) {
-            if (candidate.getOwner() == local) {
+            if (candidate.findOwner() == local) {
                 unit = candidate;
 
                 break;

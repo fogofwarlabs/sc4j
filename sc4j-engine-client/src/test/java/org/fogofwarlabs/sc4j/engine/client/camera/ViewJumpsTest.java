@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.camera;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -92,5 +93,29 @@ final class ViewJumpsTest {
         Assertions.assertArrayEquals(new float[]{GAME_ALERT_X, GAME_ALERT_Y}, camera.getPosition(),
                                      "a change of the game's alert position is followed");
         Assertions.assertThrows(IllegalArgumentException.class, () -> new ViewJumps(camera, SLOT_COUNT, SNAP + 1));
+    }
+
+    @Test
+    void view_jumps_go_back_to_their_saved_positions() {
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(CAMERA_X, CAMERA_Y, MAXIMUM, MAXIMUM, VIEW_WIDTH, VIEW_HEIGHT);
+        ViewJumps jumps = new ViewJumps(camera, SLOT_COUNT, SNAP);
+
+        jumps.startAlert();
+        jumps.saveSlot(SLOT);
+
+        StatePart.SavedValues saved = jumps.saveValues();
+
+        camera.moveTo(0, 0);
+        jumps.startAlert();
+        jumps.saveSlot(SLOT);
+        saved.restore();
+        jumps.jumpToSlot(SLOT);
+
+        Assertions.assertArrayEquals(new float[]{CAMERA_X, CAMERA_Y}, camera.getPosition());
+
+        camera.moveTo(0, 0);
+        jumps.jumpToAlert();
+
+        Assertions.assertArrayEquals(new float[]{CAMERA_X, CAMERA_Y}, camera.getPosition());
     }
 }

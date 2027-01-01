@@ -33,14 +33,14 @@ final class ActorCheckUtils {
      * @return the unit, or {@code null} if no selected unit may run it or the issuer has no player
      */
     static @Nullable Unit findActor(@NotNull CommandIssuer issuer, @NotNull ActorCheck check) {
-        Player player = issuer.getPlayer();
+        Player player = issuer.findPlayer();
 
         if (player == null) {
             return null;
         }
 
         for (Unit unit : issuer.getSelection().getUnits()) {
-            if (unit.getOwner() == player && unit.getType() != null && check.check(player, unit).isAllowed()) {
+            if (unit.findOwner() == player && unit.findType() != null && check.check(player, unit).isAllowed()) {
                 return unit;
             }
         }
@@ -57,7 +57,7 @@ final class ActorCheckUtils {
      * @return the refused verdict, or {@code null} if a selected unit may run the action, the issuer has no player or the player has no selected unit
      */
     static @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer issuer, @NotNull ActorCheck check) {
-        Player player = issuer.getPlayer();
+        Player player = issuer.findPlayer();
 
         if (player == null) {
             return null;
@@ -67,7 +67,7 @@ final class ActorCheckUtils {
         ActionVerdict first = null;
 
         for (Unit unit : issuer.getSelection().getUnits()) {
-            if (unit.getOwner() != player || unit.getType() == null) {
+            if (unit.findOwner() != player || unit.findType() == null) {
                 continue;
             }
 

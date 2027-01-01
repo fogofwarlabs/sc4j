@@ -133,7 +133,7 @@ public final class MenuLayerBuilder {
 
         this.addLabelledRow(label, input);
 
-        if (this.layer.getFocused() == null) {
+        if (this.layer.findFocused() == null) {
             this.layer.setFocused(input);
         }
 

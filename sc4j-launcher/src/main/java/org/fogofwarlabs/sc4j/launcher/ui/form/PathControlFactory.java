@@ -8,6 +8,7 @@ import javafx.scene.layout.Priority;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
+import org.fogofwarlabs.sc4j.base.io.LocalPathUtils;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.ui.ButtonRole;
 import org.fogofwarlabs.sc4j.launcher.ui.ButtonUtils;
@@ -149,6 +150,10 @@ public final class PathControlFactory implements FieldControlFactory {
             try {
                 path = Path.of(this.text.getText().strip());
             } catch (InvalidPathException exception) {
+                return null;
+            }
+
+            if (LocalPathUtils.isNetworkShare(path)) {
                 return null;
             }
 

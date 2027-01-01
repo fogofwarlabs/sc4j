@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.translate.link;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient;
 import org.fogofwarlabs.sc4j.translate.Translation;
 import org.fogofwarlabs.sc4j.translate.TranslationRequest;
@@ -139,6 +140,7 @@ public final class LinkTranslator implements Translator, AutoCloseable {
     /**
      * Closes the local service when it was created; later requests answer {@link TranslationStatus#UNAVAILABLE} unless the link is open.
      */
+    @OpenToMods("Ends only the translation of this run.")
     @Override
     public void close() {
         TranslationService service;

@@ -56,7 +56,7 @@ final class IndexTranslatePromptUtils {
     static @NotNull String createPrompt(@NotNull TranslationInput input, boolean withContext) {
         String sourceName = requireName(input.getSource());
         String targetName = requireName(input.getTarget());
-        TranslationContext context = withContext ? input.getContext() : null;
+        TranslationContext context = withContext ? input.findContext() : null;
         List<String> constraints = context == null ? List.of() : createConstraints(context, input.getText(), input.getTarget());
         StringBuilder message = new StringBuilder(CHAT_START);
 

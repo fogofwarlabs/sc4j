@@ -49,6 +49,6 @@ public interface HudPressHandler {
      *
      * @param area the area whose press ended
      */
-    default void onPressCanceled(@NotNull HudArea area) {
+    default void onPressCancelled(@NotNull HudArea area) {
     }
 }

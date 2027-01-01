@@ -59,7 +59,7 @@ final class StyledTextTest {
 
     @Test
     void builder_should_keep_the_spans_in_their_colours_and_drop_empty_ones() {
-        StyledText line = StyledText.builder().append("Ann", NAME_COLOR).append(": hi").append("", OTHER_COLOR).append("!", OTHER_COLOR).build();
+        StyledText line = new StyledText.Builder().append("Ann", NAME_COLOR).append(": hi").append("", OTHER_COLOR).append("!", OTHER_COLOR).build();
 
         Assertions.assertEquals("Ann: hi!", line.getText());
         Assertions.assertEquals("Ann: hi!", line.toString());
@@ -69,7 +69,7 @@ final class StyledTextTest {
         Assertions.assertEquals(NAME_COLOR, line.getSpanColor(0));
         Assertions.assertEquals(7, line.getSpanStart(1));
         Assertions.assertEquals(8, line.getSpanEnd(1));
-        Assertions.assertEquals(StyledText.builder().append("Ann", NAME_COLOR).append(": hi").append("!", OTHER_COLOR).build(), line);
+        Assertions.assertEquals(new StyledText.Builder().append("Ann", NAME_COLOR).append(": hi").append("!", OTHER_COLOR).build(), line);
         Assertions.assertNotEquals(StyledText.of("Ann: hi!"), line);
         Assertions.assertEquals(0, StyledText.of("plain").getSpanCount());
         Assertions.assertEquals("", StyledText.EMPTY.getText());
@@ -78,7 +78,7 @@ final class StyledTextTest {
     @Test
     void draw_should_draw_the_parts_in_turn_with_the_spans_at_the_line_alpha() {
         RecordingFont recording = new RecordingFont();
-        StyledText line = StyledText.builder().append("[").append("Ann", NAME_COLOR).append("] hi").build();
+        StyledText line = new StyledText.Builder().append("[").append("Ann", NAME_COLOR).append("] hi").build();
 
         float end = line.draw(createCanvas(), recording.font, 10, 0, LINE_COLOR);
 
@@ -93,9 +93,10 @@ final class StyledTextTest {
 
     @Test
     void substring_should_keep_the_colours_of_the_spans_in_the_range() {
-        StyledText line = StyledText.builder().append("Ann", NAME_COLOR).append(" and ").append("Bob", OTHER_COLOR).build();
+        StyledText line = new StyledText.Builder().append("Ann", NAME_COLOR).append(" and ").append("Bob", OTHER_COLOR).build();
 
-        Assertions.assertEquals(StyledText.builder().append("nn", NAME_COLOR).append(" and ").append("B", OTHER_COLOR).build(), line.substring(1, 9));
+        Assertions.assertEquals(new StyledText.Builder().append("nn", NAME_COLOR).append(" and ").append("B", OTHER_COLOR).build(),
+                                line.substring(1, 9));
         Assertions.assertEquals(StyledText.of("and"), line.substring(4, 7));
         Assertions.assertEquals(StyledText.EMPTY, line.substring(4, 4));
         Assertions.assertEquals(line, line.substring(0, line.getText().length()));

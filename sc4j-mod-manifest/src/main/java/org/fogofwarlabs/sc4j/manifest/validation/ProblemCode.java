@@ -16,6 +16,23 @@ public enum ProblemCode {
      */
     ARCHIVE_UNREADABLE("archive.unreadable", texts("The jar is not a valid zip file.", "jar를 zip 파일로 열 수 없음.", "jar 不是有效的 zip 文件。")),
     /**
+     * The mod jar holds a class in a package of Java or the engine.
+     */
+    ARCHIVE_ENTRY("archive.entry", texts("The jar holds a class of Java or the engine.", "jar에 Java 또는 엔진 패키지의 클래스가 있음.",
+                                         "jar 中包含 Java 或引擎包的类。")),
+    /**
+     * A class of the mod names a class or member of Java or the engine that mods may not use.
+     */
+    CODE_REFUSED("code.refused", texts("Not open to mods: {0}", "모드가 쓸 수 없음: {0}", "模组不能使用：{0}")),
+    /**
+     * A class of the mod names a class or member that this engine version does not have.
+     */
+    CODE_MISSING("code.missing", texts("Not in this engine: {0}", "이 엔진에 없음: {0}", "此引擎中没有：{0}")),
+    /**
+     * A class file of the mod cannot be read.
+     */
+    CODE_UNREADABLE("code.unreadable", texts("Unreadable class: {0}", "읽을 수 없는 클래스: {0}", "无法读取的类：{0}")),
+    /**
      * The mod jar has no {@code sc4j-mod.json} at its root.
      */
     MANIFEST_MISSING("manifest.missing", texts("No sc4j-mod.json in the jar.", "jar에 sc4j-mod.json 없음.", "jar 中没有 sc4j-mod.json。")),

@@ -16,4 +16,7 @@
  * {@link org.fogofwarlabs.sc4j.engine.client.audio.StreamVoice}s. {@link org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice} plays on a
  * clock without output.
  */
+@OpenToMods("Plays sound only.")
 package org.fogofwarlabs.sc4j.engine.client.audio;
+
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;

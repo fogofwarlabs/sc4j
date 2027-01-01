@@ -35,7 +35,7 @@ final class GlfwInputTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             List<InputEvent> events = new ArrayList<>();
             DoublePressDetector doublePresses = new DoublePressDetector();
             GlfwInput input = new GlfwInput(window, events::add, doublePresses, () -> PRESS_TIME);
@@ -81,7 +81,7 @@ final class GlfwInputTest {
             Assertions.assertEquals('z', events.get(1).getCodePoint());
             Assertions.assertEquals((float) (WINDOW_X * SCALE), events.get(2).getX());
             Assertions.assertEquals((float) (WINDOW_Y * SCALE), events.get(2).getY());
-            Assertions.assertEquals(PointerButton.RIGHT, events.get(3).getButton());
+            Assertions.assertEquals(PointerButton.RIGHT, events.get(3).findButton());
             Assertions.assertFalse(events.get(3).isDoublePress());
             Assertions.assertTrue(events.get(4).isDoublePress(), "two presses at one time and pixel");
             Assertions.assertEquals(WHEEL_OFFSET, events.get(5).getVerticalOffset());

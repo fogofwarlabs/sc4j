@@ -18,7 +18,7 @@ public final class TextStyle {
     /**
      * The style of plain text: no colour codes, kerning on, one canvas unit per font unit, glyphs at their exact pen positions.
      */
-    public static final @NotNull TextStyle DEFAULT = builder().build();
+    public static final @NotNull TextStyle DEFAULT = new Builder().build();
 
     /**
      * Builds {@link TextStyle} instances.
@@ -29,11 +29,26 @@ public final class TextStyle {
         private float scale;
         private boolean pixelSnapped;
 
-        private Builder(@NotNull TextColorHook colors, boolean kerning, float scale, boolean pixelSnapped) {
-            this.colors       = colors;
-            this.kerning      = kerning;
-            this.scale        = scale;
-            this.pixelSnapped = pixelSnapped;
+        /**
+         * Creates a {@link Builder} instance with the values of {@link TextStyle#DEFAULT}.
+         */
+        public Builder() {
+            this.colors       = TextColorHook.NONE;
+            this.kerning      = true;
+            this.scale        = UNIT_SCALE;
+            this.pixelSnapped = false;
+        }
+
+        /**
+         * Creates a {@link Builder} instance with the values of a style.
+         *
+         * @param style the style whose values the builder starts with
+         */
+        public Builder(@NotNull TextStyle style) {
+            this.colors       = style.colors;
+            this.kerning      = style.kerning;
+            this.scale        = style.scale;
+            this.pixelSnapped = style.pixelSnapped;
         }
 
         /**
@@ -100,26 +115,6 @@ public final class TextStyle {
             return new TextStyle(this);
         }
     }
-
-    /**
-     * Creates a {@link Builder} instance with the values of {@link #DEFAULT}.
-     *
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder() {
-        return new Builder(TextColorHook.NONE, true, UNIT_SCALE, false);
-    }
-
-    /**
-     * Creates a {@link Builder} instance with the values of a style.
-     *
-     * @param style the style whose values the builder starts with
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder(@NotNull TextStyle style) {
-        return new Builder(style.colors, style.kerning, style.scale, style.pixelSnapped);
-    }
-
 
     private final @NotNull TextColorHook colors;
     private final boolean kerning;

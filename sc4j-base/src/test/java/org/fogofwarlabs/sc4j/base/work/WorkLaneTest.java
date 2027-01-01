@@ -28,7 +28,8 @@ final class WorkLaneTest {
     private final @NotNull WorkService service;
 
     WorkLaneTest() {
-        this.service = WorkService.create(WorkSettings.builder().setBackgroundThreads(BACKGROUND_THREADS).setComputeThreads(COMPUTE_THREADS).build());
+        this.service = WorkService.create(new WorkSettings.Builder().setBackgroundThreads(BACKGROUND_THREADS).setComputeThreads(COMPUTE_THREADS)
+                                                                    .build());
     }
 
     @AfterEach

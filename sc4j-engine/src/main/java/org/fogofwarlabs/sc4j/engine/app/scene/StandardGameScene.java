@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
@@ -13,7 +14,6 @@ import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
  * Plays a local game of the person at this machine against the computer players of the setup, new or loaded from a saved game
@@ -49,7 +49,7 @@ public class StandardGameScene extends LocalGameScene {
      * @param standard the shared services of the default scenes
      * @param saveFile the file of the saved game, in a save format of the run, the local player in its first human slot
      */
-    public StandardGameScene(@NotNull StandardClient standard, @NotNull Path saveFile) {
+    public StandardGameScene(@NotNull StandardClient standard, @NotNull LocalFile saveFile) {
         super(standard, saveFile);
     }
 

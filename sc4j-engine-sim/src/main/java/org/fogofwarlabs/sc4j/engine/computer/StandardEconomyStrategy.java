@@ -36,7 +36,7 @@ public class StandardEconomyStrategy implements EconomyStrategy {
      */
     @Override
     public void decide(@NotNull ComputerContext context) {
-        Unit base = context.getBase();
+        Unit base = context.findBase();
 
         if (base == null) {
             return;
@@ -49,11 +49,11 @@ public class StandardEconomyStrategy implements EconomyStrategy {
     private void gatherWithIdleWorkers(@NotNull ComputerContext context, @NotNull Unit base) {
         EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
         Player player = context.getPlayer();
-        UnitType worker = context.getWorkerType();
+        UnitType worker = context.findWorkerType();
         int searchRange = context.getSettings().getResourceSearchRange();
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() != player || unit.getType() != worker || !unit.isInWorld() || !context.isIdle(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findOwner() != player || unit.findType() != worker || !unit.isInWorld() || !context.isIdle(unit)) {
                 continue;
             }
 
@@ -69,7 +69,7 @@ public class StandardEconomyStrategy implements EconomyStrategy {
     }
 
     private void trainWorker(@NotNull ComputerContext context, @NotNull Unit base) {
-        UnitType worker = context.getWorkerType();
+        UnitType worker = context.findWorkerType();
 
         if (worker != null && context.getCount(worker) < context.getSettings().getWorkerTarget() &&
             context.getProduction().getQueueLength(base) < QUEUE_TARGET && context.canTrain(worker, base)) {

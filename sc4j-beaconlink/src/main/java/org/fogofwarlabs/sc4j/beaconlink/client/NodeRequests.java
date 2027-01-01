@@ -59,7 +59,7 @@ final class NodeRequests {
     boolean isAwaitedReply(@NotNull Envelope reply, @NotNull InetSocketAddress source) {
         PendingRequest request = this.pending.get(reply.getRequestNumber());
 
-        return request != null && source.equals(request.getNode().getSocketAddress());
+        return request != null && source.equals(request.getNode().findSocketAddress());
     }
 
     /**
@@ -155,7 +155,7 @@ final class NodeRequests {
     boolean handleReply(@NotNull Envelope reply, @NotNull InetSocketAddress source, long nowMillis) {
         PendingRequest request = reply.isReply() ? this.pending.get(reply.getRequestNumber()) : null;
 
-        if (request == null || !source.equals(request.getNode().getSocketAddress()) ||
+        if (request == null || !source.equals(request.getNode().findSocketAddress()) ||
             !this.replyGuard.isInWindow(reply.getTimestampMillis(), nowMillis) || !reply.isSignatureValid()) {
             return false;
         }
@@ -203,7 +203,7 @@ final class NodeRequests {
             node.setCoordinate(carried);
         }
 
-        CoordinateReport known = node.getCoordinate();
+        CoordinateReport known = node.findCoordinate();
 
         if (known != null && !request.isResent()) {
             this.client.getCoordinates().update(reply.getSender(), known, nowMillis - request.getSentMillis(), nowMillis);
@@ -243,7 +243,7 @@ final class NodeRequests {
     }
 
     private void transmit(@NotNull NodeSession node, @NotNull Message message, boolean padded, long number) {
-        InetSocketAddress address = node.getSocketAddress();
+        InetSocketAddress address = node.findSocketAddress();
 
         if (address == null) {
             return;

@@ -121,7 +121,7 @@ public final class CursorContext {
     /**
      * @return the context whose picture is shown when this context has none, or {@code null} for {@link #NORMAL}
      */
-    public @Nullable CursorContext getFallback() {
+    public @Nullable CursorContext findFallback() {
         return this.fallback;
     }
 

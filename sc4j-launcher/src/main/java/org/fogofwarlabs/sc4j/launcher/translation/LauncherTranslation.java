@@ -109,7 +109,7 @@ public final class LauncherTranslation implements Translator, Closeable {
     /**
      * @return the id of the chosen preset, or {@code null} for none; the preset may not be installed
      */
-    public synchronized @Nullable String getChosenPreset() {
+    public synchronized @Nullable String findChosenPreset() {
         return this.chosenPreset;
     }
 
@@ -123,7 +123,7 @@ public final class LauncherTranslation implements Translator, Closeable {
     /**
      * @return the id of the chosen and installed preset whose service translates, or {@code null} while the launcher does not translate
      */
-    public @Nullable String getActivePresetId() {
+    public @Nullable String findActivePresetId() {
         TranslationService active = this.service;
 
         return active == null ? null : active.getPreset().getId();
@@ -145,7 +145,7 @@ public final class LauncherTranslation implements Translator, Closeable {
      * @param preset the preset
      * @return the running or the last ended download of the preset in this launcher run, or {@code null} for none
      */
-    public @Nullable PresetDownload getDownload(@NotNull TranslationPreset preset) {
+    public @Nullable PresetDownload findDownload(@NotNull TranslationPreset preset) {
         return this.downloads.get(preset.getId());
     }
 

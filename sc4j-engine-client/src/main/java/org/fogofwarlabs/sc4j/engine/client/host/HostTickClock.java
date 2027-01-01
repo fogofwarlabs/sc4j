@@ -15,4 +15,17 @@ public interface HostTickClock {
      * @throws IllegalStateException if the platform call fails
      */
     int readTicks();
+
+    /**
+     * Reads how far the tick counter is ahead of an earlier reading of the same clock. On Windows x64 the earlier reading is the one the
+     * operating system keeps for every program, otherwise one taken just before.
+     *
+     * @return the wrapped 32-bit difference in milliseconds, usually {@code 0}
+     * @throws IllegalStateException if the platform call fails
+     */
+    default int readElapsedTicks() {
+        int earlier = this.readTicks();
+
+        return this.readTicks() - earlier;
+    }
 }

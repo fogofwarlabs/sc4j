@@ -95,7 +95,7 @@ final class SettingsSchemaTest {
                                         SettingType.STRING),
                                 schema.getDefinitions().stream().map(SettingDefinition::getType).toList());
         Assertions.assertEquals(List.of("sc4r"), ((FileSetting) schema.getDefinitions().get(1)).getExtensions());
-        Assertions.assertEquals(4, schema.getDefinitions().get(4).getDefaultValue());
+        Assertions.assertEquals(4, schema.getDefinitions().get(4).findDefaultValue());
         Assertions.assertNull(schema.findDefinition("missing"));
     }
 
@@ -129,7 +129,7 @@ final class SettingsSchemaTest {
 
     @Test
     void validate_should_accept_values_that_pass_every_check(@TempDir @NotNull Path directory) throws IOException {
-        SettingsSchema schema = readValid(SCHEMA);
+        SettingsSchema schema = readValid(SCHEMA).withPlaceChecks();
         Path replay = Files.writeString(directory.resolve("game.SC4R"), "replay");
 
         createGameFolder(directory);
@@ -145,7 +145,7 @@ final class SettingsSchemaTest {
 
     @Test
     void validate_should_report_failed_checks_with_the_setting_message(@TempDir @NotNull Path directory) throws IOException {
-        SettingsSchema schema = readValid(SCHEMA);
+        SettingsSchema schema = readValid(SCHEMA).withPlaceChecks();
         Map<String, Object> values = new HashMap<>();
 
         Files.writeString(directory.resolve("game.info"), "info");
@@ -215,15 +215,37 @@ final class SettingsSchemaTest {
         Assertions.assertEquals(1, result.getProblems().size());
         Assertions.assertEquals(ProblemCode.VALUE_REQUIRED, result.getProblems().getFirst().getCode());
         Assertions.assertEquals("folder", result.getProblems().getFirst().getSubject());
-        Assertions.assertNull(result.getProblems().getFirst().getMessage());
+        Assertions.assertNull(result.getProblems().getFirst().findMessage());
     }
 
     @Test
-    void validate_should_report_a_directory_that_does_not_exist(@TempDir @NotNull Path directory) throws IOException {
+    void validate_should_report_places_that_do_not_exist_with_place_checks(@TempDir @NotNull Path directory) throws IOException {
         SettingsSchema schema = readValid(SCHEMA);
-        ValidationResult result = schema.validate(Map.of("folder", directory.resolve("missing").toString()));
+        Map<String, Object> values = Map.of("folder", directory.resolve("missing").toString(), "replay", directory.resolve("missing.sc4r").toString());
+        ValidationResult result = schema.withPlaceChecks().validate(values);
 
-        Assertions.assertEquals(List.of(ProblemCode.VALUE_DIRECTORY), result.getProblems().stream().map(ValidationProblem::getCode).toList());
+        Assertions.assertTrue(schema.validate(values).isValid(), schema.validate(values).describe());
+        Assertions.assertEquals(List.of(ProblemCode.VALUE_DIRECTORY, ProblemCode.VALUE_FILE),
+                                result.getProblems().stream().map(ValidationProblem::getCode).toList());
+    }
+
+    @Test
+    void validate_should_check_the_extension_of_a_file_without_looking_at_the_disk() throws IOException {
+        SettingsSchema schema = readValid(SCHEMA);
+
+        Assertions.assertTrue(schema.validate(Map.of("folder", "game", "replay", "missing.SC4R")).isValid());
+        Assertions.assertTrue(schema.validate(Map.of("folder", "game", "replay", "missing.txt")).hasProblem(ProblemCode.VALUE_EXTENSION));
+    }
+
+    @Test
+    void with_place_checks_should_reach_the_elements_of_a_list(@TempDir @NotNull Path directory) {
+        LocalizedText label = LocalizedText.of(Map.of("en", "Replays"));
+        FileSetting replay = new FileSetting("replay", label, null, false, null, null, List.of());
+        SettingsSchema schema = SettingsSchema.of(List.of(new ListSetting<>("replays", label, null, false, null, null, replay, 0, 4)));
+        Map<String, Object> values = Map.of("replays", List.of(directory.resolve("missing.sc4r").toString()));
+
+        Assertions.assertTrue(schema.validate(values).isValid());
+        Assertions.assertTrue(schema.withPlaceChecks().validate(values).hasProblem(ProblemCode.VALUE_FILE));
     }
 
     @Test

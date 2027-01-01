@@ -168,7 +168,7 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @Nullable TechType getResearchedTech(@NotNull Unit producer) {
+    public @Nullable TechType findResearchedTech(@NotNull Unit producer) {
         int value = requireAttached(this.researchTechs).get(producer.getIndex());
 
         return value != NONE ? requireAttached(this.techRegistry).get(value - 1) : null;
@@ -182,7 +182,7 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @Nullable UpgradeType getResearchedUpgrade(@NotNull Unit producer) {
+    public @Nullable UpgradeType findResearchedUpgrade(@NotNull Unit producer) {
         int value = requireAttached(this.researchUpgrades).get(producer.getIndex());
 
         return value != NONE ? requireAttached(this.upgradeRegistry).get(value - 1) : null;
@@ -231,9 +231,9 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
      */
     @Override
     public int getResearchTotalTime(@NotNull Unit producer) {
-        TechType tech = this.getResearchedTech(producer);
-        UpgradeType upgrade = this.getResearchedUpgrade(producer);
-        Player owner = producer.getOwner();
+        TechType tech = this.findResearchedTech(producer);
+        UpgradeType upgrade = this.findResearchedUpgrade(producer);
+        Player owner = producer.findOwner();
 
         if (tech != null) {
             return this.getResearchTime(tech);
@@ -330,7 +330,7 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
     @Override
     public @NotNull ActionVerdict checkResearch(@NotNull Unit producer, @NotNull TechType tech) {
         ProductionRules attachedRules = requireAttached(this.rules);
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
         ActionVerdict verdict = this.checkProducer(producer, owner);
         int techIndex = requireAttached(this.techRegistry).indexOf(tech);
 
@@ -363,7 +363,7 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
     @Override
     public @NotNull ActionVerdict checkUpgrade(@NotNull Unit producer, @NotNull UpgradeType upgrade) {
         ProductionRules attachedRules = requireAttached(this.rules);
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
         ActionVerdict verdict = this.checkProducer(producer, owner);
         int upgradeIndex = requireAttached(this.upgradeRegistry).indexOf(upgrade);
 
@@ -393,7 +393,7 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
     @Override
     public @NotNull ActionVerdict startResearch(@NotNull Unit producer, @NotNull TechType tech) {
         ActionVerdict verdict = this.checkResearch(producer, tech);
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
 
         if (!verdict.isAllowed() || owner == null) {
             return verdict;
@@ -421,7 +421,7 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
     @Override
     public @NotNull ActionVerdict startUpgrade(@NotNull Unit producer, @NotNull UpgradeType upgrade) {
         ActionVerdict verdict = this.checkUpgrade(producer, upgrade);
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
 
         if (!verdict.isAllowed() || owner == null) {
             return verdict;
@@ -451,9 +451,9 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
      */
     @Override
     public boolean cancelResearch(@NotNull Unit producer) {
-        TechType tech = this.getResearchedTech(producer);
-        UpgradeType upgrade = this.getResearchedUpgrade(producer);
-        Player owner = producer.getOwner();
+        TechType tech = this.findResearchedTech(producer);
+        UpgradeType upgrade = this.findResearchedUpgrade(producer);
+        Player owner = producer.findOwner();
 
         if (tech == null && upgrade == null) {
             return false;
@@ -496,7 +496,7 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
 
-        for (Unit producer = pool.getFirstUsed(); producer != null; producer = pool.getNextUsed(producer)) {
+        for (Unit producer = pool.findFirstUsed(); producer != null; producer = pool.findNextUsed(producer)) {
             if (producer.isInWorld() && producer.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
                 this.updateResearch(producer);
             }
@@ -505,7 +505,7 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
 
     private void updateResearch(@NotNull Unit producer) {
         int index = producer.getIndex();
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
         IntColumn remaining = requireAttached(this.remainingTimes);
 
         if (owner == null || !this.isResearching(producer)) {
@@ -525,8 +525,8 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
         }
 
         GameContent attachedContent = requireAttached(this.content);
-        TechType tech = this.getResearchedTech(producer);
-        UpgradeType upgrade = this.getResearchedUpgrade(producer);
+        TechType tech = this.findResearchedTech(producer);
+        UpgradeType upgrade = this.findResearchedUpgrade(producer);
         int level = 1;
 
         if (tech != null) {
@@ -600,8 +600,8 @@ public class StandardResearchSystem implements ResearchSystem, TickPhase {
 
         EntityPool<Unit> pool = requireAttached(this.units);
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
-            if (unit.getOwner() == owner && researches.get(unit.getIndex()) == typeIndex + 1) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
+            if (unit.findOwner() == owner && researches.get(unit.getIndex()) == typeIndex + 1) {
                 return true;
             }
         }

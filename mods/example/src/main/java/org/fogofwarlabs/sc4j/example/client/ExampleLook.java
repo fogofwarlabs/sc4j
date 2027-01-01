@@ -110,12 +110,12 @@ public final class ExampleLook extends StandardLook {
 
             List<CommandButton> withPause = new ArrayList<>(buttons);
 
-            withPause.add(pause.isPaused(first) ? CommandButton.builder(resumeLabel, resumeAction).build()
-                                                : CommandButton.builder(pauseLabel, pauseAction).build());
+            withPause.add(pause.isPaused(first) ? new CommandButton.Builder(resumeLabel, resumeAction).build()
+                                                : new CommandButton.Builder(pauseLabel, pauseAction).build());
 
             return withPause;
         };
 
-        return new CommandCardSetup(source, card.getDefaultAction(), card.getCancelAction(), card.getOrderTexts());
+        return new CommandCardSetup(source, card.findDefaultAction(), card.findCancelAction(), card.findOrderTexts());
     }
 }

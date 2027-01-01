@@ -45,8 +45,8 @@ public final class LinkRoomJoin implements RoomJoin<LinkParticipant> {
      * @return why the host's session or its room admission refused the join, or {@code null} if neither did
      */
     @Override
-    public @Nullable JoinRefusal getRefusal() {
-        return this.channel.getJoinRefusal();
+    public @Nullable JoinRefusal findRefusal() {
+        return this.channel.findJoinRefusal();
     }
 
     /**
@@ -66,7 +66,7 @@ public final class LinkRoomJoin implements RoomJoin<LinkParticipant> {
     /**
      * @return why the channel to the room's host closed, or {@code null} while it is connecting or open, or if its owner closed it
      */
-    public @Nullable ChannelFailure getFailure() {
-        return this.channel.getFailure();
+    public @Nullable ChannelFailure findFailure() {
+        return this.channel.findFailure();
     }
 }

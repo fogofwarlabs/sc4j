@@ -1,0 +1,27 @@
+public interface org.fogofwarlabs.sc4j.engine.script.RequiresWasmtime extends java.lang.annotation.Annotation {
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.WasmtimeTestResources {
+  public static final java.lang.String WASMTIME_FOLDER_PROPERTY = "sc4j.wasmtime.dir";
+  public static java.nio.file.Path requireLibraryFile();
+  public static org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRuntime openScriptRuntime() throws java.io.IOException;
+  public static synchronized org.fogofwarlabs.sc4j.engine.script.ScriptRuntime requireScriptRuntime() throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario implements java.lang.AutoCloseable {
+  public boolean isAnswered(long);
+  public int countEvents(java.lang.String);
+  public java.util.Map<java.lang.String, java.lang.Object> awaitAnswer(long);
+  public java.util.Map<java.lang.String, java.lang.Object> awaitEvent(java.lang.String);
+  public java.util.Map<java.lang.String, java.lang.Object> call(java.lang.String, java.util.Map<java.lang.String, java.lang.Object>);
+  public java.util.Map<java.lang.String, java.lang.Object> evaluate(java.lang.String);
+  public java.util.Map<java.lang.String, java.lang.Object> evaluateValue(java.lang.String);
+  public java.util.Map<java.lang.String, java.lang.Object> send(java.lang.String, java.util.Map<java.lang.String, java.lang.Object>);
+  public long post(java.lang.String, java.util.Map<java.lang.String, java.lang.Object>);
+  public static java.util.List<java.lang.Object> asList(java.lang.Object);
+  public static java.util.List<java.util.Map<java.lang.String, java.lang.Object>> readTargets(int) throws java.io.IOException, java.lang.InterruptedException;
+  public static java.util.Map<java.lang.String, java.lang.Object> asObject(java.lang.Object);
+  public static org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario connect(int, java.lang.Runnable) throws java.io.IOException, java.lang.InterruptedException;
+  public void close();
+}

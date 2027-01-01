@@ -100,21 +100,21 @@ public final class ScriptDebugProperty {
     /**
      * @return the value of a data property, {@code null} for an accessor
      */
-    public @Nullable ScriptDebugValue getValue() {
+    public @Nullable ScriptDebugValue findValue() {
         return this.value;
     }
 
     /**
      * @return the getter of an accessor, {@code null} for a data property
      */
-    public @Nullable ScriptDebugValue getGetter() {
+    public @Nullable ScriptDebugValue findGetter() {
         return this.getter;
     }
 
     /**
      * @return the setter of an accessor, {@code null} for a data property
      */
-    public @Nullable ScriptDebugValue getSetter() {
+    public @Nullable ScriptDebugValue findSetter() {
         return this.setter;
     }
 }

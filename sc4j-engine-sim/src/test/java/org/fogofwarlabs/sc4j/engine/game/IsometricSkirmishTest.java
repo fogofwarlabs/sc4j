@@ -82,7 +82,7 @@ final class IsometricSkirmishTest {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
         int count = 0;
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
             count++;
         }
 
@@ -92,7 +92,7 @@ final class IsometricSkirmishTest {
     private static void assertUnitsOnCells(@NotNull Game game, @NotNull GridTopology cells) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
             int column = cells.findColumn(unit.getPositionX(), unit.getPositionY());
             int row = cells.findRow(unit.getPositionX(), unit.getPositionY());
 

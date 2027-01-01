@@ -50,7 +50,7 @@ public final class GiveUnitsAction extends UnitAction {
     protected boolean apply(@NotNull TriggerContext context, @NotNull Unit unit) {
         Player receiver = this.targetPlayer.findFirst(context);
 
-        if (receiver == null || receiver == unit.getOwner()) {
+        if (receiver == null || receiver == unit.findOwner()) {
             return false;
         }
 

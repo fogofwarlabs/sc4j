@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.ui;
 
 import javafx.scene.control.Button;
+import org.fogofwarlabs.sc4j.base.text.WebAddressUtils;
 import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
 import org.fogofwarlabs.sc4j.launcher.app.InstalledMods;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherController;
@@ -12,6 +13,7 @@ import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.install.ModReleaseState;
 import org.fogofwarlabs.sc4j.launcher.install.ModSource;
 import org.fogofwarlabs.sc4j.launcher.ui.mods.ModArt;
+import org.fogofwarlabs.sc4j.launcher.ui.mods.ModPermissionsDialog;
 import org.fogofwarlabs.sc4j.launcher.ui.mods.ModReleaseDialogs;
 import org.fogofwarlabs.sc4j.launcher.ui.mods.ModsScreen;
 import org.fogofwarlabs.sc4j.manifest.ModFolder;
@@ -73,7 +75,7 @@ final class ModsPresenter {
      */
     void selectLastMod() {
         ModCatalog catalog = this.controller.getMods().getCatalog();
-        String selectedJar = this.controller.getMods().getSelectedJar();
+        String selectedJar = this.controller.getMods().findSelectedJar();
         ModEntry entry = selectedJar == null ? null : catalog.findByJarName(selectedJar);
 
         if (entry == null && !catalog.getEntries().isEmpty()) {
@@ -131,7 +133,7 @@ final class ModsPresenter {
              */
             @Override
             public void onUpdate(@NotNull ModEntry entry) {
-                ModRelease release = mods.getUpdate(entry.getJarName());
+                ModRelease release = mods.findUpdate(entry.getJarName());
 
                 if (release != null) {
                     ModsPresenter.this.createReleaseDialogs().openUpdate(entry, release);
@@ -186,7 +188,7 @@ final class ModsPresenter {
              */
             @Override
             public void onOpenWebsite(@NotNull String address) {
-                ModsPresenter.this.services.getShowDocument().accept(address);
+                ModsPresenter.this.services.getShowDocument().accept(WebAddressUtils.parse(address).toASCIIString());
             }
 
             /**
@@ -197,13 +199,23 @@ final class ModsPresenter {
              */
             @Override
             public void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder) {
-                ModManifest manifest = entry.getManifest();
+                ModManifest manifest = entry.findManifest();
 
                 if (manifest != null) {
-                    Path storage = ModsPresenter.this.services.getInstall().getModFiles(manifest.getId()).resolveFolder(folder.getPath());
+                    Path storage = ModsPresenter.this.services.getInstall().getModLayout(manifest.getId()).resolveFolder(folder.getPath());
 
                     ModsPresenter.this.services.getOpenFolder().accept(storage);
                 }
+            }
+
+            /**
+             * Called when the user opens what the mod is allowed for always.
+             *
+             * @param entry the mod
+             */
+            @Override
+            public void onOpenPermissions(@NotNull ModEntry entry) {
+                ModsPresenter.this.openPermissions(entry);
             }
         };
         ModsScreen created = new ModsScreen(this.services.getInstall(), catalog, this.window.getTexts(), this.window.getImageScale(),
@@ -212,6 +224,14 @@ final class ModsPresenter {
         created.setUpdates(mods.getUpdateTags());
 
         return created;
+    }
+
+    private void openPermissions(@NotNull ModEntry entry) {
+        ModManifest manifest = entry.findManifest();
+
+        if (manifest != null) {
+            new ModPermissionsDialog(this.window.getShell(), this.window.getTexts(), this.services.getPermissionsFile(), manifest.getId()).open();
+        }
     }
 
     private @NotNull ModReleaseDialogs createReleaseDialogs() {
@@ -245,7 +265,7 @@ final class ModsPresenter {
      * @param form  the mod's settings form
      */
     private void confirmRun(@NotNull ModEntry entry, @NotNull SettingsForm form) {
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
         RunControl runs = this.controller.getRuns();
 
         if (manifest == null || !runs.canStart(entry)) {
@@ -262,7 +282,7 @@ final class ModsPresenter {
 
         LauncherTexts texts = this.window.getTexts();
         LauncherShell shell = this.window.getShell();
-        ModRelease newer = this.controller.getMods().getUpdate(entry.getJarName());
+        ModRelease newer = this.controller.getMods().findUpdate(entry.getJarName());
         boolean older = state == ModReleaseState.OLDER && newer != null;
         ModalDialog dialog = new ModalDialog(texts.get(older ? "run.version.older.title" : "run.version.unreleased.title"));
         Button cancel = ButtonUtils.createButton(texts.get("mods.cancel"), ButtonRole.SECONDARY);

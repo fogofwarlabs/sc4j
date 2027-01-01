@@ -40,8 +40,8 @@ final class TranslationRequestTest {
         TranslationContext context = new TranslationContext.Builder().setTextKind("chat message").build();
         TranslationRequest request = new TranslationRequest.Builder("hello", Locale.KOREAN).setContext(context).build();
 
-        Assertions.assertSame(context, request.getContext());
-        Assertions.assertNull(new TranslationRequest.Builder("hello", Locale.KOREAN).build().getContext());
+        Assertions.assertSame(context, request.findContext());
+        Assertions.assertNull(new TranslationRequest.Builder("hello", Locale.KOREAN).build().findContext());
     }
 
     @Test
@@ -51,7 +51,7 @@ final class TranslationRequestTest {
 
         Assertions.assertEquals(TranslationStatus.UNAVAILABLE, translation.getStatus());
         Assertions.assertEquals("hello", translation.getTranslatedText());
-        Assertions.assertNull(translation.getSource());
+        Assertions.assertNull(translation.findSource());
         Assertions.assertFalse(translation.isTranslated());
     }
 }

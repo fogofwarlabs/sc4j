@@ -108,7 +108,7 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
      * @return the player whose resources a session without local player shows, or {@code null} for none
      */
     @Override
-    public @Nullable Player getViewedPlayer() {
+    public @Nullable Player findViewedPlayer() {
         return this.viewedPlayer;
     }
 
@@ -160,7 +160,7 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
 
         theme.get(HudStyles.RESOURCE_BAR).draw(canvas, x, y, this.getWidth(), this.getHeight());
 
-        Player localPlayer = this.view.getLocalPlayer();
+        Player localPlayer = this.view.findLocalPlayer();
         Player player = localPlayer != null ? localPlayer : this.viewedPlayer;
 
         if (player == null) {

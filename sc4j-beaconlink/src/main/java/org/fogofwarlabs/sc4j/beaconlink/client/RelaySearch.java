@@ -42,7 +42,7 @@ final class RelaySearch {
     /**
      * @return the channel to the relay with the lowest delay to the other side, or {@code null} if no relay answered
      */
-    @Nullable PeerChannel getBest() {
+    @Nullable PeerChannel findBest() {
         return this.best;
     }
 

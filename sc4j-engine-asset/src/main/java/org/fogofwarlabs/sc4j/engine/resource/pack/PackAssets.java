@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.engine.resource.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.resource.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
@@ -11,7 +13,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -81,14 +82,25 @@ public final class PackAssets implements ResourceProvider, Closeable {
     }
 
     /**
-     * Opens a pack folder or zip archive.
+     * Opens a pack folder.
      *
-     * @param path the pack folder or zip archive
+     * @param folder the pack folder
      * @return the opened pack; the caller closes it
-     * @throws IOException if the pack cannot be opened or its manifest is invalid
+     * @throws IOException if the manifest is missing or invalid
      */
-    public static @NotNull PackAssets open(@NotNull Path path) throws IOException {
-        return open(PackSource.open(path));
+    public static @NotNull PackAssets open(@NotNull LocalFolder folder) throws IOException {
+        return open(PackSource.open(folder));
+    }
+
+    /**
+     * Opens a pack in a zip archive.
+     *
+     * @param archive the zip archive, whose root is the pack root
+     * @return the opened pack; the caller closes it
+     * @throws IOException if the archive cannot be opened or its manifest is missing or invalid
+     */
+    public static @NotNull PackAssets open(@NotNull LocalFile archive) throws IOException {
+        return open(PackSource.open(archive));
     }
 
     /**

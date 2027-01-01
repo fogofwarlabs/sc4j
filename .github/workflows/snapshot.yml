@@ -58,7 +58,8 @@ jobs:
           - platform: macos-arm64
             classifier: macosx-arm64
             runner: macos-latest
-    runs-on: ${{ matrix.runner }}
+    # GitHub has too few macOS machines: a repeated macOS job runs on the Mac of the project, which also repeats the jobs without a machine.
+    runs-on: ${{ matrix.runner == 'macos-latest' && github.run_attempt > 1 && github.repository_owner == 'fogofwarlabs' && 'sc4j-mac' || matrix.runner }}
     timeout-minutes: 120
     defaults:
       run:
@@ -129,7 +130,7 @@ jobs:
               ./gradlew "$@"
             fi
           }
-          run_gradle test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
+          run_gradle test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest :sc4j-engine:wasmtimeTest -Psc4j.render.smoke=false
           if [ ! -f "build/distributions/SC4J-$VERSION-$PLATFORM.zip" ]; then
             echo "::error::The runner built no SC4J-$VERSION-$PLATFORM.zip."
             exit 1

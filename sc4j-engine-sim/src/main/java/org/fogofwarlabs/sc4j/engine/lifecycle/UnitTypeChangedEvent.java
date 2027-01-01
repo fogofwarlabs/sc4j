@@ -13,7 +13,7 @@ import java.util.Objects;
 
 /**
  * Announces a unit in the game with a new type ({@link UnitLifecycle#setType}), for example one that morphs into another, or one that moves to
- * or from no type: the new type ({@link Unit#getType()}) is {@code null} for no type.
+ * or from no type: the new type ({@link Unit#findType()}) is {@code null} for no type.
  */
 public final class UnitTypeChangedEvent extends PostEvent {
     /**
@@ -26,7 +26,7 @@ public final class UnitTypeChangedEvent extends PostEvent {
      * Copies the values of a published event into a copy ({@link EventCopier}).
      */
     private static void copy(@NotNull UnitTypeChangedEvent source, @NotNull UnitTypeChangedEvent target) {
-        target.set(source.getUnit(), source.getPreviousType());
+        target.set(source.getUnit(), source.findPreviousType());
     }
 
 
@@ -58,7 +58,7 @@ public final class UnitTypeChangedEvent extends PostEvent {
     /**
      * @return the type the unit had before, or {@code null} if it had none
      */
-    public @Nullable UnitType getPreviousType() {
+    public @Nullable UnitType findPreviousType() {
         return this.previousType;
     }
 

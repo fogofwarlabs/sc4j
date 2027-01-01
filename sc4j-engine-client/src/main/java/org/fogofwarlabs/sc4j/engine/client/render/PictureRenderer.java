@@ -203,7 +203,7 @@ public final class PictureRenderer implements AutoCloseable {
      * @throws IllegalStateException if the pool is closed
      */
     public @NotNull Texture getTexture(@NotNull Picture picture, int teamColor) {
-        int color = picture.getTeamMask() != null ? teamColor & RGB_MASK : NO_TEAM_COLOR;
+        int color = picture.findTeamMask() != null ? teamColor & RGB_MASK : NO_TEAM_COLOR;
         Map<Integer, ResidentResource<UploadedTexture>> byColor = this.composed.computeIfAbsent(picture, key -> new HashMap<>());
         ResidentResource<UploadedTexture> entry = byColor.get(color);
 
@@ -419,7 +419,7 @@ public final class PictureRenderer implements AutoCloseable {
                           float x, float y, float width, float height,
                           float left, float top, float right, float bottom,
                           int color) {
-        boolean masked = drawn.getTeamMask() != null;
+        boolean masked = drawn.findTeamMask() != null;
 
         if (masked && !this.canvas.supportsMaterial(TEAM_COLOR_MATERIAL)) {
             this.canvas.drawTexture(this.getTexture(drawn, teamColor), x, y, width, height, left, top, right, bottom, color);

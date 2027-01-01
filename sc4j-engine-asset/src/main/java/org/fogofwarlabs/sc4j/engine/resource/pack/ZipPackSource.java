@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.resource.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceInput;
 import org.jetbrains.annotations.NotNull;
 
@@ -8,7 +9,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
-import java.nio.file.Path;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -20,11 +20,11 @@ final class ZipPackSource implements PackSource {
      * Reads one entry of the archive from any offset: a stored entry seeks to the offset, a compressed entry is decompressed up to it.
      */
     private static final class EntryInput implements ResourceInput {
-        private final @NotNull Path archive;
+        private final @NotNull LocalFile archive;
         private final @NotNull ZipFile zip;
         private final @NotNull ZipEntry entry;
 
-        private EntryInput(@NotNull Path archive, @NotNull ZipFile zip, @NotNull ZipEntry entry) {
+        private EntryInput(@NotNull LocalFile archive, @NotNull ZipFile zip, @NotNull ZipEntry entry) {
             this.archive = archive;
             this.zip     = zip;
             this.entry   = entry;
@@ -74,7 +74,7 @@ final class ZipPackSource implements PackSource {
     }
 
 
-    private final @NotNull Path archive;
+    private final @NotNull LocalFile archive;
     private final @NotNull ZipFile zip;
 
     /**
@@ -83,9 +83,9 @@ final class ZipPackSource implements PackSource {
      * @param archive the zip archive
      * @throws IOException if the archive cannot be opened
      */
-    ZipPackSource(@NotNull Path archive) throws IOException {
+    ZipPackSource(@NotNull LocalFile archive) throws IOException {
         this.archive = archive;
-        this.zip     = new ZipFile(archive.toFile());
+        this.zip     = new ZipFile(archive.resolvePath(false).toFile());
     }
 
     /**
@@ -93,7 +93,7 @@ final class ZipPackSource implements PackSource {
      */
     @Override
     public @NotNull String getLocation() {
-        return this.archive.toString();
+        return this.archive.getLocation();
     }
 
 

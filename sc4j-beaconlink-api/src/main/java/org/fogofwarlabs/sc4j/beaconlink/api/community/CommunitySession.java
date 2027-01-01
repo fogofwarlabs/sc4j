@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.api.community;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
 import org.jetbrains.annotations.NotNull;
@@ -56,7 +57,7 @@ public interface CommunitySession {
      * @param player the player
      * @return the merged presence, or {@code null} if the session holds no live presence of the player
      */
-    @Nullable PlayerPresence getPresence(@NotNull LinkPlayer player);
+    @Nullable PlayerPresence findPresence(@NotNull LinkPlayer player);
 
     /**
      * @return the friends: players whose presence the session follows in their player topics, in the order they were added
@@ -107,6 +108,7 @@ public interface CommunitySession {
      *
      * @param offline whether the session appears offline
      */
+    @OpenToMods("Reaches only players of the link.")
     void setAppearOffline(boolean offline);
 
     /**
@@ -127,6 +129,7 @@ public interface CommunitySession {
      *
      * @param player the player
      */
+    @OpenToMods("Reaches only players of the link.")
     void ignore(@NotNull LinkPlayer player);
 
     /**
@@ -134,6 +137,7 @@ public interface CommunitySession {
      *
      * @param player the player
      */
+    @OpenToMods("Reaches only players of the link.")
     void unignore(@NotNull LinkPlayer player);
 
     /**
@@ -144,6 +148,7 @@ public interface CommunitySession {
      * @throws IllegalArgumentException if the player is this session's own
      * @throws IllegalStateException    if the session has {@value #MAXIMUM_FRIENDS} friends
      */
+    @OpenToMods("Reaches only players of the link.")
     void addFriend(@NotNull LinkPlayer player);
 
     /**
@@ -151,6 +156,7 @@ public interface CommunitySession {
      *
      * @param player the player
      */
+    @OpenToMods("Reaches only players of the link.")
     void removeFriend(@NotNull LinkPlayer player);
 
     /**

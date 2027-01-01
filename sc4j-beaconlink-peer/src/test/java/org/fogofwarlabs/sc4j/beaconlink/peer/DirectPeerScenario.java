@@ -51,7 +51,7 @@ final class DirectPeerScenario {
         }
 
         @NotNull Envelope getEnvelope() {
-            Envelope envelope = Envelope.decode(this.datagram, this.datagram.length).getEnvelope();
+            Envelope envelope = Envelope.decode(this.datagram, this.datagram.length).findEnvelope();
 
             Assertions.assertNotNull(envelope, "the peer sent a datagram it cannot decode");
 

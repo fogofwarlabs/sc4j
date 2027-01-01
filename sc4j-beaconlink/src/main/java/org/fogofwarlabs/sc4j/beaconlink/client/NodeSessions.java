@@ -115,7 +115,7 @@ final class NodeSessions {
         List<NodeSession> homeNodes = new ArrayList<>(HomeNodeListUtils.MAXIMUM_COUNT);
 
         for (NodeSession node : this.nodes) {
-            if (homeNodes.size() < HomeNodeListUtils.MAXIMUM_COUNT && node.isRegistered() && node.getEndpoint() != null) {
+            if (homeNodes.size() < HomeNodeListUtils.MAXIMUM_COUNT && node.isRegistered() && node.findEndpoint() != null) {
                 homeNodes.add(node);
             }
         }
@@ -130,7 +130,7 @@ final class NodeSessions {
         List<NodeEndpoint> endpoints = new ArrayList<>(HomeNodeListUtils.MAXIMUM_COUNT);
 
         for (NodeSession node : this.getHomeNodes()) {
-            NodeEndpoint endpoint = node.getEndpoint();
+            NodeEndpoint endpoint = node.findEndpoint();
 
             if (endpoint != null) {
                 endpoints.add(endpoint);
@@ -143,10 +143,10 @@ final class NodeSessions {
     /**
      * @return the address the first registered node observed for the session, or {@code null} while no node is registered
      */
-    @Nullable InetSocketAddress getObservedAddress() {
+    @Nullable InetSocketAddress findObservedAddress() {
         for (NodeSession node : this.nodes) {
             if (node.isRegistered()) {
-                return node.getObservedAddress();
+                return node.findObservedAddress();
             }
         }
 
@@ -160,7 +160,7 @@ final class NodeSessions {
         List<InetSocketAddress> observedAddresses = new ArrayList<>(this.nodes.size());
 
         for (NodeSession node : this.nodes) {
-            InetSocketAddress observed = node.getObservedAddress();
+            InetSocketAddress observed = node.findObservedAddress();
 
             if (node.isRegistered() && observed != null) {
                 observedAddresses.add(observed);
@@ -209,7 +209,7 @@ final class NodeSessions {
      */
     @Nullable NodeSession find(@NotNull InetSocketAddress address) {
         for (NodeSession node : this.nodes) {
-            if (address.equals(node.getSocketAddress())) {
+            if (address.equals(node.findSocketAddress())) {
                 return node;
             }
         }
@@ -223,7 +223,7 @@ final class NodeSessions {
      * @return {@code true} if the session keeps learned peers and knows fewer than {@value #FEW_LEARNED_PEERS} of them, {@code false} otherwise
      */
     boolean needsMore() {
-        return this.knownNodes.getPeersFile() != null && this.knownNodes.getPeerCount() < FEW_LEARNED_PEERS;
+        return this.knownNodes.findPeersFile() != null && this.knownNodes.getPeerCount() < FEW_LEARNED_PEERS;
     }
 
 
@@ -262,14 +262,14 @@ final class NodeSessions {
      * @param endpoints the reported peers with their keys
      */
     void learn(@NotNull NodeSession reporter, @NotNull List<@NotNull NodeEndpoint> endpoints) {
-        InetSocketAddress reporterAddress = reporter.getSocketAddress();
+        InetSocketAddress reporterAddress = reporter.findSocketAddress();
 
         if (reporter.isLearned() || reporterAddress == null) {
             return;
         }
 
         boolean localReporter = isLocalAddress(reporterAddress.getAddress());
-        MeshPeer peer = this.client.getPeer();
+        MeshPeer peer = this.client.findPeer();
         long nowMillis = this.client.getEpochMillis();
         int taken = 0;
 
@@ -297,7 +297,7 @@ final class NodeSessions {
      * @param node the node
      */
     void onRegistered(@NotNull NodeSession node) {
-        NodeEndpoint endpoint = node.getEndpoint();
+        NodeEndpoint endpoint = node.findEndpoint();
 
         if (endpoint != null) {
             this.knownNodes.recordSuccess(endpoint, this.client.getEpochMillis());
@@ -332,7 +332,7 @@ final class NodeSessions {
      * @param nowMillis the protocol clock time
      */
     void flush(long nowMillis) {
-        MeshPeer peer = this.client.getPeer();
+        MeshPeer peer = this.client.findPeer();
 
         if (peer != null) {
             this.knownNodes.recordSuccess(peer.getFullPeerEndpoints(), nowMillis);

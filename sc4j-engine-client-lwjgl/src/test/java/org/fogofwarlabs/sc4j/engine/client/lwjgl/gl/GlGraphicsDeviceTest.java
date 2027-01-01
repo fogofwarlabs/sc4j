@@ -200,6 +200,18 @@ final class GlGraphicsDeviceTest {
     }
 
     @Test
+    void read_pixels_should_refuse_a_rectangle_outside_the_target_and_a_small_receiver() {
+        HiddenWindowScenario.run((window, device) -> {
+            RenderTarget target = device.getWindowTarget();
+            ByteBuffer pixels = ByteBuffer.allocate(RGBA_BYTES);
+
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> target.readPixels(0, 1, 0, Integer.MAX_VALUE, 1, pixels));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> target.readPixels(0, 0, 1, 1, Integer.MAX_VALUE, pixels));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> target.readPixels(0, 0, 0, 2, 1, pixels));
+        });
+    }
+
+    @Test
     void texture_should_take_writes_inside_it_and_refuse_others() {
         HiddenWindowScenario.run((window, device) -> {
             try (Texture texture = device.createTexture(TARGET_SIZE, TARGET_SIZE, TexelFormat.RGBA8, TextureSampling.PICTURE)) {

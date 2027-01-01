@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.example;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardClientFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
-import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -28,11 +27,6 @@ import java.util.Deque;
  * keys and team colours. It needs no external data and declares no settings of its own.
  */
 public final class ExampleMod implements Mod {
-    /**
-     * The tool that prints the names of the example's maps, one per line.
-     */
-    public static final @NotNull String MAPS_TOOL = "maps";
-
     private final @NotNull Deque<IgnoreException.@NotNull Callback> releases;
 
     /**
@@ -49,8 +43,8 @@ public final class ExampleMod implements Mod {
      * A mod that refuses the run throws before it registers anything and releases what it opened itself.
      * <p>
      * Opens the example's pack and reads its content and maps from the example's class loader, then registers the rules and content of the
-     * example's games, the pack as the resource provider, the engine replay and save formats, its games for the engine's default headless tasks
-     * and client, the engine default client with the example's look and the tool {@value #MAPS_TOOL}.
+     * example's games, the pack as the resource provider, the engine replay and save formats, its games for the engine's default tasks
+     * and client, and the engine default client with the example's look.
      *
      * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run
      * @param registration receives the mod's registrations
@@ -89,15 +83,6 @@ public final class ExampleMod implements Mod {
         registration.registerSaveFormat(fileContext -> new EngineSaveFormat(fileContext.getIdentity(), setupCodec));
         registration.registerGames(definition -> new ExampleGames(definition, content, maps));
         registration.registerClient(new StandardClientFactory(new ExampleLookFactory(content)));
-        registration.registerTool(MAPS_TOOL, (run, arguments) -> printMaps(maps));
-    }
-
-    private static int printMaps(@NotNull ExampleMaps maps) {
-        for (MapReference map : maps.getReferences()) {
-            System.out.println(map.getName());
-        }
-
-        return 0;
     }
 
     /**

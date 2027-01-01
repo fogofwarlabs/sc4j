@@ -51,7 +51,13 @@ public final class CommandButton {
 
         private boolean enabled;
 
-        private Builder(@NotNull String label, @NotNull CommandAction action) {
+        /**
+         * Creates a {@link Builder} instance of an enabled button without description, hotkey, icon and cell.
+         *
+         * @param label  the shown label
+         * @param action the action the button runs
+         */
+        public Builder(@NotNull String label, @NotNull CommandAction action) {
             this.label  = label;
             this.action = action;
 
@@ -142,18 +148,6 @@ public final class CommandButton {
         }
     }
 
-    /**
-     * Creates a {@link Builder} instance of an enabled button without description, hotkey, icon and cell.
-     *
-     * @param label  the shown label
-     * @param action the action the button runs
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder(@NotNull String label, @NotNull CommandAction action) {
-        return new Builder(label, action);
-    }
-
-
     private final @NotNull String label;
     private final @NotNull CommandAction action;
 
@@ -188,7 +182,7 @@ public final class CommandButton {
      * @throws IllegalArgumentException if the hotkey is {@link Key#UNKNOWN}
      */
     public CommandButton(@NotNull String label, @Nullable Key hotkey, @NotNull CommandAction action, @Nullable IconLookup icon) {
-        this(builder(label, action).setHotkey(hotkey != null ? Hotkey.of(hotkey) : null).setIcon(icon));
+        this(new Builder(label, action).setHotkey(hotkey != null ? Hotkey.of(hotkey) : null).setIcon(icon));
     }
 
     private CommandButton(@NotNull Builder builder) {
@@ -215,14 +209,14 @@ public final class CommandButton {
     /**
      * @return the line the button's tooltip shows under the label and the cost, or {@code null} for none
      */
-    public @Nullable StyledText getDescription() {
+    public @Nullable StyledText findDescription() {
         return this.description;
     }
 
     /**
      * @return the hotkey that presses the button, or {@code null} for none
      */
-    public @Nullable Hotkey getHotkey() {
+    public @Nullable Hotkey findHotkey() {
         return this.hotkey;
     }
 

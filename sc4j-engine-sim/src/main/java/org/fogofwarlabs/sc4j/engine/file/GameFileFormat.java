@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.file;
 
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.jetbrains.annotations.NotNull;
@@ -72,7 +71,7 @@ public interface GameFileFormat<S extends GameFileSummary> {
      * @return the created recording, or {@code null} if the format records no games
      * @throws IllegalArgumentException if the interval is negative, or the start lacks data the format needs
      */
-    default @Nullable GameRecording createRecording(@NotNull RecordingStart start, int checkpointInterval) {
+    default @Nullable GameRecording createRecording(@NotNull GameFileStart start, int checkpointInterval) {
         return null;
     }
 
@@ -88,14 +87,14 @@ public interface GameFileFormat<S extends GameFileSummary> {
     }
 
     /**
-     * Saves a game between two ticks: writes the file of its setup and its current state.
+     * Saves a game between two ticks: writes the file of its setup, the members of its session, the time and its current state.
      *
-     * @param game the game
+     * @param start the game between two ticks, with the members of its session and the time it is saved
      * @return the file contents, or {@code null} if the format saves no games
      * @throws IllegalStateException    if the game cannot be saved, for example because it cannot be snapshotted
      * @throws IllegalArgumentException if the format cannot write the game's setup
      */
-    default byte @Nullable [] writeSave(@NotNull Game game) {
+    default byte @Nullable [] writeSave(@NotNull GameFileStart start) {
         return null;
     }
 

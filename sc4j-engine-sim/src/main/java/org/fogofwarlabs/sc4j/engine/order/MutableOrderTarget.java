@@ -76,12 +76,12 @@ public final class MutableOrderTarget extends OrderTarget {
      */
     public @NotNull MutableOrderTarget set(@NotNull OrderTarget target) {
         if (target.hasPoint()) {
-            this.assign(true, target.getX(), target.getY(), target.getUnit());
+            this.assign(true, target.getX(), target.getY(), target.findUnit());
         } else {
-            this.assign(false, 0, 0, target.getUnit());
+            this.assign(false, 0, 0, target.findUnit());
         }
 
-        this.assignOperand(target.getOperand());
+        this.assignOperand(target.findOperand());
 
         return this;
     }

@@ -49,7 +49,7 @@ final class TriggerSystemTest {
         }
 
         @Override
-        public @Nullable Player getCurrentPlayer() {
+        public @Nullable Player findCurrentPlayer() {
             return this.currentPlayer;
         }
     }
@@ -251,7 +251,7 @@ final class TriggerSystemTest {
      */
     private static @NotNull TriggerAction createLog(@NotNull List<@NotNull String> log, int number) {
         return (context, running) -> {
-            Player player = context.getCurrentPlayer();
+            Player player = context.findCurrentPlayer();
 
             log.add("player " + (player != null ? player.getIndex() : -1) + " action " + number + " tick " +
                     context.getGame().getClock().getGameTime());

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.overlay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
@@ -80,7 +81,7 @@ final class OverlayTransferTest {
                                                : this.scenario.openClient(IDENTITY, List.of(ClientScenario.listed(node)),
                                                                           this.scenario.openNat(type).openEndpoint());
 
-        this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
+        this.scenario.await(() -> client.findObservedAddress() != null, "the client registers");
 
         return client;
     }
@@ -120,7 +121,7 @@ final class OverlayTransferTest {
             this.scenario.pollAll();
 
             for (TransferService<LinkParticipant> service : services) {
-                service.update();
+                service.poll();
             }
 
             frame.run();
@@ -152,8 +153,8 @@ final class OverlayTransferTest {
 
         try (TransferService<LinkParticipant> holderService = TransferService.open(new LinkNetwork(holder), clock);
              TransferService<LinkParticipant> requesterService = TransferService.open(new LinkNetwork(requester), clock);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink output = FileTransferSink.open(target)) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(target))) {
             TransferOffer offer = holderService.offer(KEY, input);
             TransferDownload<LinkParticipant> download = requesterService.request(holder.getParticipant(), KEY, output);
             long elapsed = this.runUntilDone(download, List.of(holderService, requesterService), () -> {
@@ -182,8 +183,8 @@ final class OverlayTransferTest {
             System.out.println("LINK TRANSFER: " + LARGE_PAYLOAD + " bytes in " + elapsed + " ms, other datagrams " + delays.size() + " of " +
                                sent[0] + ", " + LOBBY_DELAY_PERCENTILE + "th percentile " + percentile + " ms, longest " + longest + " ms");
 
-            Assertions.assertEquals(TransferState.COMPLETE, download.getState(), () -> String.valueOf(download.getFailure()));
-            Assertions.assertEquals(offer.getPayload(), download.getPayload());
+            Assertions.assertEquals(TransferState.COMPLETE, download.getState(), () -> String.valueOf(download.findFailure()));
+            Assertions.assertEquals(offer.getPayload(), download.findPayload());
             Assertions.assertTrue((sent[0] - delays.size()) * PERCENT <= sent[0] * LOBBY_LOSS_LIMIT_PERCENT,
                                   "other datagrams lost: " + (sent[0] - delays.size()) + " of " + sent[0]);
             Assertions.assertTrue(percentile <= LOBBY_DELAY_LIMIT_MILLIS,
@@ -207,7 +208,7 @@ final class OverlayTransferTest {
         this.connect(requester, relay);
         this.connect(holder, requester);
 
-        ParticipantChannel channel = holder.getOverlay().getChannel(requester.getParticipant());
+        ParticipantChannel channel = holder.getOverlay().findChannel(requester.getParticipant());
 
         Assertions.assertNotNull(channel);
         Assertions.assertTrue(channel.isRelayed());
@@ -218,8 +219,8 @@ final class OverlayTransferTest {
 
         try (TransferService<LinkParticipant> holderService = TransferService.open(new LinkNetwork(holder), clock);
              TransferService<LinkParticipant> requesterService = TransferService.open(new LinkNetwork(requester), clock);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink output = FileTransferSink.open(target)) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(target))) {
             holderService.offer(KEY, input);
 
             TransferDownload<LinkParticipant> download = requesterService.request(holder.getParticipant(), KEY, output);
@@ -229,7 +230,7 @@ final class OverlayTransferTest {
             System.out.println("LINK TRANSFER THROUGH A RELAY: " + RELAYED_PAYLOAD + " bytes in " + elapsed + " ms, relayed " +
                                relay.getRelayedCount());
 
-            Assertions.assertEquals(TransferState.COMPLETE, download.getState(), () -> String.valueOf(download.getFailure()));
+            Assertions.assertEquals(TransferState.COMPLETE, download.getState(), () -> String.valueOf(download.findFailure()));
             Assertions.assertTrue(relay.getRelayedCount() > 0);
         }
 

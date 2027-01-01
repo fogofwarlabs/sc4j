@@ -50,10 +50,10 @@ public class StandardResearchStrategy implements ResearchStrategy {
         EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
         Player player = context.getPlayer();
 
-        for (Unit producer = units.getFirstUsed(); producer != null; producer = units.getNextUsed(producer)) {
-            UnitType type = producer.getType();
+        for (Unit producer = units.findFirstUsed(); producer != null; producer = units.findNextUsed(producer)) {
+            UnitType type = producer.findType();
 
-            if (producer.getOwner() != player || type == null || !producer.isInWorld() || !producer.isComplete() ||
+            if (producer.findOwner() != player || type == null || !producer.isInWorld() || !producer.isComplete() ||
                 !context.getUnitTypes().has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
                 continue;
             }

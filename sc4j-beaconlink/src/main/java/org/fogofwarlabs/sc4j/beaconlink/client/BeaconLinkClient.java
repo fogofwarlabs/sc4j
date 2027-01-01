@@ -24,11 +24,12 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKind;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.net.LatencyEstimate;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
@@ -238,7 +239,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
         this.reachability.startFirewallCheck();
 
-        LOGGER.info("BEACON.LINK: session {0} opened with {1} nodes at {2}", this.participant, this.nodes.getAll().size(), this.getLocalAddress());
+        LOGGER.info("BEACON.LINK: session {0} opened with {1} nodes at {2}", this.participant, this.nodes.getAll().size(), this.findLocalAddress());
     }
 
     /**
@@ -258,11 +259,19 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
+     * @return {@code true} if a node is registered, so that rooms are listed, hosted and joined, {@code false} otherwise
+     */
+    @Override
+    public boolean isRegistered() {
+        return this.nodes.findObservedAddress() != null;
+    }
+
+    /**
      * @return the address the first registered node observed for this session, or {@code null} while no node is registered
      */
     @Override
-    public @Nullable InetSocketAddress getObservedAddress() {
-        return this.nodes.getObservedAddress();
+    public @Nullable InetSocketAddress findObservedAddress() {
+        return this.nodes.findObservedAddress();
     }
 
     /**
@@ -284,7 +293,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * @return why the session cannot reach Beacon.Link, or {@code null} while a node is registered or still being contacted for the first time
      */
     @Override
-    public @Nullable LinkFailure getFailure() {
+    public @Nullable LinkFailure findFailure() {
         return this.signedOut ? LinkFailure.SIGNED_OUT : this.nodes.findFailure();
     }
 
@@ -312,7 +321,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     /**
      * @return the peer embedded in this session, or {@code null} if none was attached
      */
-    public @Nullable MeshPeer getPeer() {
+    public @Nullable MeshPeer findPeer() {
         return this.peer;
     }
 
@@ -421,7 +430,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     /**
      * @return the run's setup, which keeps the friends, or {@code null} if the session keeps them in memory only
      */
-    @Nullable ClientSetup getSetup() {
+    @Nullable ClientSetup findSetup() {
         return this.setup;
     }
 
@@ -505,9 +514,9 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     /**
      * @return the local address of the session's socket, or {@code null} if it is not known
      */
-    @Nullable InetSocketAddress getLocalAddress() {
+    @Nullable InetSocketAddress findLocalAddress() {
         try {
-            return this.endpoint.getLocalAddress();
+            return this.endpoint.getLocalAddress().toSocketAddress();
         } catch (IOException exception) {
             return null;
         }
@@ -555,11 +564,13 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         for (int count = 0; count < DATAGRAMS_PER_POLL; count++) {
             this.receiveBuffer.clear();
 
-            InetSocketAddress source = this.endpoint.receive(this.receiveBuffer);
+            NetworkAddress sender = this.endpoint.receive(this.receiveBuffer);
 
-            if (source == null) {
+            if (sender == null) {
                 break;
             }
+
+            InetSocketAddress source = sender.toSocketAddress();
 
             try {
                 this.handleDatagram(this.receiveBuffer.position(), source, nowMillis);
@@ -615,7 +626,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         MeshPeer attached = new MeshPeer(configuration, peerKeyPair, proofNonce, this.coordinates, this.clock, this.random, this::sendDatagram);
 
         for (NodeSession node : this.nodes.getAll()) {
-            InetSocketAddress address = node.getSocketAddress();
+            InetSocketAddress address = node.findSocketAddress();
 
             if (address != null) {
                 attached.addSeed(address);
@@ -671,7 +682,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
     /**
      * Joins a room: opens a channel to the room's host and asks it to let this participant join. The host checks the session identity
-     * against its own and refuses a room guest that differs ({@link ChannelFailure#JOIN_REFUSED} with {@link ParticipantChannel#getJoinRefusal()}),
+     * against its own and refuses a room guest that differs ({@link ChannelFailure#JOIN_REFUSED} with {@link ParticipantChannel#findJoinRefusal()}),
      * a guest of a private room that does not prove its password ({@link JoinRefusal#WRONG_PASSWORD}), a room guest while it holds the most
      * channels it allows ({@link JoinRefusal#ROOM_FULL}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). A channel the
      * session already has to the host closes first (an open one tells the host), and the host replaces its own.
@@ -801,7 +812,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         }
 
         try {
-            this.endpoint.send(ByteBuffer.wrap(datagram), target);
+            this.endpoint.send(ByteBuffer.wrap(datagram), NetworkAddress.of(target));
         } catch (IOException exception) {
             LOGGER.debug("BEACON.LINK: cannot send to {0}: {1}", target, exception.getMessage());
         }
@@ -818,7 +829,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
             return;
         }
 
-        Envelope envelope = length > Envelope.MAXIMUM_DATAGRAM_LENGTH ? null : Envelope.decode(data, length).getEnvelope();
+        Envelope envelope = length > Envelope.MAXIMUM_DATAGRAM_LENGTH ? null : Envelope.decode(data, length).findEnvelope();
         MeshPeer embedded = this.peer;
 
         if (embedded != null && (envelope == null || !this.isSessionEnvelope(envelope, source))) {
@@ -896,7 +907,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     private void handleCommunityPush(@NotNull Envelope envelope, @NotNull InetSocketAddress source, long nowMillis) {
         NodeSession node = this.nodes.find(source);
         ClientCommunity communityPart = this.community;
-        IdentityKey nodeKey = node == null ? null : node.getKey();
+        IdentityKey nodeKey = node == null ? null : node.findKey();
         boolean sealed = envelope.getBody() instanceof SealedMessage;
 
         if (node == null || !node.isRegistered() || communityPart == null || !sealed && !envelope.getSender().equals(nodeKey) ||

@@ -23,7 +23,7 @@ import java.util.Map;
  */
 final class NodeListFileTest {
     private static @NotNull NodeListProblem requireProblem(@NotNull NodeListFile file) {
-        NodeListProblem problem = file.read().getProblem();
+        NodeListProblem problem = file.read().findProblem();
 
         Assertions.assertNotNull(problem);
 
@@ -42,9 +42,9 @@ final class NodeListFileTest {
 
         NodeListReading reading = file.read();
 
-        Assertions.assertNull(reading.getProblem());
+        Assertions.assertNull(reading.findProblem());
         Assertions.assertEquals(nodes, reading.getNodes());
-        Assertions.assertEquals(key, reading.getNodes().get(1).getKey());
+        Assertions.assertEquals(key, reading.getNodes().get(1).findKey());
         Assertions.assertTrue(Files.readString(file.getPath(), StandardCharsets.UTF_8)
                                    .contains("\"key\": \"" + HexFormat.of().formatHex(key.getBytes()) + "\""));
     }
@@ -64,7 +64,7 @@ final class NodeListFileTest {
         NodeListReading reading = new NodeListFile(directory.resolve(NodeListFile.FILE_NAME)).read();
 
         Assertions.assertEquals(List.of(), reading.getNodes());
-        Assertions.assertNull(reading.getProblem());
+        Assertions.assertNull(reading.findProblem());
     }
 
     @Test
@@ -105,7 +105,7 @@ final class NodeListFileTest {
             Files.writeString(path, entry.getKey(), StandardCharsets.UTF_8);
 
             NodeListReading reading = file.read();
-            NodeListProblem problem = reading.getProblem();
+            NodeListProblem problem = reading.findProblem();
 
             Assertions.assertNotNull(problem, entry.getKey());
             Assertions.assertEquals(entry.getValue(), problem.getKind(), entry.getKey());

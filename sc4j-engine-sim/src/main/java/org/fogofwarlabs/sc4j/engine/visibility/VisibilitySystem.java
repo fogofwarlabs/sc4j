@@ -21,7 +21,7 @@ public interface VisibilitySystem extends GameSystem {
     /**
      * The key of the visibility system.
      */
-    @NotNull SystemKey<VisibilitySystem> KEY = SystemKey.of("visibility", VisibilitySystem.class);
+    @NotNull SystemKey<VisibilitySystem> KEY = SystemKey.of("visibility", VisibilitySystem.class, OmniscientVisibility::new);
 
     /**
      * Checks whether a player currently sees a point.
@@ -85,4 +85,12 @@ public interface VisibilitySystem extends GameSystem {
      * @param cloaked whether the unit is cloaked
      */
     void setCloaked(@NotNull Unit unit, boolean cloaked);
+
+    /**
+     * Tells whether a unit is cloaked, whichever players detect it.
+     *
+     * @param unit the unit
+     * @return {@code true} if the unit is cloaked, {@code false} otherwise
+     */
+    boolean isCloaked(@NotNull Unit unit);
 }

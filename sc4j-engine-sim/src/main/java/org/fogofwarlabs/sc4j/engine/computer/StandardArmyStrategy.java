@@ -162,10 +162,10 @@ public class StandardArmyStrategy implements ArmyStrategy, StateHashContributor,
         TypeTable<UnitType> table = context.getUnitTypes();
         Player player = context.getPlayer();
 
-        for (Unit producer = units.getFirstUsed(); producer != null; producer = units.getNextUsed(producer)) {
-            UnitType type = producer.getType();
+        for (Unit producer = units.findFirstUsed(); producer != null; producer = units.findNextUsed(producer)) {
+            UnitType type = producer.findType();
 
-            if (producer.getOwner() != player || type == null || !producer.isInWorld() || !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) ||
+            if (producer.findOwner() != player || type == null || !producer.isInWorld() || !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) ||
                 !producer.isComplete() || context.getProduction().getQueueLength(producer) >= QUEUE_TARGET) {
                 continue;
             }
@@ -187,12 +187,12 @@ public class StandardArmyStrategy implements ArmyStrategy, StateHashContributor,
     private void launchWave(@NotNull ComputerContext context) {
         EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
         Player player = context.getPlayer();
-        Unit base = context.getBase();
+        Unit base = context.findBase();
         Unit firstIdle = null;
         int idle = 0;
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() == player && unit.isInWorld() && context.isFighter(unit) && context.isIdle(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findOwner() == player && unit.isInWorld() && context.isFighter(unit) && context.isIdle(unit)) {
                 idle++;
                 firstIdle = firstIdle != null ? firstIdle : unit;
             }
@@ -209,8 +209,8 @@ public class StandardArmyStrategy implements ArmyStrategy, StateHashContributor,
             return;
         }
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() == player && unit.isInWorld() && context.isFighter(unit) && context.isIdle(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findOwner() == player && unit.isInWorld() && context.isFighter(unit) && context.isIdle(unit)) {
                 context.getActions().issueOrder(context.getRequest(), unit, context.getSettings().getAttackMoveOrder(),
                                                 context.getScratchTarget().setPoint(this.targetPoint.getX(), this.targetPoint.getY()), false);
             }
@@ -274,9 +274,9 @@ public class StandardArmyStrategy implements ArmyStrategy, StateHashContributor,
         Unit nearest = null;
         long nearestDistance = Long.MAX_VALUE;
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            UnitType type = unit.getType();
-            Player owner = unit.getOwner();
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            UnitType type = unit.findType();
+            Player owner = unit.findOwner();
 
             if (type == null || owner == null || !unit.isInWorld() || !relations.isEnemy(player, owner) ||
                 building && !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) || known && !context.isKnown(unit)) {

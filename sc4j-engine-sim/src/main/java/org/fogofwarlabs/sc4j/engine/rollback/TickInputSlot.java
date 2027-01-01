@@ -45,7 +45,7 @@ final class TickInputSlot {
         for (int index = 0; index < count; index++) {
             Participant participant = roster.getParticipant(index);
 
-            this.inputs[index] = new CommandTurn(participant.getPeer(), participant.getPlayer());
+            this.inputs[index] = new CommandTurn(participant.getPeer(), participant.findPlayer());
         }
 
         this.tick = -1;
@@ -171,7 +171,7 @@ final class TickInputSlot {
     void submitTo(@NotNull CommandSink sink) {
         for (int index = 0; index < this.inputs.length; index++) {
             CommandTurn input = this.inputs[index];
-            Player player = input.getPlayer();
+            Player player = input.findPlayer();
 
             if (this.filled[index]) {
                 input.submitTo(sink);

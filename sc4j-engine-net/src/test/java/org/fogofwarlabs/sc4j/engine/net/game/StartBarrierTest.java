@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
 import org.fogofwarlabs.sc4j.net.LinkConditions;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
@@ -13,7 +14,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -49,7 +49,7 @@ final class StartBarrierTest {
     private final @NotNull InMemoryDatagramNetwork network;
     private final @NotNull ManualNetworkClock clock;
 
-    private final @NotNull List<@NotNull PeerMessages<InetSocketAddress>> messages;
+    private final @NotNull List<@NotNull PeerMessages<NetworkAddress>> messages;
     private final @NotNull List<@NotNull StartBarrier> barriers;
 
     StartBarrierTest() {
@@ -62,7 +62,7 @@ final class StartBarrierTest {
 
     @AfterEach
     void closeMachines() throws IOException {
-        for (PeerMessages<InetSocketAddress> machine : this.messages) {
+        for (PeerMessages<NetworkAddress> machine : this.messages) {
             machine.close();
         }
     }
@@ -105,7 +105,7 @@ final class StartBarrierTest {
 
         StartBarrier first = this.barriers.get(0);
         StartBarrier second = this.barriers.get(1);
-        PeerMessages<InetSocketAddress> thirdMessages = this.messages.get(2);
+        PeerMessages<NetworkAddress> thirdMessages = this.messages.get(2);
 
         first.report(READY_STAGE);
         second.report(READY_STAGE);
@@ -152,7 +152,7 @@ final class StartBarrierTest {
 
     private void openMachines() throws IOException {
         List<DatagramEndpoint> endpoints = new ArrayList<>();
-        List<PeerRoute<InetSocketAddress>> routes = new ArrayList<>();
+        List<PeerRoute<NetworkAddress>> routes = new ArrayList<>();
 
         for (int index = 0; index < PARTICIPANT_COUNT; index++) {
             DatagramEndpoint endpoint = this.network.open();
@@ -162,9 +162,9 @@ final class StartBarrierTest {
         }
 
         for (int index = 0; index < PARTICIPANT_COUNT; index++) {
-            DelayedDatagramLink<InetSocketAddress> link = new DelayedDatagramLink<>(endpoints.get(index), this.clock, LINK_SEED + index,
-                                                                                    new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
-            PeerMessages<InetSocketAddress> machine = new PeerMessages<>(link, this.clock, routes, routes.get(index).getPeer());
+            DelayedDatagramLink<NetworkAddress> link = new DelayedDatagramLink<>(endpoints.get(index), this.clock, LINK_SEED + index,
+                                                                                 new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
+            PeerMessages<NetworkAddress> machine = new PeerMessages<>(link, this.clock, routes, routes.get(index).getPeer());
 
             this.messages.add(machine);
             this.barriers.add(new StartBarrier(machine, this.clock));

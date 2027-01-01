@@ -4,10 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
-import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
-import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
-import org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame;
-import org.fogofwarlabs.sc4j.engine.file.SavedGame;
+import org.fogofwarlabs.sc4j.engine.file.*;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
@@ -22,14 +19,15 @@ import java.util.List;
 
 /**
  * Writes and reads the engine save format, the default saved-game {@link GameFileFormat} of a mod without its own: the session identity of
- * the saving mod, the game setup ({@link GameSetupCodec}) and the state snapshot of the game ({@link StateSnapshot}). {@link #createSave}
- * saves a running game, {@link #write} writes the file and {@link #read} reads it back; a saved game of another session identity is refused
- * ({@link SessionIdentityException}).
+ * the saving mod, the game setup ({@link GameSetupCodec}), the members of the game's session, the time the game was saved and the state
+ * snapshot of the game ({@link StateSnapshot}). {@link #createSave} saves a running game, {@link #write} writes the file and {@link #read}
+ * reads it back; a saved game of another session identity is refused ({@link SessionIdentityException}).
  * <p>
  * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic
  * {@code SC4S} (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup
- * ({@link GameSetupCodec#write}), the state snapshot ({@link StateSnapshot#write}: tick, state hash, values length, values); the last four
- * bytes are the CRC-32 of everything before them.
+ * ({@link GameSetupCodec#write}), the session members ({@link GameFileMemberUtils#write}), the time the game was saved in milliseconds since the
+ * epoch (eight bytes, {@link GameFileSummary#NO_RECORDING_TIME} for none), the state snapshot ({@link StateSnapshot#write}: tick, state hash,
+ * values length, values); the last four bytes are the CRC-32 of everything before them.
  */
 public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
     /**
@@ -101,14 +99,19 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
 
 
     /**
-     * Saves a game between two ticks: the running mod's session identity, the game's setup and its state snapshot.
+     * Saves a game between two ticks: the running mod's session identity, the game's setup, the members of its session, the time it is saved
+     * and its state snapshot.
      *
-     * @param game the game
+     * @param start the game between two ticks, with the members of its session and the time it is saved
      * @return the created {@link EngineSave} instance
-     * @throws IllegalStateException if the game cannot be snapshotted ({@link StateSnapshot#capture})
+     * @throws IllegalStateException    if the game cannot be snapshotted ({@link StateSnapshot#capture})
+     * @throws IllegalArgumentException if a member plays a player without a slot in the setup
      */
-    public @NotNull EngineSave createSave(@NotNull Game game) {
-        return new EngineSave(this.identity, game.getSetup(), StateSnapshot.capture(game));
+    public @NotNull EngineSave createSave(@NotNull GameFileStart start) {
+        Game game = start.getGame();
+
+        return new EngineSave(this.identity, game.getSetup(), GameFileMemberUtils.create(start), start.getRecordingMillis(),
+                              StateSnapshot.capture(game));
     }
 
     /**
@@ -116,14 +119,14 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
      * <p>
      * The file is the saved game {@link #createSave} creates, written by {@link #write}.
      *
-     * @param game the game
+     * @param start the game between two ticks, with the members of its session and the time it is saved
      * @return the file contents
      * @throws IllegalStateException    if the game cannot be snapshotted ({@link StateSnapshot#capture})
-     * @throws IllegalArgumentException if the setup names a faction or an option the setup codec cannot write ({@link GameSetupCodec#write})
+     * @throws IllegalArgumentException if the setup codec cannot write the setup, or a member plays a player without a slot in it
      */
     @Override
-    public byte @NotNull [] writeSave(@NotNull Game game) {
-        return this.write(this.createSave(game));
+    public byte @NotNull [] writeSave(@NotNull GameFileStart start) {
+        return this.write(this.createSave(start));
     }
 
     /**
@@ -164,6 +167,8 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
     public byte @NotNull [] write(@NotNull EngineSave save) {
         return FRAME.write(save.getIdentity(), output -> {
             this.setupCodec.write(save.getSetup(), output);
+            GameFileMemberUtils.write(save.getMembers(), output);
+            output.writeLong(save.getSavingMillis());
             save.getSnapshot().write(output);
         });
     }
@@ -181,20 +186,22 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
 
         try {
             GameSetup setup = this.setupCodec.read(input);
+            List<GameFileSummary.Member> members = GameFileMemberUtils.read(input, setup);
+            long savingMillis = input.readLong();
             StateSnapshot snapshot = StateSnapshot.read(input);
 
             if (input.available() != 0) {
                 throw Exceptions.newIOException("The engine saved game has {0} bytes after its state snapshot.", input.available());
             }
 
-            return new EngineSave(this.identity, setup, snapshot);
+            return new EngineSave(this.identity, setup, members, savingMillis, snapshot);
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The engine saved game ends inside its contents.");
         }
     }
 
     /**
-     * Reads the summary of a file: its map, its tick and its players.
+     * Reads the summary of a file: its map, its tick, its players, the members of its session and the time it was saved.
      * <p>
      * The tick is the tick the game was saved at; the players are those of the playing slots, not the neutral slot. A game saved by another
      * session identity is summarized too, with the first differing part ({@link GameFileSummary#findMismatch()}).
@@ -210,9 +217,11 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
 
         try {
             GameSetup setup = this.setupCodec.read(input);
+            List<GameFileSummary.Member> members = GameFileMemberUtils.read(input, setup);
+            long savingMillis = input.readLong();
 
-            return new GameFileSummary(setup.getMap().getName(), input.readInt(), GameFileSummary.findPlayingSlots(setup.getPlayers()), List.of(),
-                                       GameFileSummary.NO_RECORDING_TIME, mismatch);
+            return new GameFileSummary(setup.getMap().getName(), input.readInt(), GameFileSummary.findPlayingSlots(setup.getPlayers()), members,
+                                       savingMillis, mismatch);
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The engine saved game ends inside its header.");
         }

@@ -43,6 +43,17 @@ public final class org.fogofwarlabs.sc4j.net.DelayedDatagramLink<A> implements o
   public void send(java.nio.ByteBuffer, A) throws java.io.IOException;
 }
 
+public final class org.fogofwarlabs.sc4j.net.FirewallState extends java.lang.Enum<org.fogofwarlabs.sc4j.net.FirewallState> {
+  public static final org.fogofwarlabs.sc4j.net.FirewallState ALLOWED;
+  public static final org.fogofwarlabs.sc4j.net.FirewallState BLOCKED;
+  public static final org.fogofwarlabs.sc4j.net.FirewallState CHECKING;
+  public static final org.fogofwarlabs.sc4j.net.FirewallState NOT_NEEDED;
+  public static final org.fogofwarlabs.sc4j.net.FirewallState NO_RULE;
+  public static final org.fogofwarlabs.sc4j.net.FirewallState UNKNOWN;
+  public static org.fogofwarlabs.sc4j.net.FirewallState valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.net.FirewallState[] values();
+}
+
 public interface org.fogofwarlabs.sc4j.net.GameNetwork<A> extends java.io.Closeable {
   public abstract A getLocalAddress();
   public abstract boolean isAuthenticated();
@@ -111,6 +122,39 @@ public final class org.fogofwarlabs.sc4j.net.LinkConditions {
   public static final org.fogofwarlabs.sc4j.net.LinkConditions NONE;
 }
 
+public final class org.fogofwarlabs.sc4j.net.LocalInterface {
+  public boolean isLoopback();
+  public boolean isMulticast();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public java.net.NetworkInterface toNetworkInterface();
+  public java.util.List<org.fogofwarlabs.sc4j.net.NetworkAddress> getAddresses();
+  public java.util.List<org.fogofwarlabs.sc4j.net.NetworkAddress> getBroadcastAddresses();
+  public static java.util.List<org.fogofwarlabs.sc4j.net.LocalInterface> findAll() throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.net.NetworkAddress {
+  public boolean equals(java.lang.Object);
+  public boolean isEveryInterface();
+  public boolean isLoopback();
+  public byte[] getIp();
+  public int getPort();
+  public int hashCode();
+  public java.lang.String toString();
+  public java.net.InetSocketAddress toSocketAddress();
+  public org.fogofwarlabs.sc4j.net.NetworkAddress withPort(int);
+  public static final int ANY_PORT = 0;
+  public static final int IPV4_LENGTH = 4;
+  public static final int IPV6_LENGTH = 16;
+  public static final int MAXIMUM_PORT = 65535;
+  public static java.util.List<org.fogofwarlabs.sc4j.net.NetworkAddress> lookUp(java.lang.String, int) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.net.NetworkAddress of(byte[], int);
+  public static org.fogofwarlabs.sc4j.net.NetworkAddress of(java.net.InetSocketAddress);
+  public static org.fogofwarlabs.sc4j.net.NetworkAddress ofEveryInterface(int);
+  public static org.fogofwarlabs.sc4j.net.NetworkAddress ofLoopback(int);
+  public static org.fogofwarlabs.sc4j.net.NetworkAddress parse(java.lang.String, int);
+}
+
 public interface org.fogofwarlabs.sc4j.net.NetworkClock {
   public abstract long getMillis();
   public static final org.fogofwarlabs.sc4j.net.NetworkClock SYSTEM;
@@ -123,9 +167,8 @@ public interface org.fogofwarlabs.sc4j.net.PeerReachability<A> {
   public abstract void disconnect(A);
   public abstract void keep(A);
   public abstract void release(A);
-  public default long getRoundTripMillis(A);
+  public default org.fogofwarlabs.sc4j.net.LatencyEstimate getLatencyEstimate(A);
   public static <A> org.fogofwarlabs.sc4j.net.PeerReachability<A> direct();
-  public static final long UNKNOWN_ROUND_TRIP = -1l;
 }
 
 public final class org.fogofwarlabs.sc4j.net.Reachability extends java.lang.Enum<org.fogofwarlabs.sc4j.net.Reachability> {
@@ -136,19 +179,27 @@ public final class org.fogofwarlabs.sc4j.net.Reachability extends java.lang.Enum
   public static org.fogofwarlabs.sc4j.net.Reachability[] values();
 }
 
+public final class org.fogofwarlabs.sc4j.net.access.NetworkAccess {
+  public java.lang.String getComputerName() throws java.io.IOException;
+  public java.util.List<org.fogofwarlabs.sc4j.net.LocalInterface> getInterfaces() throws java.io.IOException;
+  public java.util.List<org.fogofwarlabs.sc4j.net.NetworkAddress> findAddresses(java.lang.String, int) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.net.access.NetworkAccess(org.fogofwarlabs.sc4j.base.permission.PermissionStore);
+  public org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint openEndpoint(org.fogofwarlabs.sc4j.net.udp.EndpointSettings) throws java.io.IOException;
+}
+
 public final class org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A> {
   public A getHost();
   public boolean isJoinable();
   public boolean isPrivate();
-  public byte[] getJoinKey();
+  public byte[] findJoinKey();
   public java.lang.String toString();
   public long getNumber();
-  public org.fogofwarlabs.sc4j.base.identity.SessionIdentity getIdentity();
+  public org.fogofwarlabs.sc4j.base.identity.SessionIdentity findIdentity();
   public org.fogofwarlabs.sc4j.net.LatencyEstimate getLatencyEstimate();
   public org.fogofwarlabs.sc4j.net.discovery.FoundRoom(A, long, org.fogofwarlabs.sc4j.net.discovery.RoomDescription);
   public org.fogofwarlabs.sc4j.net.discovery.FoundRoom(A, long, org.fogofwarlabs.sc4j.net.discovery.RoomDescription, org.fogofwarlabs.sc4j.base.identity.SessionIdentity, byte[], org.fogofwarlabs.sc4j.net.discovery.JoinRefusal, org.fogofwarlabs.sc4j.net.LatencyEstimate);
   public org.fogofwarlabs.sc4j.net.discovery.FoundRoom(A, long, org.fogofwarlabs.sc4j.net.discovery.RoomDescription, org.fogofwarlabs.sc4j.net.discovery.JoinRefusal, org.fogofwarlabs.sc4j.net.LatencyEstimate);
-  public org.fogofwarlabs.sc4j.net.discovery.JoinRefusal getJoinRefusal();
+  public org.fogofwarlabs.sc4j.net.discovery.JoinRefusal findJoinRefusal();
   public org.fogofwarlabs.sc4j.net.discovery.RoomDescription getDescription();
 }
 
@@ -171,21 +222,33 @@ public final class org.fogofwarlabs.sc4j.net.discovery.JoinRefusal extends java.
   public static org.fogofwarlabs.sc4j.net.discovery.JoinRefusal[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory implements org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<java.net.InetSocketAddress> {
-  public java.util.List<java.net.InetSocketAddress> getQueryTargets();
-  public org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory(org.fogofwarlabs.sc4j.net.GameNetwork<java.net.InetSocketAddress>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.base.identity.SessionIdentity);
-  public org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory(org.fogofwarlabs.sc4j.net.GameNetwork<java.net.InetSocketAddress>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.base.identity.SessionIdentity, java.util.List<java.net.InetSocketAddress>);
+public final class org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory implements org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<org.fogofwarlabs.sc4j.net.NetworkAddress> {
+  public org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory(org.fogofwarlabs.sc4j.net.GameNetwork<org.fogofwarlabs.sc4j.net.NetworkAddress>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.base.identity.SessionIdentity);
+  public org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory(org.fogofwarlabs.sc4j.net.GameNetwork<org.fogofwarlabs.sc4j.net.NetworkAddress>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.base.identity.SessionIdentity, java.util.List<org.fogofwarlabs.sc4j.net.NetworkAddress>);
   public org.fogofwarlabs.sc4j.net.discovery.PublishedRoom publish(org.fogofwarlabs.sc4j.net.discovery.RoomDescription, java.lang.String);
-  public org.fogofwarlabs.sc4j.net.discovery.RoomJoin<java.net.InetSocketAddress> join(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<java.net.InetSocketAddress>, java.lang.String);
-  public org.fogofwarlabs.sc4j.net.discovery.RoomSearch<java.net.InetSocketAddress> search();
+  public org.fogofwarlabs.sc4j.net.discovery.RoomJoin<org.fogofwarlabs.sc4j.net.NetworkAddress> join(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.net.NetworkAddress>, java.lang.String);
+  public org.fogofwarlabs.sc4j.net.discovery.RoomSearch<org.fogofwarlabs.sc4j.net.NetworkAddress> search();
   public static final int MAGIC = 21316;
   public static final int PROTOCOL_VERSION = 1;
-  public static final java.lang.String LOOPBACK = "127.0.0.1";
   public static final long QUERY_INTERVAL_MILLIS = 500l;
   public static final long SEARCH_MILLIS = 1500l;
-  public static java.util.List<java.net.InetSocketAddress> findBroadcastTargets(int);
   public void close();
   public void poll() throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.net.discovery.LanRoomNetwork implements org.fogofwarlabs.sc4j.net.discovery.RoomNetwork<org.fogofwarlabs.sc4j.net.NetworkAddress> {
+  public boolean isSearchFailed();
+  public boolean update();
+  public java.lang.String describeFailure(java.util.Locale);
+  public java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.net.NetworkAddress>> getRooms();
+  public org.fogofwarlabs.sc4j.net.discovery.LanRoomNetwork(org.fogofwarlabs.sc4j.base.identity.SessionIdentity);
+  public org.fogofwarlabs.sc4j.net.discovery.LanRoomNetwork(org.fogofwarlabs.sc4j.base.identity.SessionIdentity, org.fogofwarlabs.sc4j.net.NetworkAddress);
+  public org.fogofwarlabs.sc4j.net.discovery.RoomConnection openGuest(java.lang.Object) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.net.discovery.RoomConnection<org.fogofwarlabs.sc4j.net.NetworkAddress> openGuest(org.fogofwarlabs.sc4j.net.NetworkAddress) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.net.discovery.RoomConnection<org.fogofwarlabs.sc4j.net.NetworkAddress> openHost() throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState getState();
+  public void close();
+  public void refresh();
 }
 
 public interface org.fogofwarlabs.sc4j.net.discovery.PublishedRoom {
@@ -194,6 +257,13 @@ public interface org.fogofwarlabs.sc4j.net.discovery.PublishedRoom {
   public abstract void update(org.fogofwarlabs.sc4j.net.discovery.RoomDescription);
   public abstract void withdraw();
   public default boolean isCheckingPassword();
+}
+
+public final class org.fogofwarlabs.sc4j.net.discovery.RoomConnection<A> implements java.io.Closeable {
+  public org.fogofwarlabs.sc4j.net.GameNetwork<A> getNetwork();
+  public org.fogofwarlabs.sc4j.net.discovery.RoomConnection(org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<A>);
+  public org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<A> getDirectory();
+  public void close();
 }
 
 public final class org.fogofwarlabs.sc4j.net.discovery.RoomDescription {
@@ -229,7 +299,7 @@ public interface org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<A> extends ja
 public interface org.fogofwarlabs.sc4j.net.discovery.RoomJoin<A> {
   public abstract A getHost();
   public abstract java.lang.String getPassword();
-  public abstract org.fogofwarlabs.sc4j.net.discovery.JoinRefusal getRefusal();
+  public abstract org.fogofwarlabs.sc4j.net.discovery.JoinRefusal findRefusal();
   public static <A> org.fogofwarlabs.sc4j.net.discovery.RoomJoin<A> direct(A, java.lang.String);
 }
 
@@ -242,6 +312,27 @@ public final class org.fogofwarlabs.sc4j.net.discovery.RoomList<A> {
   public org.fogofwarlabs.sc4j.net.discovery.RoomList(org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<A>);
   public org.fogofwarlabs.sc4j.net.discovery.RoomList(org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<A>, org.fogofwarlabs.sc4j.net.NetworkClock, long);
   public void refresh();
+}
+
+public interface org.fogofwarlabs.sc4j.net.discovery.RoomNetwork<A> extends java.io.Closeable {
+  public abstract boolean isSearchFailed();
+  public abstract boolean update();
+  public abstract java.lang.String describeFailure(java.util.Locale);
+  public abstract java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>> getRooms();
+  public abstract org.fogofwarlabs.sc4j.net.discovery.RoomConnection<A> openGuest(A) throws java.io.IOException;
+  public abstract org.fogofwarlabs.sc4j.net.discovery.RoomConnection<A> openHost() throws java.io.IOException;
+  public abstract org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState getState();
+  public abstract void close();
+  public abstract void refresh();
+}
+
+public final class org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState extends java.lang.Enum<org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState> {
+  public static final org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState CLOSED;
+  public static final org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState CONNECTING;
+  public static final org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState FAILED;
+  public static final org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState READY;
+  public static org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState[] values();
 }
 
 public interface org.fogofwarlabs.sc4j.net.discovery.RoomSearch<A> {
@@ -340,8 +431,8 @@ public interface org.fogofwarlabs.sc4j.net.transfer.DatagramRate<A> {
 public final class org.fogofwarlabs.sc4j.net.transfer.FileTransferSink implements org.fogofwarlabs.sc4j.net.transfer.TransferSink {
   public long getLength() throws java.io.IOException;
   public long getMaximumLength();
-  public static org.fogofwarlabs.sc4j.net.transfer.FileTransferSink open(java.nio.file.Path) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.net.transfer.FileTransferSink open(java.nio.file.Path, long) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.net.transfer.FileTransferSink open(org.fogofwarlabs.sc4j.base.file.LocalFile) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.net.transfer.FileTransferSink open(org.fogofwarlabs.sc4j.base.file.LocalFile, long) throws java.io.IOException;
   public void close() throws java.io.IOException;
   public void read(long, java.nio.ByteBuffer) throws java.io.IOException;
   public void truncate() throws java.io.IOException;
@@ -350,7 +441,7 @@ public final class org.fogofwarlabs.sc4j.net.transfer.FileTransferSink implement
 
 public final class org.fogofwarlabs.sc4j.net.transfer.FileTransferSource implements org.fogofwarlabs.sc4j.net.transfer.TransferSource {
   public long getSize();
-  public static org.fogofwarlabs.sc4j.net.transfer.FileTransferSource open(java.nio.file.Path) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.net.transfer.FileTransferSource open(org.fogofwarlabs.sc4j.base.file.LocalFile) throws java.io.IOException;
   public void close() throws java.io.IOException;
   public void read(long, java.nio.ByteBuffer) throws java.io.IOException;
 }
@@ -359,15 +450,15 @@ public final class org.fogofwarlabs.sc4j.net.transfer.TransferDownload<A> {
   public A getPeer();
   public boolean isDone();
   public long getReceivedBytes();
-  public org.fogofwarlabs.sc4j.net.transfer.TransferFailure getFailure();
+  public org.fogofwarlabs.sc4j.net.transfer.TransferFailure findFailure();
   public org.fogofwarlabs.sc4j.net.transfer.TransferKey getKey();
-  public org.fogofwarlabs.sc4j.net.transfer.TransferPayload getPayload();
+  public org.fogofwarlabs.sc4j.net.transfer.TransferPayload findPayload();
   public org.fogofwarlabs.sc4j.net.transfer.TransferState getState();
   public void cancel();
 }
 
 public final class org.fogofwarlabs.sc4j.net.transfer.TransferFailure extends java.lang.Enum<org.fogofwarlabs.sc4j.net.transfer.TransferFailure> {
-  public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure CANCELED_BY_PEER;
+  public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure CANCELLED_BY_PEER;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure CLOSED;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure REFUSED;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure STORAGE_FAILED;
@@ -424,7 +515,7 @@ public final class org.fogofwarlabs.sc4j.net.transfer.TransferService<A> impleme
   public static final int RELAYED_DATAGRAM_RATE = 1024;
   public static final long IDLE_MILLIS = 15000l;
   public void close();
-  public void update() throws java.io.IOException;
+  public void poll() throws java.io.IOException;
 }
 
 public interface org.fogofwarlabs.sc4j.net.transfer.TransferSink extends java.io.Closeable {
@@ -443,7 +534,7 @@ public interface org.fogofwarlabs.sc4j.net.transfer.TransferSource extends java.
 }
 
 public final class org.fogofwarlabs.sc4j.net.transfer.TransferState extends java.lang.Enum<org.fogofwarlabs.sc4j.net.transfer.TransferState> {
-  public static final org.fogofwarlabs.sc4j.net.transfer.TransferState CANCELED;
+  public static final org.fogofwarlabs.sc4j.net.transfer.TransferState CANCELLED;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferState COMPLETE;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferState FAILED;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferState RECEIVING;
@@ -452,47 +543,67 @@ public final class org.fogofwarlabs.sc4j.net.transfer.TransferState extends java
   public static org.fogofwarlabs.sc4j.net.transfer.TransferState[] values();
 }
 
-public interface org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint extends org.fogofwarlabs.sc4j.net.DatagramLink<java.net.InetSocketAddress> {
-  public abstract java.net.InetSocketAddress getLocalAddress() throws java.io.IOException;
+public interface org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint extends org.fogofwarlabs.sc4j.net.DatagramLink<org.fogofwarlabs.sc4j.net.NetworkAddress> {
+  public abstract org.fogofwarlabs.sc4j.net.NetworkAddress getLocalAddress() throws java.io.IOException;
 }
 
-public final class org.fogofwarlabs.sc4j.net.udp.LanNetwork implements org.fogofwarlabs.sc4j.net.GameNetwork<java.net.InetSocketAddress> {
+public final class org.fogofwarlabs.sc4j.net.udp.EndpointSettings {
+  public boolean isMulticastLoopback();
+  public boolean isPortShared();
+  public int getMaximumDatagramLength();
+  public int getMulticastHops();
+  public org.fogofwarlabs.sc4j.net.NetworkAddress getAddress();
+  public static final int DEFAULT_MULTICAST_HOPS = 1;
+  public static final int MAXIMUM_MULTICAST_HOPS = 255;
+}
+
+public final class org.fogofwarlabs.sc4j.net.udp.EndpointSettings$Builder {
+  public org.fogofwarlabs.sc4j.net.udp.EndpointSettings build();
+  public org.fogofwarlabs.sc4j.net.udp.EndpointSettings$Builder setMaximumDatagramLength(int);
+  public org.fogofwarlabs.sc4j.net.udp.EndpointSettings$Builder setMulticastHops(int);
+  public org.fogofwarlabs.sc4j.net.udp.EndpointSettings$Builder setMulticastLoopback(boolean);
+  public org.fogofwarlabs.sc4j.net.udp.EndpointSettings$Builder setPortShared(boolean);
+  public org.fogofwarlabs.sc4j.net.udp.EndpointSettings$Builder(org.fogofwarlabs.sc4j.net.NetworkAddress);
+}
+
+public final class org.fogofwarlabs.sc4j.net.udp.LanNetwork implements org.fogofwarlabs.sc4j.net.GameNetwork<org.fogofwarlabs.sc4j.net.NetworkAddress> {
   public boolean isAuthenticated();
   public int getMaximumDatagramLength();
   public java.lang.Object getLocalAddress();
-  public java.net.InetSocketAddress getLocalAddress();
-  public org.fogofwarlabs.sc4j.net.AddressCodec<java.net.InetSocketAddress> getAddressCodec();
-  public org.fogofwarlabs.sc4j.net.DatagramLink<java.net.InetSocketAddress> openPort(int);
-  public org.fogofwarlabs.sc4j.net.PeerReachability<java.net.InetSocketAddress> getReachability();
-  public org.fogofwarlabs.sc4j.net.udp.LanNetwork(org.fogofwarlabs.sc4j.net.DatagramLink<java.net.InetSocketAddress>, java.net.InetSocketAddress);
+  public org.fogofwarlabs.sc4j.net.AddressCodec<org.fogofwarlabs.sc4j.net.NetworkAddress> getAddressCodec();
+  public org.fogofwarlabs.sc4j.net.DatagramLink<org.fogofwarlabs.sc4j.net.NetworkAddress> openPort(int);
+  public org.fogofwarlabs.sc4j.net.NetworkAddress getLocalAddress();
+  public org.fogofwarlabs.sc4j.net.PeerReachability<org.fogofwarlabs.sc4j.net.NetworkAddress> getReachability();
+  public org.fogofwarlabs.sc4j.net.udp.LanNetwork(org.fogofwarlabs.sc4j.net.DatagramLink<org.fogofwarlabs.sc4j.net.NetworkAddress>, org.fogofwarlabs.sc4j.net.NetworkAddress);
   public org.fogofwarlabs.sc4j.net.udp.LanNetwork(org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint) throws java.io.IOException;
   public static final int DEFAULT_PORT = 6120;
-  public static org.fogofwarlabs.sc4j.net.udp.LanNetwork open(java.net.InetSocketAddress) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.net.udp.LanNetwork open(org.fogofwarlabs.sc4j.net.NetworkAddress) throws java.io.IOException;
   public void close();
   public void poll();
 }
 
-public final class org.fogofwarlabs.sc4j.net.udp.SocketAddressCodec implements org.fogofwarlabs.sc4j.net.AddressCodec<java.net.InetSocketAddress> {
+public final class org.fogofwarlabs.sc4j.net.udp.NetworkAddressCodec implements org.fogofwarlabs.sc4j.net.AddressCodec<org.fogofwarlabs.sc4j.net.NetworkAddress> {
   public java.lang.Object read(java.io.DataInput) throws java.io.IOException;
-  public java.net.InetSocketAddress read(java.io.DataInput) throws java.io.IOException;
-  public static final int IPV4_LENGTH = 4;
-  public static final int IPV6_LENGTH = 16;
-  public static final org.fogofwarlabs.sc4j.net.udp.SocketAddressCodec INSTANCE;
+  public org.fogofwarlabs.sc4j.net.NetworkAddress read(java.io.DataInput) throws java.io.IOException;
+  public static final org.fogofwarlabs.sc4j.net.udp.NetworkAddressCodec INSTANCE;
   public void write(java.lang.Object, java.io.DataOutput) throws java.io.IOException;
-  public void write(java.net.InetSocketAddress, java.io.DataOutput) throws java.io.IOException;
+  public void write(org.fogofwarlabs.sc4j.net.NetworkAddress, java.io.DataOutput) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint implements org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint {
+  public boolean waitForDatagram(java.time.Duration) throws java.io.IOException;
   public int getMaximumDatagramLength();
   public java.lang.Object receive(java.nio.ByteBuffer) throws java.io.IOException;
-  public java.net.InetSocketAddress getLocalAddress() throws java.io.IOException;
-  public java.net.InetSocketAddress receive(java.nio.ByteBuffer) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.net.NetworkAddress getLocalAddress() throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.net.NetworkAddress receive(java.nio.ByteBuffer) throws java.io.IOException;
   public static final int DEFAULT_MAXIMUM_DATAGRAM_LENGTH = 1200;
   public static final int LARGEST_DATAGRAM_LENGTH = 65507;
   public static final int SOCKET_BUFFER_SIZE = 4194304;
-  public static org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint open(java.net.InetSocketAddress) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint open(java.net.InetSocketAddress, int) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint open(org.fogofwarlabs.sc4j.net.udp.EndpointSettings) throws java.io.IOException;
   public void close() throws java.io.IOException;
+  public void join(org.fogofwarlabs.sc4j.net.NetworkAddress, org.fogofwarlabs.sc4j.net.LocalInterface) throws java.io.IOException;
+  public void leave(org.fogofwarlabs.sc4j.net.NetworkAddress, org.fogofwarlabs.sc4j.net.LocalInterface);
   public void send(java.nio.ByteBuffer, java.lang.Object) throws java.io.IOException;
-  public void send(java.nio.ByteBuffer, java.net.InetSocketAddress) throws java.io.IOException;
+  public void send(java.nio.ByteBuffer, org.fogofwarlabs.sc4j.net.NetworkAddress) throws java.io.IOException;
+  public void send(java.nio.ByteBuffer, org.fogofwarlabs.sc4j.net.NetworkAddress, org.fogofwarlabs.sc4j.net.LocalInterface) throws java.io.IOException;
 }

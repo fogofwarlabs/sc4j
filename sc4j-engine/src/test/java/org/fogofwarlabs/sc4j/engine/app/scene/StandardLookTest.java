@@ -51,7 +51,7 @@ final class StandardLookTest {
         try (StandardLook look = new StandardLook()) {
             Assertions.assertEquals("worker", look.getNames().getName(WORKER));
             Assertions.assertNull(look.createHotkeys().findHotkey(WORKER));
-            Assertions.assertEquals(Hotkey.of(Key.R), look.createHotkeys().getRallyHotkey());
+            Assertions.assertEquals(Hotkey.of(Key.R), look.createHotkeys().findRallyHotkey());
             Assertions.assertEquals(StandardGameView.DEFAULT_TEAM_COLORS, look.getTeamColors());
         }
     }

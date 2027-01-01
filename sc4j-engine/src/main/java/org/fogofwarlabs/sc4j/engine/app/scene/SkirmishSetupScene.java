@@ -93,7 +93,7 @@ public final class SkirmishSetupScene implements ClientScene {
             if (!personPlaced && slot.getControllerKind() == ControllerKind.COMPUTER) {
                 personPlaced = true;
 
-                builder.addPlayer(new PlayerSlot(slot.getSlotIndex(), ControllerKind.HUMAN, slot.getTeam(), slot.getColorIndex(), slot.getFaction()));
+                builder.addPlayer(new PlayerSlot(slot.getSlotIndex(), ControllerKind.HUMAN, slot.getTeam(), slot.getColorIndex(), slot.findFaction()));
             } else {
                 builder.addPlayer(slot);
             }
@@ -303,7 +303,7 @@ public final class SkirmishSetupScene implements ClientScene {
                 ComboBox list = this.findList(this.findFactionList(row));
 
                 list.setEntries(factionNames);
-                list.setSelection(this.factions.indexOf(this.slots.get(row).getFaction()));
+                list.setSelection(this.factions.indexOf(this.slots.get(row).findFaction()));
             }
         }
     }
@@ -372,12 +372,12 @@ public final class SkirmishSetupScene implements ClientScene {
      */
     private @Nullable Faction readFaction(int row) {
         if (this.factions.isEmpty()) {
-            return this.slots.get(row).getFaction();
+            return this.slots.get(row).findFaction();
         }
 
         int selection = this.findList(this.findFactionList(row)).getSelection();
 
-        return selection != ComboBox.NO_SELECTION ? this.factions.get(selection) : this.slots.get(row).getFaction();
+        return selection != ComboBox.NO_SELECTION ? this.factions.get(selection) : this.slots.get(row).findFaction();
     }
 
     private @NotNull ComboBox findList(int index) {

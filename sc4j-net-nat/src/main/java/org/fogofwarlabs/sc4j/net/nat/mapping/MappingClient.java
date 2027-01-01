@@ -28,7 +28,7 @@ interface MappingClient {
     /**
      * @return the router's external address as the protocol reported it while finding the router, or {@code null} if it reports it only with a mapping
      */
-    @Nullable InetAddress getExternalAddress();
+    @Nullable InetAddress findExternalAddress();
 
     /**
      * Checks that the router speaks the protocol.

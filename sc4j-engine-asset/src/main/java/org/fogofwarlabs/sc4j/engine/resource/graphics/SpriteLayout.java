@@ -33,7 +33,15 @@ public final class SpriteLayout {
         private final @NotNull List<@NotNull SpriteFrame> frames;
         private final @NotNull Map<@NotNull FrameProperty<?>, @NotNull Map<@NotNull Integer, @NotNull Object>> values;
 
-        private Builder(int boxWidth, int boxHeight, int atlasWidth, int atlasHeight) {
+        /**
+         * Creates a {@link Builder} instance.
+         *
+         * @param boxWidth    the width of the frame box in layout units, at least {@code 0}
+         * @param boxHeight   the height of the frame box in layout units, at least {@code 0}
+         * @param atlasWidth  the width of the atlas in layout units, at least {@code 1}
+         * @param atlasHeight the height of the atlas in layout units, at least {@code 1}
+         */
+        public Builder(int boxWidth, int boxHeight, int atlasWidth, int atlasHeight) {
             this.boxWidth  = boxWidth;
             this.boxHeight = boxHeight;
 
@@ -122,20 +130,6 @@ public final class SpriteLayout {
             return new SpriteLayout(this);
         }
     }
-
-    /**
-     * Creates a {@link Builder} instance.
-     *
-     * @param boxWidth    the width of the frame box in layout units, at least {@code 0}
-     * @param boxHeight   the height of the frame box in layout units, at least {@code 0}
-     * @param atlasWidth  the width of the atlas in layout units, at least {@code 1}
-     * @param atlasHeight the height of the atlas in layout units, at least {@code 1}
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder(int boxWidth, int boxHeight, int atlasWidth, int atlasHeight) {
-        return new Builder(boxWidth, boxHeight, atlasWidth, atlasHeight);
-    }
-
 
     private final int boxWidth;
     private final int boxHeight;

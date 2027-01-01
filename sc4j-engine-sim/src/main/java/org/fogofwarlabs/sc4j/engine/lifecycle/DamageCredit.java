@@ -35,21 +35,21 @@ public final class DamageCredit {
     /**
      * @return the attacking unit, or {@code null} without one
      */
-    public @Nullable Unit getAttackerUnit() {
+    public @Nullable Unit findAttackerUnit() {
         return this.attackerUnit;
     }
 
     /**
      * @return the attacking player, or {@code null} without one
      */
-    public @Nullable Player getAttackerPlayer() {
+    public @Nullable Player findAttackerPlayer() {
         return this.attackerPlayer;
     }
 
     /**
      * @return the weapon of the attack, or {@code null} without one
      */
-    public @Nullable WeaponType getWeapon() {
+    public @Nullable WeaponType findWeapon() {
         return this.weapon;
     }
 

@@ -81,7 +81,7 @@ public final class OrderAction implements CommandAction {
     /**
      * @return the order type of a target without unit, or {@code null} for the order type
      */
-    public @Nullable OrderType getPointOrderType() {
+    public @Nullable OrderType findPointOrderType() {
         return this.pointOrderType;
     }
 
@@ -119,12 +119,12 @@ public final class OrderAction implements CommandAction {
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
         Player player = issuer.requirePlayer();
-        OrderType issuedType = target != null && target.getUnit() == null && this.pointOrderType != null ? this.pointOrderType : this.orderType;
+        OrderType issuedType = target != null && target.findUnit() == null && this.pointOrderType != null ? this.pointOrderType : this.orderType;
         MutableOrderTarget orderTarget = this.scratchTarget;
 
         for (Unit unit : issuer.getSelection().getUnits()) {
             if (target != null) {
-                orderTarget.set(target.getX(), target.getY(), target.getUnit());
+                orderTarget.set(target.getX(), target.getY(), target.findUnit());
             } else {
                 orderTarget.setPoint(unit.getPositionX(), unit.getPositionY());
             }

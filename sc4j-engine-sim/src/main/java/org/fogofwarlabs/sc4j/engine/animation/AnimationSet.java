@@ -176,7 +176,7 @@ public final class AnimationSet extends ContentType {
      * @param kind the kind
      * @return the program, or {@code null} if the set has no animation of the kind
      */
-    public @Nullable AnimationProgram getProgram(@NotNull AnimationKind kind) {
+    public @Nullable AnimationProgram findProgram(@NotNull AnimationKind kind) {
         AnimationClip clip = this.findClip(kind);
 
         return clip != null ? clip.getProgram() : null;

@@ -167,7 +167,7 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
      * @return the texts of the current orders, or {@code null} if the panel shows no order
      */
     @Override
-    public @Nullable OrderTexts getOrderTexts() {
+    public @Nullable OrderTexts findOrderTexts() {
         return this.orderTexts;
     }
 
@@ -185,7 +185,7 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
      * @return the player whose forces the panel shows while nothing is selected, or {@code null} for the local player
      */
     @Override
-    public @Nullable Player getOverviewPlayer() {
+    public @Nullable Player findOverviewPlayer() {
         return this.overviewPlayer;
     }
 
@@ -258,8 +258,8 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
     /**
      * @return the player whose forces the overview shows: the overview player, else the local player, or {@code null} for none
      */
-    @Nullable Player findOverviewPlayer() {
-        return this.overviewPlayer != null ? this.overviewPlayer : this.view.getLocalPlayer();
+    @Nullable Player findShownPlayer() {
+        return this.overviewPlayer != null ? this.overviewPlayer : this.view.findLocalPlayer();
     }
 
 
@@ -302,8 +302,8 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
      */
     void drawSlot(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull UnitView unitView, float x, float y, float size) {
         BoxStyle slot = theme.find(HudStyles.SELECTION_SLOT);
-        Player owner = unitView.getOwner();
-        UnitType type = unitView.getType();
+        Player owner = unitView.findOwner();
+        UnitType type = unitView.findType();
         Icon portrait = type != null ? theme.get(HudStyles.ICONS).find(HudIcons.PORTRAIT, type) : null;
         int teamColor = owner != null ? this.view.getPlayerView(owner).getColor() : PictureRenderer.NO_TEAM_COLOR;
 
@@ -328,15 +328,15 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
      */
     boolean appendOrderText(@NotNull UnitView unitView) {
         OrderTexts texts = this.orderTexts;
-        OrderType orderType = unitView.getOrderType();
+        OrderType orderType = unitView.findOrderType();
         String orderText = texts != null ? texts.findText(orderType) : null;
 
         if (texts == null || orderType == null || orderText == null) {
             return false;
         }
 
-        Unit target = unitView.getOrderTarget();
-        UnitType targetType = target != null && texts.isTargetNamed(orderType) ? this.view.getUnitView(target).getType() : null;
+        Unit target = unitView.findOrderTarget();
+        UnitType targetType = target != null && texts.isTargetNamed(orderType) ? this.view.getUnitView(target).findType() : null;
 
         this.text.setLength(0);
         this.text.append(orderText);
@@ -409,7 +409,7 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
      */
     @Override
     protected boolean onPressed(float x, float y) {
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
         float pressX = x + this.getLeft();
         float pressY = y + this.getTop();
         boolean shift = layer != null && (layer.getModifiers() & KeyModifier.SHIFT.getMask()) != 0;

@@ -38,7 +38,7 @@ public interface TextInputMethod {
      *
      * @return the locale, or {@code null} while text input is disabled, in alphanumeric mode or without input method
      */
-    @Nullable Locale getCompositionLocale();
+    @Nullable Locale findCompositionLocale();
 
 
     /**

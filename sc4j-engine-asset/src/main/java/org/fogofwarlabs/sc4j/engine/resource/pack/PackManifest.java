@@ -104,14 +104,14 @@ public final class PackManifest {
     /**
      * @return the content namespace of the pack, the namespace of the ids its content declares, or {@code null} if the manifest names none
      */
-    public @Nullable String getNamespace() {
+    public @Nullable String findNamespace() {
         return this.namespace;
     }
 
     /**
      * @return the pack path of the content definitions file, or {@code null} if the pack has none
      */
-    public @Nullable String getContent() {
+    public @Nullable String findContent() {
         return this.content;
     }
 

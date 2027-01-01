@@ -1,20 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.mod.identity;
 
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.manifest.ModJar;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.Enumeration;
-import java.util.List;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /**
  * Computes the content digest of a mod jar: SHA-256 over every file entry in entry-name order, each as its UTF-8 name, a
@@ -23,42 +17,27 @@ import java.util.zip.ZipFile;
  */
 public final class ModContentDigestUtils {
     /**
-     * Computes the content digest of a jar.
+     * Computes the content digest of an opened jar, over the same class bytes that are checked and loaded.
      *
-     * @param jar the mod jar
+     * @param jar the opened mod jar
      * @return the SHA-256 digest
-     * @throws IOException if the jar cannot be read as a zip file
+     * @throws IOException if an entry cannot be read
      */
-    public static byte @NotNull [] compute(@NotNull Path jar) throws IOException {
+    public static byte @NotNull [] compute(@NotNull ModJar jar) throws IOException {
         MessageDigest digest = DigestUtils.newSha256();
         ByteBuffer size = ByteBuffer.allocate(Long.BYTES);
 
-        try (ZipFile zip = new ZipFile(jar.toFile())) {
-            List<ZipEntry> entries = new ArrayList<>();
-            Enumeration<? extends ZipEntry> enumeration = zip.entries();
+        for (String entryName : jar.getEntryNames()) {
+            byte[] contents;
 
-            while (enumeration.hasMoreElements()) {
-                ZipEntry entry = enumeration.nextElement();
-
-                if (!entry.isDirectory()) {
-                    entries.add(entry);
-                }
+            try (InputStream input = jar.openEntry(entryName)) {
+                contents = input.readAllBytes();
             }
 
-            entries.sort(Comparator.comparing(ZipEntry::getName));
-
-            for (ZipEntry entry : entries) {
-                byte[] contents;
-
-                try (InputStream input = zip.getInputStream(entry)) {
-                    contents = input.readAllBytes();
-                }
-
-                digest.update(entry.getName().getBytes(StandardCharsets.UTF_8));
-                digest.update((byte) 0);
-                digest.update(size.clear().putLong(contents.length).array());
-                digest.update(contents);
-            }
+            digest.update(entryName.getBytes(StandardCharsets.UTF_8));
+            digest.update((byte) 0);
+            digest.update(size.clear().putLong(contents.length).array());
+            digest.update(contents);
         }
 
         return digest.digest();

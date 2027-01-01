@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds one sound a tick raised, as a {@link SoundEffectListener} hands it to the {@link SoundPlayer}: its source entity or none, its sound
- * type, its world position and the values the game took in that tick ({@link SoundEffects#getValues}).
+ * type, its world position and the values the game took in that tick ({@link SoundEffects#findValues}).
  * <p>
  * The position and the values are those of the sound's tick; the source entity may have been freed and its slot reused since.
  */
@@ -43,7 +43,7 @@ public final class SoundEffect {
     /**
      * @return the entity whose animation made the sound, or {@code null} for a sound without a source
      */
-    public @Nullable Entity getSource() {
+    public @Nullable Entity findSource() {
         return this.source;
     }
 

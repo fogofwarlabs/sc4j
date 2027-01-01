@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.command;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -283,6 +284,20 @@ public final class OrderedSelection implements EditableSelection {
         this.changeCount++;
 
         this.notifyListeners();
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the selected units. The restore selects them alone.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        List<Unit> selected = List.copyOf(this.units);
+
+        return () -> this.select(selected);
     }
 
     /**

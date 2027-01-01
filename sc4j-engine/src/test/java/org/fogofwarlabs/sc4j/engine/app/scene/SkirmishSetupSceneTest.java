@@ -168,7 +168,7 @@ final class SkirmishSetupSceneTest {
     private static void assertSlot(@NotNull PlayerSlot slot, int slotIndex, @NotNull ControllerKind kind, @Nullable Faction faction) {
         Assertions.assertEquals(slotIndex, slot.getSlotIndex());
         Assertions.assertEquals(kind, slot.getControllerKind());
-        Assertions.assertSame(faction, slot.getFaction());
+        Assertions.assertSame(faction, slot.findFaction());
     }
 
     private static boolean isStartEnabled(@NotNull SkirmishSetupScene scene) {
@@ -190,8 +190,8 @@ final class SkirmishSetupSceneTest {
 
             Assertions.assertNull(scene.createSetup(SEED));
             Assertions.assertEquals("", readDescription(scene));
-            Assertions.assertNull(client.getScenes().getPendingScene());
-            Assertions.assertSame(scene, client.getScenes().getScene());
+            Assertions.assertNull(client.getScenes().findPendingScene());
+            Assertions.assertSame(scene, client.getScenes().findScene());
         }
     }
 
@@ -252,7 +252,7 @@ final class SkirmishSetupSceneTest {
 
             Assertions.assertNull(scene.createSetup(SEED));
             Assertions.assertFalse(isStartEnabled(scene));
-            Assertions.assertNull(client.getScenes().getPendingScene());
+            Assertions.assertNull(client.getScenes().findPendingScene());
         });
     }
 
@@ -261,7 +261,7 @@ final class SkirmishSetupSceneTest {
         runSetup(storage, (client, standard, scene, wardens, raiders) -> {
             client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ENTER, 0));
 
-            StandardLoadingScene loading = Assertions.assertInstanceOf(StandardLoadingScene.class, client.getScenes().getPendingScene());
+            StandardLoadingScene loading = Assertions.assertInstanceOf(StandardLoadingScene.class, client.getScenes().findPendingScene());
 
             Assertions.assertInstanceOf(StandardGameScene.class, loading.getNext(), "the game shows after the loading scene");
         });

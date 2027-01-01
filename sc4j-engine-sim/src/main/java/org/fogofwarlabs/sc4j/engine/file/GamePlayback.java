@@ -74,10 +74,10 @@ public interface GamePlayback {
      * the replay's inputs and the replay's end.
      * <p>
      * The default creates a game from {@link #createSetup()}, brings it to the replay's start ({@link #restoreStart}) and returns it with
-     * {@link #createInputs} up to {@link #getEndTick()}. An override adds its tick listeners ({@link Simulation#addTickListener}) before it
-     * runs setup ticks ({@link Simulation#setupTick()}, {@link TickListener#onSetupTick}); inputs that compare checkpoints implement
-     * {@link PlaybackInputs}. Resources held outside the simulation are released by {@link ReplayStart#close()}, which the player calls for each
-     * start it stops running.
+     * {@link #createInputs} up to {@link #getEndTick()}; the start closes the game. An override adds its tick listeners
+     * ({@link Simulation#addTickListener}) before it runs setup ticks ({@link Simulation#setupTick()}, {@link TickListener#onSetupTick}); inputs
+     * that compare checkpoints implement {@link PlaybackInputs}. Resources held outside the simulation are released by
+     * {@link ReplayStart#close()}, which the player calls for each start it stops running.
      *
      * @param games creates the game from its setup
      * @return the created start
@@ -87,9 +87,19 @@ public interface GamePlayback {
     default @NotNull ReplayStart createStart(@NotNull GameFactory games) throws IOException {
         Game game = games.createGame(this.createSetup());
 
-        this.restoreStart(game);
+        try {
+            this.restoreStart(game);
 
-        return new ReplayStart(new Simulation(game), this.createInputs(), ReplayEnd.atTick(this.getEndTick()));
+            return new ReplayStart(new Simulation(game), this.createInputs(), ReplayEnd.atTick(this.getEndTick()), game::close);
+        } catch (IOException | RuntimeException | Error failure) {
+            try {
+                game.close();
+            } catch (RuntimeException closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+
+            throw failure;
+        }
     }
 
     /**

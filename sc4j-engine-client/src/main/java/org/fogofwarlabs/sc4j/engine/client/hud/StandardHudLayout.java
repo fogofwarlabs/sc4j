@@ -94,9 +94,9 @@ public class StandardHudLayout implements HudLayout {
      * @param gap    the room between the selection display and the queue region
      */
     public static void placeSelection(@NotNull HudLayer hud, float left, float top, float width, float height, float gap) {
-        SelectionDisplay selection = hud.getSelectionDisplay();
-        ReplayControls replay = hud.getReplayControls();
-        HudPart regionPart = replay != null ? replay : hud.getQueueDisplay();
+        SelectionDisplay selection = hud.findSelectionDisplay();
+        ReplayControls replay = hud.findReplayControls();
+        HudPart regionPart = replay != null ? replay : hud.findQueueDisplay();
         Widget region = hud.getQueueRegion();
         Widget panel = regionPart != null ? regionPart.getWidget() : null;
 
@@ -153,14 +153,14 @@ public class StandardHudLayout implements HudLayout {
      */
     @Override
     public void layOut(@NotNull HudLayer hud, float width, float height) {
-        HudPart plate = hud.getConsolePlate();
-        ResourceDisplay resources = hud.getResourceDisplay();
-        MinimapDisplay minimap = hud.getMinimapDisplay();
-        SelectionDisplay selection = hud.getSelectionDisplay();
-        CommandDisplay commands = hud.getCommandDisplay();
-        MessageDisplay messages = hud.getMessageDisplay();
-        ReplayControls replay = hud.getReplayControls();
-        HudPart regionPart = replay != null ? replay : hud.getQueueDisplay();
+        HudPart plate = hud.findConsolePlate();
+        ResourceDisplay resources = hud.findResourceDisplay();
+        MinimapDisplay minimap = hud.findMinimapDisplay();
+        SelectionDisplay selection = hud.findSelectionDisplay();
+        CommandDisplay commands = hud.findCommandDisplay();
+        MessageDisplay messages = hud.findMessageDisplay();
+        ReplayControls replay = hud.findReplayControls();
+        HudPart regionPart = replay != null ? replay : hud.findQueueDisplay();
 
         boolean consoleShown = plate != null || minimap != null || selection != null || commands != null || regionPart != null;
         int barHeight = resources != null ? RESOURCE_BAR_HEIGHT : 0;

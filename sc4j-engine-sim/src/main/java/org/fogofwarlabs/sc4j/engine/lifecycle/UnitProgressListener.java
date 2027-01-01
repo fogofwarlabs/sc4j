@@ -32,7 +32,7 @@ final class UnitProgressListener {
      * @param unit the spawned unit
      */
     void onSpawned(@NotNull Unit unit) {
-        this.addCounts(unit.getOwner(), unit.getType(), false, 1);
+        this.addCounts(unit.findOwner(), unit.findType(), false, 1);
     }
 
     /**
@@ -41,8 +41,8 @@ final class UnitProgressListener {
      * @param unit the completed unit
      */
     void onCompleted(@NotNull Unit unit) {
-        Player owner = unit.getOwner();
-        UnitType type = unit.getType();
+        Player owner = unit.findOwner();
+        UnitType type = unit.findType();
 
         if (owner == null || type == null) {
             return;
@@ -58,8 +58,8 @@ final class UnitProgressListener {
      * @param unit the unit under construction again
      */
     void onConstructionRestarted(@NotNull Unit unit) {
-        Player owner = unit.getOwner();
-        UnitType type = unit.getType();
+        Player owner = unit.findOwner();
+        UnitType type = unit.findType();
 
         if (owner == null || type == null) {
             return;
@@ -75,7 +75,7 @@ final class UnitProgressListener {
      * @param unit the removed unit
      */
     void onRemoved(@NotNull Unit unit) {
-        this.addCounts(unit.getOwner(), unit.getType(), unit.isComplete(), -1);
+        this.addCounts(unit.findOwner(), unit.findType(), unit.isComplete(), -1);
     }
 
     /**
@@ -85,8 +85,8 @@ final class UnitProgressListener {
      * @param previousOwner the owner the unit had before, or {@code null} if no player owned it
      */
     void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
-        this.addCounts(previousOwner, unit.getType(), unit.isComplete(), -1);
-        this.addCounts(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
+        this.addCounts(previousOwner, unit.findType(), unit.isComplete(), -1);
+        this.addCounts(unit.findOwner(), unit.findType(), unit.isComplete(), 1);
     }
 
     /**
@@ -96,8 +96,8 @@ final class UnitProgressListener {
      * @param previousType the type the unit had before, or {@code null} if it had none
      */
     void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
-        this.addCounts(unit.getOwner(), previousType, unit.isComplete(), -1);
-        this.addCounts(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
+        this.addCounts(unit.findOwner(), previousType, unit.isComplete(), -1);
+        this.addCounts(unit.findOwner(), unit.findType(), unit.isComplete(), 1);
     }
 
     /**

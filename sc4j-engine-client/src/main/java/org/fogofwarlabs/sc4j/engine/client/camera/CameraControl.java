@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.camera;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll;
 
 /**
- * Moves a world camera for {@link CameraScroll}, {@link CameraTargetScroll} and {@link ViewJumps}. The position is the top-left corner of the
- * shown area on the projected plane, in projected pixels, between a smallest and a largest position on each axis.
+ * Moves a world camera for {@link CameraScroll}, {@link CameraTargetScroll}, {@link ViewJumps} and {@link CameraCommands}. The position is the
+ * top-left corner of the shown area on the projected plane, in projected pixels, between a smallest and a largest position on each axis.
  */
 public interface CameraControl {
     /**

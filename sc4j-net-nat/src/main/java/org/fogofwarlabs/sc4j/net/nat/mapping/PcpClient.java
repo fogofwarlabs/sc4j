@@ -113,7 +113,7 @@ final class PcpClient implements MappingClient {
      * @return {@code null}: PCP reports the external address only with a mapping
      */
     @Override
-    public @Nullable InetAddress getExternalAddress() {
+    public @Nullable InetAddress findExternalAddress() {
         return null;
     }
 

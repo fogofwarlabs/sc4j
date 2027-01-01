@@ -53,7 +53,7 @@ public final class Release {
     /**
      * @return the time the release was published, or {@code null} when it is not known
      */
-    public @Nullable Instant getPublishedAt() {
+    public @Nullable Instant findPublishedAt() {
         return this.publishedAt;
     }
 

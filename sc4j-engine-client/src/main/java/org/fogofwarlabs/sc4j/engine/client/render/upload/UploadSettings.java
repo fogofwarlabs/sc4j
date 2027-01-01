@@ -29,7 +29,12 @@ public final class UploadSettings {
         private @NotNull Duration frameCommitBudget;
         private boolean sharedContextUsed;
 
-        private Builder() {
+        /**
+         * Creates a {@link Builder} instance with the defaults: the staged byte limit {@link UploadSettings#DEFAULT_STAGED_BYTE_LIMIT}, the prepare
+         * parallelism derived from the work's background lane, the frame commit budget {@link UploadSettings#DEFAULT_FRAME_COMMIT_BUDGET} and a
+         * shared context used where the device has one.
+         */
+        public Builder() {
             this.stagedByteLimit    = DEFAULT_STAGED_BYTE_LIMIT;
             this.prepareParallelism = 0;
 
@@ -112,23 +117,12 @@ public final class UploadSettings {
     }
 
     /**
-     * Creates a {@link Builder} instance with the defaults: the staged byte limit {@link #DEFAULT_STAGED_BYTE_LIMIT}, the prepare parallelism
-     * derived from the work's background lane, the frame commit budget {@link #DEFAULT_FRAME_COMMIT_BUDGET} and a shared context used where
-     * the device has one.
-     *
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder() {
-        return new Builder();
-    }
-
-    /**
-     * Creates a {@link UploadSettings} instance with the defaults ({@link #builder()}).
+     * Creates a {@link UploadSettings} instance with the defaults ({@link Builder#Builder()}).
      *
      * @return the created {@link UploadSettings} instance
      */
     public static @NotNull UploadSettings createDefault() {
-        return builder().build();
+        return new Builder().build();
     }
 
 

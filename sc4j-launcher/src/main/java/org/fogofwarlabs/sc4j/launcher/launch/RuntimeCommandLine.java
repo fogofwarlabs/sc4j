@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.launcher.launch;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
 import org.fogofwarlabs.sc4j.install.BeaconLinkFiles;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.install.ModLayout;
 import org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
@@ -61,7 +61,7 @@ public final class RuntimeCommandLine {
                                                      @Nullable String translationPreset, @NotNull TranslationDevice translationDevice,
                                                      @NotNull Locale language,
                                                      @NotNull Path javaHome, boolean windows) {
-        ModFiles files = install.getModFiles(modId);
+        ModLayout files = install.getModLayout(modId);
         BeaconLinkFiles beaconLinkFiles = install.getBeaconLinkFiles();
         NodeListFile nodesFile = new NodeListFile(beaconLinkFiles.getNodesFile());
         Path seedsFile = nodesFile.selectExistingOr(new NodeListFile(beaconLinkFiles.getSeedsFile())).getPath();
@@ -98,7 +98,8 @@ public final class RuntimeCommandLine {
      * @param modJar  the mod jar
      * @return the created {@link RuntimeArguments.Builder} instance with these options
      */
-    public static @NotNull RuntimeArguments.Builder createModArguments(@NotNull InstallLayout install, @NotNull ModFiles files, @NotNull Path modJar) {
+    public static @NotNull RuntimeArguments.Builder createModArguments(@NotNull InstallLayout install, @NotNull ModLayout files,
+                                                                       @NotNull Path modJar) {
         return new RuntimeArguments.Builder().setInstall(install.getRoot())
                                              .setMod(modJar)
                                              .setSettings(files.getSettingsFile())

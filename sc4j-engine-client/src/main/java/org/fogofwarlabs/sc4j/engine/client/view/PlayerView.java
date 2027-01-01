@@ -53,7 +53,7 @@ public final class PlayerView {
     /**
      * @return the faction the player plays, or {@code null} for none
      */
-    public @Nullable Faction getFaction() {
+    public @Nullable Faction findFaction() {
         return this.faction;
     }
 

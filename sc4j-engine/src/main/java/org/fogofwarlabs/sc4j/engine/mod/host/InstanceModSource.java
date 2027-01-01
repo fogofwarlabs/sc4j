@@ -2,7 +2,10 @@ package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
+import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.ModTool;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
+import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -49,16 +52,40 @@ public final class InstanceModSource extends ModSource {
 
 
     /**
-     * Creates the mod with the class loaders it needs; the mod host closes the result when the run ends.
+     * Opens the class loaders of the mod's classes; the mod host closes the result when the run ends.
      * <p>
-     * Hands over the instance with the class loader of its class; nothing is released.
+     * Takes the class loader of the instance's class; nothing is released.
      *
      * @param options the options of the mod host
-     * @return the instance with its class loader
+     * @return the class loader of the instance's class
      */
     @Override
     @NotNull LoadedMod load(@NotNull ModHostOptions options) {
-        return new LoadedMod(this.mod, this.mod.getClass().getClassLoader(), List.of(), List.of());
+        return new LoadedMod(this.mod.getClass().getClassLoader(), List.of(), List.of());
+    }
+
+    /**
+     * Creates the mod: the manifest's {@code entry}.
+     *
+     * @param classLoader the class loader of the mod's classes
+     * @return the instance of the caller
+     */
+    @Override
+    @NotNull Mod createMod(@NotNull ClassLoader classLoader) {
+        return this.mod;
+    }
+
+    /**
+     * Creates a tool of the mod: the class the tool's entry names.
+     *
+     * @param classLoader the class loader of the mod's classes
+     * @param tool        the entry of the manifest's {@code tools}
+     * @return the created tool
+     * @throws ModException if the tool cannot be created
+     */
+    @Override
+    @NotNull ModTool createTool(@NotNull ClassLoader classLoader, @NotNull ModToolEntry tool) throws ModException {
+        return ModLoader.createEntry(ModTool.class, tool.getEntry(), classLoader, this.manifest.getId());
     }
 
     /**

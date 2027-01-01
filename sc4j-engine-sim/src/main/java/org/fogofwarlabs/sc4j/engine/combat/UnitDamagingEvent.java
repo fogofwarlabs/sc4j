@@ -63,7 +63,7 @@ public final class UnitDamagingEvent extends PreEvent {
     /**
      * @return the damage kind of the weapon, or {@code null} for a weapon without damage kind or damage without weapon
      */
-    public @Nullable DamageKind getDamageKind() {
+    public @Nullable DamageKind findDamageKind() {
         return this.damageKind;
     }
 

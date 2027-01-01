@@ -17,15 +17,18 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Tests the engine tick skeleton as the simulation runs it: command application point, tick number and game time, phase order, schedules and
- * periods, random range, periodic hash, failure, and the end of a failure by a restore to the failed tick or an earlier one.
+ * periods, random range, periodic hash, failure, the end of a failure by a restore to the failed tick or an earlier one, and the request to end
+ * the running tick.
  */
 final class TickRunnerTest {
     private static final int EARLIER_TICK = 2;
     private static final int FAILED_TICK = 4;
     private static final int LATER_TICK = 6;
+    private static final long TIME_LIMIT = 200L;
 
     /**
      * A phase of the setup ticks and the running ticks that fails while asked to.
@@ -47,6 +50,28 @@ final class TickRunnerTest {
             if (this.failing) {
                 throw Exceptions.newIllegalStateException("The phase fails.");
             }
+        }
+    }
+
+    /**
+     * Runs an action of the test in the setup ticks and the running ticks.
+     */
+    private static final class ActionPhase implements TickPhase {
+        private @NotNull Consumer<@NotNull TickRunner> action;
+
+        private ActionPhase() {
+            this.action = runner -> {
+            };
+        }
+
+        @Override
+        public @NotNull PhaseSchedule getSchedule() {
+            return PhaseSchedule.RUNNING_AND_SETUP;
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+            this.action.accept(game.getTickRunner());
         }
     }
 
@@ -302,6 +327,129 @@ final class TickRunnerTest {
 
         Assertions.assertTrue(simulation.isFailed(), "no restore runs the setup ticks again");
         Assertions.assertThrows(IllegalStateException.class, simulation::tick);
+    }
+
+    @Test
+    void a_request_reaches_only_the_running_tick() {
+        ActionPhase phase = new ActionPhase();
+        Simulation simulation = new Simulation(Game.create(new GameDefinition.Builder().addTickPhase(phase).build(), createSetup()));
+        TickRunner runner = simulation.getGame().getTickRunner();
+
+        Assertions.assertEquals(TickRunner.NO_RUNNING_TICK, runner.getRunningTick());
+        Assertions.assertFalse(runner.requestStop(0, TIME_LIMIT), "the tick does not run yet");
+
+        phase.action = running -> {
+            Assertions.assertFalse(running.isStopRequested());
+            Assertions.assertEquals(0, running.getRunningTick());
+            Assertions.assertFalse(running.requestStop(1, TIME_LIMIT), "another tick runs");
+            Assertions.assertFalse(running.requestStop(TickRunner.NO_RUNNING_TICK, TIME_LIMIT));
+            Assertions.assertFalse(running.isStopRequested());
+            Assertions.assertTrue(running.requestStop(0, TIME_LIMIT));
+            Assertions.assertTrue(running.requestStop(0, TIME_LIMIT), "a repeated request");
+            Assertions.assertTrue(running.isStopRequested());
+        };
+
+        simulation.tick();
+
+        Assertions.assertFalse(runner.isStopRequested(), "the tick ended");
+        Assertions.assertFalse(runner.requestStop(0, TIME_LIMIT), "the tick ended");
+
+        phase.action = running -> {
+            Assertions.assertFalse(running.requestStop(0, TIME_LIMIT), "the request for the earlier tick");
+            Assertions.assertFalse(running.isStopRequested());
+        };
+
+        simulation.tick();
+
+        Assertions.assertFalse(runner.isFailed());
+        Assertions.assertEquals(2, simulation.getTick());
+    }
+
+    @Test
+    void a_tick_refuses_requests_until_its_end() {
+        ActionPhase phase = new ActionPhase();
+        Simulation simulation = new Simulation(Game.create(new GameDefinition.Builder().addTickPhase(phase).build(), createSetup()));
+        TickRunner runner = simulation.getGame().getTickRunner();
+
+        runner.refuseStop();
+
+        phase.action = running -> {
+            running.refuseStop();
+
+            Assertions.assertTrue(running.isStopRefused());
+            Assertions.assertFalse(running.requestStop(0, TIME_LIMIT));
+            Assertions.assertFalse(running.isStopRequested());
+            Assertions.assertEquals(0, running.getRunningTick());
+        };
+
+        simulation.tick();
+
+        Assertions.assertFalse(runner.isStopRefused());
+
+        phase.action = running -> {
+            Assertions.assertFalse(running.isStopRefused(), "the refusal ended with its tick");
+            Assertions.assertTrue(running.requestStop(1, TIME_LIMIT));
+
+            running.refuseStop();
+
+            Assertions.assertTrue(running.isStopRequested(), "an earlier request stays");
+            Assertions.assertTrue(running.isStopRefused());
+            Assertions.assertEquals(1, running.getRunningTick());
+        };
+
+        simulation.tick();
+    }
+
+    @Test
+    void a_setup_tick_receives_no_request() {
+        ActionPhase phase = new ActionPhase();
+        Simulation simulation = new Simulation(Game.create(new GameDefinition.Builder().addTickPhase(phase).build(), createSetup()));
+
+        phase.action = running -> {
+            Assertions.assertEquals(TickRunner.NO_RUNNING_TICK, running.getRunningTick());
+            Assertions.assertFalse(running.requestStop(0, TIME_LIMIT));
+            Assertions.assertFalse(running.isStopRequested());
+        };
+
+        simulation.setupTick();
+    }
+
+    @Test
+    void a_stopped_loop_fails_the_tick_until_a_restore() throws IOException {
+        ActionPhase phase = new ActionPhase();
+        Game game = Game.create(new GameDefinition.Builder().addTickPhase(phase).build(), createSetup());
+        Simulation simulation = new Simulation(game);
+        StateSnapshotBuffer start = new StateSnapshotBuffer();
+
+        start.capture(game, true);
+
+        phase.action = running -> {
+            Assertions.assertTrue(running.requestStop(0, TIME_LIMIT));
+
+            if (running.isStopRequested()) {
+                throw StalledTickException.create(running);
+            }
+        };
+
+        StalledTickException thrown = Assertions.assertThrows(StalledTickException.class, simulation::tick);
+
+        Assertions.assertEquals(0, thrown.getTick());
+        Assertions.assertEquals(TIME_LIMIT, thrown.getTimeLimit());
+        Assertions.assertSame(thrown, game.getTickRunner().findFailure());
+        Assertions.assertSame(thrown, StalledTickException.find(Exceptions.newIllegalStateException(thrown, "The game failed.")));
+        Assertions.assertFalse(game.getTickRunner().isStopRequested(), "the request ends with the tick");
+        Assertions.assertThrows(IllegalStateException.class, simulation::tick);
+        Assertions.assertSame(thrown, game.getTickRunner().findFailure(), "a refused tick keeps the failure");
+
+        phase.action = running -> Assertions.assertFalse(running.isStopRequested());
+
+        simulation.restore(start, false);
+
+        Assertions.assertNull(game.getTickRunner().findFailure());
+
+        simulation.tick();
+
+        Assertions.assertEquals(1, simulation.getTick());
     }
 
     private static void runTo(@NotNull Simulation simulation, int tick) {

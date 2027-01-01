@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.content.type;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -22,6 +24,11 @@ public final class ContentKind<T extends ContentType> {
      */
     private static final @NotNull Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9_.-]+");
 
+    /**
+     * The lookup position of the next created kind.
+     */
+    private static final @NotNull AtomicInteger NEXT_LOOKUP_POSITION = new AtomicInteger();
+
     private static @NotNull String requireName(@NotNull String name) {
         if (!NAME_PATTERN.matcher(name).matches()) {
             throw Exceptions.newIllegalArgumentException("Invalid content kind name: {0}", name);
@@ -34,6 +41,8 @@ public final class ContentKind<T extends ContentType> {
     private final @NotNull String name;
     private final @Nullable Function<@NotNull ContentId, @NotNull T> factory;
 
+    private final int lookupPosition;
+
     /**
      * Creates a {@link ContentKind} instance whose identities data files may declare.
      *
@@ -44,6 +53,8 @@ public final class ContentKind<T extends ContentType> {
     public ContentKind(@NotNull String name, @NotNull Function<@NotNull ContentId, @NotNull T> factory) {
         this.name    = requireName(name);
         this.factory = factory;
+
+        this.lookupPosition = NEXT_LOOKUP_POSITION.getAndIncrement();
     }
 
     /**
@@ -55,6 +66,8 @@ public final class ContentKind<T extends ContentType> {
     public ContentKind(@NotNull String name) {
         this.name    = requireName(name);
         this.factory = null;
+
+        this.lookupPosition = NEXT_LOOKUP_POSITION.getAndIncrement();
     }
 
     /**
@@ -69,6 +82,14 @@ public final class ContentKind<T extends ContentType> {
      */
     public boolean isDeclarable() {
         return this.factory != null;
+    }
+
+    /**
+     * @return the lookup position of the kind, unique in the JVM and given in creation order; it never enters state, hash or snapshot
+     */
+    @ApiStatus.Internal
+    public int getLookupPosition() {
+        return this.lookupPosition;
     }
 
 

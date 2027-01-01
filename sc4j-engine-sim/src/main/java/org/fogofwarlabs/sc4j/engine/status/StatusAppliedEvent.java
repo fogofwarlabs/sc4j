@@ -32,7 +32,7 @@ public final class StatusAppliedEvent extends PostEvent {
                    source.getStatus(),
                    source.getStrength(),
                    source.getTime(),
-                   source.getSource(),
+                   source.findSource(),
                    source.getPreviousStrength(),
                    source.getPreviousRemainingTime());
     }
@@ -106,7 +106,7 @@ public final class StatusAppliedEvent extends PostEvent {
     /**
      * @return the player that applied the status, or {@code null} for none
      */
-    public @Nullable Player getSource() {
+    public @Nullable Player findSource() {
         return this.source;
     }
 

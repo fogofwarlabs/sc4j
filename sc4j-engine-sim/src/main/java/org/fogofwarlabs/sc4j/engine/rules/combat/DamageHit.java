@@ -45,14 +45,14 @@ public final class DamageHit {
     /**
      * @return the attacking unit, or {@code null} without attacker
      */
-    public @Nullable Unit getAttackerUnit() {
+    public @Nullable Unit findAttackerUnit() {
         return this.attackerUnit;
     }
 
     /**
      * @return the damage kind of the hit, or {@code null} for a hit without one
      */
-    public @Nullable DamageKind getDamageKind() {
+    public @Nullable DamageKind findDamageKind() {
         return this.damageKind;
     }
 

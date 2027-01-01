@@ -96,7 +96,7 @@ public final class EngineReplay implements GamePlayback {
     /**
      * @return the state the recording started from without the local section, or {@code null} for a recording from the first tick
      */
-    public @Nullable StateSnapshot getStartSnapshot() {
+    public @Nullable StateSnapshot findStartSnapshot() {
         return this.startSnapshot;
     }
 

@@ -161,7 +161,7 @@ final class OverlayLobbyTest {
     }
 
     private static @NotNull NetworkGameStart<LinkParticipant> requireStart(@NotNull GameLobby<LinkParticipant> lobby) {
-        NetworkGameStart<LinkParticipant> start = lobby.getStart();
+        NetworkGameStart<LinkParticipant> start = lobby.findStart();
 
         Assertions.assertNotNull(start, "the member's lobby started");
 
@@ -211,7 +211,7 @@ final class OverlayLobbyTest {
         BeaconLinkClient client = this.scenario.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
                                                            this.scenario.openNat(type).openEndpoint());
 
-        this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
+        this.scenario.await(() -> client.findObservedAddress() != null, "the client registers");
 
         return client;
     }
@@ -259,7 +259,7 @@ final class OverlayLobbyTest {
 
     private void awaitMapPresent(@NotNull GameLobby<LinkParticipant> lobby) throws IOException {
         this.scenario.advanceUntil(() -> {
-            RoomMember local = lobby.getLocalMember();
+            RoomMember local = lobby.findLocalMember();
 
             return local != null && local.getMapState() == LobbyMapState.PRESENT;
         }, CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "the joiner has the room's map");
@@ -284,7 +284,7 @@ final class OverlayLobbyTest {
         BeaconLinkClient first = this.openClient(node, NatType.PORT_RESTRICTED, IDENTITY);
         BeaconLinkClient second = this.scenario.openConnection(first, ParticipantIdentity.of(IDENTITY), List.of(ClientScenario.listed(node)));
 
-        this.scenario.await(() -> second.getObservedAddress() != null, "the account's second connection registers");
+        this.scenario.await(() -> second.findObservedAddress() != null, "the account's second connection registers");
 
         Assertions.assertEquals(first.getParticipant().getPlayer(), second.getParticipant().getPlayer());
 
@@ -311,7 +311,7 @@ final class OverlayLobbyTest {
 
         this.scenario.advanceUntil(hostLobby::isReadyToStart, CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "every member is ready and connected");
 
-        Assertions.assertEquals(ROOM_CAPACITY, hostLobby.getRoom().getMembers().size());
+        Assertions.assertEquals(ROOM_CAPACITY, hostLobby.findRoom().getMembers().size());
         Assertions.assertTrue(first.getOverlay().getParticipants().contains(second.getParticipant()), "the joiners hold a channel to each other");
 
         NetworkGameStart<LinkParticipant> hostStart = hostLobby.start(SEED);
@@ -385,13 +385,13 @@ final class OverlayLobbyTest {
 
         Assertions.assertEquals(List.of(first.getParticipant()), admitted);
         Assertions.assertEquals(ChannelState.OPEN, this.joins.getFirst().getState());
-        Assertions.assertNull(this.joins.getFirst().getFailure());
-        Assertions.assertEquals(ChannelFailure.JOIN_REFUSED, secondJoin.getFailure());
-        Assertions.assertEquals(JoinRefusal.ROOM_FULL, secondJoin.getRefusal());
-        Assertions.assertSame(second.getOverlay().getChannel(host.getParticipant()), secondJoin.getChannel());
+        Assertions.assertNull(this.joins.getFirst().findFailure());
+        Assertions.assertEquals(ChannelFailure.JOIN_REFUSED, secondJoin.findFailure());
+        Assertions.assertEquals(JoinRefusal.ROOM_FULL, secondJoin.findRefusal());
+        Assertions.assertSame(second.getOverlay().findChannel(host.getParticipant()), secondJoin.getChannel());
         Assertions.assertEquals(LobbyState.REFUSED, secondLobby.getLobbyState());
-        Assertions.assertEquals(JoinRefusal.ROOM_FULL, secondLobby.getRefusal());
-        Assertions.assertEquals(2, hostLobby.getRoom().getMembers().size(), "the host and the admitted joiner");
+        Assertions.assertEquals(JoinRefusal.ROOM_FULL, secondLobby.findRefusal());
+        Assertions.assertEquals(2, hostLobby.findRoom().getMembers().size(), "the host and the admitted joiner");
     }
 
     @Test
@@ -404,13 +404,13 @@ final class OverlayLobbyTest {
 
         this.scenario.advanceUntil(() -> lobby.getLobbyState() != LobbyState.JOINING, CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "the join ends");
 
-        LobbyFailure failure = lobby.getFailure();
+        LobbyFailure failure = lobby.findFailure();
 
         Assertions.assertEquals(LobbyState.REFUSED, lobby.getLobbyState());
-        Assertions.assertEquals(JoinRefusal.MOD_VERSION, lobby.getRefusal());
+        Assertions.assertEquals(JoinRefusal.MOD_VERSION, lobby.findRefusal());
         Assertions.assertNotNull(failure);
         Assertions.assertEquals(LobbyFailureKind.REFUSED, failure.getKind());
-        Assertions.assertEquals(1, hostLobby.getRoom().getMembers().size());
+        Assertions.assertEquals(1, hostLobby.findRoom().getMembers().size());
     }
 
     @Test
@@ -425,15 +425,15 @@ final class OverlayLobbyTest {
 
         this.scenario.advanceUntil(() -> lobby.getLobbyState() != LobbyState.JOINING, CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "the join ends");
 
-        LobbyFailure failure = lobby.getFailure();
-        ParticipantChannel channel = joiner.getOverlay().getChannel(host.getParticipant());
+        LobbyFailure failure = lobby.findFailure();
+        ParticipantChannel channel = joiner.getOverlay().findChannel(host.getParticipant());
 
         Assertions.assertEquals(LobbyState.CLOSED, lobby.getLobbyState());
-        Assertions.assertNull(lobby.getRefusal());
+        Assertions.assertNull(lobby.findRefusal());
         Assertions.assertNotNull(failure);
         Assertions.assertEquals(LobbyFailureKind.HOST_UNREACHABLE, failure.getKind());
         Assertions.assertNotNull(channel);
-        Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, channel.getFailure());
-        Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, this.joins.getFirst().getFailure(), "the join shows the channel's failure");
+        Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, channel.findFailure());
+        Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, this.joins.getFirst().findFailure(), "the join shows the channel's failure");
     }
 }

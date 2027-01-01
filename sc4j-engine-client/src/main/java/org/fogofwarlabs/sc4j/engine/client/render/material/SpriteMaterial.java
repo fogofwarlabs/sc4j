@@ -52,5 +52,5 @@ public interface SpriteMaterial {
     /**
      * @return the material drawn instead when this one cannot be drawn, or {@code null} for none
      */
-    @Nullable SpriteMaterial getFallback();
+    @Nullable SpriteMaterial findFallback();
 }

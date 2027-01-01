@@ -27,7 +27,7 @@ import org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.StandardRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.ScanningSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
@@ -39,7 +39,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.IntStream;
 
 /**
  * Tests the game definition and setup: engine defaults, closing on build, validation, entity kinds and what a game takes from each.
@@ -123,11 +122,8 @@ final class GameDefinitionTest {
         Assertions.assertSame(StandardSlotPolicy.REUSE_RECENT, definition.getSlotPolicy(Unit.KIND));
         Assertions.assertEquals(0, game.getPool(Unit.KIND).getCapacity());
         Assertions.assertFalse(game.hasPool(MARKER_KIND));
-        Assertions.assertEquals(List.of(RequirementSystem.KEY, EconomySystem.KEY, SpatialIndex.KEY, VisibilitySystem.KEY, PathfindingSystem.KEY,
-                                        CollisionSystem.KEY, OrderSystem.KEY, ProjectileSystem.KEY, ProductionSystem.KEY, ResearchSystem.KEY,
-                                        ConstructionSystem.KEY, RallyPoints.KEY),
-                                IntStream.range(0, definition.getSystemCount()).mapToObj(definition::getSystemKey).toList());
-        Assertions.assertInstanceOf(DeclarativeRequirementSystem.class, game.getSystem(RequirementSystem.KEY));
+        Assertions.assertEquals(0, definition.getSystemCount());
+        Assertions.assertInstanceOf(StandardRequirementSystem.class, game.getSystem(RequirementSystem.KEY));
         Assertions.assertInstanceOf(UnlimitedEconomy.class, game.getSystem(EconomySystem.KEY));
         Assertions.assertInstanceOf(ScanningSpatialIndex.class, game.getSystem(SpatialIndex.KEY));
         Assertions.assertInstanceOf(OmniscientVisibility.class, game.getSystem(VisibilitySystem.KEY));
@@ -277,7 +273,7 @@ final class GameDefinitionTest {
         GameOption<String> required = GameOption.required("scenario", String.class);
 
         Assertions.assertTrue(required.isRequired());
-        Assertions.assertNull(required.getDefaultValue());
+        Assertions.assertNull(required.findDefaultValue());
         Assertions.assertThrows(IllegalStateException.class, () -> GameOptions.DEFAULTS.get(required));
         Assertions.assertEquals("set", new GameOptions.Builder().set(required, "set").build().get(required));
         Assertions.assertFalse(START_RESOURCES.isRequired());

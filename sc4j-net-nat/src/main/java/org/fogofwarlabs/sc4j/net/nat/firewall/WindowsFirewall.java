@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.net.nat.firewall;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;

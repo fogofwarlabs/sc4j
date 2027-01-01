@@ -64,7 +64,7 @@ final class CancelTransformationCommandTypeTest {
         this.cancel.execute(game, game.getPlayer(0), this.cancel.create(game, tank));
 
         Assertions.assertFalse(transformations.isTransforming(tank));
-        Assertions.assertSame(this.scenario.getTank(), tank.getType());
+        Assertions.assertSame(this.scenario.getTank(), tank.findType());
         Assertions.assertEquals(ORE, economy.getAmount(game.getPlayer(0), this.scenario.getOre()));
     }
 }

@@ -6,6 +6,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform imple
   public org.fogofwarlabs.sc4j.engine.client.host.ClientHost createHost();
   public org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform(org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder);
   public org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform(org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder, int, int);
+  public org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform(org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder, org.fogofwarlabs.sc4j.base.work.WorkScope);
   public org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras getExtras();
   public org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder getVideoDecoder();
   public org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs getSoundCodecs();

@@ -14,7 +14,7 @@ import java.util.List;
 
 /**
  * Creates the example's games ({@link ModGames}): a game of a computer player in every start slot of the map, all of the one faction, with
- * the map's neutral slot, and new games of a setup in their start state. The client watches these games; the engine's default headless tasks
+ * the map's neutral slot, and new games of a setup in their start state. The client watches these games; the engine's default tasks
  * play them as well.
  */
 public final class ExampleGames implements ModGames {

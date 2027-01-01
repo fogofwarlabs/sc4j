@@ -19,9 +19,9 @@ public interface MinimapDisplay extends HudPart, TargetPicker {
     /**
      * Lets time pass for what the minimap animates, for example its pings.
      *
-     * @param milliseconds the time since the last frame
+     * @param millis the time since the last frame
      */
-    void update(long milliseconds);
+    void update(long millis);
 
     /**
      * Marks a world position for a while with a ping of a kind, for example where a unit of the local player is attacked.

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -175,7 +176,7 @@ final class PeerChannel implements ParticipantChannel {
 
     private long lastReceivedMillis;
     private long nextPingMillis;
-    private long delayMillis;
+    private @NotNull LatencyEstimate latencyEstimate;
 
     /**
      * Creates a {@link PeerChannel} instance: an initiator sends its first offer with the next maintenance, a responder waits for the offer.
@@ -223,7 +224,7 @@ final class PeerChannel implements ParticipantChannel {
 
         this.lastReceivedMillis = nowMillis;
         this.nextPingMillis     = nowMillis;
-        this.delayMillis        = UNKNOWN_DELAY;
+        this.latencyEstimate    = LatencyEstimate.UNKNOWN;
     }
 
     /**
@@ -251,7 +252,7 @@ final class PeerChannel implements ParticipantChannel {
      * @return why the channel closed, or {@code null} while it is connecting or open, or if its owner closed it
      */
     @Override
-    public @Nullable ChannelFailure getFailure() {
+    public @Nullable ChannelFailure findFailure() {
         return this.failure;
     }
 
@@ -259,16 +260,16 @@ final class PeerChannel implements ParticipantChannel {
      * @return why the room's host refused the join, or {@code null} unless the failure is {@link ChannelFailure#JOIN_REFUSED}
      */
     @Override
-    public @Nullable JoinRefusal getJoinRefusal() {
+    public @Nullable JoinRefusal findJoinRefusal() {
         return this.joinRefusal;
     }
 
     /**
-     * @return the round trip time last measured on the channel's path in milliseconds, or {@link #UNKNOWN_DELAY} before the first measurement
+     * @return the round trip time last measured on the channel's path, or {@link LatencyEstimate#UNKNOWN} before the first measurement
      */
     @Override
-    public long getDelayMillis() {
-        return this.delayMillis;
+    public @NotNull LatencyEstimate getLatencyEstimate() {
+        return this.latencyEstimate;
     }
 
     /**
@@ -345,7 +346,7 @@ final class PeerChannel implements ParticipantChannel {
      * @return {@code true} if the channel is open on a direct path with a measured delay, {@code false} otherwise
      */
     boolean isDirectlyOpen() {
-        return this.phase == Phase.OPEN && this.directAddress != null && this.delayMillis != UNKNOWN_DELAY;
+        return this.phase == Phase.OPEN && this.directAddress != null && this.latencyEstimate.isKnown();
     }
 
 
@@ -506,7 +507,7 @@ final class PeerChannel implements ParticipantChannel {
             return false;
         }
 
-        this.joinRefusal = refusal.getJoinRefusal();
+        this.joinRefusal = refusal.findJoinRefusal();
         this.fail(this.joinRefusal == null ? ChannelFailure.ROOM_NOT_FOUND : ChannelFailure.JOIN_REFUSED);
 
         return true;
@@ -562,7 +563,7 @@ final class PeerChannel implements ParticipantChannel {
      */
     void offerRelay(@NotNull PeerChannel candidate, long relayDelay) {
         if (this.phase == Phase.SEARCHING_RELAY && candidate.isDirectlyOpen()) {
-            this.relays.offer(candidate, candidate.delayMillis + relayDelay);
+            this.relays.offer(candidate, candidate.latencyEstimate.getRoundTripMillis() + relayDelay);
         }
     }
 
@@ -619,7 +620,7 @@ final class PeerChannel implements ParticipantChannel {
                 }
             }
             case SEARCHING_RELAY -> {
-                PeerChannel chosen = this.relays.getBest();
+                PeerChannel chosen = this.relays.findBest();
 
                 if (!this.relays.isOver(nowMillis)) {
                     return;
@@ -810,10 +811,10 @@ final class PeerChannel implements ParticipantChannel {
     }
 
     private void measureDelay(@NotNull ChannelFrame frame, long nowMillis) {
-        long sentMillis = frame.readBody().readInt64();
+        long roundTripMillis = nowMillis - frame.readBody().readInt64();
 
-        if (sentMillis <= nowMillis) {
-            this.delayMillis = nowMillis - sentMillis;
+        if (roundTripMillis >= 0L) {
+            this.latencyEstimate = LatencyEstimate.of(roundTripMillis);
         }
     }
 
@@ -878,7 +879,7 @@ final class PeerChannel implements ParticipantChannel {
 
     /**
      * Closes the channel of a participant whose join the session's room refused: an open channel tells the other participant the refusal, and
-     * the other participant's channel fails with {@link ChannelFailure#JOIN_REFUSED} and the refusal ({@link #getJoinRefusal()}). Calling it on
+     * the other participant's channel fails with {@link ChannelFailure#JOIN_REFUSED} and the refusal ({@link #findJoinRefusal()}). Calling it on
      * a closed channel does nothing.
      *
      * @param refusal why the join is refused

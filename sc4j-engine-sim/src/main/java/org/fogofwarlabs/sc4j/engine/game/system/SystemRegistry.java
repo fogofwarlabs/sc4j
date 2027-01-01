@@ -12,7 +12,8 @@ import java.util.List;
 /**
  * Lists the system factories of a game definition in registration order.
  * <p>
- * Registering a listed key again replaces its factory and keeps its position in the creation and attach order.
+ * Registering a listed key again replaces its factory and keeps its position in the creation and attach order. A key that is not listed may still
+ * have a system in a game, the default of the key ({@link SystemKey#hasDefault()}).
  */
 public final class SystemRegistry {
     private final @NotNull List<@NotNull SystemKey<?>> keys;
@@ -79,19 +80,6 @@ public final class SystemRegistry {
             this.factories.add(factory);
         } else {
             this.factories.set(index, factory);
-        }
-    }
-
-    /**
-     * Registers the factory of a system's default: appends the key unless it is registered, and keeps a registered factory as it is.
-     *
-     * @param <S>     the system type
-     * @param key     the key
-     * @param factory creates the default system
-     */
-    public <S extends GameSystem> void useDefault(@NotNull SystemKey<S> key, @NotNull SystemFactory<? extends S> factory) {
-        if (!this.contains(key)) {
-            this.use(key, factory);
         }
     }
 

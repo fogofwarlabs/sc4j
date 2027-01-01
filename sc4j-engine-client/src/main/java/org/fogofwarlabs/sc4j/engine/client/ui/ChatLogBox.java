@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.text.TextLayout;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -12,8 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows a chat log: lines of text, each in its own colour, wrapped to the widget's width, the newest at the bottom, on the theme's field box. The
- * wheel scrolls back; a new line scrolls to the bottom. The log keeps its newest lines up to a limit.
+ * Shows a chat log: lines of text, each in its own colour and with spans in further colours, wrapped to the widget's width, the newest at the
+ * bottom, on the theme's field box. The wheel scrolls back; a new line scrolls to the bottom. The log keeps its newest lines up to a limit.
  */
 public final class ChatLogBox extends Widget {
     /**
@@ -27,10 +28,10 @@ public final class ChatLogBox extends Widget {
      * One line of the log, or one wrapped row of it: the text and its colour.
      */
     private static final class Line {
-        private final @NotNull String text;
+        private final @NotNull StyledText text;
         private final int color;
 
-        private Line(@NotNull String text, int color) {
+        private Line(@NotNull StyledText text, int color) {
             this.text  = text;
             this.color = color;
         }
@@ -78,7 +79,7 @@ public final class ChatLogBox extends Widget {
         List<String> texts = new ArrayList<>(this.lines.size());
 
         for (Line line : this.lines) {
-            texts.add(line.text);
+            texts.add(line.text.getText());
         }
 
         return texts;
@@ -101,12 +102,23 @@ public final class ChatLogBox extends Widget {
 
 
     /**
-     * Adds a line at the bottom and scrolls to it; the oldest line goes once the log is full.
+     * Adds a line in one colour ({@link #addLine(StyledText, int)}).
      *
      * @param text  the line, wrapped when it is wider than the log
      * @param color the packed {@code 0xRRGGBBAA} colour of the line
      */
     public void addLine(@NotNull String text, int color) {
+        this.addLine(StyledText.of(text), color);
+    }
+
+    /**
+     * Adds a line whose spans show in colours of their own at the bottom and scrolls to it. The oldest line is removed when
+     * the log is full.
+     *
+     * @param text  the line, wrapped when it is wider than the log
+     * @param color the packed {@code 0xRRGGBBAA} colour of the text outside the spans
+     */
+    public void addLine(@NotNull StyledText text, int color) {
         this.lines.add(new Line(text, color));
 
         while (this.lines.size() > this.maximumLines) {
@@ -184,7 +196,7 @@ public final class ChatLogBox extends Widget {
         for (int row = firstRow; row < lastRow; row++) {
             Line shown = this.rows.get(row);
 
-            font.draw(canvas, shown.text, x + inset, y + inset + (row - firstRow) * font.getLineHeight(), shown.color);
+            shown.text.draw(canvas, font, x + inset, y + inset + (row - firstRow) * font.getLineHeight(), shown.color);
         }
 
         canvas.setClip(0, 0, -1, -1);
@@ -196,7 +208,7 @@ public final class ChatLogBox extends Widget {
         this.rows.clear();
 
         for (Line line : this.lines) {
-            for (String row : layout.wrap(line.text)) {
+            for (StyledText row : layout.wrap(line.text)) {
                 this.rows.add(new Line(row, line.color));
             }
         }

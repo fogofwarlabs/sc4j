@@ -38,7 +38,7 @@ import org.fogofwarlabs.sc4j.launcher.ui.session.Conversations;
 import org.fogofwarlabs.sc4j.launcher.ui.session.RecordingLauncherSession;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -556,7 +556,7 @@ final class LauncherWindowTest {
                 LauncherFxScenario.findButton(root, "Open replays folder").fire();
                 LauncherFxScenario.findButton(root, "Open maps folder").fire();
 
-                Path storage = install.getModFiles(MOD_ID).getStorageDirectory();
+                Path storage = install.getModLayout(MOD_ID).getStorageDirectory();
 
                 Assertions.assertEquals(List.of(install.getModsDirectory(), storage.resolve("replays").resolve("auto"), storage.resolve("maps")),
                                         folders);
@@ -871,7 +871,7 @@ final class LauncherWindowTest {
             LauncherFxScenario.findButton(layRoot(stage), texts.get("close.quit")).fire();
 
             Assertions.assertTrue(session.isClosed());
-            Assertions.assertNotNull(settingsFile.read().getWindow());
+            Assertions.assertNotNull(settingsFile.read().findWindow());
 
             return null;
         });

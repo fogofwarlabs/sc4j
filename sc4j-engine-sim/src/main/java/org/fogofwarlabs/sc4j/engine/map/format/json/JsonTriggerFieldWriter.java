@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.engine.map.format.json;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.DataKey;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
-import org.fogofwarlabs.sc4j.engine.map.MapDataKey;
 import org.fogofwarlabs.sc4j.engine.map.MapDataView;
 import org.fogofwarlabs.sc4j.engine.map.RectangleRegion;
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
@@ -17,8 +17,8 @@ import java.util.Map;
 
 /**
  * Writes the fields of one condition, action or player selector object of the engine map format, passed to a {@link JsonConditionWriter},
- * {@link JsonActionWriter} or {@link JsonPlayerSelectorWriter}; the counterpart of {@link JsonTriggerFields}. Besides raw values ({@link #set})
- * it writes the shared operand forms that {@link JsonTriggerFields} reads: players, content types by content id, regions and variables by their
+ * {@link JsonActionWriter} or {@link JsonPlayerSelectorWriter}; the counterpart of {@link JsonTriggerFieldReader}. Besides raw values ({@link #set})
+ * it writes the shared operand forms that {@link JsonTriggerFieldReader} reads: players, content types by content id, regions and variables by their
  * name in the map, comparisons, operations and the unit filter of the unit conditions and actions.
  */
 public final class JsonTriggerFieldWriter {
@@ -59,7 +59,7 @@ public final class JsonTriggerFieldWriter {
      * @param key the key of the extension
      * @return the data, or {@code null} if the map has none of the key
      */
-    public <T> @Nullable T findMapData(@NotNull MapDataKey<T> key) {
+    public <T> @Nullable T findMapData(@NotNull DataKey<T> key) {
         return this.map.find(key);
     }
 
@@ -71,7 +71,7 @@ public final class JsonTriggerFieldWriter {
      * @return the data
      * @throws IOException if the map has no data of the key
      */
-    public <T> @NotNull T requireMapData(@NotNull MapDataKey<T> key) throws IOException {
+    public <T> @NotNull T requireMapData(@NotNull DataKey<T> key) throws IOException {
         T data = this.map.find(key);
 
         if (data == null) {
@@ -219,9 +219,9 @@ public final class JsonTriggerFieldWriter {
      */
     public void setUnitFilter(@NotNull TriggerUnitFilter units) throws IOException {
         this.setPlayer("player", units.getPlayer());
-        this.setType("unitType", units.getUnitType());
-        this.setType("unitTag", units.getUnitTag());
-        this.setRegion("location", units.getRegion());
+        this.setType("unitType", units.findUnitType());
+        this.setType("unitTag", units.findUnitTag());
+        this.setRegion("location", units.findRegion());
     }
 
     /**

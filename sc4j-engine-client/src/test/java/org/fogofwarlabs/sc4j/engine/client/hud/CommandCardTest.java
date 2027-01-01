@@ -253,7 +253,7 @@ final class CommandCardTest {
          */
         @Override
         public @NotNull List<@NotNull CommandButton> createButtons(@NotNull Player player, @NotNull List<@NotNull Unit> selection, int capacity) {
-            return List.of(CommandButton.builder("Build", this.open).setHotkey(Hotkey.of(Key.B)).build());
+            return List.of(new CommandButton.Builder("Build", this.open).setHotkey(Hotkey.of(Key.B)).build());
         }
 
         /**
@@ -275,9 +275,9 @@ final class CommandCardTest {
             }
 
             return List.of(
-                    CommandButton.builder("Wall", this.wall).setHotkey(Hotkey.of(Key.W)).build(),
-                    CommandButton.builder("Stop", this.stop).setHotkey(Hotkey.of(Key.ESCAPE)).build(),
-                    CommandButton.builder("Back", this.back).setHotkey(Hotkey.of(Key.V)).build()
+                    new CommandButton.Builder("Wall", this.wall).setHotkey(Hotkey.of(Key.W)).build(),
+                    new CommandButton.Builder("Stop", this.stop).setHotkey(Hotkey.of(Key.ESCAPE)).build(),
+                    new CommandButton.Builder("Back", this.back).setHotkey(Hotkey.of(Key.V)).build()
             );
         }
     }
@@ -296,7 +296,7 @@ final class CommandCardTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         GameView view = skirmish.getView();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         CountingAction placed = new CountingAction();
         CountingAction flowing = new CountingAction();
         CountingAction disabled = new CountingAction();
@@ -305,17 +305,17 @@ final class CommandCardTest {
 
         skirmish.runTicks(TICKS);
 
-        Unit unit = view.getUnits().stream().filter(candidate -> candidate.getOwner() == player).findFirst().orElseThrow();
+        Unit unit = view.getUnits().stream().filter(candidate -> candidate.findOwner() == player).findFirst().orElseThrow();
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT),
                                                                       new UiLayerStack(), new EmptyFont())) {
-            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().findCommandDisplay());
 
             screen.getSelection().select(unit);
             screen.setCommands(List.of(
-                    CommandButton.builder("Placed", placed).setHotkey(Hotkey.ofCharacter('q', 0)).setCell(2, 0).build(),
-                    CommandButton.builder("Flowing", flowing).setHotkey(Hotkey.of(Key.W)).build(),
-                    CommandButton.builder("Disabled", disabled).setHotkey(Hotkey.of(Key.E)).setCell(1, 2).setEnabled(false).build()
+                    new CommandButton.Builder("Placed", placed).setHotkey(Hotkey.ofCharacter('q', 0)).setCell(2, 0).build(),
+                    new CommandButton.Builder("Flowing", flowing).setHotkey(Hotkey.of(Key.W)).build(),
+                    new CommandButton.Builder("Disabled", disabled).setHotkey(Hotkey.of(Key.E)).setCell(1, 2).setEnabled(false).build()
             ), null);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
@@ -344,15 +344,15 @@ final class CommandCardTest {
     void the_tooltip_of_the_hovered_button_shows_its_description_under_the_label() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         EmptyFont font = new EmptyFont();
-        StyledText description = StyledText.builder().append("Stops ").append("ground units", SPAN_COLOR).build();
-        CommandButton button = CommandButton.builder("Wall", new CountingAction()).setDescription(description).build();
+        StyledText description = new StyledText.Builder().append("Stops ").append("ground units", SPAN_COLOR).build();
+        CommandButton button = new CommandButton.Builder("Wall", new CountingAction()).setDescription(description).build();
 
-        Assertions.assertSame(description, button.getDescription());
-        Assertions.assertNull(CommandButton.builder("Wall", new CountingAction()).build().getDescription());
+        Assertions.assertSame(description, button.findDescription());
+        Assertions.assertNull(new CommandButton.Builder("Wall", new CountingAction()).build().findDescription());
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
                                                                       new UiLayerStack(), font)) {
-            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().findCommandDisplay());
 
             screen.setCommands(List.of(button), null);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
@@ -377,13 +377,13 @@ final class CommandCardTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         EmptyFont font = new EmptyFont();
         CountingAction action = new CountingAction();
-        CommandButton first = CommandButton.builder("Wall", action).setCell(1, 0).setDescription(StyledText.of("Ready in 10 s")).build();
-        CommandButton second = CommandButton.builder("Wall", action).setCell(1, 0).setDescription(StyledText.of("Ready in 9 s")).build();
-        CommandButton other = CommandButton.builder("Gate", new CountingAction()).setCell(0, 0).build();
+        CommandButton first = new CommandButton.Builder("Wall", action).setCell(1, 0).setDescription(StyledText.of("Ready in 10 s")).build();
+        CommandButton second = new CommandButton.Builder("Wall", action).setCell(1, 0).setDescription(StyledText.of("Ready in 9 s")).build();
+        CommandButton other = new CommandButton.Builder("Gate", new CountingAction()).setCell(0, 0).build();
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
                                                                       new UiLayerStack(), font)) {
-            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().findCommandDisplay());
 
             screen.setCommands(List.of(first), null);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
@@ -414,13 +414,13 @@ final class CommandCardTest {
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
                                                                       new UiLayerStack(), new EmptyFont())) {
-            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
-            CommandButton corner = CommandButton.builder("Corner", action).setCell(2, 2).build();
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().findCommandDisplay());
+            CommandButton corner = new CommandButton.Builder("Corner", action).setCell(2, 2).build();
 
             Assertions.assertThrows(IllegalArgumentException.class, () -> card.setButtons(List.of(corner, corner)), "two buttons in one cell");
             Assertions.assertThrows(IllegalArgumentException.class,
-                                    () -> card.setButtons(List.of(CommandButton.builder("Outside", action).setCell(OUTSIDE, 0).build())));
-            Assertions.assertThrows(IllegalArgumentException.class, () -> CommandButton.builder("Negative", action).setCell(-1, 0));
+                                    () -> card.setButtons(List.of(new CommandButton.Builder("Outside", action).setCell(OUTSIDE, 0).build())));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> new CommandButton.Builder("Negative", action).setCell(-1, 0));
 
             card.setButtons(List.of(corner, new CommandButton("Free", null, action)));
             card.setGrid(SMALL_GRID, SMALL_GRID);
@@ -440,17 +440,17 @@ final class CommandCardTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         GameView view = skirmish.getView();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
 
         Assertions.assertNotNull(player);
 
         skirmish.runTicks(TICKS);
 
-        Unit unit = view.getUnits().stream().filter(candidate -> candidate.getOwner() == player).findFirst().orElseThrow();
+        Unit unit = view.getUnits().stream().filter(candidate -> candidate.findOwner() == player).findFirst().orElseThrow();
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT),
                                                                       new UiLayerStack(), new EmptyFont())) {
-            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().findCommandDisplay());
             PagedSource source = new PagedSource(card);
 
             screen.getSelection().select(unit);
@@ -482,17 +482,17 @@ final class CommandCardTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         GameView view = skirmish.getView();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
 
         Assertions.assertNotNull(player);
 
         skirmish.runTicks(TICKS);
 
-        Unit unit = view.getUnits().stream().filter(candidate -> candidate.getOwner() == player).findFirst().orElseThrow();
+        Unit unit = view.getUnits().stream().filter(candidate -> candidate.findOwner() == player).findFirst().orElseThrow();
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT),
                                                                       new UiLayerStack(), new EmptyFont())) {
-            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().findCommandDisplay());
             PagedSource source = new PagedSource(card);
 
             screen.getSelection().select(unit);
@@ -511,12 +511,12 @@ final class CommandCardTest {
             press(screen, Key.W, 'w', 0);
             screen.update(1);
 
-            Assertions.assertSame(source.wall, screen.getIssuer().getPendingAction());
+            Assertions.assertSame(source.wall, screen.getIssuer().findPendingAction());
             Assertions.assertSame(source.build, card.getPage(), "the page stays open while its action waits for the target");
 
             press(screen, Key.ESCAPE, 0, 0);
 
-            Assertions.assertNull(screen.getIssuer().getPendingAction(), "Escape first drops the waiting action");
+            Assertions.assertNull(screen.getIssuer().findPendingAction(), "Escape first drops the waiting action");
 
             screen.update(1);
 

@@ -16,10 +16,12 @@ import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.StandardRequirementSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -141,7 +143,7 @@ final class StandardBuildStrategyTest {
         context.refresh();
         new StandardBuildStrategy().decide(context);
 
-        Assertions.assertSame(barracks, rig.getType(), "a unit that becomes a structure takes its type at the start");
+        Assertions.assertSame(barracks, rig.findType(), "a unit that becomes a structure takes its type at the start");
         Assertions.assertTrue(game.getSystem(TransformationSystem.KEY).isTransforming(rig));
 
         context.refresh();
@@ -168,7 +170,7 @@ final class StandardBuildStrategyTest {
         strategy.decide(context);
 
         Assertions.assertTrue(transformations.isTransforming(firstCamp));
-        Assertions.assertSame(this.camp, firstCamp.getType(), "a structure that becomes another structure takes its type at the end");
+        Assertions.assertSame(this.camp, firstCamp.findType(), "a structure that becomes another structure takes its type at the end");
 
         context.refresh();
 
@@ -195,7 +197,8 @@ final class StandardBuildStrategyTest {
 
     private @NotNull ComputerContext createContext(@NotNull Game game, int capacityMargin) {
         StandardRulesetSettings settings = this.scenario.createSettings().build();
-        ComputerSettings computer = new ComputerSettings.Builder(settings.getOrders().getGather(), settings.getOrders().getAttackMove())
+        StandardOrders orders = settings.getOrders();
+        ComputerSettings computer = new ComputerSettings.Builder(orders.getType(StandardOrder.GATHER), orders.getType(StandardOrder.ATTACK_MOVE))
                 .setCapacityMargin(capacityMargin)
                 .build();
 
@@ -233,7 +236,7 @@ final class StandardBuildStrategyTest {
         builder.getContent().register(this.engineer, engineerDefinition);
         builder.getContent().register(this.rig, rigDefinition);
         builder.getContent().register(this.camp, campDefinition);
-        builder.useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(new DeclarativeRequirements.Builder().build()));
+        builder.useSystem(RequirementSystem.KEY, context -> new StandardRequirementSystem(new DeclarativeRequirements.Builder().build()));
         builder.useSystem(TransformationSystem.KEY, context -> new StandardTransformationSystem());
         builder.addEventListeners((context, events) -> events.addListener(SiteCheckingEvent.TYPE, this::checkSite));
 
@@ -241,7 +244,7 @@ final class StandardBuildStrategyTest {
     }
 
     private void checkSite(@NotNull SiteCheckingEvent event) {
-        if (event.getBuilder() != null && event.getBuilder() == this.refusedBuilder ||
+        if (event.findBuilder() != null && event.findBuilder() == this.refusedBuilder ||
             this.siteRefused && event.getX() == this.refusedX && event.getY() == this.refusedY) {
             event.setRefusal(REFUSED);
         }

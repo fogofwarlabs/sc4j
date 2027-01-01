@@ -81,14 +81,14 @@ public class StandardOrderValidator implements OrderValidator {
     @Override
     public @NotNull ActionVerdict check(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
                                         boolean queued) {
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
         int typeIndex = this.orderTypes.indexOf(orderType);
 
         if (owner == null || !unit.isInGame() || typeIndex < 0) {
             return ActionVerdict.UNSUPPORTED;
         }
 
-        Unit targetUnit = target.getUnit();
+        Unit targetUnit = target.findUnit();
 
         if (!isTaken(this.targetKinds[typeIndex], target) || targetUnit != null && !targetUnit.isInGame()) {
             return ActionVerdict.INVALID_TARGET;
@@ -98,7 +98,7 @@ public class StandardOrderValidator implements OrderValidator {
             return ActionVerdict.NOT_QUEUEABLE;
         }
 
-        OrderType current = this.orders.getOrderType(unit);
+        OrderType current = this.orders.findOrderType(unit);
 
         if (!queued && current != null && !this.orderTable.get(OrderProperties.INTERRUPTIBLE, current)) {
             return ActionVerdict.BUSY;

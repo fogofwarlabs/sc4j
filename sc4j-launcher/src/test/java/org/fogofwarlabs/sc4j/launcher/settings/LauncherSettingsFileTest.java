@@ -27,10 +27,10 @@ final class LauncherSettingsFileTest {
         file.write(settings);
 
         LauncherSettings read = file.read();
-        WindowState window = read.getWindow();
+        WindowState window = read.findWindow();
 
-        Assertions.assertEquals(UiLanguage.KOREAN, read.getLanguage());
-        Assertions.assertEquals("my-mod.jar", read.getLastMod());
+        Assertions.assertEquals(UiLanguage.KOREAN, read.findLanguage());
+        Assertions.assertEquals("my-mod.jar", read.findLastMod());
         Assertions.assertNotNull(window);
         Assertions.assertEquals(-8, window.getX());
         Assertions.assertEquals(40, window.getY());
@@ -38,13 +38,13 @@ final class LauncherSettingsFileTest {
         Assertions.assertEquals(800, window.getHeight());
         Assertions.assertTrue(window.isMaximized());
         Assertions.assertEquals("owner/fork", read.getUpdateRepository());
-        Assertions.assertEquals("1.2.0", read.getSkippedVersion());
+        Assertions.assertEquals("1.2.0", read.findSkippedVersion());
         Assertions.assertTrue(read.isChatSoundMuted());
         Assertions.assertFalse(read.withChatSoundMuted(false).isChatSoundMuted());
         Assertions.assertFalse(LauncherSettings.DEFAULT.isChatSoundMuted(), "the chat sound is on by default");
-        Assertions.assertEquals("nllb-200-distilled-600m", read.getTranslationPreset());
-        Assertions.assertNull(read.withTranslationPreset(null).getTranslationPreset());
-        Assertions.assertNull(LauncherSettings.DEFAULT.getTranslationPreset(), "the chat is not translated by default");
+        Assertions.assertEquals("nllb-200-distilled-600m", read.findTranslationPreset());
+        Assertions.assertNull(read.withTranslationPreset(null).findTranslationPreset());
+        Assertions.assertNull(LauncherSettings.DEFAULT.findTranslationPreset(), "the chat is not translated by default");
         Assertions.assertEquals(TranslationDevice.CPU, read.getTranslationDevice());
         Assertions.assertEquals(TranslationDevice.AUTOMATIC, read.withTranslationDevice(TranslationDevice.AUTOMATIC).getTranslationDevice());
         Assertions.assertEquals(TranslationDevice.AUTOMATIC, LauncherSettings.DEFAULT.getTranslationDevice());
@@ -83,7 +83,7 @@ final class LauncherSettingsFileTest {
         Assertions.assertTrue(read.isSkipped(requireVersion("1.2.0")));
         Assertions.assertFalse(read.isSkipped(requireVersion("1.2.1")), "a later release is offered again");
         Assertions.assertFalse(LauncherSettings.DEFAULT.isSkipped(requireVersion("1.2.0")));
-        Assertions.assertNull(read.withSkippedVersion(null).getSkippedVersion());
+        Assertions.assertNull(read.withSkippedVersion(null).findSkippedVersion());
     }
 
     @Test
@@ -93,8 +93,8 @@ final class LauncherSettingsFileTest {
         file.write(LauncherSettings.DEFAULT.withLastMod("example.jar"));
 
         Assertions.assertEquals("{\"format\": 1, \"lastMod\": \"example.jar\"}\n", Files.readString(file.getPath(), StandardCharsets.UTF_8));
-        Assertions.assertNull(file.read().getLanguage());
-        Assertions.assertNull(file.read().getWindow());
+        Assertions.assertNull(file.read().findLanguage());
+        Assertions.assertNull(file.read().findWindow());
         Assertions.assertEquals(LauncherSettings.DEFAULT_UPDATE_REPOSITORY, file.read().getUpdateRepository());
     }
 
@@ -102,8 +102,8 @@ final class LauncherSettingsFileTest {
     void with_update_repository_should_save_the_default_repository_as_none() {
         LauncherSettings settings = LauncherSettings.DEFAULT.withUpdateRepository("owner/fork");
 
-        Assertions.assertEquals("owner/fork", settings.getSavedUpdateRepository());
-        Assertions.assertNull(settings.withUpdateRepository(LauncherSettings.DEFAULT_UPDATE_REPOSITORY).getSavedUpdateRepository());
+        Assertions.assertEquals("owner/fork", settings.findSavedUpdateRepository());
+        Assertions.assertNull(settings.withUpdateRepository(LauncherSettings.DEFAULT_UPDATE_REPOSITORY).findSavedUpdateRepository());
     }
 
     @Test

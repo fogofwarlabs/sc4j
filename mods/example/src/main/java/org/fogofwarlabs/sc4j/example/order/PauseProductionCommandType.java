@@ -111,7 +111,7 @@ public final class PauseProductionCommandType implements CommandType<PauseProduc
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull PauseProductionCommand command) {
         Unit producer = game.getPool(Unit.KIND).resolve(command.getProducer());
 
-        if (producer == null || producer.getOwner() != player) {
+        if (producer == null || producer.findOwner() != player) {
             return;
         }
 

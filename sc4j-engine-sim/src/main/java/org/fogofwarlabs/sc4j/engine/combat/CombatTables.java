@@ -162,7 +162,7 @@ final class CombatTables {
      * @return the content index of the unit's type, or {@link TypeRegistry#NO_INDEX} for a unit without type
      */
     int getTypeIndex(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         return type != null ? this.unitTypes.indexOf(type) : TypeRegistry.NO_INDEX;
     }
@@ -361,7 +361,7 @@ final class CombatTables {
      * @return the value after the modifiers
      */
     int getWeaponStat(@NotNull Stat<WeaponType> stat, @NotNull Player owner, @NotNull WeaponType weapon, @NotNull Unit unit, int value) {
-        return this.rules.apply(stat, this.weaponQuery.set(owner, weapon, unit.getType(), unit), value);
+        return this.rules.apply(stat, this.weaponQuery.set(owner, weapon, unit.findType(), unit), value);
     }
 
     /**
@@ -404,7 +404,7 @@ final class CombatTables {
 
         for (int mountIndex = 0; mountIndex < typeMounts.size(); mountIndex++) {
             WeaponMount mount = typeMounts.get(mountIndex);
-            TargetFilter mountTargets = mount.getTargets();
+            TargetFilter mountTargets = mount.findTargets();
 
             this.weaponTypes.requireIndex(mount.getWeapon());
 

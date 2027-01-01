@@ -22,10 +22,15 @@ import org.jetbrains.annotations.NotNull;
  *     order, with the licence files in {@code META-INF/}, and checks that its manifest {@code sc4j-mod.json} names the mod id, the
  *     versions below and an entry class of the jar.</li>
  *     <li>{@code run}: runs the mod jar in the engine runtime of the plugin's version, with the user data of the install or of
- *     {@code build/sc4j-run}; {@code --args} passes runtime options (such as {@code --task simulate}) and {@code --debug-jvm} waits for a
- *     debugger. {@code prepareRun} stages the runtime's native libraries for it.</li>
+ *     {@code build/sc4j-run} and with every permission the mod asks for ({@link #getAllowAll()}); {@code --args} passes runtime options (such
+ *     as {@code --task simulate}, or {@code --allow network} for that permission only) and {@code --debug-jvm} waits for a debugger.
+ *     {@code prepareRun} stages the runtime's native libraries for it.</li>
  *     <li>{@code installMod}: copies the mod jar into {@code mods/} of the install.</li>
  * </ul>
+ * {@code checkMod}, which {@code check}, {@code run} and {@code installMod} run first, fails with the list of what the mod jar uses and is
+ * not open to mods, as the runtime refuses it, and writes the list to {@code build/reports/sc4j/mod-check.txt}. A mod that is required and not
+ * bundled is found on the compile class path by its manifest.
+ * <p>
  * The {@code processResources} task of each source set writes {@code version} (the project version) and {@code engine} (the engine API
  * version {@code MAJOR.MINOR} of the plugin's version) into {@code sc4j-mod.json}. A source manifest with either field, without an
  * {@code id}, with another {@code id} than {@link #getId()} when that is set, or without a {@code format} that the engine of the plugin's
@@ -63,6 +68,15 @@ public abstract class ModExtension {
      * @return the install folder
      */
     public abstract @NotNull DirectoryProperty getInstall();
+
+    /**
+     * Returns whether {@code run} allows every permission the mod asks for ({@code --allow all}). A run has no launcher that could ask the user,
+     * so without this it refuses what neither {@code --allow} nor the user's saved permissions allow. The default is the Gradle property
+     * {@code sc4j.allowAll}, else {@code true}.
+     *
+     * @return whether every permission is allowed
+     */
+    public abstract @NotNull Property<@NotNull Boolean> getAllowAll();
 
     /**
      * Returns the licence files that the mod jar carries in {@code META-INF/}. The default is the files {@code LICENSE} and {@code NOTICE}

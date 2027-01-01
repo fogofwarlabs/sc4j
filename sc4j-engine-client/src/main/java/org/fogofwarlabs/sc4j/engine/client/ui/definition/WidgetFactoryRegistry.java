@@ -44,7 +44,7 @@ public final class WidgetFactoryRegistry {
     public @Nullable WidgetFactory find(@NotNull ControlKind kind) {
         WidgetFactory bound = this.factories.get(kind);
 
-        return bound != null ? bound : kind.getFactory();
+        return bound != null ? bound : kind.findFactory();
     }
 
     /**

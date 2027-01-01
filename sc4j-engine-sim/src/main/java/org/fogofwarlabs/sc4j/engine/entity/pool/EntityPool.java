@@ -34,7 +34,7 @@ import java.util.List;
  * <ul>
  *     <li>Creation: the factory creates every slot object in ascending index order, the columns are created in registration order with their
  *     defaults, and the policy links every slot into the free list.</li>
- *     <li>Allocation: the allocating system takes the first free slot ({@link #getFirstFree()}), initializes its entity fields and commits it
+ *     <li>Allocation: the allocating system takes the first free slot ({@link #findFirstFree()}), initializes its entity fields and commits it
  *     ({@link EntityAllocator#commit}); with {@link GenerationTiming#ON_INITIALIZE} it advances the generation
  *     ({@link EntityAllocator#advanceGeneration}) in between. The commit lets the policy unlink the slot, marks it allocated, links it after the
  *     last used slot and resets its {@link ColumnReset#ON_ALLOCATE} columns in registration order. A failed
@@ -45,9 +45,9 @@ import java.util.List;
  *     <li>{@link EntityAllocator#retire} and {@link EntityAllocator#release}: a free in two steps. The retire unlinks the slot from the used
  *     slots, marks it unallocated, advances its generation with {@link GenerationTiming#ON_FREE} and links it after the last retired slot; the
  *     release unlinks it from the retired slots and lets the policy link it into the free list. A retired slot is invisible to iteration of
- *     the used slots and to references, and keeps its fields and columns ({@link #getFirstRetired()}).</li>
+ *     the used slots and to references, and keeps its fields and columns ({@link #findFirstRetired()}).</li>
  * </ul>
- * The used slots are iterated in allocation order ({@link #getFirstUsed()}, {@link #getNextUsed}). The free list and its links belong to the
+ * The used slots are iterated in allocation order ({@link #findFirstUsed()}, {@link #findNextUsed}). The free list and its links belong to the
  * policy ({@link SlotPolicy}, link contract); the state hash and the snapshot take every link as it is.
  * <p>
  * A reference ({@link EntityRef}) names a slot and its generation; a reference to a freed entity resolves to nothing. The index accessors
@@ -293,7 +293,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      *
      * @return the entity of the first free slot, or {@code null} if the free list is empty
      */
-    public @Nullable E getFirstFree() {
+    public @Nullable E findFirstFree() {
         int index = this.freeSlots.getFirst();
 
         return index == SlotList.NONE ? null : this.entities[index - 1];
@@ -305,7 +305,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * @param entity the entity of a free slot of this pool
      * @return the entity of the next free slot, or {@code null} after the last one
      */
-    public @Nullable E getNextFree(@NotNull E entity) {
+    public @Nullable E findNextFree(@NotNull E entity) {
         int index = this.freeSlots.getNext(this.toSlot(entity.getIndex()));
 
         return index == SlotList.NONE ? null : this.entities[index - 1];
@@ -316,7 +316,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      *
      * @return the entity of the first allocated slot, or {@code null} if no slot is allocated
      */
-    public @Nullable E getFirstUsed() {
+    public @Nullable E findFirstUsed() {
         int index = this.usedSlots.getFirst();
 
         return index == SlotList.NONE ? null : this.entities[index - 1];
@@ -329,7 +329,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * @param entity the entity of an allocated slot of this pool
      * @return the entity of the next allocated slot, or {@code null} after the last one
      */
-    public @Nullable E getNextUsed(@NotNull E entity) {
+    public @Nullable E findNextUsed(@NotNull E entity) {
         int index = this.usedSlots.getNext(this.toSlot(entity.getIndex()));
 
         return index == SlotList.NONE ? null : this.entities[index - 1];
@@ -340,7 +340,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      *
      * @return the entity of the first retired slot, or {@code null} if no slot is retired
      */
-    public @Nullable E getFirstRetired() {
+    public @Nullable E findFirstRetired() {
         int index = this.retiredSlots.getFirst();
 
         return index == SlotList.NONE ? null : this.entities[index - 1];
@@ -353,7 +353,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * @param entity the entity of a retired slot of this pool
      * @return the entity of the next retired slot, or {@code null} after the last one
      */
-    public @Nullable E getNextRetired(@NotNull E entity) {
+    public @Nullable E findNextRetired(@NotNull E entity) {
         int index = this.retiredSlots.getNext(this.toSlot(entity.getIndex()));
 
         return index == SlotList.NONE ? null : this.entities[index - 1];
@@ -468,10 +468,10 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * @throws IllegalStateException if the first free slot is retired, or is allocated and the policy refuses it ({@link AllocatedSlotRule})
      */
     @Nullable E allocate() {
-        E entity = this.getFirstFree();
+        E entity = this.findFirstFree();
 
         if (entity == null && this.grow()) {
-            entity = this.getFirstFree();
+            entity = this.findFirstFree();
         }
 
         if (entity == null) {

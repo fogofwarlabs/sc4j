@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Announces a unit with a new owner ({@link UnitLifecycle#transfer}): a player of the game, or none ({@link Unit#getOwner()} is {@code null}) for
+ * Announces a unit with a new owner ({@link UnitLifecycle#transfer}): a player of the game, or none ({@link Unit#findOwner()} is {@code null}) for
  * an owner the game has no player for.
  */
 public final class UnitOwnerChangedEvent extends PostEvent {
@@ -26,7 +26,7 @@ public final class UnitOwnerChangedEvent extends PostEvent {
      * Copies the values of a published event into a copy ({@link EventCopier}).
      */
     private static void copy(@NotNull UnitOwnerChangedEvent source, @NotNull UnitOwnerChangedEvent target) {
-        target.set(source.getUnit(), source.getPreviousOwner());
+        target.set(source.getUnit(), source.findPreviousOwner());
     }
 
 
@@ -58,7 +58,7 @@ public final class UnitOwnerChangedEvent extends PostEvent {
     /**
      * @return the owner the unit had before, or {@code null} if no player owned it
      */
-    public @Nullable Player getPreviousOwner() {
+    public @Nullable Player findPreviousOwner() {
         return this.previousOwner;
     }
 

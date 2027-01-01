@@ -236,7 +236,7 @@ public final class AdvertisedRoomBody {
     /**
      * @return a copy of the private room's join key, or {@code null} for a public room
      */
-    public byte @Nullable [] getJoinKey() {
+    public byte @Nullable [] findJoinKey() {
         return this.joinKey == null ? null : this.joinKey.clone();
     }
 

@@ -4,7 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds how a {@link HostWindow} is created: its title, client area size, minimum size, frame and whether its size follows its monitor's scale.
+ * Holds how a {@link HostWindow} is created: its title, client area size, minimum size, frame, whether its size follows its monitor's scale and
+ * whether it stays hidden.
  */
 public final class WindowSettings {
     /**
@@ -25,8 +26,16 @@ public final class WindowSettings {
 
         private boolean decorated;
         private boolean scaledToMonitor;
+        private boolean hidden;
 
-        private Builder(@NotNull String title, int width, int height) {
+        /**
+         * Creates a {@link Builder} instance for a window.
+         *
+         * @param title  the window title
+         * @param width  the client area width in screen coordinates
+         * @param height the client area height in screen coordinates
+         */
+        public Builder(@NotNull String title, int width, int height) {
             this.title  = title;
             this.width  = width;
             this.height = height;
@@ -36,6 +45,7 @@ public final class WindowSettings {
 
             this.decorated       = true;
             this.scaledToMonitor = false;
+            this.hidden          = false;
         }
 
         /**
@@ -78,6 +88,18 @@ public final class WindowSettings {
         }
 
         /**
+         * Sets whether the window stays hidden: {@link HostWindow#show} does nothing, and the window stays in windowed mode.
+         *
+         * @param hidden whether the window stays hidden
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setHidden(boolean hidden) {
+            this.hidden = hidden;
+
+            return this;
+        }
+
+        /**
          * Builds a {@link WindowSettings} instance from the builder's values.
          *
          * @return the built {@link WindowSettings} instance
@@ -93,19 +115,6 @@ public final class WindowSettings {
         }
     }
 
-    /**
-     * Creates a {@link Builder} instance for a window.
-     *
-     * @param title  the window title
-     * @param width  the client area width in screen coordinates
-     * @param height the client area height in screen coordinates
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder(@NotNull String title, int width, int height) {
-        return new Builder(title, width, height);
-    }
-
-
     private final @NotNull String title;
     private final int width;
     private final int height;
@@ -115,6 +124,7 @@ public final class WindowSettings {
 
     private final boolean decorated;
     private final boolean scaledToMonitor;
+    private final boolean hidden;
 
     private WindowSettings(@NotNull Builder builder) {
         this.title  = builder.title;
@@ -126,6 +136,7 @@ public final class WindowSettings {
 
         this.decorated       = builder.decorated;
         this.scaledToMonitor = builder.scaledToMonitor;
+        this.hidden          = builder.hidden;
     }
 
     /**
@@ -175,5 +186,12 @@ public final class WindowSettings {
      */
     public boolean isScaledToMonitor() {
         return this.scaledToMonitor;
+    }
+
+    /**
+     * @return {@code true} if the window stays hidden, {@code false} otherwise
+     */
+    public boolean isHidden() {
+        return this.hidden;
     }
 }

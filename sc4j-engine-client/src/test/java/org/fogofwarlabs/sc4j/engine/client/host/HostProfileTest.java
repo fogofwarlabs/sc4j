@@ -18,7 +18,7 @@ final class HostProfileTest {
         Assertions.assertEquals(HostProfile.DETACHED_LOOP_NAME, profile.getProfile().getLoopName());
         Assertions.assertEquals(List.of(ClientHost.EVENTS_SECTION, ClientHost.PACE_SECTION), names);
         Assertions.assertSame(profile.getEventsSection(), profile.getProfile().findSection(ClientHost.EVENTS_SECTION));
-        Assertions.assertSame(profile.getPaceSection(), profile.getProfile().getIdleSection());
+        Assertions.assertSame(profile.getPaceSection(), profile.getProfile().findIdleSection());
         Assertions.assertNotSame(profile.getProfile(), HostProfile.createDetached().getProfile());
     }
 }

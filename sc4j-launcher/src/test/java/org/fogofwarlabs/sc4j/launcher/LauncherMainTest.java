@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.launcher;
 
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.launcher.testmod.ClosedMod;
+import org.fogofwarlabs.sc4j.launcher.testmod.CodeModUtils;
+import org.fogofwarlabs.sc4j.launcher.testmod.OpenMod;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
@@ -44,5 +47,23 @@ final class LauncherMainTest {
         Assertions.assertTrue(text.contains("READY   example              example.jar"), text);
         Assertions.assertTrue(text.contains("ERROR   -                    broken-test.jar"), text);
         Assertions.assertTrue(text.contains("        manifest.missing (sc4j-mod.json): The jar has no sc4j-mod.json at its root."), text);
+    }
+
+    @Test
+    void print_catalog_should_check_the_code_of_the_mods(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+
+        CodeModUtils.writeRuntime(install);
+        CodeModUtils.writeMod(install, "open", OpenMod.class);
+        CodeModUtils.writeMod(install, "closed", ClosedMod.class);
+
+        Assertions.assertEquals(1, LauncherMain.printCatalog(install, new PrintStream(bytes, true, StandardCharsets.UTF_8)));
+
+        String text = bytes.toString(StandardCharsets.UTF_8);
+
+        Assertions.assertTrue(text.contains("READY   open"), text);
+        Assertions.assertTrue(text.contains("ERROR   closed"), text);
+        Assertions.assertTrue(text.contains("code.refused (java.nio.file."), text);
     }
 }

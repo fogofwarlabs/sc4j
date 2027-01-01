@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
  * ({@link #isAnimationKeptOnVisualChange()}). The system reads the last two once, when it is built.
  * <p>
  * The system asks the binding once per tick for each allocated entity of the kind in pool order, then for each retired entity
- * ({@link EntityPool#getFirstRetired()}) in retire order. The binding only reads simulation state and draws no random value; state it keeps
+ * ({@link EntityPool#findFirstRetired()}) in retire order. The binding only reads simulation state and draws no random value; state it keeps
  * per entity is in columns it declares ({@link #declareColumns}).
  *
  * @param <E> the entity type of the kind

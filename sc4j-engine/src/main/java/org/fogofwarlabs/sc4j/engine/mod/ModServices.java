@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the optional services the process offers a mod's run: its Beacon.Link and the status of the engine's check for a newer SC4J release.
- * A service the run does not offer is absent; nothing of a service is opened before the mod asks it.
+ * Holds the optional services the process offers a mod's run: its Beacon.Link and the status of the engine's check for a newer SC4J release. A
+ * service the run does not offer is absent; nothing of a service is opened before the mod asks it.
  */
 public final class ModServices {
     /**
@@ -60,7 +60,7 @@ public final class ModServices {
          * @return the created {@link ModServices} instance
          */
         public @NotNull ModServices build() {
-            return new ModServices(this.beaconLink, this.releaseStatus);
+            return new ModServices(this);
         }
     }
 
@@ -71,18 +71,17 @@ public final class ModServices {
     /**
      * Creates a {@link ModServices} instance.
      *
-     * @param beaconLink    the run's Beacon.Link, or {@code null}
-     * @param releaseStatus the run's release status, or {@code null}
+     * @param builder the builder
      */
-    private ModServices(@Nullable BeaconLink beaconLink, @Nullable ReleaseStatus releaseStatus) {
-        this.beaconLink    = beaconLink;
-        this.releaseStatus = releaseStatus;
+    private ModServices(@NotNull Builder builder) {
+        this.beaconLink    = builder.beaconLink;
+        this.releaseStatus = builder.releaseStatus;
     }
 
     /**
      * Finds the run's Beacon.Link, which opens sessions of the run's mod identity at the nodes the process was given.
      *
-     * @return the run's Beacon.Link, or {@code null} if the run offers none (no seed source, a test or a tool)
+     * @return the run's Beacon.Link, or {@code null} if the run offers none (no seed source or a test)
      */
     public @Nullable BeaconLink findBeaconLink() {
         return this.beaconLink;
@@ -92,7 +91,7 @@ public final class ModServices {
      * Finds the run's release status: how the running SC4J version stands against the latest SC4J release. The engine reads the latest release
      * once per run, on its own thread, when the status is first asked for; a mod shows the status and runs no check of its own.
      *
-     * @return the run's release status, or {@code null} if the run offers none (a test or a tool)
+     * @return the run's release status, or {@code null} if the run offers none (a test)
      */
     public @Nullable ReleaseStatus findReleaseStatus() {
         return this.releaseStatus;

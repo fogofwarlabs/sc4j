@@ -66,8 +66,8 @@ public class StandardCursorResolver implements CursorResolver {
     public @NotNull CursorContext findContext() {
         float x = this.pointer.getPointerX();
         float y = this.pointer.getPointerY();
-        CommandAction pending = this.issuer.getPendingAction();
-        MinimapDisplay minimap = this.hud.getMinimapDisplay();
+        CommandAction pending = this.issuer.findPendingAction();
+        MinimapDisplay minimap = this.hud.findMinimapDisplay();
 
         if (x < 0) {
             return CursorContext.NORMAL;
@@ -101,7 +101,7 @@ public class StandardCursorResolver implements CursorResolver {
 
         CommandTarget hovered = this.selection.getPicker().pick(x, y);
 
-        return this.findHoverContext(hovered != null ? hovered.getUnit() : null);
+        return this.findHoverContext(hovered != null ? hovered.findUnit() : null);
     }
 
     /**
@@ -116,8 +116,8 @@ public class StandardCursorResolver implements CursorResolver {
     }
 
     private @NotNull CursorContext findHoverContext(@Nullable Unit unit) {
-        Player player = this.view.getLocalPlayer();
-        Player owner = unit != null ? this.view.getUnitView(unit).getOwner() : null;
+        Player player = this.view.findLocalPlayer();
+        Player owner = unit != null ? this.view.getUnitView(unit).findOwner() : null;
 
         if (player == null || owner == null) {
             return CursorContext.NORMAL;

@@ -167,7 +167,7 @@ public final class StateSnapshotBuffer {
      * Returns the constant table of a writer of the buffer, which every writer of the buffer has.
      */
     private static @NotNull SnapshotConstants requireConstants(@NotNull StateSnapshotWriter writer) {
-        SnapshotConstants constants = writer.getConstants();
+        SnapshotConstants constants = writer.findConstants();
 
         if (constants == null) {
             throw Exceptions.newIllegalStateException("The snapshot writer keeps no constant arrays by reference.");
@@ -443,7 +443,7 @@ public final class StateSnapshotBuffer {
         }
 
         if (local) {
-            StateSnapshot.readLocalValues(game, this.local.getBuffer(), 0, this.local.getLength(), this.local.getConstants());
+            StateSnapshot.readLocalValues(game, this.local.getBuffer(), 0, this.local.getLength(), this.local.findConstants());
         }
 
         if (checked) {

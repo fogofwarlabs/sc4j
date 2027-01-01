@@ -127,12 +127,12 @@ public final class RoomGameScenario implements ModGames {
 
         @Override
         public @NotNull TickRate read(@NotNull CommandInput input) throws IOException {
-            return TickRate.ofMilliseconds(input.readUnsignedShort());
+            return TickRate.ofMillis(input.readUnsignedShort());
         }
 
         @Override
         public void write(@NotNull TickRate command, @NotNull CommandOutput output) {
-            output.writeShort(command.getMilliseconds());
+            output.writeShort(command.getMillis());
         }
 
         @Override
@@ -197,8 +197,8 @@ public final class RoomGameScenario implements ModGames {
     static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() == owner && unit.getType() == type) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findOwner() == owner && unit.findType() == type) {
                 return unit;
             }
         }
@@ -216,7 +216,7 @@ public final class RoomGameScenario implements ModGames {
      */
     static @NotNull UnitType requireFactionType(@NotNull Game game, @NotNull Player player, @NotNull ReferenceProperty<UnitType> property) {
         PlayerSlot slot = game.findSlot(player);
-        Faction faction = slot == null ? null : slot.getFaction();
+        Faction faction = slot == null ? null : slot.findFaction();
         UnitType type = faction == null ? null : game.getContent().getDefinition().getDefinition(faction).get(property);
 
         Assertions.assertNotNull(type, "the player's faction names the type");
@@ -275,7 +275,7 @@ public final class RoomGameScenario implements ModGames {
         BeaconLinkClient client = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
                                                   link.openNat(type).openEndpoint());
 
-        link.await(() -> client.getObservedAddress() != null, "the client registers");
+        link.await(() -> client.findObservedAddress() != null, "the client registers");
 
         return client;
     }

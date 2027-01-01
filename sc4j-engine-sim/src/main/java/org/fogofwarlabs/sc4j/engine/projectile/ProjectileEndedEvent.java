@@ -27,7 +27,7 @@ public final class ProjectileEndedEvent extends PostEvent {
      * Copies the values of a published event into a copy ({@link EventCopier}).
      */
     private static void copy(@NotNull ProjectileEndedEvent source, @NotNull ProjectileEndedEvent target) {
-        target.set(source.getProjectile(), source.getCredit(), source.getTargetUnit(), source.getX(), source.getY(), source.isHit());
+        target.set(source.getProjectile(), source.getCredit(), source.findTargetUnit(), source.getX(), source.getY(), source.isHit());
     }
 
 
@@ -76,7 +76,7 @@ public final class ProjectileEndedEvent extends PostEvent {
     /**
      * @return the target unit while it is a target, or {@code null} for a projectile launched at a point or whose target is gone
      */
-    public @Nullable Unit getTargetUnit() {
+    public @Nullable Unit findTargetUnit() {
         return this.targetUnit;
     }
 

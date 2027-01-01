@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
@@ -16,24 +17,23 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.List;
 
 /**
  * Tests the engine default room list of a local network with two clients on 127.0.0.1: a hosted room shows in the other client's list with its map
- * and members and joins from there by a double press, whatever address is typed, a typed address joins its room, an address that names no room shows
- * why it cannot be joined, a mod without maps hosts nothing, a taken port shows why it cannot be hosted, Refresh finds a room hosted after the list
- * opened, and the bind address setting picks the host address.
+ * and members and joins from there by a double press, whatever address is typed, a typed address or host name joins its room, one that names no room
+ * shows why it cannot be joined, a mod without maps hosts nothing, a taken port shows why it cannot be hosted, Refresh finds a room hosted after the
+ * list opened, and the bind address setting picks the host address.
  */
 final class LanSceneTest {
-    private static final int ANY_PORT = 0;
     private static final int PLAYER_COUNT = 2;
 
     private static final @NotNull String BAD_ADDRESS = "no-port";
+    private static final @NotNull String UNKNOWN_HOST = "no-such-host.invalid:7455";
 
     private static int countMembers(@NotNull RoomSession<?> session) {
-        RoomState room = session.getLobby().getRoom();
+        RoomState room = session.getLobby().findRoom();
 
         return room == null ? 0 : room.getMembers().size();
     }
@@ -42,7 +42,7 @@ final class LanSceneTest {
      * Hosts a room of Twin Rocks from a room list of the host and returns its scene.
      */
     private static @NotNull RoomScene host(@NotNull LanClientScenario host) throws IOException, ModException {
-        LanScene list = host.createLanScene(ANY_PORT);
+        LanScene list = host.createLanScene(LanClientScenario.ANY_PORT);
 
         host.start(list);
         host.click(list.getLayer(), LanScene.HOST_ID);
@@ -51,8 +51,8 @@ final class LanSceneTest {
         return host.requireScene(RoomScene.class);
     }
 
-    private static @NotNull InetSocketAddress findAddress(@NotNull RoomScene room) {
-        return Assertions.assertInstanceOf(InetSocketAddress.class, room.getSession().getNetwork().getLocalAddress());
+    private static @NotNull NetworkAddress findAddress(@NotNull RoomScene room) {
+        return Assertions.assertInstanceOf(NetworkAddress.class, room.getSession().getNetwork().getLocalAddress());
     }
 
     private static @NotNull String readStatus(@NotNull LanScene list) {
@@ -65,13 +65,13 @@ final class LanSceneTest {
         try (LanClientScenario host = new LanClientScenario(directory.resolve("host"), true);
              LanClientScenario joiner = new LanClientScenario(directory.resolve("joiner"), false)) {
             RoomScene hostRoom = host(host);
-            InetSocketAddress hostAddress = findAddress(hostRoom);
+            NetworkAddress hostAddress = findAddress(hostRoom);
             LanScene list = joiner.createLanScene(hostAddress.getPort());
 
             joiner.start(list);
             LanClientScenario.runUntil("the room list shows the room", () -> !list.getShownRooms().isEmpty(), host, joiner);
 
-            FoundRoom<InetSocketAddress> found = list.getShownRooms().getFirst();
+            FoundRoom<NetworkAddress> found = list.getShownRooms().getFirst();
             TableBox table = list.getLayer().getController().get(LanScene.ROOMS_ID, TableBox.class);
             TableRow row = table.getRows().getFirst();
 
@@ -96,8 +96,8 @@ final class LanSceneTest {
         try (LanClientScenario host = new LanClientScenario(directory.resolve("host"), true);
              LanClientScenario joiner = new LanClientScenario(directory.resolve("joiner"), false)) {
             RoomScene hostRoom = host(host);
-            InetSocketAddress hostAddress = findAddress(hostRoom);
-            LanScene list = joiner.createLanScene(ANY_PORT);
+            NetworkAddress hostAddress = findAddress(hostRoom);
+            LanScene list = joiner.createLanScene(LanClientScenario.ANY_PORT);
             AppTexts texts = joiner.getStandard().getTexts();
             TextInput address = list.getLayer().getController().get(LanScene.ADDRESS_ID, TextInput.class);
 
@@ -108,7 +108,7 @@ final class LanSceneTest {
             joiner.type(BAD_ADDRESS);
             joiner.press(Key.ENTER);
             joiner.runFrame();
-            Assertions.assertSame(list, joiner.getClient().getScenes().getScene(), "a bad address joins nothing");
+            Assertions.assertSame(list, joiner.getClient().getScenes().findScene(), "a bad address joins nothing");
             Assertions.assertTrue(readStatus(list).startsWith(texts.format(AppText.LAN_JOIN_FAILED, "")),
                                   "the status says why the address cannot be joined");
 
@@ -126,6 +126,41 @@ final class LanSceneTest {
     }
 
     @Test
+    void a_typed_host_name_is_looked_up_before_its_room_is_joined(@TempDir @NotNull Path directory) throws IOException, ModException {
+        try (LanClientScenario host = new LanClientScenario(directory.resolve("host"), true);
+             LanClientScenario joiner = new LanClientScenario(directory.resolve("joiner"), false)) {
+            RoomScene hostRoom = host(host);
+            LanScene list = joiner.createLanScene(LanClientScenario.ANY_PORT);
+
+            joiner.start(list);
+            joiner.type("localhost:" + findAddress(hostRoom).getPort());
+            joiner.press(Key.ENTER);
+            LanClientScenario.runUntil("the room of the host name is joined", () -> joiner.getClient().getScenes().findScene() != list, joiner);
+
+            RoomScene joinerRoom = joiner.requireScene(RoomScene.class);
+
+            LanClientScenario.runUntil("both machines are in the room", () -> countMembers(hostRoom.getSession()) == PLAYER_COUNT &&
+                                                                              countMembers(joinerRoom.getSession()) == PLAYER_COUNT,
+                                       host, joiner);
+        }
+    }
+
+    @Test
+    void an_unknown_host_name_shows_why_it_cannot_be_joined(@TempDir @NotNull Path directory) throws IOException, ModException {
+        try (LanClientScenario joiner = new LanClientScenario(directory, false)) {
+            LanScene list = joiner.createLanScene(LanClientScenario.ANY_PORT);
+            String failure = joiner.getStandard().getTexts().format(AppText.LAN_JOIN_FAILED, "");
+
+            joiner.start(list);
+            joiner.type(UNKNOWN_HOST);
+            joiner.press(Key.ENTER);
+            LanClientScenario.runUntil("the status says why", () -> readStatus(list).startsWith(failure), joiner);
+
+            Assertions.assertSame(list, joiner.getClient().getScenes().findScene());
+        }
+    }
+
+    @Test
     void rooms_need_maps_and_a_free_port_and_refresh_finds_a_new_room(@TempDir @NotNull Path directory) throws IOException, ModException {
         try (LanClientScenario host = new LanClientScenario(directory.resolve("host"), true);
              LanClientScenario joiner = new LanClientScenario(directory.resolve("joiner"), false)) {
@@ -134,7 +169,7 @@ final class LanSceneTest {
             LanScene joinerList;
             int port;
 
-            try (LanNetwork taken = LanNetwork.open(new InetSocketAddress(LanClientScenario.LOOPBACK, ANY_PORT))) {
+            try (LanNetwork taken = LanNetwork.open(NetworkAddress.parse(LanClientScenario.LOOPBACK, LanClientScenario.ANY_PORT))) {
                 port       = taken.getLocalAddress().getPort();
                 hostList   = host.createLanScene(port);
                 joinerList = joiner.createLanScene(port);
@@ -146,7 +181,7 @@ final class LanSceneTest {
                 host.start(hostList);
                 host.click(hostList.getLayer(), LanScene.HOST_ID);
                 host.runFrame();
-                Assertions.assertSame(hostList, host.getClient().getScenes().getScene(), "a taken port hosts nothing");
+                Assertions.assertSame(hostList, host.getClient().getScenes().findScene(), "a taken port hosts nothing");
                 Assertions.assertTrue(readStatus(hostList).startsWith(texts.format(AppText.LAN_HOST_FAILED, "")),
                                       "the status says why the room cannot be hosted");
             }
@@ -161,11 +196,5 @@ final class LanSceneTest {
             joiner.click(joinerList.getLayer(), LanScene.REFRESH_ID);
             LanClientScenario.runUntil("the refreshed list shows the new room", () -> !joinerList.getShownRooms().isEmpty(), host, joiner);
         }
-    }
-
-    @Test
-    void create_host_address_should_bind_every_interface_or_the_set_address_at_the_default_port() {
-        Assertions.assertEquals(new InetSocketAddress(LanNetwork.DEFAULT_PORT), LanScene.createHostAddress(""));
-        Assertions.assertEquals(new InetSocketAddress(LanClientScenario.LOOPBACK, LanNetwork.DEFAULT_PORT), LanScene.createHostAddress("127.0.0.1"));
     }
 }

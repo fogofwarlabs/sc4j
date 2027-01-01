@@ -1,14 +1,17 @@
 package org.fogofwarlabs.sc4j.install;
 
+import org.fogofwarlabs.sc4j.base.permission.ProtectedPlaces;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Tests the install folders, the owner layouts, the files of a mod and finding the install from a program's class location.
+ * Tests the install folders, the owner layouts, the layout of a mod, the places closed to mods and finding the install from a program's class location.
  */
 final class InstallLayoutTest {
     @Test
@@ -36,6 +39,7 @@ final class InstallLayoutTest {
 
         Assertions.assertEquals(userData.resolve("launcher.json"), launcher.getSettingsFile());
         Assertions.assertEquals(userData.resolve("mod-sources.json"), launcher.getModSourcesFile());
+        Assertions.assertEquals(userData.resolve("permissions.json"), launcher.getPermissionsFile());
         Assertions.assertEquals(userData.resolve("run"), launcher.getRunDirectory());
         Assertions.assertEquals(directory.resolve(".cache").resolve("update"), launcher.getUpdateDirectory());
 
@@ -52,36 +56,56 @@ final class InstallLayoutTest {
     }
 
     @Test
-    void mod_files_place_every_file_of_the_mod_below_the_user_data(@TempDir @NotNull Path directory) {
-        ModFiles files = InstallLayout.of(directory).getModFiles("my-mod");
+    void mod_layout_places_every_file_of_the_mod_below_the_user_data(@TempDir @NotNull Path directory) {
+        ModLayout layout = InstallLayout.of(directory).getModLayout("my-mod");
         Path userData = directory.resolve("userdata");
         Path storage = userData.resolve("mods").resolve("my-mod");
 
-        Assertions.assertEquals(storage.resolve("settings.json"), files.getSettingsFile());
-        Assertions.assertEquals(userData.resolve("logs").resolve("my-mod"), files.getLogDirectory());
-        Assertions.assertEquals(storage, files.getStorageDirectory());
-        Assertions.assertEquals(storage.resolve("options.json"), files.getOptionsFile());
-        Assertions.assertEquals(storage.resolve("maps"), files.getMapsDirectory());
-        Assertions.assertEquals(storage.resolve("replays"), files.getReplaysDirectory());
-        Assertions.assertEquals(storage.resolve("saves"), files.getSavesDirectory());
-        Assertions.assertEquals(storage.resolve("cache"), files.getCacheDirectory());
+        Assertions.assertEquals(storage.resolve("settings.json"), layout.getSettingsFile());
+        Assertions.assertEquals(userData.resolve("logs").resolve("my-mod"), layout.getLogDirectory());
+        Assertions.assertEquals(storage, layout.getStorageDirectory());
+        Assertions.assertEquals(storage.resolve("options.json"), layout.getOptionsFile());
+        Assertions.assertEquals(storage.resolve("maps"), layout.getMapsDirectory());
+        Assertions.assertEquals(storage.resolve("replays"), layout.getReplaysDirectory());
+        Assertions.assertEquals(storage.resolve("saves"), layout.getSavesDirectory());
+        Assertions.assertEquals(storage.resolve("cache"), layout.getCacheDirectory());
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> InstallLayout.of(directory).getModFiles("../other"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> InstallLayout.of(directory).getModFiles(""));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> InstallLayout.of(directory).getModLayout("../other"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> InstallLayout.of(directory).getModLayout(""));
     }
 
     @Test
-    void mod_files_resolve_paths_and_declared_folders_inside_the_storage_folder(@TempDir @NotNull Path directory) {
-        ModFiles files = InstallLayout.of(directory).getModFiles("my-mod");
-        Path storage = files.getStorageDirectory();
+    void mod_layout_resolves_paths_and_declared_folders_inside_the_storage_folder(@TempDir @NotNull Path directory) {
+        ModLayout layout = InstallLayout.of(directory).getModLayout("my-mod");
+        Path storage = layout.getStorageDirectory();
 
-        Assertions.assertEquals(storage.resolve("replays").resolve("last.sc4r"), files.resolve("replays/last.sc4r"));
-        Assertions.assertEquals(storage, files.resolve("."));
-        Assertions.assertEquals(storage.resolve("replays").resolve("auto"), files.resolveFolder("replays/auto"));
+        Assertions.assertEquals(storage.resolve("replays").resolve("last.sc4r"), layout.resolve("replays/last.sc4r"));
+        Assertions.assertEquals(storage, layout.resolve("."));
+        Assertions.assertEquals(storage.resolve("replays").resolve("auto"), layout.resolveFolder("replays/auto"));
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> files.resolve("../other"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> files.resolve(directory.toString()));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> files.resolveFolder("."));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.resolve("../other"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.resolve(directory.toString()));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.resolveFolder("."));
+    }
+
+    @Test
+    void protected_places_cover_the_install_except_the_storage_of_the_mods(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(Files.createDirectories(directory.resolve("sc4j")));
+        Path storage = install.getModLayout("my-mod").getStorageDirectory();
+        Path game = Files.createDirectories(directory.resolve("game"));
+        ProtectedPlaces places = install.createProtectedPlaces();
+
+        Files.createDirectories(storage.resolve("maps"));
+
+        Assertions.assertTrue(places.isProtected(install.getRoot()));
+        Assertions.assertTrue(places.isProtected(directory), "a folder that holds the install");
+        Assertions.assertTrue(places.isProtected(install.getModsDirectory().resolve("my-mod.jar")));
+        Assertions.assertTrue(places.isProtected(install.getLauncherFiles().getPermissionsFile()));
+        Assertions.assertTrue(places.isProtected(storage.getParent()), "the folder of every storage");
+
+        Assertions.assertFalse(places.isProtected(storage.resolve("maps")));
+        Assertions.assertFalse(places.isProtected(game));
+        Assertions.assertFalse(places.isProtected(directory.resolve("missing").resolve("file")));
     }
 
     @Test

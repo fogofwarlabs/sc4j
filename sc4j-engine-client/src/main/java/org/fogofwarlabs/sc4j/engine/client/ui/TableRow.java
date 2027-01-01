@@ -45,7 +45,7 @@ public final class TableRow {
     /**
      * @return the latency the bars show, or {@code null} for a row without a latency
      */
-    public @Nullable LatencyClass getLatency() {
+    public @Nullable LatencyClass findLatency() {
         return this.latency;
     }
 

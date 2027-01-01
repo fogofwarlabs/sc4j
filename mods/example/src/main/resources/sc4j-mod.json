@@ -12,6 +12,10 @@
   "images": {"icon": "meta/icon.png", "banner": "meta/banner.png"},
   "engineSettings": ["soundVolume", "musicVolume", "uiScale", "windowMode", "vsync", "gameFrameLimit", "gameSpeed", "scrollSpeed"],
   "tools": [
-    {"id": "maps", "description": {"en": "Lists the maps of the example.", "ko": "예제의 맵 목록을 보여 줍니다."}}
+    {
+      "id": "maps",
+      "entry": "org.fogofwarlabs.sc4j.example.tool.MapsTool",
+      "description": {"en": "Lists the maps of the example.", "ko": "예제의 맵 목록을 보여 줍니다."}
+    }
   ]
 }

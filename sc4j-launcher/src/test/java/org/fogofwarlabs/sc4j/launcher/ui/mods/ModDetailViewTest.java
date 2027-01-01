@@ -130,6 +130,15 @@ final class ModDetailViewTest {
         }
 
         /**
+         * Called when the user opens what the mod is allowed for always.
+         *
+         * @param entry the mod
+         */
+        @Override
+        public void onOpenPermissions(@NotNull ModEntry entry) {
+        }
+
+        /**
          * Called when the user updates the mod to its newer release.
          *
          * @param entry the mod
@@ -216,14 +225,14 @@ final class ModDetailViewTest {
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, ""), null);
 
         ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
 
         Assertions.assertNotNull(manifest);
 
         LauncherFxScenario.run(() -> {
             SimpleBooleanProperty running = new SimpleBooleanProperty(true);
-            ModDetailView view = new ModDetailView(entry, null, SettingsForm.create(manifest.getSettings(), Map.of()), texts, new ModArt(1),
-                                                   running, NO_CHANGE, new NoActions());
+            ModDetailView view = new ModDetailView(entry, null, SettingsForm.create(manifest.getSettings(), Map.of()), texts,
+                                                   new ModArt(1), running, NO_CHANGE, new NoActions());
             Region root = view.getRoot();
             Scene scene = new Scene(root, SCENE_WIDTH, SCENE_HEIGHT);
 
@@ -251,14 +260,14 @@ final class ModDetailViewTest {
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, FOLDERS), null);
 
         ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
         List<String> opened = new ArrayList<>();
 
         Assertions.assertNotNull(manifest);
 
         LauncherFxScenario.run(() -> {
-            ModDetailView view = new ModDetailView(entry, null, SettingsForm.create(manifest.getSettings(), Map.of()), texts, new ModArt(1),
-                                                   new SimpleBooleanProperty(false), NO_CHANGE, new NoActions() {
+            ModDetailView view = new ModDetailView(entry, null, SettingsForm.create(manifest.getSettings(), Map.of()), texts,
+                                                   new ModArt(1), new SimpleBooleanProperty(false), NO_CHANGE, new NoActions() {
                 /**
                  * Called when the user opens a folder of the mod's storage that its manifest declares.
                  *
@@ -301,7 +310,7 @@ final class ModDetailViewTest {
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, ""), null);
 
         ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
 
         Assertions.assertNotNull(manifest);
 
@@ -332,7 +341,7 @@ final class ModDetailViewTest {
 
         Platform.runLater(() -> {
             try {
-                ModManifest manifest = entry.getManifest();
+                ModManifest manifest = entry.findManifest();
 
                 Assertions.assertNotNull(manifest);
 

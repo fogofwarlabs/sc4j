@@ -139,7 +139,7 @@ public abstract class TypeProperty<V> {
     /**
      * @return the value of a type whose definition does not set the property
      */
-    public abstract @Nullable V getDefaultValue();
+    public abstract @Nullable V findDefaultValue();
 
     /**
      * @return {@code true} if a definition may set the value {@code null}, {@code false} otherwise

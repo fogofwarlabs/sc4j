@@ -73,7 +73,7 @@ final class ObservingNodeScenario implements AutoCloseable {
                 return;
             }
 
-            Envelope envelope = Envelope.decode(this.buffer.array(), this.buffer.position()).getEnvelope();
+            Envelope envelope = Envelope.decode(this.buffer.array(), this.buffer.position()).findEnvelope();
 
             if (envelope != null && !envelope.isReply() && envelope.getKind() == MessageKind.REGISTER) {
                 ObservedAddressMessage registered = new ObservedAddressMessage(ObservedAddressStatus.REGISTERED, this.observedAddress,

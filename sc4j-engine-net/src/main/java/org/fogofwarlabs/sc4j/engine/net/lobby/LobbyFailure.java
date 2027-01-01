@@ -51,21 +51,21 @@ public final class LobbyFailure {
     /**
      * @return the host's refusal of a refused join, or {@code null}
      */
-    public @Nullable JoinRefusal getRefusal() {
+    public @Nullable JoinRefusal findRefusal() {
         return this.refusal;
     }
 
     /**
      * @return the session identity the refusing host runs, or {@code null} if it did not tell it
      */
-    public @Nullable SessionIdentity getHostIdentity() {
+    public @Nullable SessionIdentity findHostIdentity() {
         return this.hostIdentity;
     }
 
     /**
      * @return the name of the member that could not be reached, or {@code null}
      */
-    public @Nullable String getMemberName() {
+    public @Nullable String findMemberName() {
         return this.memberName;
     }
 

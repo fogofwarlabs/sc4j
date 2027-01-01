@@ -129,7 +129,7 @@ public final class StateSnapshotWriter {
     /**
      * @return the table that keeps the constant arrays by reference, or {@code null} if the writer writes their bytes
      */
-    @Nullable SnapshotConstants getConstants() {
+    @Nullable SnapshotConstants findConstants() {
         return this.constants;
     }
 

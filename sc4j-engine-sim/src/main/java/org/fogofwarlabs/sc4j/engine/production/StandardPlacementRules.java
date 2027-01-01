@@ -94,7 +94,7 @@ public class StandardPlacementRules implements PlacementRules {
     /**
      * @return the terrain whose buildable tiles take buildings, or {@code null} if the game has no map
      */
-    public @Nullable GameTerrain getTerrain() {
+    public @Nullable GameTerrain findTerrain() {
         return this.terrain;
     }
 
@@ -151,7 +151,7 @@ public class StandardPlacementRules implements PlacementRules {
      */
     @Override
     public boolean isPlacementBlocker(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         return type != null && unit.isInWorld() && (this.layerRules.isObstacle(type) || this.motion.isImmovable(unit));
     }
@@ -284,7 +284,7 @@ public class StandardPlacementRules implements PlacementRules {
     private boolean isViewedBlocker(@NotNull Unit unit) {
         Player currentViewer = this.viewer;
 
-        return (unit != this.builder || this.layerRules.isObstacle(unit.getType())) && this.isPlacementBlocker(unit) &&
+        return (unit != this.builder || this.layerRules.isObstacle(unit.findType())) && this.isPlacementBlocker(unit) &&
                (currentViewer == null || this.visibility.isUnitVisible(currentViewer, unit));
     }
 

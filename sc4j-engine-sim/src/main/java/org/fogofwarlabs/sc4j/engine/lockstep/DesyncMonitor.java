@@ -11,7 +11,7 @@ public final class DesyncMonitor {
     private final @NotNull SyncCheck check;
     private final @Nullable DesyncListener listener;
 
-    private int mismatchCount;
+    private int desyncCount;
 
     /**
      * Creates a {@link DesyncMonitor} instance without mismatches.
@@ -23,14 +23,14 @@ public final class DesyncMonitor {
         this.check    = check;
         this.listener = listener;
 
-        this.mismatchCount = 0;
+        this.desyncCount = 0;
     }
 
     /**
      * @return the number of mismatches counted so far by {@link #check} and {@link #report}
      */
-    public int getMismatchCount() {
-        return this.mismatchCount;
+    public int getDesyncCount() {
+        return this.desyncCount;
     }
 
 
@@ -56,16 +56,16 @@ public final class DesyncMonitor {
     /**
      * Counts and reports a mismatch that the session found itself.
      *
-     * @param mismatch    what was checked and did not match
-     * @param currentTick the tick about to run
+     * @param mismatch what was checked and did not match
+     * @param tick     the tick about to run
      */
-    public void report(@NotNull SyncMismatch mismatch, int currentTick) {
-        this.mismatchCount++;
+    public void report(@NotNull SyncMismatch mismatch, int tick) {
+        this.desyncCount++;
 
         DesyncListener desyncListener = this.listener;
 
         if (desyncListener != null) {
-            desyncListener.onDesync(mismatch, currentTick, this.mismatchCount);
+            desyncListener.onDesynced(mismatch, tick, this.desyncCount);
         }
     }
 }

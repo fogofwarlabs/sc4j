@@ -1,15 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
-import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.work.WorkScope;
-import org.fogofwarlabs.sc4j.base.work.WorkService;
-import org.fogofwarlabs.sc4j.base.work.WorkSettings;
-import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.app.ClientShell;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardClientFactory;
+import org.fogofwarlabs.sc4j.engine.client.host.ClientUserPrompt;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.file.GameFileContext;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
@@ -21,52 +17,44 @@ import org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask;
-import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
-import org.fogofwarlabs.sc4j.manifest.settings.value.*;
-import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.*;
 
 /**
- * Runs one mod in the process: the boot sequence of a mod, its launch and its tools, independent of a command line, a launcher or a window.
- * {@link #open} boots the mod:
+ * Runs one mod in the process, independent of a command line, a launcher or a window. {@link #open} boots the mod:
  * <ol>
- * <li>check the manifest's engine version;</li>
- * <li>resolve the mod's files ({@link ModHostOptions#getFiles()}, by default the install's) and the run's settings: the mod's pre-run
- * settings and the engine's ({@link ModManifest#getRunSettings()}) resolved for the run's player locale ({@link ModHostOptions#getLocale()},
- * {@link SettingsSchema#withLocale}), from the given values, else the mod's and the shared settings files, an empty directory setting that
- * declares {@code detect} filled from the installation records and saved;</li>
- * <li>create the mod's storage folder;</li>
- * <li>create the mod from its source with the class loaders it needs ({@link ModSource}), which becomes the thread's context class loader;</li>
- * <li>open the run's work scope under the given scope ({@link ModHostOptions#getWork()}), or under a work service of the host's own, which
- * closes after {@link Mod#close()};</li>
- * <li>{@link Mod#load} with the {@link ModContext} of the run; a tool of the manifest's {@code tools} the mod registered no code for is logged as a
- * warning;</li>
- * <li>close the registration, build the game definition, create the mod's games, read the mod's in-game options, resolved for the run's
- * player locale, from its options file and compute the mod identity;</li>
- * <li>create the mod's replay and save formats with the identity and the run's services: its Beacon.Link
- * ({@link ModHostOptions#getBeaconLinkFactory()}) and its release status ({@link ModHostOptions#getReleaseStatus()}), and hand everything
- * to the {@link ModRun}.</li>
+ * <li>check the manifest's engine version, resolve the mod's files ({@link ModHostOptions#findModLayout()}) and read the run's settings
+ * ({@link ModManifest#getRunSettings()}) for the run's player locale;</li>
+ * <li>create the storage folder, open the mod's class loaders and create the mod ({@link ModSource}); its class loader becomes the thread's context
+ * class loader;</li>
+ * <li>open the run's work scope and permissions, and ask the user in one window for the places outside that links directly in the storage folder lead
+ * to;</li>
+ * <li>{@link Mod#load} with the {@link ModContext} of the run;</li>
+ * <li>build the game definition, create the mod's games, read the mod's in-game options, compute the mod identity, create the replay and save formats
+ * with it and hand everything to the {@link ModRun}.</li>
  * </ol>
- * Then the caller asks for a launch ({@link #launch}: a headless task, or the run's client on the engine's {@link ClientShell}) or a tool
- * ({@link #runTool}), and {@link #close} shuts down in the reverse order of the boot. A failed boot releases what it opened before it throws.
- * The headless tasks of a run are the mod's own and, for a mod that registered its games, the engine's defaults
- * ({@link org.fogofwarlabs.sc4j.engine.mod.task}) that the mod does not replace.
+ * Then the caller asks for a launch ({@link #launch}: a task, or the run's client on the engine's {@link ClientShell}), and {@link #close} shuts
+ * down in the reverse order of the boot. A failed boot releases what it opened before it throws. The tasks of a run are the mod's own and, for a mod
+ * that registered its games, the engine's defaults ({@link org.fogofwarlabs.sc4j.engine.mod.task}) that the mod does not replace.
+ * <p>
+ * {@link #runTool} runs a tool of the manifest without the mod: the same steps up to the context, with the tool created in place of the mod, then the
+ * tool and the shutdown.
  */
 public final class ModHost implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(ModHost.class);
-    private static final @NotNull String WORK_SCOPE_NAME = "mod";
 
     /**
      * Boots a mod.
@@ -76,64 +64,72 @@ public final class ModHost implements AutoCloseable {
      * @return the created {@link ModHost} instance with the mod's run
      * @throws ModException           if the mod needs another engine, a required mod is missing, or the mod cannot be loaded, refuses the run or is invalid
      * @throws IOException            if the settings files cannot be read or written, or the storage folder cannot be created
-     * @throws SettingValuesException if the saved settings are missing or invalid; every problem is logged
+     * @throws SettingValuesException if a required setting has no value, or a saved or typed one is invalid; every problem is logged
      */
     public static @NotNull ModHost open(@NotNull ModSource source, @NotNull ModHostOptions options) throws ModException,
                                                                                                            IOException,
                                                                                                            SettingValuesException {
-        Deque<IgnoreException.Callback> shutdownSteps = new ArrayDeque<>();
+        ModBoot boot = ModBoot.open(source, options);
 
         try {
-            return boot(source, options, shutdownSteps);
+            return boot(source, options, boot);
         } catch (ModException | IOException | SettingValuesException | RuntimeException | Error exception) {
-            release(shutdownSteps);
+            boot.close();
 
             throw exception;
         }
     }
 
-    private static @NotNull ModHost boot(@NotNull ModSource source, @NotNull ModHostOptions options,
-                                         @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps) throws ModException,
-                                                                                                                 IOException,
-                                                                                                                 SettingValuesException {
-        ModManifest manifest = source.getManifest();
-        ValidationResult engine = manifest.checkEngine(EngineVersion.CURRENT);
+    /**
+     * Runs a tool of a mod to its end and closes what the run opened. The mod is neither created nor loaded. A setting without a usable value has
+     * none, also when it is required; the problems of unusable values are logged. Changed settings are not saved.
+     *
+     * @param source  the mod
+     * @param options what the tool runs with; the tool reads its arguments from the context ({@link ModContext#getArguments()})
+     * @param toolId  the id of an entry of the manifest's {@code tools}
+     * @return the tool's exit status, {@code 0} for success
+     * @throws ModException           if the mod needs another engine or has no such tool, a required mod is missing, or the tool cannot be created,
+     *                                refuses its arguments or fails
+     * @throws IOException            if the settings files cannot be read or written, or the storage folder cannot be created
+     * @throws SettingValuesException if a settings file is not in the settings value format or a typed setting is invalid; every problem is logged
+     */
+    public static int runTool(@NotNull ModSource source, @NotNull ModHostOptions options, @NotNull String toolId) throws ModException,
+                                                                                                                         IOException,
+                                                                                                                         SettingValuesException {
+        try (ModBoot boot = ModBoot.open(source, options)) {
+            ModManifest manifest = source.getManifest();
+            ModToolEntry entry = manifest.findTool(toolId);
 
-        if (!engine.isValid()) {
-            logProblems("MANIFEST", engine);
+            if (entry == null) {
+                throw ModException.create("The mod {0} has no tool {1}.", manifest.getId(), toolId);
+            }
 
-            throw ModException.create("The mod {0} needs an unsupported engine version.", manifest.getId());
+            SettingValues settings = boot.readUsableSettings();
+            LoadedMod loaded = boot.load();
+            ModTool tool = source.createTool(loaded.getClassLoader(), entry);
+            ModContext context = boot.openContext(settings, loaded, tool.getClass());
+
+            LOGGER.info("TOOL: {0} {1}", toolId, context.getArguments());
+
+            return tool.run(context);
         }
+    }
 
-        ModFiles files = resolveFiles(options, manifest);
+    private static @NotNull ModHost boot(@NotNull ModSource source, @NotNull ModHostOptions options, @NotNull ModBoot boot) throws ModException,
+                                                                                                                                   IOException,
+                                                                                                                                   SettingValuesException {
+        ModManifest manifest = source.getManifest();
+        SettingValues settings = boot.readSettings();
+        LoadedMod loaded = boot.load();
+        Mod mod = source.createMod(loaded.getClassLoader());
+        ModContext context = boot.openContext(settings, loaded, mod.getClass());
+        HostModRegistration registration = loadMod(mod, context);
 
-        LOGGER.info("MOD: {0} {1} (engine {2}, entry {3})", manifest.getId(), manifest.getVersion(), manifest.getEngine(), manifest.getEntry());
-
-        SettingValueStore settingsStore = createSettingsStore(options, files, manifest);
-        SettingValues settings = options.getSettings() != null ? options.getSettings() : readSettings(options, settingsStore);
-
-        Files.createDirectories(files.getStorageDirectory());
-        LOGGER.info("STORAGE: {0}", files.getStorageDirectory());
-
-        LoadedMod loaded = source.load(options);
-        Mod mod = loaded.getMod();
-        Thread thread = Thread.currentThread();
-        ClassLoader previous = thread.getContextClassLoader();
-
-        shutdownSteps.push(loaded::close);
-        thread.setContextClassLoader(loaded.getClassLoader());
-        shutdownSteps.push(() -> thread.setContextClassLoader(previous));
-
-        WorkScope work = openWork(options, shutdownSteps);
-        ModContext context = new ModContext(manifest, settings, files, options.getLocale(), options.getArguments(),
-                                            Logger.of(mod.getClass()), options.getTranslator(), options.getRuntimeStarter(), work);
-        HostModRegistration registration = loadMod(mod, context, manifest);
-
-        shutdownSteps.push(mod::close);
+        boot.addShutdownStep(mod::close);
 
         GameDefinition gameDefinition = buildGameDefinition(registration);
         ModPlaybackGames games = createGames(registration, gameDefinition);
-        SettingValuesFile optionsFile = new SettingValuesFile(files.getOptionsFile());
+        SettingValuesFile optionsFile = new SettingValuesFile(boot.getLayout().getOptionsFile());
         SettingValues optionValues = readOptions(registration.getOptions().withLocale(options.getLocale()), manifest, optionsFile);
         List<byte[]> identityData = new ArrayList<>(loaded.getRequirementData());
 
@@ -143,7 +139,7 @@ public final class ModHost implements AutoCloseable {
 
         LOGGER.info("IDENTITY: {0}", identity.describe());
 
-        GameFileContext fileContext = new GameFileContext(identity, gameDefinition, registration.getResourceProvider());
+        GameFileContext fileContext = new GameFileContext(identity, gameDefinition, registration.findResourceProvider());
         List<GameFileFormat<?>> replayFormats = new ArrayList<>();
         List<GameFileFormat<?>> saveFormats = new ArrayList<>();
 
@@ -159,78 +155,17 @@ public final class ModHost implements AutoCloseable {
             throw ModException.create(exception, "The mod failed to create its formats: {0}", exception.toString());
         }
 
-        ModHostOptions.BeaconLinkFactory beaconLinkFactory = options.getBeaconLinkFactory();
-        BeaconLink beaconLink = beaconLinkFactory == null ? null : beaconLinkFactory.create(identity);
-        ModServices services = new ModServices.Builder().setBeaconLink(beaconLink).setReleaseStatus(options.getReleaseStatus()).build();
-        ModRun run = new ModRun(context, identity, gameDefinition, games, registration.getResourceProvider(), replayFormats, saveFormats,
-                                optionValues, settingsStore, optionsFile, services);
+        ModRun run = new ModRun(context, identity, gameDefinition, games, registration.findResourceProvider(), replayFormats, saveFormats,
+                                optionValues, boot.getSettingsStore(), boot.getTypedSettings().getSavedSettings(), optionsFile,
+                                createServices(options, identity));
 
-        shutdownSteps.push(run::saveChangedSettings);
+        boot.addShutdownStep(run::saveChangedSettings);
 
-        return new ModHost(shutdownSteps, run, registration, options.getClientPlatform());
+        return new ModHost(boot, run, registration, options.findClientPlatform(), options.getUserPrompt());
     }
 
-    /**
-     * Opens the run's work scope, closed after the mod.
-     *
-     * @param options       what the mod runs with
-     * @param shutdownSteps the shutdown steps, which receive the close of the scope and of a work service of the host's own
-     * @return the run's work scope
-     */
-    private static @NotNull WorkScope openWork(@NotNull ModHostOptions options, @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps) {
-        WorkScope parent = options.getWork();
-
-        if (parent == null) {
-            WorkService service = WorkService.create(WorkSettings.createDefault());
-
-            shutdownSteps.push(service::close);
-            parent = service.getRoot();
-        }
-
-        WorkScope work = parent.openChild(WORK_SCOPE_NAME);
-
-        shutdownSteps.push(work::close);
-
-        return work;
-    }
-
-    private static @NotNull ModFiles resolveFiles(@NotNull ModHostOptions options, @NotNull ModManifest manifest) throws ModException {
-        ModFiles files = options.getFiles();
-
-        if (files == null) {
-            return options.getInstall().getModFiles(manifest.getId());
-        }
-
-        if (!files.getModId().equals(manifest.getId())) {
-            throw ModException.create("The files of the mod {0} are given for the mod {1}.", manifest.getId(), files.getModId());
-        }
-
-        return files;
-    }
-
-    private static @NotNull SettingValueStore createSettingsStore(@NotNull ModHostOptions options, @NotNull ModFiles files,
-                                                                  @NotNull ModManifest manifest) {
-        InstallLayout install = options.getInstall();
-
-        return new SettingValueStore(manifest.getRunSettings().withLocale(options.getLocale()), new SettingValuesFile(files.getSettingsFile()),
-                                     new SettingValuesFile(install.getSharedSettingsFile()));
-    }
-
-    private static @NotNull SettingValues readSettings(@NotNull ModHostOptions options, @NotNull SettingValueStore store) throws IOException,
-                                                                                                                                 SettingValuesException {
-        LOGGER.info("SETTINGS: {0}, shared {1}", store.getModFile().getPath(), store.getSharedFile().getPath());
-
-        try {
-            return SettingValues.resolve(store.getSchema(), store.resolve(options.getInstallationRecords()));
-        } catch (SettingValuesException exception) {
-            logProblems("SETTING", exception.getResult());
-
-            throw exception;
-        }
-    }
-
-    private static @NotNull HostModRegistration loadMod(@NotNull Mod mod, @NotNull ModContext context, @NotNull ModManifest manifest) throws ModException {
-        HostModRegistration registration = new HostModRegistration(manifest);
+    private static @NotNull HostModRegistration loadMod(@NotNull Mod mod, @NotNull ModContext context) throws ModException {
+        HostModRegistration registration = new HostModRegistration();
 
         try {
             mod.load(context, registration);
@@ -245,14 +180,6 @@ public final class ModHost implements AutoCloseable {
             registration.close();
         }
 
-        Map<String, ModTool> tools = registration.getTools();
-
-        for (ModToolEntry tool : manifest.getTools()) {
-            if (!tools.containsKey(tool.getId())) {
-                LOGGER.warning("TOOL WITHOUT CODE: the mod {0} registered no code for its tool {1}.", manifest.getId(), tool.getId());
-            }
-        }
-
         return registration;
     }
 
@@ -265,7 +192,7 @@ public final class ModHost implements AutoCloseable {
     }
 
     private static @Nullable ModPlaybackGames createGames(@NotNull HostModRegistration registration, @NotNull GameDefinition definition) throws ModException {
-        ModPlaybackGames.Factory factory = registration.getGames();
+        ModPlaybackGames.Factory factory = registration.findGames();
 
         if (factory == null) {
             return null;
@@ -302,22 +229,30 @@ public final class ModHost implements AutoCloseable {
         try {
             savedValues = file.read();
         } catch (SettingValuesException exception) {
-            logProblems("OPTION", exception.getResult());
+            ModBoot.logProblems("OPTION", exception.getResult());
 
             savedValues = Map.of();
         }
 
         ValidationResult.Builder problems = new ValidationResult.Builder();
+        SettingValues values = SettingValues.resolve(schema, savedValues, problems);
+        ValidationResult unresolved = schema.validate(values.toSavedValues());
 
-        try {
-            return SettingValues.resolve(schema, savedValues, problems);
-        } catch (SettingValuesException exception) {
-            problems.addAll(exception.getResult());
+        ModBoot.logProblems("OPTION", problems.addAll(unresolved).build());
 
+        if (!unresolved.isValid()) {
             throw ModException.create("The options of the mod {0} need a default for each option.", manifest.getId());
-        } finally {
-            logProblems("OPTION", problems.build());
         }
+
+        return values;
+    }
+
+    private static @NotNull ModServices createServices(@NotNull ModHostOptions options, @NotNull ModIdentity identity) {
+        ModHostOptions.BeaconLinkFactory beaconLinkFactory = options.findBeaconLinkFactory();
+
+        return new ModServices.Builder().setBeaconLink(beaconLinkFactory == null ? null : beaconLinkFactory.create(identity))
+                                        .setReleaseStatus(options.findReleaseStatus())
+                                        .build();
     }
 
     /**
@@ -328,7 +263,7 @@ public final class ModHost implements AutoCloseable {
      * @return the client, or {@code null} if the mod registered neither a client nor its games
      */
     private static @Nullable ClientFactory resolveClient(@NotNull HostModRegistration registration, @NotNull ModRun run) {
-        ClientFactory registered = registration.getClient();
+        ClientFactory registered = registration.findClient();
 
         if (registered != null || run.findGames() == null) {
             return registered;
@@ -338,16 +273,16 @@ public final class ModHost implements AutoCloseable {
     }
 
     /**
-     * Collects the headless tasks of a run: the mod's own in registration order, then the engine's defaults whose names the mod does not use:
+     * Collects the tasks of a run: the mod's own in registration order, then the engine's defaults whose names the mod does not use:
      * every default for a mod with games, the replay playback for a mod with playback games only.
      *
      * @param registration the closed registration of the mod
      * @param run          the mod's run
      * @return the tasks by name
      */
-    private static @NotNull Map<@NotNull String, @NotNull HeadlessTask> collectTasks(@NotNull HostModRegistration registration, @NotNull ModRun run) {
-        Map<String, HeadlessTask> tasks = new LinkedHashMap<>(registration.getTasks());
-        List<HeadlessTask> defaults = List.of();
+    private static @NotNull Map<@NotNull String, @NotNull ModTask> collectTasks(@NotNull HostModRegistration registration, @NotNull ModRun run) {
+        Map<String, ModTask> tasks = new LinkedHashMap<>(registration.getTasks());
+        List<ModTask> defaults = List.of();
 
         if (run.findGames() != null) {
             defaults = List.of(new SimulateTask(), new PlayReplayTask(), new NetworkTestTask(), new NetworkGameTask());
@@ -355,61 +290,48 @@ public final class ModHost implements AutoCloseable {
             defaults = List.of(new PlayReplayTask());
         }
 
-        for (HeadlessTask task : defaults) {
+        for (ModTask task : defaults) {
             tasks.putIfAbsent(task.getName(), task);
         }
 
         return Collections.unmodifiableMap(tasks);
     }
 
-    private static void logProblems(@NotNull String subject, @NotNull ValidationResult result) {
-        for (ValidationProblem problem : result.getProblems()) {
-            LOGGER.error("{0}: {1}", subject, problem.describe());
-        }
-    }
 
-    private static void release(@NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps) {
-        while (!shutdownSteps.isEmpty()) {
-            IgnoreException.execute(
-                    shutdownSteps.pop()
-            );
-        }
-    }
-
-
-    private final @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps;
+    private final @NotNull ModBoot boot;
     private final @NotNull ModRun run;
 
     private final @Nullable ClientFactory client;
-    private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
-    private final @NotNull Map<@NotNull String, @NotNull ModTool> tools;
+    private final @NotNull Map<@NotNull String, @NotNull ModTask> tasks;
 
     private final @NotNull SettingsSchema launchOptions;
     private final @NotNull Map<@NotNull String, @NotNull String> launchAliases;
 
     private final @Nullable ClientPlatform clientPlatform;
+    private final @NotNull ClientUserPrompt userPrompt;
 
     /**
      * Creates a {@link ModHost} instance of a booted mod.
      *
-     * @param shutdownSteps  the steps that release what the boot opened, the last one first
+     * @param boot           the boot of the run, which releases what it opened
      * @param run            the mod's run
      * @param registration   the closed registration of the mod
      * @param clientPlatform the client platform of a windowed launch, or {@code null} if the run has none
+     * @param userPrompt     the prompt of the run, over which the client's window steps aside
      */
-    private ModHost(@NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps, @NotNull ModRun run,
-                    @NotNull HostModRegistration registration, @Nullable ClientPlatform clientPlatform) {
-        this.shutdownSteps = shutdownSteps;
-        this.run           = run;
+    private ModHost(@NotNull ModBoot boot, @NotNull ModRun run, @NotNull HostModRegistration registration, @Nullable ClientPlatform clientPlatform,
+                    @NotNull ClientUserPrompt userPrompt) {
+        this.boot = boot;
+        this.run  = run;
 
         this.client = resolveClient(registration, run);
         this.tasks  = collectTasks(registration, run);
-        this.tools  = registration.getTools();
 
         this.launchOptions = registration.getLaunchOptions().withLocale(run.getContext().getLocale());
         this.launchAliases = registration.getLaunchAliases();
 
         this.clientPlatform = clientPlatform;
+        this.userPrompt     = userPrompt;
     }
 
     /**
@@ -438,34 +360,33 @@ public final class ModHost implements AutoCloseable {
     }
 
     /**
-     * @return the names of the run's headless tasks: the mod's own in registration order, then the engine's defaults it does not replace
+     * @return the names of the run's tasks: the mod's own in registration order, then the engine's defaults it does not replace
      */
     public @NotNull List<@NotNull String> getTaskNames() {
         return List.copyOf(this.tasks.keySet());
     }
 
     /**
-     * Finds a headless task of the run.
+     * Finds a task of the run.
      *
      * @param name the name of the task
      * @return the task, or {@code null} if the run has no task of the name
      */
-    public @Nullable HeadlessTask findTask(@NotNull String name) {
+    public @Nullable ModTask findTask(@NotNull String name) {
         return this.tasks.get(name);
     }
 
 
     /**
-     * Reads the values of the client's launch options from the mod arguments of a client run: for a mod that registered launch options
-     * ({@link ModRegistration#registerLaunchOptions}), resolved for the run's player locale ({@link SettingsSchema#withLocale}), the arguments are
-     * parsed against them and their aliases, checked and typed; a mod without launch options gets the values of the empty schema and reads its
-     * arguments itself. The caller puts the values into the launch request ({@link LaunchRequest.Builder#setOptions}).
+     * Reads the values of the client's launch options from the mod's own arguments ({@link ModContext#getArguments()}): for a mod that registered
+     * launch options ({@link ModRegistration#registerLaunchOptions}), resolved for the run's player locale ({@link SettingsSchema#withLocale}), the
+     * arguments are parsed against them and their aliases, checked and typed; a mod without launch options gets the values of the empty schema and
+     * reads its arguments itself. The caller puts the values into the launch request ({@link LaunchRequest.Builder#setOptions}).
      *
-     * @param arguments the mod arguments of the run, for example those after {@code --} on the runtime's command line
      * @return the values of the launch options
      * @throws ModException if an argument is no launch option or alias of the mod, or a value fails its option's checks; every problem is logged
      */
-    public @NotNull SettingValues readLaunchOptions(@NotNull List<@NotNull String> arguments) throws ModException {
+    public @NotNull SettingValues readLaunchOptions() throws ModException {
         SettingsSchema schema = this.launchOptions;
 
         if (schema.getDefinitions().isEmpty()) {
@@ -473,16 +394,18 @@ public final class ModHost implements AutoCloseable {
         }
 
         try {
+            List<String> arguments = this.run.getContext().getArguments().getTexts();
+
             return SettingValues.resolve(schema, SettingArgumentsUtils.parse(schema, this.launchAliases, arguments));
         } catch (SettingValuesException exception) {
-            logProblems("LAUNCH OPTION", exception.getResult());
+            ModBoot.logProblems("LAUNCH OPTION", exception.getResult());
 
             throw ModException.create("The launch options of the mod {0} are invalid: {1}", this.getManifest().getId(), exception.getMessage());
         }
     }
 
     /**
-     * Launches the mod and returns when its run ends: the headless task the request names, else the run's client ({@link #findClient}) on a
+     * Launches the mod and returns when its run ends: the task the request names, else the run's client ({@link #findClient}) on a
      * window of the engine's {@link ClientShell} on the options' client platform.
      *
      * @param request what to start
@@ -490,12 +413,12 @@ public final class ModHost implements AutoCloseable {
      * @throws IOException  if the client cannot read a resource it opens or draws
      */
     public void launch(@NotNull LaunchRequest request) throws ModException, IOException {
-        String taskName = request.getTask();
+        String taskName = request.findTask();
         ClientFactory factory = this.client;
         String modId = this.getManifest().getId();
 
         if (taskName != null) {
-            HeadlessTask task = this.tasks.get(taskName);
+            ModTask task = this.tasks.get(taskName);
 
             if (task == null) {
                 throw ModException.create("The mod {0} has no task {1}; its tasks are {2}.", modId, taskName, this.getTaskNames());
@@ -510,39 +433,14 @@ public final class ModHost implements AutoCloseable {
         ClientPlatform platform = this.clientPlatform;
 
         if (factory == null) {
-            throw ModException.create("The mod {0} has no client; its headless tasks are {1}.", modId, this.getTaskNames());
+            throw ModException.create("The mod {0} has no client; its tasks are {1}.", modId, this.getTaskNames());
         }
 
         if (platform == null) {
             throw ModException.create("The mod {0} has no client platform to open its client on.", modId);
         }
 
-        ClientShell.run(platform, this.run, request, factory);
-    }
-
-    /**
-     * Runs a tool of the mod: the code the mod registered for an entry of its manifest's {@code tools}.
-     *
-     * @param toolId    the tool id
-     * @param arguments the tool's arguments
-     * @return the tool's exit status
-     * @throws ModException if the manifest declares no such tool, the mod registered no code for it, or the tool refuses its arguments or fails
-     */
-    public int runTool(@NotNull String toolId, @NotNull List<@NotNull String> arguments) throws ModException {
-        ModToolEntry entry = this.getManifest().findTool(toolId);
-        ModTool tool = this.tools.get(toolId);
-
-        if (entry == null) {
-            throw ModException.create("The mod {0} has no tool {1}.", this.getManifest().getId(), toolId);
-        }
-
-        if (tool == null) {
-            throw ModException.create("The mod {0} registered no code for its tool {1}.", this.getManifest().getId(), toolId);
-        }
-
-        LOGGER.info("TOOL: {0} {1}", toolId, arguments);
-
-        return tool.run(this.run, List.copyOf(arguments));
+        ClientShell.run(platform, this.run, request, factory, this.userPrompt);
     }
 
     /**
@@ -552,6 +450,6 @@ public final class ModHost implements AutoCloseable {
      */
     @Override
     public void close() {
-        release(this.shutdownSteps);
+        this.boot.close();
     }
 }

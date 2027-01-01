@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
@@ -13,40 +11,38 @@ import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.mod.room.ModRoomRules;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
-import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
-import org.fogofwarlabs.sc4j.net.NetworkClock;
-import org.fogofwarlabs.sc4j.net.discovery.*;
-import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.LanRoomNetwork;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
+import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Shows the engine default scene of the games on a local network, built in code: the local player's name ({@link StandardClient#getMemberName()}),
- * the map of a hosted room among the mod's maps, the rooms of the network ({@link RoomList} over a {@link LanRoomDirectory}) with their maps and
- * members, an address to join and a status line. Join joins the typed address ({@link JoinTarget#parse}), or the selected room without one, and a
- * double press on a room joins that room; Host, turned off for a mod without maps, hosts a room of the chosen map ({@link ModGames#createRoomRules},
- * one member per room slot, the default turn rate) and publishes it. Each shows the room in a {@link RoomScene}, which returns to this scene when it
- * is left. Refresh searches the rooms again at once, or opens the room list again after its network failed, and Back returns to the main menu. The
- * list follows the network while the scene is open; the status line shows why a join or a host failed, why the room list's network failed and when a
- * search could ask no address.
+ * the map of a hosted room among the mod's maps, the rooms of the network ({@link LanRoomNetwork}) with their maps and members, an address to join
+ * and a status line. Join joins the typed address ({@link JoinTarget#parse}), or the selected room without one, and a double press on a room joins
+ * that room; Host, turned off for a mod without maps, hosts a room of the chosen map ({@link ModGames#createRoomRules}, one member per room slot, the
+ * default turn rate) and publishes it. Each shows the room in a {@link RoomScene}, which returns to this scene when it is left. Refresh searches the
+ * rooms again at once, or opens the room list again after its network failed, and Back returns to the main menu. The list follows the network while
+ * the scene is open; the status line shows why a join or a host failed, why the room list's network failed and when a search could ask no address.
  * <p>
- * A hosted room's network binds the host address, by default the engine setting {@link EngineSettings#LAN_BIND_ADDRESS} (every interface when it is
- * empty) at {@link LanNetwork#DEFAULT_PORT}; the room list and a joined room's network bind any free port of the host address's interface, a joined
- * room's network the loopback interface for a loopback address. With a loopback host address the room list asks the host address only, otherwise
- * the loopback and broadcast addresses at the host address's port ({@link LanRoomDirectory#findBroadcastTargets}).
+ * The room network is the run's ({@link ModRun#createLanRooms()}) unless the scene is created with a host address of its own. A typed host name is
+ * looked up on a worker thread, and the scene joins once the address is known.
  */
 public final class LanScene implements ClientScene {
     /**
@@ -78,11 +74,9 @@ public final class LanScene implements ClientScene {
      */
     public static final int ADDRESS_ID = 4;
 
-    private static final @NotNull Logger LOGGER = Logger.of(LanScene.class);
-
-    private static final int ANY_PORT = 0;
     private static final @NotNull String NO_PASSWORD = "";
     private static final @NotNull String NO_ADDRESS = "";
+    private static final @NotNull String LOOKUP_TASK_NAME = "lan-address";
 
     private static final int DIALOG_WIDTH = 520;
     private static final int DIALOG_MARGIN = 16;
@@ -94,33 +88,17 @@ public final class LanScene implements ClientScene {
     private static final int CLOSED_COLOR = 0x909090FF;
 
     /**
-     * Returns the text of an exception for the status line: its message, or its class without one.
+     * Returns the text of a failure for the status line: its message, or its class without one.
      */
-    static @NotNull String describe(@NotNull Exception exception) {
-        String message = exception.getMessage();
+    static @NotNull String describe(@NotNull Throwable failure) {
+        String message = failure.getMessage();
 
-        return message != null ? message : exception.getClass().getSimpleName();
-    }
-
-    /**
-     * Returns the host address of a value of the engine setting {@link EngineSettings#LAN_BIND_ADDRESS} at {@link LanNetwork#DEFAULT_PORT}.
-     *
-     * @param address an IPv4 address literal, or empty for every interface
-     * @return the host address
-     * @throws IllegalArgumentException if the address is no IPv4 address literal
-     */
-    static @NotNull InetSocketAddress createHostAddress(@NotNull String address) {
-        if (address.isEmpty()) {
-            return new InetSocketAddress(LanNetwork.DEFAULT_PORT);
-        }
-
-        return new InetSocketAddress(InetAddress.ofLiteral(address), LanNetwork.DEFAULT_PORT);
+        return message != null ? message : failure.getClass().getSimpleName();
     }
 
 
     private final @NotNull StandardClient standard;
-    private final @NotNull InetSocketAddress hostAddress;
-    private final @NotNull List<@NotNull InetSocketAddress> queryTargets;
+    private final @Nullable NetworkAddress hostAddress;
 
     private final @NotNull NetworkGameSettings settings;
     private final @NotNull RoomSessionFactory rooms;
@@ -131,42 +109,34 @@ public final class LanScene implements ClientScene {
     private final @NotNull Label status;
     private final @NotNull UiLayer layer;
 
-    private @Nullable LanNetwork discoveryNetwork;
-    private @Nullable LanRoomDirectory directory;
-    private @Nullable RoomList<InetSocketAddress> roomList;
-    private @NotNull List<@NotNull FoundRoom<InetSocketAddress>> shownRooms;
+    private @Nullable LanRoomNetwork roomNetwork;
+    private @Nullable String shownFailure;
+    private @NotNull List<@NotNull FoundRoom<NetworkAddress>> shownRooms;
+    private @Nullable CompletableFuture<@NotNull JoinTarget> lookup;
 
     /**
-     * Creates a {@link LanScene} instance whose hosted rooms bind the address of the engine setting {@link EngineSettings#LAN_BIND_ADDRESS}, every
-     * interface when it is empty, at {@link LanNetwork#DEFAULT_PORT}.
+     * Creates a {@link LanScene} instance over the run's rooms of the local network.
      *
      * @param standard the shared services of the default scenes
      */
     public LanScene(@NotNull StandardClient standard) {
-        this(standard, createHostAddress(standard.getClient().getRun().getContext().getSettings().get(EngineSettings.LAN_BIND_ADDRESS)));
+        this(standard, null);
     }
 
     /**
-     * Creates a {@link LanScene} instance.
+     * Creates a {@link LanScene} instance whose hosted rooms bind an address of their own, for example another port than the engine's.
      *
      * @param standard    the shared services of the default scenes
-     * @param hostAddress the address a hosted room's network binds, port {@code 0} for any free port; its port is where the room list asks
-     * @throws IllegalArgumentException if the host address is not resolved
+     * @param hostAddress the address, or {@code null} for the run's rooms of the local network ({@link ModRun#createLanRooms()})
      */
-    public LanScene(@NotNull StandardClient standard, @NotNull InetSocketAddress hostAddress) {
-        InetAddress hostInterface = hostAddress.getAddress();
-
-        if (hostInterface == null) {
-            throw Exceptions.newIllegalArgumentException("The host address {0} is not resolved.", hostAddress);
-        }
-
+    @OpenToMods("Sends only marked packets of the LAN rooms.")
+    public LanScene(@NotNull StandardClient standard, @Nullable NetworkAddress hostAddress) {
         AppTexts texts = standard.getTexts();
         MenuLayerBuilder builder = new MenuLayerBuilder("lan", standard.getLook().getTheme(), false, texts.get(AppText.LAN_TITLE), DIALOG_WIDTH);
         List<String> roomHeaders = List.of(texts.get(AppText.LAN_ROOM), texts.get(AppText.FILES_MAP), texts.get(AppText.FILES_PLAYERS));
 
-        this.standard     = standard;
-        this.hostAddress  = hostAddress;
-        this.queryTargets = hostInterface.isLoopbackAddress() ? List.of(hostAddress) : LanRoomDirectory.findBroadcastTargets(hostAddress.getPort());
+        this.standard    = standard;
+        this.hostAddress = hostAddress;
 
         this.settings = new NetworkGameSettings(standard.getClient().getRun().getGameDefinition().getTickRate());
         this.rooms    = standard.createRoomSessionFactory(this.settings);
@@ -185,10 +155,10 @@ public final class LanScene implements ClientScene {
 
         this.layer = builder.build();
 
-        this.discoveryNetwork = null;
-        this.directory        = null;
-        this.roomList         = null;
-        this.shownRooms       = List.of();
+        this.roomNetwork  = null;
+        this.shownFailure = null;
+        this.shownRooms   = List.of();
+        this.lookup       = null;
 
         this.roomTable.setId(ROOMS_ID);
         this.addressInput.setId(ADDRESS_ID);
@@ -215,7 +185,7 @@ public final class LanScene implements ClientScene {
     /**
      * @return the rooms the table shows, in its order: the rooms of the last complete search, the joinable ones first
      */
-    public @NotNull List<@NotNull FoundRoom<InetSocketAddress>> getShownRooms() {
+    public @NotNull List<@NotNull FoundRoom<NetworkAddress>> getShownRooms() {
         return this.shownRooms;
     }
 
@@ -224,68 +194,50 @@ public final class LanScene implements ClientScene {
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      * <p>
-     * Opens the room list's network and directory unless they are open, and starts the first search; a network that cannot be opened shows in
-     * the status line.
+     * Opens the room network unless it is open; a network that cannot be opened shows in the status line.
      *
      * @param context the client's shared services
      */
     @Override
     public void open(@NotNull SceneClient context) {
-        if (this.directory == null) {
-            this.openRoomList();
+        if (this.roomNetwork == null) {
+            this.status.setText("");
+
+            this.roomNetwork = this.createRoomNetwork();
         }
     }
 
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Carries out the room list's searches and shows the rooms of a complete search, and in the status line when the search could ask no
-     * address. A room list whose network fails is closed and shows why in the status line.
+     * Carries out the searches and shows the rooms of a complete search, and in the status line why the network failed or that a search could ask no
+     * address. Joins the room of a typed host name once its address is known.
      *
      * @param time the client time in milliseconds
      */
     @Override
     public void update(long time) {
-        LanRoomDirectory current = this.directory;
-        RoomList<InetSocketAddress> list = this.roomList;
+        LanRoomNetwork current = this.roomNetwork;
 
-        if (current == null || list == null) {
+        if (current == null) {
             return;
         }
 
-        AppTexts texts = this.standard.getTexts();
+        boolean completed = current.update();
 
-        try {
-            current.poll();
-        } catch (IOException exception) {
-            LOGGER.warning("ROOM LIST: {0}", exception.getMessage());
+        this.showRooms(current.getRooms());
+        this.showNetworkFailure(current);
 
-            this.close();
-            this.status.setText(texts.format(AppText.LAN_NO_ROOM_LIST, describe(exception)));
-
-            return;
+        if (completed) {
+            this.showSearchResult(current.isSearchFailed());
         }
 
-        boolean completed = list.update();
-
-        this.showRooms(list.getRooms());
-
-        if (!completed) {
-            return;
-        }
-
-        String searchFailed = texts.get(AppText.LAN_SEARCH_FAILED);
-
-        if (list.isFailed()) {
-            this.status.setText(searchFailed);
-        } else if (this.status.getText().equals(searchFailed)) {
-            this.status.setText("");
-        }
+        this.joinLookedUp();
     }
 
     /**
-     * Hosts a room of the mod's games on a map at the host address and publishes it in the network's room directory: the room rules of the mod's
-     * games ({@link ModGames#createRoomRules}, whose room publishes its turn rate), one member per room slot
+     * Hosts a room of the mod's games on a map and publishes it on the local network: the room rules of the mod's games
+     * ({@link ModGames#createRoomRules}, whose room publishes its turn rate), one member per room slot
      * ({@link ModRoomRules#createRoom(MapReference, SessionRules)}), the default turn rate, and the local player's name as the host's and the
      * room's name.
      *
@@ -296,80 +248,55 @@ public final class LanScene implements ClientScene {
      * @throws IllegalStateException    if the room cannot be published
      */
     public @NotNull RoomScene host(@NotNull MapReference map) throws IOException {
-        ModRoomRules rules = this.standard.getGames().createRoomRules(this.settings);
-        String name = this.standard.getMemberName();
-        RoomState room = rules.createRoom(map, this.settings.createTurnBasedRules(this.settings.getDefaultTurnRate()));
-        LanNetwork network = LanNetwork.open(this.hostAddress);
-        LanRoomDirectory published;
+        LanRoomNetwork current = this.roomNetwork;
 
-        try {
-            published = new LanRoomDirectory(network, NetworkClock.SYSTEM, this.standard.getClient().getRun().getIdentity(), this.queryTargets);
-        } catch (RuntimeException exception) {
-            network.close();
-
-            throw exception;
+        if (current != null) {
+            return this.host(current, map);
         }
 
-        RoomSession<InetSocketAddress> session;
-
-        try {
-            session = this.rooms.host(network, rules, room, name, NO_PASSWORD, published, name);
-        } catch (IOException | RuntimeException exception) {
-            IgnoreException.execute(
-                    published::close
-            );
-
-            throw exception;
+        try (LanRoomNetwork own = this.createRoomNetwork()) {
+            return this.host(own, map);
         }
-
-        return new RoomScene(this.standard, session, this);
     }
 
     /**
-     * Joins a room on a new network: on the loopback interface for a host on it, else on the interface of the host address, at any free port.
+     * Joins the room at an address, also before the scene opened, as a launch does.
      *
-     * @param join the join of the room, from the room list or {@link RoomJoin#direct} at a typed address
+     * @param address the address of the room's host
      * @return the created {@link RoomScene} instance of the room, which returns to this scene when it is left
      * @throws IOException           if the network cannot be bound
      * @throws IllegalStateException if the network cannot reach the host
      */
-    public @NotNull RoomScene join(@NotNull RoomJoin<InetSocketAddress> join) throws IOException {
-        InetAddress hostInterface = join.getHost().getAddress();
-        InetAddress localInterface = hostInterface != null && hostInterface.isLoopbackAddress() ? hostInterface : this.hostAddress.getAddress();
-        LanNetwork network = LanNetwork.open(new InetSocketAddress(localInterface, ANY_PORT));
+    public @NotNull RoomScene join(@NotNull NetworkAddress address) throws IOException {
+        LanRoomNetwork current = this.roomNetwork;
+
+        if (current != null) {
+            return this.join(current, address);
+        }
+
+        try (LanRoomNetwork own = this.createRoomNetwork()) {
+            return this.join(own, address);
+        }
+    }
+
+    private @NotNull RoomScene host(@NotNull LanRoomNetwork network, @NotNull MapReference map) throws IOException {
+        ModRoomRules rules = this.standard.getGames().createRoomRules(this.settings);
+        String name = this.standard.getMemberName();
+        RoomState room = rules.createRoom(map, this.settings.createTurnBasedRules(this.settings.getDefaultTurnRate()));
+
+        return new RoomScene(this.standard, this.rooms.host(network, rules, room, name, NO_PASSWORD, name), this);
+    }
+
+    private @NotNull RoomScene join(@NotNull LanRoomNetwork network, @NotNull NetworkAddress address) throws IOException {
+        RoomJoin<NetworkAddress> join = RoomJoin.direct(address, NO_PASSWORD);
 
         return new RoomScene(this.standard, this.rooms.join(network, join, this.standard.getMemberName()), this);
     }
 
-    /**
-     * Opens the room list's network on the host address's interface at any free port, its directory and the room list, which starts its first
-     * search; a network that cannot be opened shows in the status line.
-     */
-    private void openRoomList() {
-        this.status.setText("");
+    private @NotNull LanRoomNetwork createRoomNetwork() {
+        ModRun run = this.standard.getClient().getRun();
 
-        LanNetwork network;
-
-        try {
-            network = LanNetwork.open(new InetSocketAddress(this.hostAddress.getAddress(), ANY_PORT));
-        } catch (IOException exception) {
-            this.status.setText(this.standard.getTexts().format(AppText.LAN_NO_ROOM_LIST, describe(exception)));
-
-            return;
-        }
-
-        try {
-            LanRoomDirectory opened = new LanRoomDirectory(network, NetworkClock.SYSTEM, this.standard.getClient().getRun().getIdentity(),
-                                                           this.queryTargets);
-
-            this.discoveryNetwork = network;
-            this.directory        = opened;
-            this.roomList         = new RoomList<>(opened);
-        } catch (RuntimeException exception) {
-            network.close();
-
-            throw exception;
-        }
+        return this.hostAddress == null ? run.createLanRooms() : new LanRoomNetwork(run.getIdentity(), this.hostAddress);
     }
 
     private void fillMaps() {
@@ -384,10 +311,10 @@ public final class LanScene implements ClientScene {
         this.layer.getController().get(HOST_ID, Widget.class).setEnabled(!names.isEmpty());
     }
 
-    private void showRooms(@NotNull List<@NotNull FoundRoom<InetSocketAddress>> found) {
+    private void showRooms(@NotNull List<@NotNull FoundRoom<NetworkAddress>> found) {
         List<TableRow> rows = new ArrayList<>(found.size());
 
-        for (FoundRoom<InetSocketAddress> room : found) {
+        for (FoundRoom<NetworkAddress> room : found) {
             RoomDescription description = room.getDescription();
             String members = description.getMemberCount() + "/" + description.getCapacity();
             int color = room.isJoinable() && description.isOpen() ? OPEN_COLOR : CLOSED_COLOR;
@@ -403,35 +330,93 @@ public final class LanScene implements ClientScene {
     }
 
     /**
-     * Joins a typed address, or the selected room if it is empty.
+     * Shows in the status line why the room network failed, once per failure.
+     */
+    private void showNetworkFailure(@NotNull LanRoomNetwork current) {
+        AppTexts texts = this.standard.getTexts();
+        String failure = current.describeFailure(texts.getLocale());
+
+        if (failure != null && !failure.equals(this.shownFailure)) {
+            this.status.setText(texts.format(AppText.LAN_NO_ROOM_LIST, failure));
+        }
+
+        this.shownFailure = failure;
+    }
+
+    /**
+     * Shows in the status line that the search could ask no address, until a search could.
+     */
+    private void showSearchResult(boolean failed) {
+        String searchFailed = this.standard.getTexts().get(AppText.LAN_SEARCH_FAILED);
+
+        if (failed) {
+            this.status.setText(searchFailed);
+        } else if (this.status.getText().equals(searchFailed)) {
+            this.status.setText("");
+        }
+    }
+
+    /**
+     * Joins a typed address, whose host name is looked up first, or the selected room if it is empty.
      */
     private void joinChosenRoom(@NotNull String typed) {
-        AppTexts texts = this.standard.getTexts();
+        LanRoomNetwork current = this.roomNetwork;
         int selection = this.roomTable.getSelection();
-        RoomJoin<InetSocketAddress> join;
 
         try {
             if (!typed.isEmpty()) {
-                InetSocketAddress address = JoinTarget.parse(typed).findAddress();
+                JoinTarget target = JoinTarget.parse(typed);
+                NetworkAddress address = target.findAddress();
 
-                if (address == null) {
-                    this.status.setText(texts.format(AppText.LAN_JOIN_FAILED, typed));
-
-                    return;
+                if (address != null) {
+                    this.standard.getClient().getScenes().replace(this.join(address));
+                } else {
+                    this.lookup = this.standard.getClient().getWork().getBlocking().submit(LOOKUP_TASK_NAME, target::lookUp);
                 }
+            } else if (current != null && selection >= 0 && selection < this.shownRooms.size()) {
+                FoundRoom<NetworkAddress> room = this.shownRooms.get(selection);
+                RoomSession<NetworkAddress> session = this.rooms.join(current, room, NO_PASSWORD, this.standard.getMemberName());
 
-                join = RoomJoin.direct(address, NO_PASSWORD);
-            } else if (selection >= 0 && selection < this.shownRooms.size() && this.directory != null) {
-                join = this.directory.join(this.shownRooms.get(selection), NO_PASSWORD);
+                this.standard.getClient().getScenes().replace(new RoomScene(this.standard, session, this));
             } else {
-                this.status.setText(texts.get(AppText.LAN_NO_ROOM));
-
-                return;
+                this.status.setText(this.standard.getTexts().get(AppText.LAN_NO_ROOM));
             }
-
-            this.standard.getClient().getScenes().replace(this.join(join));
         } catch (IOException | UncheckedIOException | IllegalArgumentException | IllegalStateException exception) {
-            this.status.setText(texts.format(AppText.LAN_JOIN_FAILED, describe(exception)));
+            this.showFailure(AppText.LAN_JOIN_FAILED, exception);
+        }
+    }
+
+    /**
+     * Joins the room of the typed address once its lookup is done.
+     */
+    private void joinLookedUp() {
+        CompletableFuture<JoinTarget> current = this.lookup;
+
+        if (current == null || !current.isDone()) {
+            return;
+        }
+
+        this.lookup = null;
+
+        if (current.isCompletedExceptionally()) {
+            this.showFailure(AppText.LAN_JOIN_FAILED, current.exceptionNow());
+
+            return;
+        }
+
+        JoinTarget target = current.resultNow();
+        NetworkAddress address = target.findAddress();
+
+        if (address == null) {
+            this.status.setText(this.standard.getTexts().format(AppText.LAN_JOIN_FAILED, target));
+
+            return;
+        }
+
+        try {
+            this.standard.getClient().getScenes().replace(this.join(address));
+        } catch (IOException | UncheckedIOException | IllegalArgumentException | IllegalStateException exception) {
+            this.showFailure(AppText.LAN_JOIN_FAILED, exception);
         }
     }
 
@@ -446,21 +431,28 @@ public final class LanScene implements ClientScene {
         try {
             this.standard.getClient().getScenes().replace(this.host(maps.get(selection)));
         } catch (IOException | UncheckedIOException | IllegalArgumentException | IllegalStateException exception) {
-            this.status.setText(this.standard.getTexts().format(AppText.LAN_HOST_FAILED, describe(exception)));
+            this.showFailure(AppText.LAN_HOST_FAILED, exception);
         }
     }
 
+    private void showFailure(@NotNull AppText text, @NotNull Throwable failure) {
+        this.status.setText(this.standard.getTexts().format(text, describe(failure)));
+    }
+
     /**
-     * Searches the rooms again at once, or opens the room list again after its network failed.
+     * Searches the rooms again at once, or opens the room network again after it failed.
      */
     private void refresh() {
-        RoomList<InetSocketAddress> list = this.roomList;
+        LanRoomNetwork current = this.roomNetwork;
 
-        if (list != null) {
-            list.refresh();
-        } else {
-            this.openRoomList();
+        if (current == null) {
+            return;
         }
+
+        this.status.setText("");
+        this.shownFailure = null;
+
+        current.refresh();
     }
 
     /**
@@ -519,23 +511,23 @@ public final class LanScene implements ClientScene {
      * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * Closes the room list's directory and network; opening the scene again or Refresh opens new ones.
+     * Gives up a running lookup and closes the room network; an open room goes on. Opening the scene again opens a new network.
      */
     @Override
     public void close() {
-        LanRoomDirectory current = this.directory;
-        LanNetwork network = this.discoveryNetwork;
+        LanRoomNetwork current = this.roomNetwork;
+        CompletableFuture<JoinTarget> pending = this.lookup;
 
-        this.discoveryNetwork = null;
-        this.directory        = null;
-        this.roomList         = null;
+        this.roomNetwork  = null;
+        this.shownFailure = null;
+        this.lookup       = null;
+
+        if (pending != null) {
+            pending.cancel(false);
+        }
 
         if (current != null) {
             current.close();
-        }
-
-        if (network != null) {
-            network.close();
         }
     }
 }

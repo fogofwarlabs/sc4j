@@ -96,8 +96,8 @@ public final class NodeMain {
             return NodeExitCode.CONFIGURATION_ERROR;
         }
 
-        Path state = commandLine.getState();
-        InetSocketAddress bind = commandLine.getBind();
+        Path state = commandLine.findState();
+        InetSocketAddress bind = commandLine.findBind();
 
         // Without --help the parser has checked that both are given.
         if (commandLine.isHelp() || state == null || bind == null) {

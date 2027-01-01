@@ -33,7 +33,7 @@ public final class NodeListReading {
     /**
      * @return why the file could not be read, or {@code null} if it was read or does not exist
      */
-    public @Nullable NodeListProblem getProblem() {
+    public @Nullable NodeListProblem findProblem() {
         return this.problem;
     }
 }

@@ -1,12 +1,18 @@
 package org.fogofwarlabs.sc4j.launcher.catalog;
 
+import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
+import org.fogofwarlabs.sc4j.launcher.testmod.ClosedMod;
+import org.fogofwarlabs.sc4j.launcher.testmod.CodeModUtils;
+import org.fogofwarlabs.sc4j.launcher.testmod.DependentMod;
+import org.fogofwarlabs.sc4j.launcher.testmod.OpenMod;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
+import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -17,13 +23,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 
 /**
- * Tests {@link ModCatalog#scan}: the status and issues of each mod jar of an install, of its required mods and of its saved settings.
+ * Tests {@link ModCatalog}: the status and issues of each mod jar of an install, of its required mods, of its saved settings and of its code.
  */
 final class ModCatalogTest {
     private static final @NotNull String MANIFEST = """
@@ -71,13 +74,13 @@ final class ModCatalogTest {
         InstallLayout install = InstallLayout.of(directory);
 
         writeMod(install, "example.jar", MANIFEST.formatted("example", EngineVersion.CURRENT), true);
-        new SettingValuesFile(install.getModFiles("example").getSettingsFile()).write(Map.of("folder", directory.toString()));
+        new SettingValuesFile(install.getModLayout("example").getSettingsFile()).write(Map.of("folder", directory.toString()));
 
         ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.READY, entry.getStatus());
         Assertions.assertEquals(List.of(), entry.getIssues());
-        Assertions.assertNotNull(entry.getArchive());
+        Assertions.assertNotNull(entry.findArchive());
         Assertions.assertEquals("example.jar", entry.getJarName());
     }
 
@@ -103,8 +106,8 @@ final class ModCatalogTest {
 
         writeMod(install, "hiding.jar", MANIFEST.formatted("hiding", EngineVersion.CURRENT), true);
         writeMod(install, "showing.jar", showing, true);
-        new SettingValuesFile(install.getModFiles("hiding").getSettingsFile()).write(savedValues);
-        new SettingValuesFile(install.getModFiles("showing").getSettingsFile()).write(savedValues);
+        new SettingValuesFile(install.getModLayout("hiding").getSettingsFile()).write(savedValues);
+        new SettingValuesFile(install.getModLayout("showing").getSettingsFile()).write(savedValues);
 
         ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         ModEntry hidingEntry = catalog.findByJarName("hiding.jar");
@@ -142,7 +145,7 @@ final class ModCatalogTest {
 
         Assertions.assertEquals(ModStatus.ERROR, entry.getStatus());
         Assertions.assertFalse(entry.getStatus().isStartable());
-        Assertions.assertNull(entry.getArchive());
+        Assertions.assertNull(entry.findArchive());
         Assertions.assertEquals(ProblemCode.MANIFEST_SYNTAX, ((ManifestIssue) entry.getIssues().getFirst()).getProblem().getCode());
     }
 
@@ -155,7 +158,7 @@ final class ModCatalogTest {
         ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.ERROR, entry.getStatus());
-        Assertions.assertNotNull(entry.getManifest());
+        Assertions.assertNotNull(entry.findManifest());
         Assertions.assertEquals(ProblemCode.ENGINE_UNSUPPORTED, ((ManifestIssue) entry.getIssues().getFirst()).getProblem().getCode());
     }
 
@@ -224,13 +227,115 @@ final class ModCatalogTest {
         Assertions.assertEquals("requires.missing: absent 1.0.0 is not installed", missing.describeDetail());
         Assertions.assertEquals(RequirementIssue.Reason.DUPLICATE, duplicate.getReason());
         Assertions.assertEquals(RequirementIssue.Reason.VERSION, newer.getReason());
-        Assertions.assertEquals("1.2.0", String.valueOf(newer.getInstalledVersion()));
+        Assertions.assertEquals("1.2.0", String.valueOf(newer.findInstalledVersion()));
         Assertions.assertEquals("Needs mod base 2.0.0; 1.2.0 is installed.", newer.describe(LauncherTexts.of(UiLanguage.ENGLISH)));
     }
 
     @Test
     void scan_should_return_an_empty_list_without_a_mods_folder(@TempDir @NotNull Path directory) throws IOException {
         Assertions.assertEquals(List.of(), ModCatalog.scan(InstallLayout.of(directory), InstallationRecords.NONE, Locale.ENGLISH).getEntries());
+    }
+
+    @Test
+    void check_code_should_report_closed_code_as_an_error(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+        LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
+
+        CodeModUtils.writeRuntime(install);
+        CodeModUtils.writeMod(install, "open", OpenMod.class);
+        CodeModUtils.writeMod(install, "closed", ClosedMod.class);
+        CodeModUtils.writeMod(install.getModsDirectory().resolve("dependent.jar"), "dependent", "{\"id\": \"open\", \"version\": \"1.0.0\"}",
+                              DependentMod.class);
+
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).checkCode(new ModCodeChecker(install));
+        CodeIssue closed = findCodeIssue(catalog, "closed.jar");
+
+        Assertions.assertEquals(ModStatus.READY, Objects.requireNonNull(catalog.findByJarName("open.jar")).getStatus());
+        Assertions.assertEquals(ModStatus.READY, Objects.requireNonNull(catalog.findByJarName("dependent.jar")).getStatus());
+        Assertions.assertEquals(texts.get("issue.code.refused"), closed.describe(texts));
+        Assertions.assertTrue(closed.describeDetail().contains("java.nio.file"), closed.describeDetail());
+    }
+
+    @Test
+    void check_code_should_return_the_same_catalog_if_every_mod_passed(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+
+        CodeModUtils.writeRuntime(install);
+        CodeModUtils.writeMod(install, "open", OpenMod.class);
+
+        ModCatalog scanned = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+
+        Assertions.assertSame(scanned, scanned.checkCode(new ModCodeChecker(install)));
+    }
+
+    @Test
+    void check_code_should_report_a_mod_of_another_engine_version_as_an_error(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+        LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
+
+        CodeModUtils.writeRuntime(install, Sc4jVersion.class);
+        CodeModUtils.writeMod(install, "open", OpenMod.class);
+
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).checkCode(new ModCodeChecker(install));
+
+        Assertions.assertEquals(texts.get("issue.code.unfit"), findCodeIssue(catalog, "open.jar").describe(texts));
+    }
+
+    @Test
+    void check_code_should_keep_the_issues_and_leave_a_mod_with_an_error_as_it_is(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+
+        CodeModUtils.writeRuntime(install);
+        CodeModUtils.writeMod(install.getModsDirectory().resolve("first.jar"), "same", "", ClosedMod.class);
+        CodeModUtils.writeMod(install.getModsDirectory().resolve("second.jar"), "same", "", ClosedMod.class);
+        writeMod(install, "folder.jar", MANIFEST.formatted("example", EngineVersion.CURRENT), true);
+
+        ModCatalog scanned = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+        ModCatalog checked = scanned.checkCode(new ModCodeChecker(install));
+
+        Assertions.assertSame(scanned.findByJarName("first.jar"), checked.findByJarName("first.jar"));
+        Assertions.assertEquals(ModStatus.WARNING, Objects.requireNonNull(checked.findByJarName("folder.jar")).getStatus());
+        Assertions.assertEquals(1, Objects.requireNonNull(checked.findByJarName("folder.jar")).getIssues().size());
+    }
+
+    @Test
+    void check_new_jar_should_refuse_closed_code(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        ModCodeChecker checker = new ModCodeChecker(install);
+        Path closed = CodeModUtils.writeMod(directory.resolve("closed.jar"), "example", "", ClosedMod.class);
+        Path open = CodeModUtils.writeMod(directory.resolve("open.jar"), "example", "", OpenMod.class);
+
+        CodeModUtils.writeRuntime(install);
+
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+
+        Assertions.assertInstanceOf(CodeIssue.class, catalog.checkNewJar(closed, null, checker).getIssues().getFirst());
+        Assertions.assertEquals(List.of(), catalog.checkNewJar(open, null, checker).getIssues());
+    }
+
+    @Test
+    void code_issue_should_describe_the_first_problems_only() {
+        ValidationResult.Builder problems = new ValidationResult.Builder();
+
+        for (String name : List.of("A", "B", "C", "D", "E")) {
+            problems.add(ProblemCode.CODE_REFUSED, name, "Closed.");
+        }
+
+        Assertions.assertEquals("code.refused (A): Closed.; code.refused (B): Closed.; code.refused (C): Closed.; 2 more",
+                                new CodeIssue(problems.build()).describeDetail());
+    }
+
+    /**
+     * Finds the only issue of a listed jar, a problem of its code that makes the jar an error.
+     */
+    private static @NotNull CodeIssue findCodeIssue(@NotNull ModCatalog catalog, @NotNull String jarName) {
+        ModEntry entry = catalog.findByJarName(jarName);
+
+        Assertions.assertNotNull(entry, jarName);
+        Assertions.assertEquals(ModStatus.ERROR, entry.getStatus(), jarName);
+        Assertions.assertEquals(1, entry.getIssues().size(), jarName);
+
+        return Assertions.assertInstanceOf(CodeIssue.class, entry.getIssues().getFirst(), jarName);
     }
 
     /**

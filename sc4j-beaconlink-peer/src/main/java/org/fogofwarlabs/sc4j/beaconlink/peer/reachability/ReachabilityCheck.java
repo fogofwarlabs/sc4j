@@ -146,7 +146,7 @@ public final class ReachabilityCheck {
     /**
      * @return the peer's address as the last accepting helper observed it, or {@code null} if no helper accepted a dial-back yet
      */
-    public @Nullable InetSocketAddress getObservedAddress() {
+    public @Nullable InetSocketAddress findObservedAddress() {
         return this.observedAddress;
     }
 
@@ -263,7 +263,7 @@ public final class ReachabilityCheck {
     public @Nullable DropReason handleDialBack(@NotNull Envelope envelope, @NotNull InetSocketAddress source, @NotNull PeerRouting routing,
                                                long nowMillis) {
         DialBackMessage message = (DialBackMessage) envelope.getBody();
-        InetSocketAddress target = message.getAddress();
+        InetSocketAddress target = message.findAddress();
 
         if (envelope.isReply()) {
             return this.handleAnswer(envelope, message, source, nowMillis) ? null : DropReason.NOT_A_PEER;
@@ -324,7 +324,7 @@ public final class ReachabilityCheck {
             return false;
         }
 
-        InetSocketAddress observed = message.getAddress();
+        InetSocketAddress observed = message.findAddress();
 
         if (observed == null) {
             this.pending.remove(reply.getRequestNumber());

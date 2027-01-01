@@ -8,10 +8,12 @@ import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -22,6 +24,12 @@ import java.util.List;
  * sets of the animation library included.
  */
 public final class ContentDefinition implements ContentSchema {
+    /**
+     * The index of a kind the content does not have.
+     */
+    @ApiStatus.Internal
+    public static final int NO_KIND = -1;
+
     /**
      * Returns the registry of the animation library for one of its kinds.
      *
@@ -69,6 +77,7 @@ public final class ContentDefinition implements ContentSchema {
 
     private final @NotNull List<@NotNull KindEntry<?>> kinds;
     private final @NotNull List<@NotNull ContentKind<?>> kindList;
+    private final int @NotNull [] kindIndexes;
 
     private final @NotNull ContentRules rules;
     private final @NotNull AnimationLibrary animations;
@@ -82,16 +91,25 @@ public final class ContentDefinition implements ContentSchema {
      */
     ContentDefinition(@NotNull List<@NotNull KindEntry<?>> kinds, @NotNull ContentRules rules, @NotNull AnimationLibrary animations) {
         List<ContentKind<?>> kindList = new ArrayList<>(kinds.size());
+        int lookupLength = 0;
 
         for (KindEntry<?> entry : kinds) {
             kindList.add(entry.getKind());
+            lookupLength = Math.max(lookupLength, entry.getKind().getLookupPosition() + 1);
         }
 
-        this.kinds    = kinds;
-        this.kindList = List.copyOf(kindList);
+        this.kinds       = kinds;
+        this.kindList    = List.copyOf(kindList);
+        this.kindIndexes = new int[lookupLength];
 
         this.rules      = rules;
         this.animations = animations;
+
+        Arrays.fill(this.kindIndexes, NO_KIND);
+
+        for (int index = 0; index < kinds.size(); index++) {
+            this.kindIndexes[kinds.get(index).getKind().getLookupPosition()] = index;
+        }
     }
 
     /**
@@ -100,6 +118,19 @@ public final class ContentDefinition implements ContentSchema {
     @Override
     public @NotNull List<@NotNull ContentKind<?>> getKinds() {
         return this.kindList;
+    }
+
+    /**
+     * Finds the position of a kind in {@link #getKinds()} with one array read.
+     *
+     * @param kind the kind
+     * @return the position, or {@link #NO_KIND} if the kind is not registered
+     */
+    @ApiStatus.Internal
+    public int findKindIndex(@NotNull ContentKind<?> kind) {
+        int position = kind.getLookupPosition();
+
+        return position < this.kindIndexes.length ? this.kindIndexes[position] : NO_KIND;
     }
 
     /**
@@ -187,9 +218,9 @@ public final class ContentDefinition implements ContentSchema {
      * @throws IllegalArgumentException if the kind is not registered
      */
     @SuppressWarnings("unchecked")
-    public <V> @Nullable TypeProperty<V> getInitialValues(@NotNull ContentKind<?> kind, @NotNull TypeProperty<V> playerProperty) {
+    public <V> @Nullable TypeProperty<V> findInitialValues(@NotNull ContentKind<?> kind, @NotNull TypeProperty<V> playerProperty) {
         // The registry accepts only a property of the per-player property's value type as its initial values.
-        return (TypeProperty<V>) this.requireEntry(kind).getInitialValues(playerProperty);
+        return (TypeProperty<V>) this.requireEntry(kind).findInitialValues(playerProperty);
     }
 
     /**
@@ -206,13 +237,15 @@ public final class ContentDefinition implements ContentSchema {
         return this.rules;
     }
 
+    @SuppressWarnings("unchecked")
     private <T extends ContentType> @NotNull KindEntry<T> requireEntry(@NotNull ContentKind<T> kind) {
-        KindEntry<T> entry = findEntry(this.kinds, kind);
+        int index = this.findKindIndex(kind);
 
-        if (entry == null) {
+        if (index == NO_KIND) {
             throw Exceptions.newIllegalArgumentException("The content has no kind {0}.", kind);
         }
 
-        return entry;
+        // The entry of a kind holds identities of the kind.
+        return (KindEntry<T>) this.kinds.get(index);
     }
 }

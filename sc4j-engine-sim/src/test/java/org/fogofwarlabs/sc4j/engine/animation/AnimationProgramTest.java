@@ -80,9 +80,9 @@ final class AnimationProgramTest {
                                                         List.of());
         AnimationSet set = new AnimationSet.Builder(ContentId.of("test", "unit")).setAnimation(WALK, program, 2).build();
 
-        Assertions.assertSame(program, set.getProgram(WALK));
+        Assertions.assertSame(program, set.findProgram(WALK));
         Assertions.assertEquals(2, set.getStartPosition(WALK));
-        Assertions.assertNull(set.getProgram(IDLE));
+        Assertions.assertNull(set.findProgram(IDLE));
         Assertions.assertEquals(AnimationSet.NO_START_POSITION, set.getStartPosition(IDLE));
         Assertions.assertFalse(set.contains(new AnimationKind(ContentId.of("test", "walk"))));
         Assertions.assertThrows(IllegalArgumentException.class,
@@ -107,11 +107,11 @@ final class AnimationProgramTest {
         Assertions.assertNotNull(idle);
         Assertions.assertNotNull(walk);
         Assertions.assertSame(walk, set.getClip(1));
-        Assertions.assertNull(idle.getSheet());
+        Assertions.assertNull(idle.findSheet());
         Assertions.assertEquals(0, idle.getFacings());
         Assertions.assertSame(program, walk.getProgram());
         Assertions.assertEquals(2, walk.getStartPosition());
-        Assertions.assertEquals(walkSheet, walk.getSheet());
+        Assertions.assertEquals(walkSheet, walk.findSheet());
         Assertions.assertEquals(WALK_FACINGS, walk.getFacings());
         Assertions.assertNull(set.findClip(new AnimationKind(ContentId.of("test", "death"))));
         Assertions.assertThrows(IllegalArgumentException.class,

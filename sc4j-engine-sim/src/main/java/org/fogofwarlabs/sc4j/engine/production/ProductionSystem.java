@@ -48,7 +48,7 @@ public interface ProductionSystem extends GameSystem {
     /**
      * The key of the production system.
      */
-    @NotNull SystemKey<ProductionSystem> KEY = SystemKey.of("production", ProductionSystem.class);
+    @NotNull SystemKey<ProductionSystem> KEY = SystemKey.of("production", ProductionSystem.class, NoProduction::new);
 
     /**
      * Returns how many entries a producer's queue holds at most.

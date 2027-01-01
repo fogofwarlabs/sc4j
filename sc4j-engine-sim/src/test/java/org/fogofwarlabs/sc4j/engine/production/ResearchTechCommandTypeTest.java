@@ -63,6 +63,6 @@ final class ResearchTechCommandTypeTest {
 
         this.research.execute(game, game.getPlayer(0), this.research.create(game, producer, this.scenario.getShieldWall()));
 
-        Assertions.assertSame(this.scenario.getShieldWall(), research.getResearchedTech(producer));
+        Assertions.assertSame(this.scenario.getShieldWall(), research.findResearchedTech(producer));
     }
 }

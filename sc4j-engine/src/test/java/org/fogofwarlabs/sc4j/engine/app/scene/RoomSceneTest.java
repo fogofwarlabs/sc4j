@@ -14,10 +14,7 @@ import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
-import org.fogofwarlabs.sc4j.net.AddressCodec;
-import org.fogofwarlabs.sc4j.net.DatagramLink;
-import org.fogofwarlabs.sc4j.net.GameNetwork;
-import org.fogofwarlabs.sc4j.net.PeerReachability;
+import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
@@ -27,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.List;
@@ -39,7 +35,6 @@ import java.util.List;
  * ended and Leave shows the scene the room came from.
  */
 final class RoomSceneTest {
-    private static final int ANY_PORT = 0;
     private static final int PLAYER_COUNT = 2;
     private static final int HOST_SLOT = 0;
     private static final int JOINER_SLOT = 1;
@@ -50,14 +45,14 @@ final class RoomSceneTest {
     /**
      * Holds a local network whose sends fail while it is told to fail.
      */
-    private static final class FailingNetwork implements GameNetwork<InetSocketAddress> {
+    private static final class FailingNetwork implements GameNetwork<NetworkAddress> {
         /**
          * Carries the datagrams of one port of the network.
          */
-        private final class FailingLink implements DatagramLink<InetSocketAddress> {
-            private final @NotNull DatagramLink<InetSocketAddress> link;
+        private final class FailingLink implements DatagramLink<NetworkAddress> {
+            private final @NotNull DatagramLink<NetworkAddress> link;
 
-            private FailingLink(@NotNull DatagramLink<InetSocketAddress> link) {
+            private FailingLink(@NotNull DatagramLink<NetworkAddress> link) {
                 this.link = link;
             }
 
@@ -68,7 +63,7 @@ final class RoomSceneTest {
 
 
             @Override
-            public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
+            public void send(@NotNull ByteBuffer datagram, @NotNull NetworkAddress target) throws IOException {
                 if (FailingNetwork.this.failing) {
                     throw Exceptions.newIOException(SEND_FAILURE);
                 }
@@ -77,7 +72,7 @@ final class RoomSceneTest {
             }
 
             @Override
-            public @Nullable InetSocketAddress receive(@NotNull ByteBuffer buffer) throws IOException {
+            public @Nullable NetworkAddress receive(@NotNull ByteBuffer buffer) throws IOException {
                 return this.link.receive(buffer);
             }
 
@@ -98,17 +93,17 @@ final class RoomSceneTest {
         }
 
         @Override
-        public @NotNull InetSocketAddress getLocalAddress() {
+        public @NotNull NetworkAddress getLocalAddress() {
             return this.network.getLocalAddress();
         }
 
         @Override
-        public @NotNull AddressCodec<InetSocketAddress> getAddressCodec() {
+        public @NotNull AddressCodec<NetworkAddress> getAddressCodec() {
             return this.network.getAddressCodec();
         }
 
         @Override
-        public @NotNull PeerReachability<InetSocketAddress> getReachability() {
+        public @NotNull PeerReachability<NetworkAddress> getReachability() {
             return this.network.getReachability();
         }
 
@@ -128,7 +123,7 @@ final class RoomSceneTest {
 
 
         @Override
-        public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
+        public @NotNull DatagramLink<NetworkAddress> openPort(int port) {
             return new FailingLink(this.network.openPort(port));
         }
 
@@ -163,26 +158,26 @@ final class RoomSceneTest {
      * the joiner is in the room with its map; the joiner's Leave shows a room list.
      */
     private static @NotNull Room meet(@NotNull LanClientScenario host, @NotNull LanClientScenario joiner) throws IOException, ModException {
-        LanScene hostList = host.createLanScene(ANY_PORT);
+        LanScene hostList = host.createLanScene(LanClientScenario.ANY_PORT);
 
         host.start(hostList);
         host.click(hostList.getLayer(), LanScene.HOST_ID);
         host.runFrame();
 
         RoomScene hostRoom = host.requireScene(RoomScene.class);
-        InetSocketAddress address = Assertions.assertInstanceOf(InetSocketAddress.class, hostRoom.getSession().getNetwork().getLocalAddress());
+        NetworkAddress address = Assertions.assertInstanceOf(NetworkAddress.class, hostRoom.getSession().getNetwork().getLocalAddress());
         StandardClient standard = joiner.getStandard();
         NetworkGameSettings settings = new NetworkGameSettings(joiner.getClient().getRun().getGameDefinition().getTickRate());
-        FailingNetwork network = new FailingNetwork(LanNetwork.open(new InetSocketAddress(LanClientScenario.LOOPBACK, ANY_PORT)));
-        RoomSession<InetSocketAddress> session = standard.createRoomSessionFactory(settings).join(network, RoomJoin.direct(address, ""),
-                                                                                                  standard.getMemberName());
+        FailingNetwork network = new FailingNetwork(LanNetwork.open(NetworkAddress.parse(LanClientScenario.LOOPBACK, LanClientScenario.ANY_PORT)));
+        RoomSession<NetworkAddress> session = standard.createRoomSessionFactory(settings).join(network, RoomJoin.direct(address, ""),
+                                                                                               standard.getMemberName());
 
-        joiner.start(new RoomScene(standard, session, joiner.createLanScene(ANY_PORT)));
+        joiner.start(new RoomScene(standard, session, joiner.createLanScene(LanClientScenario.ANY_PORT)));
 
         RoomScene joinerRoom = joiner.requireScene(RoomScene.class);
 
         LanClientScenario.runUntil("the joiner is in the room with the map", () -> {
-            RoomMember local = joinerRoom.getSession().getLobby().getLocalMember();
+            RoomMember local = joinerRoom.getSession().getLobby().findLocalMember();
 
             return local != null && local.getMapState() == LobbyMapState.PRESENT && findMembers(hostRoom).size() == PLAYER_COUNT;
         }, host, joiner);
@@ -191,16 +186,16 @@ final class RoomSceneTest {
     }
 
     private static @NotNull List<@NotNull RoomMember> findMembers(@NotNull RoomScene scene) {
-        RoomState room = scene.getSession().getLobby().getRoom();
+        RoomState room = scene.getSession().getLobby().findRoom();
 
         return room == null ? List.of() : room.getMembers();
     }
 
     private static @Nullable Faction findFaction(@NotNull RoomScene scene, int slotIndex) {
-        RoomState room = scene.getSession().getLobby().getRoom();
+        RoomState room = scene.getSession().getLobby().findRoom();
         RoomSlot slot = room == null ? null : room.findSlot(slotIndex);
 
-        return slot == null ? null : slot.getFaction();
+        return slot == null ? null : slot.findFaction();
     }
 
     private static @NotNull String readStatus(@NotNull RoomScene scene) {
@@ -208,7 +203,7 @@ final class RoomSceneTest {
     }
 
     private static int readTick(@NotNull RoomScene scene) {
-        Game game = scene.getSession().getNetworkGame().getGame();
+        Game game = scene.getSession().getNetworkGame().findGame();
 
         return game == null ? 0 : game.getClock().getTick();
     }
@@ -301,21 +296,21 @@ final class RoomSceneTest {
                                        host, joiner);
             joiner.runFrame();
 
-            NetworkGameStart<?> hostStart = room.host.getSession().getNetworkGame().getStart();
-            NetworkGameStart<?> joinerStart = room.joiner.getSession().getNetworkGame().getStart();
+            NetworkGameStart<?> hostStart = room.host.getSession().getNetworkGame().findStart();
+            NetworkGameStart<?> joinerStart = room.joiner.getSession().getNetworkGame().findStart();
 
             Assertions.assertNotNull(hostStart);
             Assertions.assertNotNull(joinerStart);
             Assertions.assertEquals(hostStart.getSetup().getSeed(), joinerStart.getSetup().getSeed(), "both machines play the same game");
-            Assertions.assertSame(raiders, findPlayer(joinerStart.getSetup(), JOINER_SLOT).getFaction(), "the joiner plays its chosen faction");
-            Assertions.assertSame(joiner.getContent().getWardens(), findPlayer(joinerStart.getSetup(), HOST_SLOT).getFaction(),
+            Assertions.assertSame(raiders, findPlayer(joinerStart.getSetup(), JOINER_SLOT).findFaction(), "the joiner plays its chosen faction");
+            Assertions.assertSame(joiner.getContent().getWardens(), findPlayer(joinerStart.getSetup(), HOST_SLOT).findFaction(),
                                   "a slot without a chosen faction plays the mod's");
             Assertions.assertEquals(texts.get(AppText.ROOM_STARTED), readStatus(room.host));
             Assertions.assertEquals(texts.get(AppText.ROOM_STARTED), readStatus(room.joiner));
 
             LanClientScenario.runUntil("both machines load and open the network game scene",
-                                       () -> host.getClient().getScenes().getScene() instanceof NetworkGameScene &&
-                                             joiner.getClient().getScenes().getScene() instanceof NetworkGameScene,
+                                       () -> host.getClient().getScenes().findScene() instanceof NetworkGameScene &&
+                                             joiner.getClient().getScenes().findScene() instanceof NetworkGameScene,
                                        host, joiner);
 
             Assertions.assertSame(room.host.getSession(), host.requireScene(NetworkGameScene.class).getRoom(),
@@ -349,7 +344,7 @@ final class RoomSceneTest {
             }, host, joiner);
             joiner.runFrame();
 
-            LobbyFailure failure = joinerSession.getLobby().getFailure();
+            LobbyFailure failure = joinerSession.getLobby().findFailure();
             String reason = failure != null ? failure.describe(texts.getLocale()) : texts.get(AppText.ROOM_CLOSED);
 
             Assertions.assertEquals(reason, readStatus(room.joiner));

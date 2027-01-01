@@ -21,7 +21,7 @@ final class VideoTestResources {
     static final @NotNull String COLOR_CLIP = "/video/colors.webm";
     static final int COLOR_CLIP_SIZE = 16;
     static final int COLOR_CLIP_FRAMES = 3;
-    static final long COLOR_CLIP_FRAME_MILLISECONDS = 100;
+    static final long COLOR_CLIP_FRAME_MILLIS = 100;
     static final int COLOR_CLIP_SAMPLE_RATE = 48_000;
     static final int TRANSLUCENT_ALPHA = 128;
 

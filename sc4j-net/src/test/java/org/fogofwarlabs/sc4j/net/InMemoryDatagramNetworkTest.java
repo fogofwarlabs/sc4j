@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +37,7 @@ final class InMemoryDatagramNetworkTest {
     private static @NotNull List<@NotNull Integer> receiveAll(@NotNull DatagramEndpoint endpoint) throws IOException {
         List<Integer> values = new ArrayList<>();
         ByteBuffer buffer = ByteBuffer.allocate(Integer.BYTES);
-        InetSocketAddress source = endpoint.receive(buffer);
+        NetworkAddress source = endpoint.receive(buffer);
 
         while (source != null) {
             values.add(buffer.getInt(0));

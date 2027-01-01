@@ -14,15 +14,15 @@ final class LagLimitOwedTime implements OwedTimePolicy {
     /**
      * Creates a {@link LagLimitOwedTime} instance.
      *
-     * @param lagLimitMilliseconds the owed time beyond one tick duration that the pacer keeps in milliseconds, at least {@code 0}
+     * @param lagLimitMillis the owed time beyond one tick duration that the pacer keeps in milliseconds, at least {@code 0}
      * @throws IllegalArgumentException if the lag limit is negative
      */
-    LagLimitOwedTime(long lagLimitMilliseconds) {
-        if (lagLimitMilliseconds < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid lag limit: {0}", lagLimitMilliseconds);
+    LagLimitOwedTime(long lagLimitMillis) {
+        if (lagLimitMillis < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid lag limit: {0}", lagLimitMillis);
         }
 
-        this.lagLimitMicroseconds = TimeUnit.MILLISECONDS.toMicros(lagLimitMilliseconds);
+        this.lagLimitMicroseconds = TimeUnit.MILLISECONDS.toMicros(lagLimitMillis);
     }
 
     /**

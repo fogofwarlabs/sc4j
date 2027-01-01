@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -123,7 +123,7 @@ final class RoomListTest {
         return SessionIdentity.of(ENGINE_VERSION, MOD_ID, SemanticVersion.parse(version), digest, digest);
     }
 
-    private static void pollUntilUpdated(@NotNull RoomList<InetSocketAddress> list, @NotNull List<@NotNull LanRoomDirectory> directories,
+    private static void pollUntilUpdated(@NotNull RoomList<NetworkAddress> list, @NotNull List<@NotNull LanRoomDirectory> directories,
                                          @NotNull ManualNetworkClock clock) throws IOException {
         for (int round = 0; round < ROUND_LIMIT; round++) {
             for (LanRoomDirectory directory : directories) {
@@ -158,7 +158,7 @@ final class RoomListTest {
             other.publish(new RoomDescription("Newer duel", "Crossing", 1, CAPACITY), "");
 
             PublishedRoom published = host.publish(new RoomDescription("Duel at noon", "Crossing", 1, CAPACITY), "");
-            RoomList<InetSocketAddress> list = new RoomList<>(client);
+            RoomList<NetworkAddress> list = new RoomList<>(client);
 
             Assertions.assertTrue(list.getRooms().isEmpty(), "no room before a search completes");
 
@@ -191,7 +191,7 @@ final class RoomListTest {
              LanRoomDirectory client = new LanRoomDirectory(clientNetwork, clock, identity, List.of(hostNetwork.getLocalAddress()))) {
             List<LanRoomDirectory> directories = List.of(host, client);
             PublishedRoom published = host.publish(new RoomDescription("Duel at noon", "Crossing", 1, CAPACITY), "");
-            RoomList<InetSocketAddress> list = new RoomList<>(client);
+            RoomList<NetworkAddress> list = new RoomList<>(client);
 
             pollUntilUpdated(list, directories, clock);
 

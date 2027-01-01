@@ -21,14 +21,14 @@ final class LoadingServiceTest {
         private final int steps;
 
         private int done;
-        private boolean canceled;
+        private boolean cancelled;
 
         private CountingTask(@NotNull String title, int steps) {
             this.title = title;
             this.steps = steps;
 
-            this.done     = 0;
-            this.canceled = false;
+            this.done      = 0;
+            this.cancelled = false;
         }
 
         /**
@@ -44,17 +44,17 @@ final class LoadingServiceTest {
          */
         @Override
         public boolean isFinished() {
-            return this.canceled || this.done >= this.steps;
+            return this.cancelled || this.done >= this.steps;
         }
 
         /**
-         * Does up to about {@code budgetNanoseconds} of work on the render thread with the graphics context current.
+         * Does up to about {@code budgetNanos} of work on the render thread with the graphics context current.
          *
-         * @param budgetNanoseconds the time budget in nanoseconds
+         * @param budgetNanos the time budget in nanoseconds
          * @return the progress from {@code 0} to {@code 1}
          */
         @Override
-        public float advance(long budgetNanoseconds) {
+        public float advance(long budgetNanos) {
             this.done++;
 
             return (float) this.done / this.steps;
@@ -65,7 +65,7 @@ final class LoadingServiceTest {
          */
         @Override
         public void cancel() {
-            this.canceled = true;
+            this.cancelled = true;
         }
     }
 
@@ -74,7 +74,7 @@ final class LoadingServiceTest {
         LoadingService service = new LoadingService();
 
         Assertions.assertFalse(service.isLoading());
-        Assertions.assertNull(service.getTitle());
+        Assertions.assertNull(service.findTitle());
         Assertions.assertEquals(1, service.getProgress());
         Assertions.assertEquals(1, service.getQueueProgress());
     }
@@ -89,12 +89,12 @@ final class LoadingServiceTest {
         service.enqueue(second);
 
         Assertions.assertTrue(service.isLoading());
-        Assertions.assertEquals("first", service.getTitle());
+        Assertions.assertEquals("first", service.findTitle());
         Assertions.assertEquals(0, service.getProgress());
 
         service.advance(BUDGET);
 
-        Assertions.assertEquals("first", service.getTitle());
+        Assertions.assertEquals("first", service.findTitle());
         Assertions.assertEquals(HALF, service.getProgress());
 
         // The finished task hands the rest of the budget to the next one.
@@ -145,7 +145,7 @@ final class LoadingServiceTest {
 
         Assertions.assertTrue(running.isFinished());
         Assertions.assertTrue(queued.isFinished());
-        Assertions.assertEquals("replacement", service.getTitle());
+        Assertions.assertEquals("replacement", service.findTitle());
 
         service.cancel();
 

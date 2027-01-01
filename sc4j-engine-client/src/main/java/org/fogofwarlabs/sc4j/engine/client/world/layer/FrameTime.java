@@ -11,7 +11,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
  * {@code 0}; a jump, such as a replay seek, cuts the game's time, so such visuals start over.
  */
 public final class FrameTime {
-    private long milliseconds;
+    private long millis;
     private int interfaceTicks;
 
     private int gameTicks;
@@ -22,7 +22,7 @@ public final class FrameTime {
      * Creates a {@link FrameTime} instance of a frame without time: no milliseconds, no ticks, neither paused nor jumped.
      */
     public FrameTime() {
-        this.milliseconds   = 0;
+        this.millis         = 0;
         this.interfaceTicks = 0;
 
         this.gameTicks = 0;
@@ -33,22 +33,22 @@ public final class FrameTime {
     /**
      * @return the real time since the last frame in milliseconds
      */
-    public long getMilliseconds() {
-        return this.milliseconds;
+    public long getMillis() {
+        return this.millis;
     }
 
     /**
      * Sets the real time since the last frame.
      *
-     * @param milliseconds the time in milliseconds
+     * @param millis the time in milliseconds
      * @throws IllegalArgumentException if the time is negative
      */
-    public void setMilliseconds(long milliseconds) {
-        if (milliseconds < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid frame time: {0}", milliseconds);
+    public void setMillis(long millis) {
+        if (millis < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid frame time: {0}", millis);
         }
 
-        this.milliseconds = milliseconds;
+        this.millis = millis;
     }
 
     /**

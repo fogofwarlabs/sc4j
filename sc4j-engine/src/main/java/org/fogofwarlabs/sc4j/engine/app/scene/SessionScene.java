@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.app.*;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
@@ -17,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
@@ -29,6 +31,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.event.PresentationEventBus;
 import org.fogofwarlabs.sc4j.engine.event.StandardPresentationEventBus;
+import org.fogofwarlabs.sc4j.engine.file.AutomaticReplay;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
@@ -39,6 +43,7 @@ import org.fogofwarlabs.sc4j.engine.profile.PacerProfile;
 import org.fogofwarlabs.sc4j.engine.profile.SessionProfileSource;
 import org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.visibility.SightingMemory;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
@@ -80,7 +85,7 @@ import java.util.Locale;
  * game can end with the {@link StandardOutcomeScene} of a player ({@link #showOutcome}).
  * <p>
  * The scene owns the session it shows, unless another owner closes it ({@link #openSharedScreen}), and measures it in the client's profile
- * ({@link SceneClient#getProfile()}) through a {@link SceneSession}: the first screen starts a session of the profile, the pacer's ticks run
+ * ({@link SceneClient#getProfile()}) through a {@link ShownSession}: the first screen starts a session of the profile, the pacer's ticks run
  * through a {@link PacerProfile} under the update section, a network session adds a {@link SessionProfileSource} and a session with a timeline a
  * {@link TimelineProfileSource}, and {@code /perf} shows the last report ({@link ProfileCommands}). A replaced screen closes the session it
  * showed unless it shows the same one. Leaving or closing the scene ends the profile's session; closing it also closes the session it owns.
@@ -89,11 +94,11 @@ public abstract class SessionScene implements ClientScene {
     /**
      * The time a message shows fully, in milliseconds.
      */
-    public static final long MESSAGE_SHOWN_MILLISECONDS = 10000;
+    public static final long MESSAGE_SHOWN_MILLIS = 10000;
     /**
      * The time a message then fades out over, in milliseconds.
      */
-    public static final long MESSAGE_FADE_MILLISECONDS = 2000;
+    public static final long MESSAGE_FADE_MILLIS = 2000;
 
     /**
      * The id of the game menu's resume button.
@@ -155,7 +160,7 @@ public abstract class SessionScene implements ClientScene {
          */
         @Override
         public void onUnitsSelected(@NotNull List<@NotNull Unit> units) {
-            UnitType type = this.view.getUnitView(units.getFirst()).getType();
+            UnitType type = this.view.getUnitView(units.getFirst()).findType();
             boolean structure = type != null && this.unitTypes.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) &&
                                 !this.unitTypes.has(UnitProperties.TAGS, type, UnitTag.RESOURCE_CONTAINER);
 
@@ -189,8 +194,8 @@ public abstract class SessionScene implements ClientScene {
 
         for (Unit unit : view.getUnits()) {
             UnitView shown = view.getUnitView(unit);
-            UnitType type = shown.getType();
-            Player owner = shown.getOwner();
+            UnitType type = shown.findType();
+            Player owner = shown.findOwner();
 
             if (type != null && owner != null && (player == null || owner == player) &&
                 unitTypes.has(UnitProperties.TAGS, type, UnitTag.RESOURCE_DEPOT)) {
@@ -206,7 +211,7 @@ public abstract class SessionScene implements ClientScene {
 
     private final @NotNull StandardClient standard;
 
-    private final @NotNull SceneSession sceneSession;
+    private final @NotNull ShownSession shownSession;
     private final ModContext.@NotNull LocaleListener localeListener;
     private final @NotNull StandardPresentationEventBus presentationEvents;
 
@@ -222,7 +227,7 @@ public abstract class SessionScene implements ClientScene {
     private @Nullable UiLayer options;
     private boolean cardShown;
 
-    private @Nullable GameRecording recording;
+    private @Nullable AutomaticReplay replay;
 
     private long lastTime;
     private boolean centered;
@@ -238,12 +243,12 @@ public abstract class SessionScene implements ClientScene {
     protected SessionScene(@NotNull StandardClient standard) {
         this.standard = standard;
 
-        this.sceneSession       = new SceneSession(standard.getClient());
+        this.shownSession       = new ShownSession(standard.getClient());
         this.localeListener     = this::changeLocale;
         this.presentationEvents = new StandardPresentationEventBus();
 
         this.commands       = new ConsoleCommandRegistry(PAGE_LINES);
-        this.console        = new Console(this.commands, this::onLineSubmitted, MESSAGE_LINES);
+        this.console        = new Console(this.commands, this::onLineSubmitted, MESSAGE_LINES, standard.getClient().getLayers().getClipboard());
         this.screenCommands = new ArrayList<>();
 
         this.screen        = null;
@@ -254,13 +259,13 @@ public abstract class SessionScene implements ClientScene {
         this.options       = null;
         this.cardShown     = false;
 
-        this.recording = null;
+        this.replay = null;
 
         this.lastTime = -1;
         this.centered = false;
         this.left     = false;
 
-        this.console.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
+        this.console.setLineTimes(MESSAGE_SHOWN_MILLIS, MESSAGE_FADE_MILLIS);
         new ProfileCommands(standard.getClient().getProfile()).register(this.commands);
     }
 
@@ -298,7 +303,7 @@ public abstract class SessionScene implements ClientScene {
      * @throws IllegalStateException if the scene is not open
      */
     public @NotNull GameSession getSession() {
-        GameSession current = this.sceneSession.getSession();
+        GameSession current = this.shownSession.findSession();
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The session scene is not open.");
@@ -319,8 +324,8 @@ public abstract class SessionScene implements ClientScene {
      * Opens the screen of a session: the view, the look's world, the camera with its scroll speed binding, the scene's console, the HUD's
      * feedback, the notifications of the local player and the commands of the screen, the session and the scene, and plays the game music. The
      * screen's HUD texts are in the run's current locale and follow its changes. The screen, the world, the scroll speed binding and the
-     * notifications shown before are closed. The scene owns the
-     * session and measures it ({@link SceneSession#open}); the session it showed before, if another one, is closed.
+     * notifications shown before are closed. The scene owns the session and measures it ({@link ShownSession#open}); the session it showed before,
+     * if another one, is closed.
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks
@@ -332,7 +337,7 @@ public abstract class SessionScene implements ClientScene {
 
     /**
      * Opens the screen of a session another owner closes, such as the session of a network game's room, as {@link #openScreen} does; the scene
-     * only holds the session and measures it ({@link SceneSession#openShared}).
+     * only holds the session and measures it ({@link ShownSession#openShared}).
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks
@@ -349,7 +354,7 @@ public abstract class SessionScene implements ClientScene {
         SceneClient client = services.getClient();
         ClientLook look = services.getLook();
         Game game = session.getGame();
-        GameView view = new StandardGameView.Builder(game).setLocalPlayer(session.getLocalPlayer()).setTeamColors(look.getTeamColors()).build();
+        GameView view = new StandardGameView.Builder(game).setLocalPlayer(session.findLocalPlayer()).setTeamColors(look.getTeamColors()).build();
         GameWorld shownWorld = look.createWorld(client.getCanvas(), view);
         ContinuousScrollRate scrollRate = new ContinuousScrollRate();
 
@@ -371,7 +376,7 @@ public abstract class SessionScene implements ClientScene {
         GameScreen shown = builder.build();
         ConsoleCommandRegistry bound = new ConsoleCommandRegistry(PAGE_LINES);
         TypeTable<UnitType> unitTypes = game.getContent().getTable(UnitType.KIND);
-        Player person = session.getLocalPlayer();
+        Player person = session.findLocalPlayer();
 
         StandardNotifications shownNotifications = person != null ? new StandardNotifications(services, shown, this.console, person) : null;
 
@@ -400,9 +405,9 @@ public abstract class SessionScene implements ClientScene {
         }
 
         if (owned) {
-            this.sceneSession.open(session, pacer);
+            this.shownSession.open(session, pacer);
         } else {
-            this.sceneSession.openShared(session, pacer);
+            this.shownSession.openShared(session, pacer);
         }
 
         look.playMusic(ClientMusic.GAME);
@@ -481,16 +486,16 @@ public abstract class SessionScene implements ClientScene {
         ClientLook look = this.standard.getLook();
         Locale locale = this.standard.getClient().getRun().getContext().getLocale();
         CommandCardSetup card = look.createCommandCard(this.getSession().getGame(), this.standard.getGames(), locale);
-        SelectionDisplay selected = shown.getHud().getSelectionDisplay();
+        SelectionDisplay selected = shown.getHud().findSelectionDisplay();
         ProductionQueuePanel queue = new ProductionQueuePanel(shown.getView(), shown.getSelection(), shown.getIssuer(), look.getFont(),
                                                               look.getNames(), shown.getTexts());
 
         if (card != null) {
-            shown.setCommandCardSource(card.getSource(), card.getDefaultAction());
-            queue.setCancelAction(card.getCancelAction());
+            shown.setCommandCardSource(card.getSource(), card.findDefaultAction());
+            queue.setCancelAction(card.findCancelAction());
 
-            if (card.getOrderTexts() != null && selected != null) {
-                selected.setOrderTexts(card.getOrderTexts());
+            if (card.findOrderTexts() != null && selected != null) {
+                selected.setOrderTexts(card.findOrderTexts());
             }
         }
 
@@ -514,11 +519,20 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Shows a message line over the game, the oldest line making room.
+     * Shows a message line in one colour over the game ({@link #addMessage(StyledText)}).
      *
      * @param message the message
      */
     public void addMessage(@NotNull String message) {
+        this.addMessage(StyledText.of(message));
+    }
+
+    /**
+     * Shows a message line whose spans show in colours of their own over the game, the oldest line making room.
+     *
+     * @param message the message
+     */
+    public void addMessage(@NotNull StyledText message) {
         this.console.addLine(message);
     }
 
@@ -570,17 +584,17 @@ public abstract class SessionScene implements ClientScene {
     /**
      * Runs the session for the time since the last update.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param elapsedMillis the time since the last update in milliseconds
      */
-    protected abstract void updateSession(long elapsedMilliseconds);
+    protected abstract void updateSession(long elapsedMillis);
 
     /**
      * Called at each update once the session was left or ended, until the scene closes, for example to answer the other machines of a network
      * game until this machine's departure is complete. The default does nothing.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param elapsedMillis the time since the last update in milliseconds
      */
-    protected void updateLeftSession(long elapsedMilliseconds) {
+    protected void updateLeftSession(long elapsedMillis) {
     }
 
     /**
@@ -595,7 +609,7 @@ public abstract class SessionScene implements ClientScene {
      * @throws IllegalStateException if the scene is not open
      */
     protected @Nullable Player findStartPlayer() {
-        return this.getScreen().getView().getLocalPlayer();
+        return this.getScreen().getView().findLocalPlayer();
     }
 
     /**
@@ -610,7 +624,7 @@ public abstract class SessionScene implements ClientScene {
         GameScreen current = this.getScreen();
         int width = surface.getWidth();
         int height = surface.getHeight();
-        MessageDisplay messages = current.getHud().getMessageDisplay();
+        MessageDisplay messages = current.getHud().findMessageDisplay();
 
         if (!this.centered) {
             this.centered = true;
@@ -684,8 +698,8 @@ public abstract class SessionScene implements ClientScene {
                                               List.of(), List.of(texts.get(AppText.GAME_MENU_RESUME), texts.get(AppText.GAME_MENU_SAVE),
                                                                  texts.get(AppText.MENU_OPTIONS), texts.get(AppText.GAME_MENU_LEAVE)));
         GameSession session = this.getSession();
-        boolean savable = session.getKind() == GameSession.Kind.LOCAL && session.getLocalPlayer() != null &&
-                          !services.getClient().getRun().getSaveFormats().isEmpty();
+        boolean savable = session.getKind() == GameSession.Kind.LOCAL && session.findLocalPlayer() != null &&
+                          !services.getClient().getRun().getSaves().getFormats().isEmpty();
 
         shown.getController().get(SAVE_ID, Button.class).setEnabled(savable);
         shown.getController().bind(RESUME_ID).onActivated(button -> this.closeMenu());
@@ -705,10 +719,14 @@ public abstract class SessionScene implements ClientScene {
 
     private void saveGame() {
         AppTexts texts = this.standard.getTexts();
-        String name = this.standard.storeSave(this.getSession().getGame());
+        GameSession session = this.getSession();
+        LocalFile saved = this.standard.storeSave(new GameFileStart.Builder(session.getGame())
+                                                          .addMember(this.standard.getMemberName(), session.findLocalPlayer())
+                                                          .setRecordingMillis(System.currentTimeMillis())
+                                                          .build());
 
         this.closeMenu();
-        this.addMessage(name.isEmpty() ? texts.get(AppText.GAME_NOT_SAVED) : texts.format(AppText.GAME_SAVED, name));
+        this.addMessage(saved == null ? texts.get(AppText.GAME_NOT_SAVED) : texts.format(AppText.GAME_SAVED, saved.getName()));
     }
 
     private void closeMenu() {
@@ -741,32 +759,41 @@ public abstract class SessionScene implements ClientScene {
 
     /**
      * Sets the recording of the shown game, whose replay the scene stores once ({@link #storeReplay()}), at the latest when the session is left or
-     * ended; the replay library forgets the replay written before ({@link ReplayLibrary#startGame()}).
+     * ended.
      *
      * @param recording the recording, or {@code null} to store no replay
      */
     protected final void setRecording(@Nullable GameRecording recording) {
-        this.recording = recording;
-
-        this.standard.getReplays().startGame();
+        this.replay = recording == null ? null : new AutomaticReplay(this.standard.getClient().getRun().getReplays(), recording::write);
     }
 
     /**
-     * Stores the replay of the recording ({@link #setRecording}) in the mod's replay library ({@link StandardClient#storeReplay}) unless it was
-     * stored already.
+     * Stores the replay of the recording ({@link #setRecording}) in the mod's replay folder unless it was stored already.
      *
      * @return the stored replay's file name, or an empty text if none was stored
      */
     protected final @NotNull String storeReplay() {
-        GameRecording current = this.recording;
+        AutomaticReplay current = this.replay;
 
         if (current == null) {
             return "";
         }
 
-        this.recording = null;
+        current.storeAtEnd();
 
-        return this.standard.storeReplay(current);
+        LocalFile stored = current.findStored();
+
+        return stored == null ? "" : stored.getName();
+    }
+
+    /**
+     * Ends the game of the session on the stage of the client ({@link ShownSession#end}), for an end that the engine does not detect, such as a
+     * network failure. The scene keeps the session.
+     *
+     * @param end the end
+     */
+    protected final void endGame(@NotNull SimulationEnd end) {
+        this.shownSession.end(end);
     }
 
     /**
@@ -778,7 +805,7 @@ public abstract class SessionScene implements ClientScene {
         if (!this.left) {
             this.left = true;
 
-            this.sceneSession.endProfile();
+            this.shownSession.leave();
             this.storeReplay();
             this.onLeft();
             this.standard.showMenu();
@@ -795,7 +822,7 @@ public abstract class SessionScene implements ClientScene {
         if (!this.left) {
             this.left = true;
 
-            this.sceneSession.endProfile();
+            this.shownSession.leave();
             this.storeReplay();
             this.onLeft();
         }
@@ -828,16 +855,16 @@ public abstract class SessionScene implements ClientScene {
      * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * Ends the profile's session, then releases the game menu with its options, the notifications, the scroll speed binding, the screen and the
-     * world, then closes the session the scene owns ({@link SceneSession#close()}).
+     * Leaves the game of the session ({@link ShownSession#leave()}), then releases the game menu with its options, the notifications, the scroll
+     * speed binding, the screen and the world, then closes the session the scene owns ({@link ShownSession#close()}).
      */
     @Override
     public void close() {
-        this.sceneSession.endProfile();
+        this.shownSession.leave();
         this.closeMenu();
         this.closeScreen();
         this.presentationEvents.detach();
-        this.sceneSession.close();
+        this.shownSession.close();
     }
 
     private void closeScreen() {

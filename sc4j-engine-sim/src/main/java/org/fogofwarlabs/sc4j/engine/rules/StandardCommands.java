@@ -13,8 +13,8 @@ import java.util.List;
 
 /**
  * Holds the command stream of a game of {@link StandardRuleset}: the engine command types at fixed ids ({@link #ORDER_ID} up to
- * {@link #SURRENDER_ID}) and a mod's own command types from {@link #FIRST_MOD_ID}, frozen in one {@link CommandRegistry}. Every engine command
- * acts through the game's player actions. Replays and network turns carry the ids.
+ * {@link #CANCEL_TRANSFORMATION_ID}) and a mod's own command types from {@link #FIRST_MOD_ID}, frozen in one {@link CommandRegistry}. Every
+ * engine command acts through the game's player actions, which refuse what the game has no system for. Replays and network turns carry the ids.
  */
 public final class StandardCommands {
     /**
@@ -53,11 +53,19 @@ public final class StandardCommands {
      * The id of the surrender command ({@link SurrenderCommandType}).
      */
     public static final int SURRENDER_ID = 8;
+    /**
+     * The id of the transformation command ({@link TransformUnitCommandType}).
+     */
+    public static final int TRANSFORM_ID = 9;
+    /**
+     * The id of the transformation cancel command ({@link CancelTransformationCommandType}).
+     */
+    public static final int CANCEL_TRANSFORMATION_ID = 10;
 
     /**
-     * The first id of a mod's own command types.
+     * The first id of a mod's own command types; the ids below without a command type are reserved for the engine.
      */
-    public static final int FIRST_MOD_ID = 9;
+    public static final int FIRST_MOD_ID = 32;
 
     /**
      * Builds {@link StandardCommands} instances.
@@ -110,6 +118,8 @@ public final class StandardCommands {
     private final @NotNull ResearchUpgradeCommandType researchUpgradeCommand;
     private final @NotNull CancelResearchCommandType cancelResearchCommand;
     private final @NotNull SurrenderCommandType surrenderCommand;
+    private final @NotNull TransformUnitCommandType transformCommand;
+    private final @NotNull CancelTransformationCommandType cancelTransformationCommand;
 
     private final @NotNull CommandRegistry<CommandType<?>> registry;
 
@@ -120,21 +130,23 @@ public final class StandardCommands {
             idCount = Math.max(idCount, type.getId() + 1);
         }
 
-        this.orderCommand           = new IssueOrderCommandType(ORDER_ID);
-        this.trainCommand           = new TrainUnitCommandType(TRAIN_ID);
-        this.constructCommand       = new ConstructBuildingCommandType(CONSTRUCT_ID);
-        this.cancelCommand          = new CancelProductionCommandType(CANCEL_ID);
-        this.rallyCommand           = new SetRallyPointCommandType(RALLY_ID);
-        this.researchTechCommand    = new ResearchTechCommandType(RESEARCH_TECH_ID);
-        this.researchUpgradeCommand = new ResearchUpgradeCommandType(RESEARCH_UPGRADE_ID);
-        this.cancelResearchCommand  = new CancelResearchCommandType(CANCEL_RESEARCH_ID);
-        this.surrenderCommand       = new SurrenderCommandType(SURRENDER_ID);
+        this.orderCommand                = new IssueOrderCommandType(ORDER_ID);
+        this.trainCommand                = new TrainUnitCommandType(TRAIN_ID);
+        this.constructCommand            = new ConstructBuildingCommandType(CONSTRUCT_ID);
+        this.cancelCommand               = new CancelProductionCommandType(CANCEL_ID);
+        this.rallyCommand                = new SetRallyPointCommandType(RALLY_ID);
+        this.researchTechCommand         = new ResearchTechCommandType(RESEARCH_TECH_ID);
+        this.researchUpgradeCommand      = new ResearchUpgradeCommandType(RESEARCH_UPGRADE_ID);
+        this.cancelResearchCommand       = new CancelResearchCommandType(CANCEL_RESEARCH_ID);
+        this.surrenderCommand            = new SurrenderCommandType(SURRENDER_ID);
+        this.transformCommand            = new TransformUnitCommandType(TRANSFORM_ID);
+        this.cancelTransformationCommand = new CancelTransformationCommandType(CANCEL_TRANSFORMATION_ID);
 
         this.registry = new CommandRegistry<>(idCount);
 
         for (CommandType<?> type : List.of(this.orderCommand, this.trainCommand, this.constructCommand, this.cancelCommand, this.rallyCommand,
                                            this.researchTechCommand, this.researchUpgradeCommand, this.cancelResearchCommand,
-                                           this.surrenderCommand)) {
+                                           this.surrenderCommand, this.transformCommand, this.cancelTransformationCommand)) {
             this.registry.register(type);
         }
 
@@ -206,6 +218,20 @@ public final class StandardCommands {
      */
     public @NotNull SurrenderCommandType getSurrenderCommand() {
         return this.surrenderCommand;
+    }
+
+    /**
+     * @return the transformation command type
+     */
+    public @NotNull TransformUnitCommandType getTransformCommand() {
+        return this.transformCommand;
+    }
+
+    /**
+     * @return the transformation cancel command type
+     */
+    public @NotNull CancelTransformationCommandType getCancelTransformationCommand() {
+        return this.cancelTransformationCommand;
     }
 
     /**

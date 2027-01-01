@@ -99,7 +99,7 @@ public final class FoundRoom<A> {
     /**
      * @return the session identity the room runs, or {@code null} if the network does not name it
      */
-    public @Nullable SessionIdentity getIdentity() {
+    public @Nullable SessionIdentity findIdentity() {
         return this.identity;
     }
 
@@ -113,14 +113,14 @@ public final class FoundRoom<A> {
     /**
      * @return a copy of the key a guest proves the private room's password with, or {@code null} if the network checks no proof of it
      */
-    public byte @Nullable [] getJoinKey() {
+    public byte @Nullable [] findJoinKey() {
         return this.joinKey == null ? null : this.joinKey.clone();
     }
 
     /**
      * @return the refusal the room's host gives this machine, because the room runs another version or content of the mod, or {@code null} if this machine can join the room
      */
-    public @Nullable JoinRefusal getJoinRefusal() {
+    public @Nullable JoinRefusal findJoinRefusal() {
         return this.joinRefusal;
     }
 

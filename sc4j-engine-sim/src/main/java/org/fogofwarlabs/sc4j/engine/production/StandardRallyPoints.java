@@ -187,7 +187,7 @@ public class StandardRallyPoints implements RallyPoints {
      */
     @Override
     public @NotNull ActionVerdict checkRallyPoint(@NotNull Unit producer) {
-        return producer.getOwner() != null ? ActionVerdict.ALLOWED : ActionVerdict.NOT_OWNED;
+        return producer.findOwner() != null ? ActionVerdict.ALLOWED : ActionVerdict.NOT_OWNED;
     }
 
     /**

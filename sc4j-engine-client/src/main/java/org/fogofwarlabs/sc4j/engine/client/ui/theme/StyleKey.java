@@ -41,7 +41,7 @@ public final class StyleKey<T> {
     /**
      * @return the value of a theme that sets none, or {@code null} for none
      */
-    public @Nullable T getDefaultValue() {
+    public @Nullable T findDefaultValue() {
         return this.defaultValue;
     }
 

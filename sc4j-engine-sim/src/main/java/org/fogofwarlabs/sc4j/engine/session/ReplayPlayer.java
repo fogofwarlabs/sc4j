@@ -517,15 +517,15 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
      * Sets the most time one update spends on the ticks of a requested seek ({@link #requestSeek}). An update runs at least one tick of the
      * seek.
      *
-     * @param milliseconds the budget in milliseconds, {@code 0} or more; {@code 0} runs one tick of the seek per update
+     * @param millis the budget in milliseconds, {@code 0} or more; {@code 0} runs one tick of the seek per update
      * @throws IllegalArgumentException if the budget is negative
      */
-    public void setSeekBudget(long milliseconds) {
-        if (milliseconds < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid seek budget: {0}", milliseconds);
+    public void setSeekBudget(long millis) {
+        if (millis < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid seek budget: {0}", millis);
         }
 
-        this.seekBudget = milliseconds;
+        this.seekBudget = millis;
     }
 
     /**
@@ -620,24 +620,24 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
      * requested seek runs ({@link #requestSeek}), the update runs the seek's ticks for at most the seek budget instead and the pacer gathers no
      * time. The update stops when the playback is paused, resumed or sent seeking during it.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param elapsedMillis the time since the last update in milliseconds
      * @return the number of ticks that ran
      * @throws UncheckedIOException if a snapshot does not restore; a requested seek then ends
      */
-    public int update(long elapsedMilliseconds) {
-        return this.update(elapsedMilliseconds, OPEN_GATE);
+    public int update(long elapsedMillis) {
+        return this.update(elapsedMillis, OPEN_GATE);
     }
 
     /**
      * Plays the ticks that some elapsed time allows as {@link #update(long)} does, and asks a gate of the host before each tick. The update
      * stops at the first tick the gate refuses, which counts as a tick that could not run. The gate may pause, resume or seek the playback.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
-     * @param tickGate            asked before each tick, seek ticks included: {@code true} if the tick may run, {@code false} to stop
+     * @param elapsedMillis the time since the last update in milliseconds
+     * @param tickGate      asked before each tick, seek ticks included: {@code true} if the tick may run, {@code false} to stop
      * @return the number of ticks that ran
      * @throws UncheckedIOException if a snapshot does not restore; a requested seek then ends
      */
-    public int update(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
+    public int update(long elapsedMillis, @NotNull BooleanSupplier tickGate) {
         if (this.seekTarget != NO_SEEK_TARGET) {
             return this.runSeekTicks(TimeUnit.MILLISECONDS.toNanos(this.seekBudget), tickGate);
         }
@@ -649,7 +649,7 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
         this.tickGate = tickGate;
 
         try {
-            return this.pacer.update(elapsedMilliseconds, this.paused ? this.pausedTickRunner : this.tickRunner);
+            return this.pacer.update(elapsedMillis, this.paused ? this.pausedTickRunner : this.tickRunner);
         } finally {
             this.tickGate = OPEN_GATE;
         }
@@ -781,7 +781,7 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
         this.end        = start.getEnd();
         this.running    = start.getInputs();
 
-        if (this.pacer.getGameClock() == previousGame.getClock()) {
+        if (this.pacer.findGameClock() == previousGame.getClock()) {
             this.pacer.setGameClock(restarted.getGame().getClock());
         }
 
@@ -819,7 +819,7 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
      * Runs the ticks of the requested seek within the budget, at least one, without presenting them. Reaching the target or the replay's end, or
      * a failed restore, ends the seek; a listener that requests another seek or cancels this one stops the run.
      */
-    private int runSeekTicks(long budgetNanoseconds, @NotNull BooleanSupplier tickGate) {
+    private int runSeekTicks(long budgetNanos, @NotNull BooleanSupplier tickGate) {
         long start = System.nanoTime();
         int target = this.seekTarget;
         boolean presenting = this.simulation.getEffects().isPresenting();
@@ -828,7 +828,7 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
         this.simulation.getEffects().setPresenting(false);
 
         try {
-            while (this.seekTarget == target && this.getTick() < target && (ran == 0 || System.nanoTime() - start < budgetNanoseconds) &&
+            while (this.seekTarget == target && this.getTick() < target && (ran == 0 || System.nanoTime() - start < budgetNanos) &&
                    tickGate.getAsBoolean() && this.seekTarget == target && this.runTick()) {
                 ran++;
                 this.notifySeekProgress(this.seekFirstTick, target);

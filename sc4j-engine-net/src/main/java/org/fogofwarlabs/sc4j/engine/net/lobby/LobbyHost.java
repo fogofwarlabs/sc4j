@@ -99,12 +99,29 @@ public final class LobbyHost<A> implements GameLobby<A> {
     /**
      * Adds a chat line, dropping the oldest one beyond {@value #MAXIMUM_CHAT_LINES}.
      */
-    static void addChatLine(@NotNull List<@NotNull LobbyChatLine> chat, @NotNull LobbyChatLine line) {
+    static void addChatLine(@NotNull List<@NotNull RoomChatLine> chat, @NotNull RoomChatLine line) {
         chat.add(line);
 
         if (chat.size() > MAXIMUM_CHAT_LINES) {
             chat.removeFirst();
         }
+    }
+
+    /**
+     * Resolves a member's join by the rules, that of the host or of a guest.
+     *
+     * @return the room with the joining member, or {@code null} if the rules refuse the join or resolve a room without the member
+     */
+    private static @Nullable RoomState resolveJoin(@NotNull RoomRules rules, @NotNull RoomState room, @NotNull RoomMember joining) {
+        RoomChange join = RoomChange.join();
+
+        if (!rules.allows(room, joining, join)) {
+            return null;
+        }
+
+        RoomState resolved = rules.resolve(room, joining, join);
+
+        return resolved == null || resolved.findMember(joining.getPeer()) == null ? null : resolved;
     }
 
 
@@ -123,7 +140,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
 
     private final @NotNull List<@NotNull Guest<A>> guests;
 
-    private final @NotNull List<@NotNull LobbyChatLine> chat;
+    private final @NotNull List<@NotNull RoomChatLine> chat;
     private final @NotNull LobbyListeners<A> listeners;
 
     private final @NotNull LockstepPeer localPeer;
@@ -144,8 +161,9 @@ public final class LobbyHost<A> implements GameLobby<A> {
     private boolean closed;
 
     /**
-     * Creates a {@link LobbyHost} instance that opens a room on a network: the host is the room's first member, peer {@code 0}, in the first
-     * open slot, with the room's map present; the map is offered to the members that miss it.
+     * Creates a {@link LobbyHost} instance that opens a room on a network: the host is the room's first member, peer {@code 0}, with the
+     * room's map present. It joins by the rules as a guest does ({@link RoomChange.Join}), by default into the first open slot. The map is offered to
+     * the members that miss it.
      *
      * @param network    the network, whose lobby and transfer ports the host opens; the caller polls and closes it
      * @param clock      the clock of the lobby messages' resends and timeouts and of the transfers
@@ -157,7 +175,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @param hostName   the host's name
      * @param password   the password a guest must give, empty for a public room
      * @throws IOException              if the room's map cannot be read
-     * @throws IllegalArgumentException if the room has members or more than {@code 255} slots, or this machine does not have its map
+     * @throws IllegalArgumentException if the room has members or more than {@code 255} slots, this machine does not have its map, or the rules refuse the join of the host
      * @throws IllegalStateException    if the network's lobby or transfer port is open already
      */
     public LobbyHost(@NotNull GameNetwork<A> network, @NotNull NetworkClock clock,
@@ -174,6 +192,11 @@ public final class LobbyHost<A> implements GameLobby<A> {
         }
 
         LockstepPeer hostPeer = new LockstepPeer(HOST_PEER_NUMBER);
+        RoomState joined = resolveJoin(rules, room, new RoomMember(hostPeer, hostName, false, LobbyMapState.PRESENT));
+
+        if (joined == null) {
+            throw Exceptions.newIllegalArgumentException("The rules refuse the join of the host: {0}", room);
+        }
 
         this.network   = network;
         this.codec     = new LobbyCodec<>(setupCodec, network.getAddressCodec());
@@ -194,7 +217,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
         this.listeners = new LobbyListeners<>();
 
         this.localPeer     = hostPeer;
-        this.room          = room.withJoined(new RoomMember(hostPeer, hostName, false, LobbyMapState.PRESENT));
+        this.room          = joined;
         this.roomChanged   = false;
         this.announcedRoom = this.room;
 
@@ -247,7 +270,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @return the room
      */
     @Override
-    public @NotNull RoomState getRoom() {
+    public @NotNull RoomState findRoom() {
         return this.room;
     }
 
@@ -255,7 +278,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @return the host's member
      */
     @Override
-    public @NotNull RoomMember getLocalMember() {
+    public @NotNull RoomMember findLocalMember() {
         RoomMember member = this.room.findMember(this.localPeer);
 
         if (member == null) {
@@ -269,7 +292,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @return the room's chat lines this machine received, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
      */
     @Override
-    public @NotNull List<@NotNull LobbyChatLine> getChat() {
+    public @NotNull List<@NotNull RoomChatLine> getChat() {
         return List.copyOf(this.chat);
     }
 
@@ -277,7 +300,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @return {@code null}: the lobby does not end for its host before the start
      */
     @Override
-    public @Nullable LobbyFailure getFailure() {
+    public @Nullable LobbyFailure findFailure() {
         return null;
     }
 
@@ -285,7 +308,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @return the started game, the same on every machine, or {@code null} before the start
      */
     @Override
-    public @Nullable NetworkGameStart<A> getStart() {
+    public @Nullable NetworkGameStart<A> findStart() {
         return this.start;
     }
 
@@ -299,7 +322,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     /**
      * @return the room the host publishes, or {@code null} if it publishes none
      */
-    public @Nullable PublishedRoom getPublishedRoom() {
+    public @Nullable PublishedRoom findPublishedRoom() {
         return this.published;
     }
 
@@ -321,19 +344,19 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getRoundTripMillis}), or
+     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getLatencyEstimate}), or
      * between the host and a guest on a network that measures none, the one their lobby connection measured.
      * <p>
      * Returns the round trip time to a guest at the address of its lobby connection.
      *
      * @param peer the member's participant
-     * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} for the host's member, a peer that is no guest and before a measurement
+     * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} for the host's member, a peer that is no guest and before a measurement
      */
     @Override
-    public long getRoundTripMillis(@NotNull LockstepPeer peer) {
+    public @NotNull LatencyEstimate getLatencyEstimate(@NotNull LockstepPeer peer) {
         Guest<A> guest = this.findGuest(peer);
 
-        return guest == null ? PeerReachability.UNKNOWN_ROUND_TRIP : guest.connection.getRoundTripMillis(this.network.getReachability());
+        return guest == null ? LatencyEstimate.UNKNOWN : guest.connection.getLatencyEstimate(this.network.getReachability());
     }
 
     /**
@@ -402,7 +425,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
             throw Exceptions.newIllegalArgumentException("The change {0} is made by the host for a guest.", change);
         }
 
-        if (!this.applyRequest(this.getLocalMember(), change)) {
+        if (!this.applyRequest(this.findLocalMember(), change)) {
             return false;
         }
 
@@ -414,14 +437,14 @@ public final class LobbyHost<A> implements GameLobby<A> {
     /**
      * Sends a chat line of the host to every member.
      *
-     * @param text the text, at most {@value LobbyChatLine#MAXIMUM_TEXT_LENGTH} characters (longer text is cut)
+     * @param text the text, at most {@value RoomChatLine#MAXIMUM_TEXT_LENGTH} characters (longer text is cut)
      * @throws IOException           if a message cannot be written
      * @throws IllegalStateException if the room's game started
      */
     @Override
     public void sendChat(@NotNull String text) throws IOException {
         this.requireOpen();
-        this.relayChat(this.getLocalMember(), text);
+        this.relayChat(this.findLocalMember(), text);
     }
 
     /**
@@ -691,7 +714,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
             return false;
         }
 
-        RoomMember local = this.getLocalMember();
+        RoomMember local = this.findLocalMember();
 
         if (local.getMapState() != LobbyMapState.PRESENT) {
             this.room = this.room.withMember(local.withMapState(LobbyMapState.PRESENT));
@@ -749,7 +772,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
         }
 
         if (refusal == null) {
-            joined  = this.resolveJoin(new RoomMember(peer, name));
+            joined  = resolveJoin(this.rules, this.room, new RoomMember(peer, name));
             refusal = joined == null ? JoinRefusal.ROOM_FULL : null;
         }
 
@@ -774,26 +797,9 @@ public final class LobbyHost<A> implements GameLobby<A> {
         guest.connection.send(this.codec.createMessage(LobbyCodec.MessageType.WELCOME, output -> output.writeShort(peer.getNumber())));
     }
 
-    /**
-     * Resolves a guest's join by the rules.
-     *
-     * @return the room with the joining member, or {@code null} if the rules refuse the join or resolve a room without the member
-     */
-    private @Nullable RoomState resolveJoin(@NotNull RoomMember joining) {
-        RoomChange join = RoomChange.join();
-
-        if (!this.rules.allows(this.room, joining, join)) {
-            return null;
-        }
-
-        RoomState resolved = this.rules.resolve(this.room, joining, join);
-
-        return resolved == null || resolved.findMember(joining.getPeer()) == null ? null : resolved;
-    }
-
     private void relayChat(@NotNull RoomMember member, @NotNull String text) throws IOException {
-        String cut = text.length() > LobbyChatLine.MAXIMUM_TEXT_LENGTH ? text.substring(0, LobbyChatLine.MAXIMUM_TEXT_LENGTH) : text;
-        LobbyChatLine line = new LobbyChatLine(member.getPeer(), member.getName(), cut);
+        String cut = text.length() > RoomChatLine.MAXIMUM_TEXT_LENGTH ? text.substring(0, RoomChatLine.MAXIMUM_TEXT_LENGTH) : text;
+        RoomChatLine line = new RoomChatLine(member.getPeer(), member.getName(), cut);
         byte[] message = this.codec.createMessage(LobbyCodec.MessageType.CHAT_LINE, output -> {
             output.writeShort(line.getPeer().getNumber());
             output.writeUTF(line.getName());

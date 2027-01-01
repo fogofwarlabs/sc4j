@@ -20,7 +20,7 @@ public interface SpatialIndex extends GameSystem {
     /**
      * The key of the spatial index.
      */
-    @NotNull SystemKey<SpatialIndex> KEY = SystemKey.of("spatial-index", SpatialIndex.class);
+    @NotNull SystemKey<SpatialIndex> KEY = SystemKey.of("spatial-index", SpatialIndex.class, ScanningSpatialIndex::new);
 
     /**
      * Adds a unit with its current bounds.

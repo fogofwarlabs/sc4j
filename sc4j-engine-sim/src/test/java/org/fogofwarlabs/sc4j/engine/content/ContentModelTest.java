@@ -17,9 +17,9 @@ import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.UpgradeLevelModifier;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.*;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.CompletedUnitCondition;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.Requirement;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.StandardRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -193,7 +193,7 @@ final class ContentModelTest {
                 .requireBuild(this.footman, Requirement.allOf(new CompletedUnitCondition(this.barracks)))
                 .build();
 
-        builder.useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(requirements));
+        builder.useSystem(RequirementSystem.KEY, context -> new StandardRequirementSystem(requirements));
         builder.addTickPhase(game -> {
             int tick = game.getClock().getGameTime();
 

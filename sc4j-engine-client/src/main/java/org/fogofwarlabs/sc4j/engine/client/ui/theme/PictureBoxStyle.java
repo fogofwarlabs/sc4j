@@ -65,7 +65,7 @@ public final class PictureBoxStyle implements BoxStyle {
     /**
      * @return the picture repeated under the sliced picture, or {@code null} for none
      */
-    public @Nullable Picture getFill() {
+    public @Nullable Picture findFill() {
         return this.fill;
     }
 

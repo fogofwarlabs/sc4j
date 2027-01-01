@@ -86,17 +86,17 @@ public final class RequirementContext {
     /**
      * @return the acting unit, or {@code null} without one
      */
-    public @Nullable Unit getActor() {
+    public @Nullable Unit findActor() {
         return this.actor;
     }
 
     /**
      * @return the type of the acting unit, or {@code null} without an acting unit or type
      */
-    public @Nullable UnitType getActorType() {
+    public @Nullable UnitType findActorType() {
         Unit unit = this.actor;
 
-        return unit != null ? unit.getType() : null;
+        return unit != null ? unit.findType() : null;
     }
 
 

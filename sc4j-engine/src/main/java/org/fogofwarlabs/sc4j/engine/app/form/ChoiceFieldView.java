@@ -172,7 +172,7 @@ public final class ChoiceFieldView implements FieldView {
      */
     @Override
     public void showValue() {
-        this.box.setSelection(this.values.indexOf(this.field.getValue()));
+        this.box.setSelection(this.values.indexOf(this.field.findValue()));
     }
 
     /**

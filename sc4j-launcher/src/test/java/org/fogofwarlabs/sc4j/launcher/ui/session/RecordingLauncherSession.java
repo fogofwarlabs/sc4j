@@ -192,7 +192,7 @@ public final class RecordingLauncherSession implements LauncherSessionView {
     @Override
     public void setStatus(@NotNull SelfStatus status, @NotNull String awayText) {
         this.commands.add("status " + status + ":" + awayText);
-        this.self = new SelfView(this.self.getState(), status, awayText, this.self.getDeviceCount(), this.self.getFailure(),
+        this.self = new SelfView(this.self.getState(), status, awayText, this.self.getDeviceCount(), this.self.findFailure(),
                                  this.self.getConnectivity(), this.self.getFirewall());
         this.publish();
     }

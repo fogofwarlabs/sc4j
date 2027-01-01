@@ -58,7 +58,7 @@ public interface HarvestSystem extends GameSystem {
      * @param container the container unit
      * @return the kind, or {@code null} if the unit is no resource container; an emptied container (amount {@code 0}) keeps its kind
      */
-    @Nullable ResourceKind getResourceKind(@NotNull Unit container);
+    @Nullable ResourceKind findResourceKind(@NotNull Unit container);
 
     /**
      * Returns the amount a container holds.
@@ -74,7 +74,7 @@ public interface HarvestSystem extends GameSystem {
      * @param worker the worker unit
      * @return the kind, or {@code null} if the worker carries nothing
      */
-    @Nullable ResourceKind getCarriedKind(@NotNull Unit worker);
+    @Nullable ResourceKind findCarriedKind(@NotNull Unit worker);
 
     /**
      * Returns the amount a worker carries.
@@ -110,7 +110,7 @@ public interface HarvestSystem extends GameSystem {
      * @param worker the worker
      * @return the container, or {@code null} if the worker has none, or its container left the game or the map, or holds nothing
      */
-    @Nullable Unit getGatherTarget(@NotNull Unit worker);
+    @Nullable Unit findGatherTarget(@NotNull Unit worker);
 
     /**
      * Sets the container a worker gathers from, and restarts its gathering trip.

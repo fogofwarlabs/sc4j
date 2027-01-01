@@ -1,0 +1,70 @@
+public final class org.fogofwarlabs.sc4j.check.AccessMark {
+  public boolean isOpen();
+  public java.lang.String getReason();
+}
+
+public final class org.fogofwarlabs.sc4j.check.ClassSummary {
+  public boolean isInterface();
+  public boolean isVisible();
+  public java.lang.String findSuperName();
+  public java.lang.String getName();
+  public java.lang.String getPackageName();
+  public java.util.List<java.lang.String> getInterfaceNames();
+  public java.util.List<java.lang.String> getOuterNames();
+  public java.util.Map<java.lang.String, org.fogofwarlabs.sc4j.check.MemberSummary> getMembers();
+  public org.fogofwarlabs.sc4j.check.AccessMark findMark();
+  public org.fogofwarlabs.sc4j.check.ClassSummary$Origin getOrigin();
+  public static org.fogofwarlabs.sc4j.check.ClassSummary read(byte[], org.fogofwarlabs.sc4j.check.ClassSummary$Origin);
+}
+
+public final class org.fogofwarlabs.sc4j.check.ClassSummary$Origin extends java.lang.Enum<org.fogofwarlabs.sc4j.check.ClassSummary$Origin> {
+  public static final org.fogofwarlabs.sc4j.check.ClassSummary$Origin ENGINE;
+  public static final org.fogofwarlabs.sc4j.check.ClassSummary$Origin JDK;
+  public static final org.fogofwarlabs.sc4j.check.ClassSummary$Origin MOD;
+  public static org.fogofwarlabs.sc4j.check.ClassSummary$Origin valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.check.ClassSummary$Origin[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.check.ClassTable {
+  public java.util.Collection<org.fogofwarlabs.sc4j.check.ClassSummary> findSupertypes(java.lang.String);
+  public org.fogofwarlabs.sc4j.check.ClassSummary find(java.lang.String);
+  public org.fogofwarlabs.sc4j.check.ClassTable$Resolved resolve(java.lang.String, java.lang.String, java.lang.String);
+  public org.fogofwarlabs.sc4j.check.ClassTable(java.lang.ClassLoader);
+}
+
+public final class org.fogofwarlabs.sc4j.check.ClassTable$Resolved {
+  public org.fogofwarlabs.sc4j.check.ClassSummary getOwner();
+  public org.fogofwarlabs.sc4j.check.MemberSummary getMember();
+}
+
+public final class org.fogofwarlabs.sc4j.check.MemberSummary {
+  public boolean isAbstract();
+  public boolean isMethod();
+  public boolean isOverridable();
+  public boolean isSynthetic();
+  public boolean isVisible();
+  public java.lang.String describe();
+  public java.lang.String findSignature();
+  public java.lang.String getDescriptor();
+  public java.lang.String getKey();
+  public java.lang.String getName();
+  public org.fogofwarlabs.sc4j.check.AccessMark findMark();
+}
+
+public final class org.fogofwarlabs.sc4j.check.ModAccess {
+  public boolean isReserved(java.lang.String);
+  public java.lang.String findRefusal(org.fogofwarlabs.sc4j.check.ClassSummary, org.fogofwarlabs.sc4j.check.ClassTable);
+  public java.lang.String findRefusal(org.fogofwarlabs.sc4j.check.ClassSummary, org.fogofwarlabs.sc4j.check.MemberSummary, org.fogofwarlabs.sc4j.check.ClassTable);
+  public org.fogofwarlabs.sc4j.check.AccessMark findMark(org.fogofwarlabs.sc4j.check.ClassSummary, org.fogofwarlabs.sc4j.check.ClassTable);
+  public static org.fogofwarlabs.sc4j.check.ModAccess read();
+}
+
+public final class org.fogofwarlabs.sc4j.check.ModCheckMain {
+  public static int run(java.lang.String[], java.io.PrintStream);
+  public static void main(java.lang.String[]);
+}
+
+public final class org.fogofwarlabs.sc4j.check.ModChecker {
+  public org.fogofwarlabs.sc4j.manifest.validation.ValidationResult check(org.fogofwarlabs.sc4j.manifest.ModJar, java.util.List<org.fogofwarlabs.sc4j.manifest.ModJar>) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.check.ModChecker create(org.fogofwarlabs.sc4j.check.ModAccess, java.lang.ClassLoader);
+}

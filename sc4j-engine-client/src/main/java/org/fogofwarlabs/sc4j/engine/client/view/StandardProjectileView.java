@@ -57,18 +57,18 @@ final class StandardProjectileView implements ProjectileView {
      * @return the motion profile of the projectile, or {@code null} if it has none
      */
     @Override
-    public @Nullable MotionProfile getMotionProfile() {
-        return this.motion.getMotionProfile(this.projectile);
+    public @Nullable MotionProfile findMotionProfile() {
+        return this.motion.findMotionProfile(this.projectile);
     }
 
     /**
      * @return the visual type the projectile shows, or {@code null} for none
      */
     @Override
-    public @Nullable VisualType getVisualType() {
+    public @Nullable VisualType findVisualType() {
         VisualState attachedVisuals = this.visuals;
 
-        return attachedVisuals != null ? attachedVisuals.getVisualType(this.projectile) : null;
+        return attachedVisuals != null ? attachedVisuals.findVisualType(this.projectile) : null;
     }
 
     /**

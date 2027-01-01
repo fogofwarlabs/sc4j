@@ -81,7 +81,7 @@ public final class ComputerContext {
      */
     public ComputerContext(@NotNull Game game, @NotNull Player player, @NotNull ComputerSettings settings) {
         PlayerSlot slot = game.findSlot(player);
-        Faction slotFaction = slot != null ? slot.getFaction() : null;
+        Faction slotFaction = slot != null ? slot.findFaction() : null;
         TypeDefinition<Faction> definition = slotFaction != null ? game.getContent().getDefinition().getDefinition(slotFaction) : null;
         List<UnitType> types = game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes();
         TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
@@ -207,28 +207,28 @@ public final class ComputerContext {
     /**
      * @return the faction of the player's slot, or {@code null} for a slot without faction
      */
-    public @Nullable Faction getFaction() {
+    public @Nullable Faction findFaction() {
         return this.faction;
     }
 
     /**
      * @return the worker type of the faction, or {@code null} if it names none
      */
-    public @Nullable UnitType getWorkerType() {
+    public @Nullable UnitType findWorkerType() {
         return this.worker;
     }
 
     /**
      * @return the town hall type of the faction, or {@code null} if it names none
      */
-    public @Nullable UnitType getTownHallType() {
+    public @Nullable UnitType findTownHallType() {
         return this.townHall;
     }
 
     /**
      * @return the capacity provider type of the faction, or {@code null} if it names none
      */
-    public @Nullable UnitType getCapacityProviderType() {
+    public @Nullable UnitType findCapacityProviderType() {
         return this.capacityProvider;
     }
 
@@ -263,7 +263,7 @@ public final class ComputerContext {
     /**
      * @return the base of the current decision: the first completed town hall of the player in pool order, or {@code null} without one
      */
-    public @Nullable Unit getBase() {
+    public @Nullable Unit findBase() {
         return this.base;
     }
 
@@ -297,10 +297,10 @@ public final class ComputerContext {
 
         Arrays.fill(this.counts, 0);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            UnitType type = unit.getType();
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            UnitType type = unit.findType();
 
-            if (unit.getOwner() != this.player || type == null || !unit.isInWorld()) {
+            if (unit.findOwner() != this.player || type == null || !unit.isInWorld()) {
                 continue;
             }
 
@@ -308,7 +308,7 @@ public final class ComputerContext {
 
             UnitType planned = this.construction.findConstructionType(unit);
 
-            if (planned != null && this.construction.getConstructedBuilding(unit) == null) {
+            if (planned != null && this.construction.findConstructedBuilding(unit) == null) {
                 this.counts[this.unitTypes.indexOf(planned)]++;
             }
 
@@ -342,8 +342,8 @@ public final class ComputerContext {
      * @return {@code true} if the unit has a type and idles, {@code false} otherwise
      */
     public boolean isIdle(@NotNull Unit unit) {
-        UnitType type = unit.getType();
-        OrderType order = this.orders.getOrderType(unit);
+        UnitType type = unit.findType();
+        OrderType order = this.orders.findOrderType(unit);
 
         return type != null && (order == null || order == this.unitTypes.get(UnitProperties.IDLE_ORDER, type));
     }
@@ -355,7 +355,7 @@ public final class ComputerContext {
      * @return {@code true} if the unit's type is a fighting unit type of the faction, {@code false} otherwise
      */
     public boolean isFighter(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         return type != null && this.fightingTypes.contains(type);
     }

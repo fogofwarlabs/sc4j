@@ -114,7 +114,7 @@ public final class AtlasPacker {
 
         for (int index = 0; index < requests.size(); index++) {
             AtlasRequest request = requests.get(index);
-            Object key = request.getContentKey();
+            Object key = request.findContentKey();
             Integer first = key != null ? firstRequests.putIfAbsent(key, index) : null;
 
             if (first != null) {

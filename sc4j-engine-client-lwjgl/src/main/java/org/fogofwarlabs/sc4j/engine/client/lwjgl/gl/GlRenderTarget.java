@@ -82,7 +82,7 @@ final class GlRenderTarget implements RenderTarget {
      * @throws IndexOutOfBoundsException if the index is outside the colour targets
      */
     @Override
-    public @Nullable Texture getColorTarget(int index) {
+    public @Nullable Texture findColorTarget(int index) {
         return this.colorTargets[requireIndex(index)];
     }
 
@@ -216,16 +216,17 @@ final class GlRenderTarget implements RenderTarget {
      */
     @Override
     public void readPixels(int index, int x, int y, int width, int height, @NotNull ByteBuffer pixels) {
-        int rowBytes = width * RGBA_BYTES;
         int targetHeight = this.getHeight();
 
-        if (pixels.remaining() < rowBytes * height) {
-            throw Exceptions.newIllegalArgumentException("{0} by {1} pixels need {2} bytes, not {3}.", width, height,
-                                                         rowBytes * height, pixels.remaining());
+        if (x < 0 || y < 0 || width < 0 || height < 0 || (long) x + width > this.getWidth() || (long) y + height > targetHeight) {
+            throw Exceptions.newIndexOutOfBoundsException("The rectangle {0}, {1}, {2} by {3} is outside the target.", x, y, width, height);
         }
 
-        if (x < 0 || y < 0 || width < 0 || height < 0 || x + width > this.getWidth() || y + height > targetHeight) {
-            throw Exceptions.newIndexOutOfBoundsException("The rectangle {0}, {1}, {2} by {3} is outside the target.", x, y, width, height);
+        int rowBytes = width * RGBA_BYTES;
+
+        if (pixels.remaining() < (long) rowBytes * height) {
+            throw Exceptions.newIllegalArgumentException("{0} by {1} pixels need {2} bytes, not {3}.", width, height,
+                                                         (long) rowBytes * height, pixels.remaining());
         }
 
         ByteBuffer read = this.device.getStagingBytes(rowBytes * height);

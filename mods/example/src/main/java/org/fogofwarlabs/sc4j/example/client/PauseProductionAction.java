@@ -47,7 +47,7 @@ public final class PauseProductionAction implements CommandAction {
      * @return {@code true} if the player owns the unit and it has a production queue, {@code false} otherwise
      */
     public boolean isProducer(@NotNull Player player, @NotNull Unit unit) {
-        return unit.getOwner() == player && this.production.getQueueCapacity(unit) > 0;
+        return unit.findOwner() == player && this.production.getQueueCapacity(unit) > 0;
     }
 
 
@@ -69,7 +69,7 @@ public final class PauseProductionAction implements CommandAction {
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
-        Player player = issuer.getPlayer();
+        Player player = issuer.findPlayer();
         boolean submitted = false;
 
         if (player == null) {

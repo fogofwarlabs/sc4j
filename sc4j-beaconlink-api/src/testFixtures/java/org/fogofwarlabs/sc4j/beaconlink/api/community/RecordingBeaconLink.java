@@ -2,21 +2,22 @@ package org.fogofwarlabs.sc4j.beaconlink.api.community;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * Fakes Beacon.Link for tests of the community screens: every session it opens is registered at one node, its community part is a given
- * session (for example a {@link RecordingCommunitySession}) and its room searches find a fixed list of rooms at once. Nothing is bound or
- * sent; publishing, joining and channels are refused.
+ * Fakes Beacon.Link for tests of the community and room screens: every session it opens is registered at one node while that node observes an
+ * address, its community part is a given session (for example a {@link RecordingCommunitySession}) and its room searches find a fixed list of
+ * rooms at once. Nothing is bound or sent; publishing, joining and channels are refused.
  */
 public final class RecordingBeaconLink implements BeaconLink {
     /**
@@ -62,7 +63,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          * @return the source address the node last observed for the session, or {@code null} if it never answered
          */
         @Override
-        public @Nullable InetSocketAddress getObservedAddress() {
+        public @Nullable InetSocketAddress findObservedAddress() {
             return this.observedAddress;
         }
     }
@@ -92,46 +93,43 @@ public final class RecordingBeaconLink implements BeaconLink {
          */
         @Override
         public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getRooms() {
-            return this.rooms.stream().filter(room -> room.getJoinRefusal() == null).toList();
+            return this.rooms.stream().filter(room -> room.findJoinRefusal() == null).toList();
         }
 
         /**
          * Returns the rooms of another version or content of the run's mod found so far, each with the refusal its host gives this machine
-         * ({@link FoundRoom#getJoinRefusal()}). The list is complete when {@link #isComplete()} is {@code true}.
+         * ({@link FoundRoom#findJoinRefusal()}). The list is complete when {@link #isComplete()} is {@code true}.
          *
          * @return the rooms, in the order the network lists them
          */
         @Override
         public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getOtherRooms() {
-            return this.rooms.stream().filter(room -> room.getJoinRefusal() != null).toList();
+            return this.rooms.stream().filter(room -> room.findJoinRefusal() != null).toList();
         }
 
         /**
          * @return why no node could be searched, or {@code null} while the search runs or if at least one node answered
          */
         @Override
-        public @Nullable LinkFailure getFailure() {
+        public @Nullable LinkFailure findFailure() {
             return null;
         }
     }
 
     /**
-     * Holds a session registered at one node whose community part is the given one; its searches find the fixed rooms and it opens no channels.
+     * Holds a session at one node whose community part is the given one; its searches find the fixed rooms and it opens no channels.
      */
     private final class Session implements BeaconLinkSession {
         private final @NotNull CommunitySession community;
         private final @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
-        private final @Nullable InetSocketAddress observedAddress;
 
         private final @NotNull LinkParticipant participant;
 
         private boolean closed;
 
-        private Session(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
-                        @Nullable InetSocketAddress observedAddress) {
-            this.community       = community;
-            this.rooms           = rooms;
-            this.observedAddress = observedAddress;
+        private Session(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms) {
+            this.community = community;
+            this.rooms     = rooms;
 
             this.participant = LinkParticipant.of(createPlayer(), SESSION_CONNECTION);
 
@@ -154,15 +152,23 @@ public final class RecordingBeaconLink implements BeaconLink {
          */
         @Override
         public @NotNull List<@NotNull LinkNode> getNodes() {
-            return List.of(new Node(this.observedAddress));
+            return List.of(new Node(RecordingBeaconLink.this.observedAddress));
         }
 
         /**
          * @return the address the first registered node observed for this session, or {@code null} while no node is registered
          */
         @Override
-        public @Nullable InetSocketAddress getObservedAddress() {
-            return this.observedAddress;
+        public @Nullable InetSocketAddress findObservedAddress() {
+            return RecordingBeaconLink.this.observedAddress;
+        }
+
+        /**
+         * @return {@code true} if a node is registered, {@code false} otherwise
+         */
+        @Override
+        public boolean isRegistered() {
+            return RecordingBeaconLink.this.observedAddress != null;
         }
 
         /**
@@ -177,7 +183,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          * @return why the session cannot reach Beacon.Link, or {@code null} while a node is registered or still being contacted for the first time
          */
         @Override
-        public @Nullable LinkFailure getFailure() {
+        public @Nullable LinkFailure findFailure() {
             return RecordingBeaconLink.this.failure;
         }
 
@@ -218,9 +224,16 @@ public final class RecordingBeaconLink implements BeaconLink {
 
         /**
          * Receives the waiting datagrams and carries out the due work. The recorded session has none.
+         *
+         * @throws IOException if the socket of the sessions fails ({@link RecordingBeaconLink#setSocketFailure})
          */
         @Override
-        public void poll() {
+        public void poll() throws IOException {
+            IOException socketFailure = RecordingBeaconLink.this.socketFailure;
+
+            if (socketFailure != null) {
+                throw socketFailure;
+            }
         }
 
         /**
@@ -325,13 +338,14 @@ public final class RecordingBeaconLink implements BeaconLink {
 
     private final @NotNull CommunitySession community;
     private final @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
-    private final @Nullable InetSocketAddress observedAddress;
 
     private final @Nullable String accountName;
 
     private final @NotNull List<@NotNull String> displayNames;
 
+    private @Nullable InetSocketAddress observedAddress;
     private @Nullable LinkFailure failure;
+    private @Nullable IOException socketFailure;
 
     /**
      * Creates a {@link RecordingBeaconLink} instance.
@@ -343,15 +357,25 @@ public final class RecordingBeaconLink implements BeaconLink {
      */
     public RecordingBeaconLink(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                                @Nullable InetSocketAddress observedAddress, @Nullable String accountName) {
-        this.community       = community;
-        this.rooms           = List.copyOf(rooms);
-        this.observedAddress = observedAddress;
+        this.community = community;
+        this.rooms     = List.copyOf(rooms);
 
         this.accountName = accountName;
 
         this.displayNames = new ArrayList<>();
 
-        this.failure = null;
+        this.observedAddress = observedAddress;
+        this.failure         = null;
+        this.socketFailure   = null;
+    }
+
+    /**
+     * Sets the address the node observes for every session, which registers the sessions at the node.
+     *
+     * @param observedAddress the address, or {@code null} for sessions that no node registered
+     */
+    public void setObservedAddress(@Nullable InetSocketAddress observedAddress) {
+        this.observedAddress = observedAddress;
     }
 
     /**
@@ -361,6 +385,15 @@ public final class RecordingBeaconLink implements BeaconLink {
      */
     public void setFailure(@Nullable LinkFailure failure) {
         this.failure = failure;
+    }
+
+    /**
+     * Sets the failure every poll of a session throws, as a session whose socket broke does.
+     *
+     * @param socketFailure the failure, or {@code null} for none
+     */
+    public void setSocketFailure(@Nullable IOException socketFailure) {
+        this.socketFailure = socketFailure;
     }
 
     /**
@@ -374,7 +407,7 @@ public final class RecordingBeaconLink implements BeaconLink {
      * @return the run's account, whose name the mod shows as the player's name and the sessions show, or {@code null} for a run without an account
      */
     @Override
-    public @Nullable LinkAccount getAccount() {
+    public @Nullable LinkAccount findAccount() {
         return this.accountName == null ? null : new LinkAccount(ACCOUNT_ID, this.accountName, createPlayer());
     }
 
@@ -388,6 +421,6 @@ public final class RecordingBeaconLink implements BeaconLink {
     public @NotNull BeaconLinkSession open() {
         this.displayNames.add(this.accountName == null ? GUEST_NAME : this.accountName);
 
-        return new Session(this.community, this.rooms, this.observedAddress);
+        return new Session(this.community, this.rooms);
     }
 }

@@ -1,9 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
-import org.fogofwarlabs.sc4j.engine.script.ScriptDebugger;
-import org.fogofwarlabs.sc4j.engine.script.ScriptException;
-import org.fogofwarlabs.sc4j.engine.script.ScriptMachine;
-import org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings;
+import org.fogofwarlabs.sc4j.engine.script.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,11 +9,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Runs script files on a debuggable machine with an inspector on a free port, attached to the machine as a target; the files of
  * {@value #HOST_FOLDER} are the host's own code, which the debugger skips. The files are evaluated in their order, the main script last. The
- * pump runs the requests that wait, as a host does between the calls of the machine.
+ * pump runs the queued requests, as a host does between the calls of the machine.
  */
 final class InspectedMachineScenario implements AutoCloseable {
     static final @NotNull String MAIN_NAME = "main.js";
@@ -35,12 +33,23 @@ final class InspectedMachineScenario implements AutoCloseable {
         private final @NotNull Map<String, String> sources;
         private final @NotNull List<ScriptInspectorContext> contexts;
 
+        private final @NotNull AtomicInteger pauses;
+
         private MachineTarget(@NotNull String name, @NotNull ScriptDebugger debugger, @NotNull Map<String, String> sources,
                               @NotNull List<ScriptInspectorContext> contexts) {
             this.name     = name;
             this.debugger = debugger;
             this.sources  = sources;
             this.contexts = contexts;
+
+            this.pauses = new AtomicInteger();
+        }
+
+        /**
+         * @return the number of pauses that the target received
+         */
+        int getPauses() {
+            return this.pauses.get();
         }
 
         /**
@@ -76,7 +85,7 @@ final class InspectedMachineScenario implements AutoCloseable {
         }
 
         /**
-         * Tells whether a file belongs to the host's own code.
+         * Checks whether a file belongs to the host's own code.
          *
          * @param fileName the file name, as the machine evaluated the file
          * @return {@code true} if the file is of the host's own code, {@code false} otherwise; by default {@code false}
@@ -84,6 +93,16 @@ final class InspectedMachineScenario implements AutoCloseable {
         @Override
         public boolean isHostFile(@NotNull String fileName) {
             return fileName.startsWith(HOST_FOLDER);
+        }
+
+
+        /**
+         * Called when the debugger pauses the machine, on the thread of the machine and before the connections receive the pause. A breakpoint whose
+         * condition is {@code false} does not pause. The call of the machine continues after the pause, so its duration includes the pause.
+         */
+        @Override
+        public void onPaused() {
+            this.pauses.incrementAndGet();
         }
     }
 
@@ -127,9 +146,9 @@ final class InspectedMachineScenario implements AutoCloseable {
     private final int port;
 
     private InspectedMachineScenario(@NotNull Map<String, String> sources, @NotNull List<ScriptInspectorContext> contexts) throws IOException, ScriptException {
-        this.machine   = InspectorTestResources.requireScriptRuntime()
-                                               .createMachine(new ScriptMachineSettings.Builder(SEED).setDebuggable(true).build());
-        this.inspector = new ScriptInspector(INSPECTOR_NAME, InspectorTestResources.getWork());
+        this.machine   = WasmtimeTestResources.requireScriptRuntime()
+                                              .createMachine(new ScriptMachineSettings.Builder(SEED).setDebuggable(true).build());
+        this.inspector = new ScriptInspector(INSPECTOR_NAME, WasmtimeTestResources.getWork());
 
         ScriptDebugger debugger = Objects.requireNonNull(this.machine.findDebugger());
 
@@ -169,14 +188,14 @@ final class InspectedMachineScenario implements AutoCloseable {
 
 
     /**
-     * Runs the host's part between the calls of the machine: the requests that wait.
+     * Runs the queued requests between the calls of the machine.
      */
     void pump() {
         this.inspector.runRequests();
     }
 
     /**
-     * Calls the script's {@code onFrame}; an error that the call does not catch goes to the inspector as an exception.
+     * Calls the script's {@code onFrame}; an error that the call does not catch is sent to the inspector as an exception.
      *
      * @param frame the frame
      * @return the error, or {@code null} if the call ended normally
@@ -187,14 +206,14 @@ final class InspectedMachineScenario implements AutoCloseable {
 
             return null;
         } catch (ScriptException exception) {
-            this.inspector.sendException(this.target, exception.getMessage(), exception.getScriptStack());
+            this.inspector.sendException(this.target, exception.getMessage(), exception.findScriptStack());
 
             return exception;
         }
     }
 
     /**
-     * Connects a DevTools client whose waits run the pump.
+     * Connects a DevTools client that runs the pump while it waits.
      *
      * @return the connected client
      * @throws IOException          if the discovery list cannot be read
@@ -205,7 +224,7 @@ final class InspectedMachineScenario implements AutoCloseable {
     }
 
     /**
-     * Connects a DevTools client whose waits run nothing, for requests that run within a pause.
+     * Connects a DevTools client without a pump, for requests that run within a pause.
      *
      * @return the connected client
      * @throws IOException          if the discovery list cannot be read

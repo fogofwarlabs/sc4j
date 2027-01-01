@@ -23,10 +23,10 @@ public final class VideoClip {
 
         while ((frame = stream.readNextFrame()) != null) {
             frames.add(frame);
-            starts.add(stream.getLastFrameMilliseconds());
+            starts.add(stream.getLastFrameMillis());
         }
 
-        long fallback = stream.getFrameMilliseconds();
+        long fallback = stream.getFrameMillis();
         long[] durations = new long[frames.size()];
 
         for (int index = 0; index < durations.length; index++) {

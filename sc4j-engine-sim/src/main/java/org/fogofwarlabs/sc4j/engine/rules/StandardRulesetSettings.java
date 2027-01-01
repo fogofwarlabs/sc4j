@@ -384,6 +384,7 @@ public final class StandardRulesetSettings {
          * Builds a {@link StandardRulesetSettings} instance with these settings.
          *
          * @return the built {@link StandardRulesetSettings} instance
+         * @throws IllegalStateException if no computer settings are set and the content does not declare the gather and the attack-move order
          */
         public @NotNull StandardRulesetSettings build() {
             return new StandardRulesetSettings(this);
@@ -457,9 +458,11 @@ public final class StandardRulesetSettings {
 
     private StandardRulesetSettings(@NotNull Builder builder) {
         StandardOrders ownOrders = builder.orders;
-        ComputerSettings computer = builder.computerSettings;
-        ComputerSettings ownComputer = computer != null ? computer
-                                                        : new ComputerSettings.Builder(ownOrders.getGather(), ownOrders.getAttackMove()).build();
+        ComputerSettings ownComputer = builder.computerSettings;
+
+        if (ownComputer == null) {
+            ownComputer = new ComputerSettings.Builder(ownOrders.getType(StandardOrder.GATHER), ownOrders.getType(StandardOrder.ATTACK_MOVE)).build();
+        }
 
         this.orders    = builder.orders;
         this.commands  = builder.commands;

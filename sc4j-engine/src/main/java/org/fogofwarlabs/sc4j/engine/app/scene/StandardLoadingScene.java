@@ -28,11 +28,12 @@ import java.util.List;
  * Shows that a game is loading, in text: the map's name and below it the players of the playing slots by their shown names
  * ({@link StandardClient#getPlayerName}), two of them as {@code A vs B}, over the look's loading picture ({@link ClientLook#drawLoadingPicture}).
  * <p>
- * Once a frame of it is drawn it prepares the scene of the game ({@link Scene#prepare}) on its {@link LoadingService}. While the tasks the scene
- * queued run, one advance a frame within about 12 ms, it shows their progress ({@link LoadingService#getQueueProgress}) as a bar under the
- * players with the title of the running task. Once they finished, or at once for a scene that queued none, it hands over to the scene of the
- * game, which opens with what its tasks loaded; the loading screen stays until the game's first frame. If the scene of the game fails to open,
- * the loading scene closes it and shows the main menu again ({@link StandardClient#showMenu}).
+ * After its first drawn frame, or at its second update if no frame was drawn, for example in a minimized window, it prepares the scene of the game
+ * ({@link Scene#prepare}) on its {@link LoadingService}. While the tasks the scene queued run, one advance a frame within about 12 ms, it shows
+ * their progress ({@link LoadingService#getQueueProgress}) as a bar under the players with the title of the running task. Once they finished, or
+ * at once for a scene that queued none, it switches to the scene of the game, which opens with what its tasks loaded; the loading screen stays
+ * until the game's first frame. If the scene of the game fails to open, the loading scene closes it and shows the main menu again
+ * ({@link StandardClient#showMenu}).
  */
 public class StandardLoadingScene extends LoadingScene {
     private static final float TITLE_SCALE = 2;
@@ -63,7 +64,7 @@ public class StandardLoadingScene extends LoadingScene {
     private static @Nullable Faction findPersonFaction(@NotNull List<@NotNull PlayerSlot> players) {
         for (PlayerSlot slot : players) {
             if (slot.getControllerKind() == ControllerKind.HUMAN) {
-                return slot.getFaction();
+                return slot.findFaction();
             }
         }
 
@@ -80,7 +81,7 @@ public class StandardLoadingScene extends LoadingScene {
 
     private final @NotNull ClientScene next;
 
-    private boolean drawn;
+    private boolean ready;
     private boolean prepared;
     private @Nullable String taskTitle;
     private @NotNull Stage stage;
@@ -133,11 +134,11 @@ public class StandardLoadingScene extends LoadingScene {
         this.title      = mapName;
         this.players    = standard.getTexts().joinPlayers(names);
         this.faction    = faction;
-        this.titleStyle = TextStyle.builder(standard.getLook().getFont().getDefaultStyle()).setScale(TITLE_SCALE).build();
+        this.titleStyle = new TextStyle.Builder(standard.getLook().getFont().getDefaultStyle()).setScale(TITLE_SCALE).build();
 
         this.next = next;
 
-        this.drawn     = false;
+        this.ready     = false;
         this.prepared  = false;
         this.taskTitle = null;
         this.stage     = Stage.LOADING;
@@ -151,7 +152,7 @@ public class StandardLoadingScene extends LoadingScene {
     }
 
     /**
-     * Finds the scene that loads. The default finds the scene this scene covers ({@link SceneSwitcher#getCoveredScene}).
+     * Finds the scene that loads. The default finds the scene this scene covers ({@link SceneSwitcher#findCoveredScene}).
      * <p>
      * Finds the scene of the game until the loading scene hands over to it.
      *
@@ -182,7 +183,7 @@ public class StandardLoadingScene extends LoadingScene {
 
         SceneSwitcher<SceneClient, Canvas, ClientScene> scenes = this.standard.getClient().getScenes();
 
-        if (scenes.getScene() != this || scenes.getPendingScene() != null) {
+        if (scenes.findScene() != this || scenes.findPendingScene() != null) {
             return;
         }
 
@@ -197,9 +198,9 @@ public class StandardLoadingScene extends LoadingScene {
     /**
      * Advances the tasks of the scene that loads by one frame. Called at each update while a scene loads.
      * <p>
-     * Prepares the scene of the game once, after a frame of the loading scene is drawn; a scene that queued tasks gets a frame that shows the
-     * empty bar before they run. Then advances the tasks within {@link #LOADING_BUDGET_NANOSECONDS} and ends the loading in the frame of the last
-     * step.
+     * Prepares the scene of the game once, after the first drawn frame of the loading scene, or at the second call if no frame was drawn; a scene
+     * that queued tasks gets a frame that shows the empty bar before they run. Then advances the tasks within {@link #LOADING_BUDGET_NANOS} and
+     * ends the loading in the frame of the last step.
      *
      * @param scene the scene that loads
      * @param time  the client time in milliseconds
@@ -207,14 +208,16 @@ public class StandardLoadingScene extends LoadingScene {
      */
     @Override
     protected boolean advanceLoading(@NotNull ClientScene scene, long time) {
-        if (!this.drawn) {
+        if (!this.ready) {
+            this.ready = true;
+
             return true;
         }
 
         LoadingService loading = this.getLoading();
 
         if (this.prepared) {
-            loading.advance(LOADING_BUDGET_NANOSECONDS);
+            loading.advance(LOADING_BUDGET_NANOS);
         } else {
             this.prepared = true;
 
@@ -259,7 +262,7 @@ public class StandardLoadingScene extends LoadingScene {
         font.draw(surface, this.title, (width - font.measure(this.title, this.titleStyle)) * HALF, top, color, this.titleStyle);
         font.draw(surface, this.players, (width - font.measure(this.players)) * HALF, top + titleHeight + LINE_GAP, color);
 
-        String running = this.getLoading().getTitle();
+        String running = this.getLoading().findTitle();
 
         if (running != null) {
             this.taskTitle = running;
@@ -277,7 +280,7 @@ public class StandardLoadingScene extends LoadingScene {
             font.draw(surface, shownTitle, (width - font.measure(shownTitle)) * HALF, barTop + BAR_HEIGHT + LINE_GAP, color);
         }
 
-        this.drawn = true;
+        this.ready = true;
     }
 
     /**
@@ -296,7 +299,7 @@ public class StandardLoadingScene extends LoadingScene {
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * Cancels the tasks of the scene of the game that still run, and closes the scene of the game if the loading scene has not handed over to
-     * it, also when the switch to it is still requested ({@link SceneSwitcher#getPendingScene}) because the switcher closes; a scene of the game
+     * it, also when the switch to it is still requested ({@link SceneSwitcher#findPendingScene}) because the switcher closes; a scene of the game
      * that failed to open is closed already.
      */
     @Override
@@ -307,7 +310,7 @@ public class StandardLoadingScene extends LoadingScene {
 
         super.close();
 
-        boolean waiting = closed == Stage.HANDING_OVER && this.standard.getClient().getScenes().getPendingScene() == this.next;
+        boolean waiting = closed == Stage.HANDING_OVER && this.standard.getClient().getScenes().findPendingScene() == this.next;
 
         if (closed != Stage.LOADING && !waiting) {
             return;

@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
-import org.fogofwarlabs.sc4j.engine.app.ReplayLibrary;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraFollow;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.file.GameFileLibrary;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
@@ -27,7 +28,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -51,7 +51,7 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
      */
     public static final int SNAPSHOT_INTERVAL = 1000;
 
-    private final @NotNull Path file;
+    private final @NotNull LocalFile file;
 
     private @Nullable SceneLoadingTask preparation;
     private @Nullable GamePlayback preparedPlayback;
@@ -68,7 +68,7 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
      * @param standard the shared services of the default scenes
      * @param file     the replay file, in a replay format of the run that plays games back
      */
-    public StandardReplayScene(@NotNull StandardClient standard, @NotNull Path file) {
+    public StandardReplayScene(@NotNull StandardClient standard, @NotNull LocalFile file) {
         super(standard);
 
         this.file = file;
@@ -262,13 +262,13 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
     }
 
     /**
-     * Reads the replay for playback through the replay format of the run that recognizes its contents ({@link ReplayLibrary#read}).
+     * Reads the replay for playback through the replay format of the run that recognizes its contents ({@link GameFileLibrary#readPlayback}).
      *
      * @return the read playback
      * @throws IOException if the replay cannot be read or no replay format of the run plays it
      */
     private @NotNull GamePlayback readPlayback() throws IOException {
-        return this.getStandard().getReplays().read(this.file);
+        return this.getStandard().getClient().getRun().getReplays().readPlayback(this.file);
     }
 
     /**
@@ -294,10 +294,10 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
      * seek as a jump in the screen's frame time ({@link GameScreen#setPaused}, {@link GameScreen#reportTimeJump}), then runs the ticks of the
      * seek or plays the ticks the time allows at the playback speed, then centers the camera on the followed unit ({@link CameraFollow#update}).
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param elapsedMillis the time since the last update in milliseconds
      */
     @Override
-    protected void updateSession(long elapsedMilliseconds) {
+    protected void updateSession(long elapsedMillis) {
         ReplayPlayer playing = this.getPlayer();
 
         if (this.restarted) {
@@ -314,7 +314,7 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
             shown.reportTimeJump();
         }
 
-        playing.update(elapsedMilliseconds);
+        playing.update(elapsedMillis);
 
         CameraFollow following = this.follow;
 

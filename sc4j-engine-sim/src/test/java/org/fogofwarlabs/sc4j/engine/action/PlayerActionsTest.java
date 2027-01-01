@@ -55,7 +55,7 @@ final class PlayerActionsTest {
         }
 
         @Override
-        public @Nullable OrderType getOrderType(@NotNull Unit unit) {
+        public @Nullable OrderType findOrderType(@NotNull Unit unit) {
             return null;
         }
 
@@ -70,7 +70,7 @@ final class PlayerActionsTest {
         }
 
         @Override
-        public @Nullable Unit getOrderTargetUnit(@NotNull Unit unit) {
+        public @Nullable Unit findOrderTargetUnit(@NotNull Unit unit) {
             return null;
         }
 
@@ -334,12 +334,12 @@ final class PlayerActionsTest {
         }
 
         @Override
-        public @Nullable TechType getResearchedTech(@NotNull Unit producer) {
+        public @Nullable TechType findResearchedTech(@NotNull Unit producer) {
             return null;
         }
 
         @Override
-        public @Nullable UpgradeType getResearchedUpgrade(@NotNull Unit producer) {
+        public @Nullable UpgradeType findResearchedUpgrade(@NotNull Unit producer) {
             return null;
         }
 
@@ -446,7 +446,7 @@ final class PlayerActionsTest {
         }
 
         @Override
-        public @Nullable Unit getConstructedBuilding(@NotNull Unit worker) {
+        public @Nullable Unit findConstructedBuilding(@NotNull Unit worker) {
             return null;
         }
 
@@ -549,7 +549,7 @@ final class PlayerActionsTest {
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.setRallyPoint(request, keep, 0, 0));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.checkTraining(request, keep, this.scenario.getKeeper()));
         Assertions.assertEquals(0, game.getSystem(ProductionSystem.KEY).getQueueLength(keep));
-        Assertions.assertNotSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(keeper));
+        Assertions.assertNotSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).findOrderType(keeper));
         Assertions.assertEquals(GOLD, game.getSystem(EconomySystem.KEY).getAmount(raiders, this.scenario.getGold()));
     }
 
@@ -579,8 +579,8 @@ final class PlayerActionsTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(wardens, this.scenario.getGold(), 0);
 
-        Assertions.assertSame(this.scenario.getGold(), actions.checkTraining(request, keep, this.scenario.getKeeper()).getResourceKind());
-        Assertions.assertSame(this.scenario.getGold(), actions.train(request, keep, this.scenario.getKeeper()).getResourceKind());
+        Assertions.assertSame(this.scenario.getGold(), actions.checkTraining(request, keep, this.scenario.getKeeper()).findResourceKind());
+        Assertions.assertSame(this.scenario.getGold(), actions.train(request, keep, this.scenario.getKeeper()).findResourceKind());
 
         game.getSystem(EconomySystem.KEY).setAmount(wardens, this.scenario.getGold(), GOLD);
 
@@ -714,7 +714,7 @@ final class PlayerActionsTest {
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.assignOrder(preview, keeper, this.scenario.getMove(), target));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.setRallyPoint(preview, keep, 0, 0));
         Assertions.assertEquals(0, game.getSystem(ProductionSystem.KEY).getQueueLength(keep));
-        Assertions.assertNotSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(keeper));
+        Assertions.assertNotSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).findOrderType(keeper));
         Assertions.assertEquals(GOLD, game.getSystem(EconomySystem.KEY).getAmount(wardens, this.scenario.getGold()));
     }
 
@@ -774,7 +774,7 @@ final class PlayerActionsTest {
         Assertions.assertSame(this.scenario.getMove(), verdicts.findOrderType(1));
         Assertions.assertSame(ActionVerdict.ALLOWED, verdicts.getVerdict(1));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, verdicts.getVerdict(2));
-        Assertions.assertSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(keeper));
+        Assertions.assertSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).findOrderType(keeper));
 
         OrderType move = this.scenario.getMove();
 
@@ -874,9 +874,9 @@ final class PlayerActionsTest {
         OrderTarget target = OrderTarget.ofPoint(0, 0);
 
         Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.assignOrder(command, keeper, this.scenario.getMove(), target));
-        Assertions.assertNotSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(keeper));
+        Assertions.assertNotSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).findOrderType(keeper));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.assignOrder(actions.getRequest(wardens), keeper, this.scenario.getMove(), target));
-        Assertions.assertSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(keeper));
+        Assertions.assertSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).findOrderType(keeper));
     }
 
     @Test
@@ -889,7 +889,7 @@ final class PlayerActionsTest {
         ActionRequest command = ActionRequest.ofCommand(wardens, new SurrenderCommandType(COMMAND_ID));
         Unit keeper = this.findUnit(game, wardens, this.scenario.getKeeper());
         OrderType move = this.scenario.getMove();
-        OrderType current = orders.getOrderType(keeper);
+        OrderType current = orders.findOrderType(keeper);
         OrderTarget target = OrderTarget.ofPoint(0, 0);
 
         Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.assignOrder(command, keeper, move, target, true));
@@ -897,7 +897,7 @@ final class PlayerActionsTest {
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.assignOrder(request.getPreview(), keeper, move, target, true));
         Assertions.assertEquals(0, orders.getQueuedOrderCount(keeper), "a preview changes nothing");
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.assignOrder(request, keeper, move, target, true));
-        Assertions.assertSame(current, orders.getOrderType(keeper), "the current order stays");
+        Assertions.assertSame(current, orders.findOrderType(keeper), "the current order stays");
         Assertions.assertEquals(1, orders.getQueuedOrderCount(keeper));
     }
 
@@ -971,8 +971,8 @@ final class PlayerActionsTest {
     private @NotNull Unit findUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() == owner && unit.getType() == type) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findOwner() == owner && unit.findType() == type) {
                 return unit;
             }
         }

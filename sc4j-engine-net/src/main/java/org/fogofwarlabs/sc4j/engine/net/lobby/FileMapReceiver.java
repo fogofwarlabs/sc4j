@@ -1,12 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.net.transfer.FileTransferSink;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 /**
  * Receives a map into a file ({@link MapReceiver}) of at most a largest length and hands the complete file to a {@link Keeper}.
@@ -27,7 +26,7 @@ public final class FileMapReceiver implements MapReceiver {
          * @param file the complete, closed file with the map reference's digest; deleted after the call unless it was moved
          * @throws IOException if the file is no map of the game's format or cannot be kept
          */
-        void keep(@NotNull Path file) throws IOException;
+        void keep(@NotNull LocalFile file) throws IOException;
     }
 
     /**
@@ -39,19 +38,19 @@ public final class FileMapReceiver implements MapReceiver {
      * @return the created {@link FileMapReceiver} instance
      * @throws IOException if the file cannot be opened or another receiver holds it
      */
-    public static @NotNull FileMapReceiver open(@NotNull Path file, long maximumLength, @NotNull Keeper keeper) throws IOException {
+    public static @NotNull FileMapReceiver open(@NotNull LocalFile file, long maximumLength, @NotNull Keeper keeper) throws IOException {
         return new FileMapReceiver(file, FileTransferSink.open(file, maximumLength), keeper);
     }
 
 
-    private final @NotNull Path file;
+    private final @NotNull LocalFile file;
     private final @NotNull FileTransferSink sink;
     private final @NotNull Keeper keeper;
 
     private boolean damaged;
     private boolean released;
 
-    private FileMapReceiver(@NotNull Path file, @NotNull FileTransferSink sink, @NotNull Keeper keeper) {
+    private FileMapReceiver(@NotNull LocalFile file, @NotNull FileTransferSink sink, @NotNull Keeper keeper) {
         this.file   = file;
         this.sink   = sink;
         this.keeper = keeper;
@@ -63,7 +62,7 @@ public final class FileMapReceiver implements MapReceiver {
     /**
      * @return the file the map is received into
      */
-    public @NotNull Path getFile() {
+    public @NotNull LocalFile getFile() {
         return this.file;
     }
 
@@ -143,7 +142,7 @@ public final class FileMapReceiver implements MapReceiver {
         try {
             this.keeper.keep(this.file);
         } finally {
-            Files.deleteIfExists(this.file);
+            this.file.delete();
         }
     }
 
@@ -163,7 +162,7 @@ public final class FileMapReceiver implements MapReceiver {
 
         try {
             if (this.damaged || this.sink.getLength() == 0L) {
-                Files.deleteIfExists(this.file);
+                this.file.delete();
             }
         } finally {
             this.sink.close();

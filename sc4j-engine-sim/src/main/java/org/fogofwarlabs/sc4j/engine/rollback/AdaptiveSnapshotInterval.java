@@ -142,7 +142,7 @@ public final class AdaptiveSnapshotInterval {
         }
 
         int aheadTicks = Math.max(0, presentTick - confirmedTick);
-        int chosen = this.chooseInterval(current, aheadTicks, tickRate.toNanoseconds(1L));
+        int chosen = this.chooseInterval(current, aheadTicks, tickRate.toNanos(1L));
 
         if (chosen != current) {
             this.resetCounts();

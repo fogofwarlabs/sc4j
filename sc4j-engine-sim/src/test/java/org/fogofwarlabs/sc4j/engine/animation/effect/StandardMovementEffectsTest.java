@@ -35,7 +35,7 @@ final class StandardMovementEffectsTest {
         }
 
         @Override
-        public @Nullable VisualType getVisualType() {
+        public @Nullable VisualType findVisualType() {
             return null;
         }
 

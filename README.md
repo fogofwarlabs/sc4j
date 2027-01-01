@@ -25,6 +25,7 @@ SC4J (Simulation Core for Java) is an engine for real-time strategy games. A gam
 - Rooms and games on the local network; Beacon.Link rooms, chat, whispers, friends and presence without a central server.
 - Launcher that lists, installs and updates mods, asks for their settings, starts their runs and runs a Beacon.Link node while it is open.
 - Mod runtime that runs one mod per session in its own class loader.
+- Permissions: a mod reaches files outside its own folder and the network only after the user allows it in a window of the launcher; code that goes around the engine is refused before it loads.
 - Engine API listed per module and checked by the build ([API policy](docs/api-policy.md)).
 
 This repository holds the engine, the runtime, the launcher, Beacon.Link and two example mods: [`mods/example/`](mods/example/) (id `example`), a small game on the engine's default client, and [`mods/example-client/`](mods/example-client/) (id `example-client`), a mod with its own client. The examples are for mod authors and are not in the user package. The StarCraft: Remastered mod and SC:R Crossover have their own repositories: [sc4j-scr](https://github.com/fogofwarlabs/sc4j-scr), [sc4j-scr-crossover](https://github.com/fogofwarlabs/sc4j-scr-crossover).
@@ -39,7 +40,7 @@ Each GitHub release has one user package per platform: `SC4J-<version>-<platform
 
 SC4J keeps its user files in `userdata/` of the install folder, created at the first start.
 
-The launcher updates itself from the SC4J releases of its own platform. An update also replaces the mod jars the package ships (listed in `launcher/package-mods.txt`) and removes the jars an older package shipped but the new one does not; `userdata/` and the other jars of `mods/` stay, and a shipped jar the player deleted is not added again.
+The launcher updates itself from the SC4J releases of its own platform. An update replaces the programs and removes mods that came with an older package; `userdata/` and the mods you installed stay.
 
 The launcher installs a mod from the latest release of a GitHub repository (`owner/name`), typed in or chosen from the mod catalog [`fogofwarlabs/sc4j-mods`](https://github.com/fogofwarlabs/sc4j-mods).
 
@@ -58,7 +59,7 @@ Building from source needs JDK 25; the Gradle wrapper fetches Gradle. Run the co
 | `.\gradlew.bat distribution` | user package of this platform in `build/distributions/SC4J-<version>-<platform>.zip` |
 | `.\gradlew.bat :sc4j-beaconlink-node:installDist` | headless Beacon.Link node in `sc4j-beaconlink-node/build/install/sc4j-beaconlink-node/` |
 
-The launcher of the development install lists every jar in `build/dev-install/mods/`. A mod of another repository installs there with `installMod -Psc4j.install=<this repository>\build\dev-install`; `devInstall` keeps that jar and removes the mod jars an older package shipped.
+The launcher of the development install lists every jar in `build/dev-install/mods/`. A mod of another repository installs there with `installMod -Psc4j.install=<this repository>\build\dev-install`; `devInstall` keeps that jar.
 
 ## Documentation
 
@@ -66,6 +67,7 @@ The launcher of the development install lists every jar in `build/dev-install/mo
 |---|---|
 | [Mod author guide](docs/mod-guide.md) | making a mod |
 | [Mod template](https://github.com/fogofwarlabs/sc4j-mod-template) | a mod to start from that builds, runs and installs |
+| [Client control](docs/client-control.md) | controlling a mod's client from an external program |
 | [Engine API policy](docs/api-policy.md) | API scope, versions, internal elements |
 | [Beacon.Link protocol](docs/beaconlink/protocol.md) | wire protocol and files |
 | [Beacon.Link operator guide](docs/beaconlink/operator.md) | running a node for other players |
@@ -74,8 +76,4 @@ The launcher of the development install lists every jar in `build/dev-install/mo
 
 ## Licence
 
-[Apache License 2.0](LICENSE). [NOTICE](NOTICE) lists the third-party material of the repository and its distributions; the licence texts are in [`licenses/`](licenses/).
-
-| Material | Licence | Details |
-|---|---|---|
-| Libraries of the distributions (LWJGL, JavaCPP, FFmpeg, OpenJFX and others) | their own licences | [NOTICE](NOTICE), [`licenses/`](licenses/) |
+[Apache License 2.0](LICENSE). The libraries of the distributions (LWJGL, JavaCPP, FFmpeg, OpenJFX and others) have their own licences. [NOTICE](NOTICE) lists the third-party material of the repository and its distributions; the licence texts are in [`licenses/`](licenses/).

@@ -8,23 +8,17 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasPacker;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.build.SpriteSheetBuilder;
 import org.jetbrains.annotations.NotNull;
 
-import javax.imageio.ImageIO;
-import java.awt.*;
-import java.awt.color.ColorSpace;
-import java.awt.image.*;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.*;
-import java.util.List;
 
 /**
- * Reads a sprite sheet definition of a pack and its PNG layers into a {@link SpriteSheet}: a grid of {@code columns} by {@code rows} cells
+ * Reads a sprite sheet definition of a pack and its picture layers into a {@link SpriteSheet}: a grid of {@code columns} by {@code rows} cells
  * of {@code frameWidth} by {@code frameHeight} pixels, frame {@code row * columns + column}, with one anchor for every frame.
  * <p>
- * Each layer names its role by the role names of the pack ({@link PackAssets#addLayerRole}) and its PNG picture of the whole grid. A colour
+ * Each layer names its role by the role names of the pack ({@link PackAssets#addLayerRole}) and its picture of the whole grid. A colour
  * or data role reads the picture as RGBA; a scalar role reads one channel ({@code "channel"}, by default red for every scalar role, grey for a
- * greyscale PNG) as 8-bit values, a palette PNG through its palette colours and transparency. Every picture is the layer of the whole atlas and
- * every frame is its grid cell, unless the definition asks to cut every frame to its visible box ({@code "trimmed": true},
+ * greyscale picture) as 8-bit values, a palette picture through its palette colours and transparency. Every picture is the layer of the whole atlas
+ * and every frame is its grid cell, unless the definition asks to cut every frame to its visible box ({@code "trimmed": true},
  * {@link SpriteSheetBuilder}).
  */
 final class PackSpriteSheetUtils {
@@ -90,19 +84,7 @@ final class PackSpriteSheetUtils {
     private static final int RED_SHIFT = 16;
     private static final int GREEN_SHIFT = 8;
     private static final int BLUE_SHIFT = 0;
-    private static final int CHANNEL_MASK = 0xFF;
     private static final int RGB_MASK = 0xFFFFFF;
-
-    /**
-     * The value of the alpha channel of a picture without alpha.
-     */
-    private static final byte OPAQUE_VALUE = (byte) 0xFF;
-
-    /**
-     * The sample sizes of a greyscale picture whose samples are read as they are stored, the high byte of a wider one.
-     */
-    private static final int GREY_SAMPLE_SIZE = 8;
-    private static final int WIDE_GREY_SAMPLE_SIZE = 16;
 
     /**
      * The largest atlas width and height of a trimmed sheet.
@@ -114,18 +96,14 @@ final class PackSpriteSheetUtils {
     private static final int FRAME_PADDING = 2;
 
     /**
-     * The signature that starts every PNG file.
-     */
-    private static final byte @NotNull [] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-
-    /**
      * Reads a sprite sheet.
      *
      * @param source         the pack files
      * @param definitionPath the pack path of the sprite sheet definition
      * @param roles          the layer roles of the pack by their names
      * @return the sprite sheet
-     * @throws IOException if a file cannot be read, a picture is not a PNG of the grid's size, a layer names an unknown or repeated role or a field is invalid
+     * @throws IOException if a file cannot be read, a picture is not of the grid's size, a layer names an unknown or repeated role or a field is
+     *                     invalid
      */
     static @NotNull SpriteSheet read(@NotNull ResourceFiles source, @NotNull String definitionPath,
                                      @NotNull Map<@NotNull String, @NotNull LayerRole> roles) throws IOException {
@@ -166,7 +144,7 @@ final class PackSpriteSheetUtils {
                 }
             }
 
-            BufferedImage image = readPicture(source, definitionPath, layer.getText(IMAGE_FIELD), sheetWidth, sheetHeight);
+            PixelStorage image = readPicture(source, definitionPath, layer.getText(IMAGE_FIELD), sheetWidth, sheetHeight);
 
             layers.add(SheetLayer.of(role, readStorage(layer, role, image)));
         }
@@ -178,7 +156,7 @@ final class PackSpriteSheetUtils {
             return buildTrimmed(layers, frameWidth, frameHeight, columns, rows, anchorX, anchorY);
         }
 
-        SpriteLayout.Builder layout = SpriteLayout.builder(frameWidth, frameHeight, sheetWidth, sheetHeight).setAnchor(anchorX, anchorY);
+        SpriteLayout.Builder layout = new SpriteLayout.Builder(frameWidth, frameHeight, sheetWidth, sheetHeight).setAnchor(anchorX, anchorY);
 
         for (int frameIndex = 0; frameIndex < columns * rows; frameIndex++) {
             layout.addFrame(new SpriteFrame(0, 0, frameWidth, frameHeight, frameIndex % columns * frameWidth, frameIndex / columns * frameHeight));
@@ -188,7 +166,7 @@ final class PackSpriteSheetUtils {
     }
 
     private static @NotNull PixelStorage readStorage(@NotNull JsonObjectReader layer, @NotNull LayerRole role,
-                                                     @NotNull BufferedImage image) throws IOException {
+                                                     @NotNull PixelStorage image) throws IOException {
         String channelName = layer.findText(CHANNEL_FIELD);
 
         if (role.getKind() != RoleKind.SCALAR) {
@@ -196,7 +174,7 @@ final class PackSpriteSheetUtils {
                 throw Exceptions.newIOException("{0}: only a scalar layer reads one channel.", layer.getLocation(CHANNEL_FIELD));
             }
 
-            return PixelStorage.ofRgba(image.getWidth(), image.getHeight(), readArgbPixels(image));
+            return image;
         }
 
         Channel channel = Channel.RED;
@@ -301,37 +279,16 @@ final class PackSpriteSheetUtils {
     }
 
     /**
-     * Reads one channel of every pixel of a picture, row-major. A greyscale picture of 8- or 16-bit samples without alpha gives its grey as
-     * stored (the high byte of a 16-bit sample) for red, green and blue, and an opaque alpha; every other picture, a palette picture with its
-     * transparency included, reads through its ARGB colours ({@link #readArgbPixels}).
+     * Reads one channel of every pixel of a picture, row-major.
      *
      * @param picture the picture
      * @param channel the channel, {@link Channel#RED}, {@link Channel#GREEN}, {@link Channel#BLUE} or {@link Channel#ALPHA}
      * @return the values, {@code width * height} of them
      * @throws IllegalArgumentException if the channel is a constant
      */
-    static byte @NotNull [] readChannel(@NotNull BufferedImage picture, @NotNull Channel channel) {
-        Raster raster = picture.getRaster();
-        byte[] values = new byte[picture.getWidth() * picture.getHeight()];
-
-        if (isStoredGrey(picture)) {
-            if (channel == Channel.ALPHA) {
-                Arrays.fill(values, OPAQUE_VALUE);
-
-                return values;
-            }
-
-            int[] samples = raster.getSamples(0, 0, picture.getWidth(), picture.getHeight(), 0, (int[]) null);
-            int shift = raster.getSampleModel().getSampleSize(0) - GREY_SAMPLE_SIZE;
-
-            for (int index = 0; index < values.length; index++) {
-                values[index] = (byte) (samples[index] >>> shift);
-            }
-
-            return values;
-        }
-
-        int[] pixels = readArgbPixels(picture);
+    static byte @NotNull [] readChannel(@NotNull PixelStorage picture, @NotNull Channel channel) {
+        int[] pixels = readColors(picture);
+        byte[] values = new byte[pixels.length];
         int shift = switch (channel) {
             case RED -> RED_SHIFT;
             case GREEN -> GREEN_SHIFT;
@@ -341,51 +298,30 @@ final class PackSpriteSheetUtils {
         };
 
         for (int index = 0; index < values.length; index++) {
-            values[index] = (byte) (pixels[index] >>> shift & CHANNEL_MASK);
+            values[index] = (byte) (pixels[index] >>> shift);
         }
 
         return values;
     }
 
     /**
-     * Checks whether a picture is greyscale with one band of 8- or 16-bit samples and no palette.
-     *
-     * @param picture the picture
-     * @return {@code true} if its samples are its grey values, {@code false} otherwise
-     */
-    private static boolean isStoredGrey(@NotNull BufferedImage picture) {
-        ColorModel colorModel = picture.getColorModel();
-        Raster raster = picture.getRaster();
-        int sampleSize = raster.getSampleModel().getSampleSize(0);
-
-        return raster.getNumBands() == 1 && !(colorModel instanceof IndexColorModel) && colorModel.getColorSpace().getType() == ColorSpace.TYPE_GRAY &&
-               (sampleSize == GREY_SAMPLE_SIZE || sampleSize == WIDE_GREY_SAMPLE_SIZE);
-    }
-
-    /**
-     * Returns the pixels of a picture as non-premultiplied ARGB values, row-major: the picture drawn once into an ARGB picture of its size.
+     * Returns the pixels of a picture as straight-alpha ARGB values, row-major.
      *
      * @param picture the picture
      * @return the pixels, {@code width * height} values
      */
-    static int @NotNull [] readArgbPixels(@NotNull BufferedImage picture) {
-        BufferedImage argb = new BufferedImage(picture.getWidth(), picture.getHeight(), BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = argb.createGraphics();
+    static int @NotNull [] readColors(@NotNull PixelStorage picture) {
+        int[] colors = new int[picture.getWidth() * picture.getHeight()];
 
-        try {
-            graphics.setComposite(AlphaComposite.Src);
-            graphics.drawImage(picture, 0, 0, null);
-        } finally {
-            graphics.dispose();
-        }
+        picture.copyValues(0, 0, picture.getWidth(), picture.getHeight(), colors, 0);
 
-        return ((DataBufferInt) argb.getRaster().getDataBuffer()).getData();
+        return colors;
     }
 
-    private static @NotNull BufferedImage readPicture(@NotNull ResourceFiles source, @NotNull String definitionPath,
-                                                      @NotNull String picture, int width, int height) throws IOException {
+    private static @NotNull PixelStorage readPicture(@NotNull ResourceFiles source, @NotNull String definitionPath,
+                                                     @NotNull String picture, int width, int height) throws IOException {
         String path = PackSource.resolveSibling(definitionPath, picture);
-        BufferedImage image = readImage(source, definitionPath, path);
+        PixelStorage image = readImage(source, definitionPath, path);
 
         if (image.getWidth() != width || image.getHeight() != height) {
             throw Exceptions.newIOException("{0}: the picture {1} is {2}x{3}, the frame grid needs {4}x{5}.",
@@ -396,24 +332,20 @@ final class PackSpriteSheetUtils {
     }
 
     /**
-     * Reads a PNG picture of a pack. Pictures of other formats are refused.
+     * Reads a picture of a pack, a PNG or JPEG file ({@link PictureCodecs#STANDARD}).
      *
      * @param source         the pack files
      * @param definitionPath the pack path of the file that names the picture, for diagnostics
      * @param path           the pack path of the picture
      * @return the picture
-     * @throws IOException if the file cannot be read or is not a readable PNG
+     * @throws IOException if the file cannot be read or is no readable picture
      */
-    static @NotNull BufferedImage readImage(@NotNull ResourceFiles source, @NotNull String definitionPath, @NotNull String path) throws IOException {
-        byte[] contents = source.read(path);
-        boolean png = Arrays.equals(contents, 0, Math.min(contents.length, PNG_SIGNATURE.length), PNG_SIGNATURE, 0, PNG_SIGNATURE.length);
-        BufferedImage image = png ? ImageIO.read(new ByteArrayInputStream(contents)) : null;
-
-        if (image == null) {
-            throw Exceptions.newIOException("{0}: the picture {1} is not a readable PNG.", definitionPath, path);
+    static @NotNull PixelStorage readImage(@NotNull ResourceFiles source, @NotNull String definitionPath, @NotNull String path) throws IOException {
+        try {
+            return PictureCodecs.STANDARD.read(source.read(path));
+        } catch (IOException exception) {
+            throw Exceptions.newIOException(exception, "{0}: the picture {1} cannot be read: {2}", definitionPath, path, exception.getMessage());
         }
-
-        return image;
     }
 
 

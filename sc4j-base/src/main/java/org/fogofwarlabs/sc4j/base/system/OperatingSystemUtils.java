@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.base.system;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -18,6 +19,7 @@ public final class OperatingSystemUtils {
     /**
      * @return the operating system name of the JVM ({@code os.name}), such as {@code Windows 11}, or an empty text when it has none
      */
+    @OpenToMods("Tells only the kind of system.")
     public static @NotNull String getCurrentSystemName() {
         return System.getProperty(NAME_PROPERTY, "");
     }

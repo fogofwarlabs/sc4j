@@ -44,7 +44,7 @@ public final class StringSetting extends SettingDefinition<String> {
     /**
      * @return the regular expression the whole value must match ({@code pattern}), or {@code null} for any text
      */
-    public @Nullable Pattern getPattern() {
+    public @Nullable Pattern findPattern() {
         return this.pattern;
     }
 
@@ -56,7 +56,7 @@ public final class StringSetting extends SettingDefinition<String> {
      */
     @Override
     @NotNull StringSetting withDefaultValue(@Nullable String defaultValue) {
-        return new StringSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+        return new StringSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage(),
                                  this.pattern);
     }
 
@@ -100,12 +100,12 @@ public final class StringSetting extends SettingDefinition<String> {
      * Runs the type's declarative checks on a value.
      *
      * @param value    the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @Override
     public void check(@NotNull String value, @NotNull ValidationResult.Builder problems) {
         if (this.pattern != null && !this.pattern.matcher(value).matches()) {
-            problems.addCheckFailure(ProblemCode.VALUE_PATTERN, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_PATTERN, this.getName(), this.findMessage(),
                                      "{0} does not match the pattern {1}.", value, this.pattern.pattern());
         }
     }

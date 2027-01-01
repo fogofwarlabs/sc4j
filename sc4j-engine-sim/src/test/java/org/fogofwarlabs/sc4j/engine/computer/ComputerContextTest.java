@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -26,8 +28,10 @@ final class ComputerContextTest {
     void a_computer_player_knows_what_its_player_sees_unless_omniscient() {
         Game game = this.createGame();
         StandardOrders orders = StandardOrders.find(game.getContent().getDefinition(), "test");
-        ComputerSettings settings = new ComputerSettings.Builder(orders.getGather(), orders.getAttackMove()).build();
-        ComputerSettings omniscient = new ComputerSettings.Builder(orders.getGather(), orders.getAttackMove()).setOmniscient(true).build();
+        OrderType gather = orders.getType(StandardOrder.GATHER);
+        OrderType attackMove = orders.getType(StandardOrder.ATTACK_MOVE);
+        ComputerSettings settings = new ComputerSettings.Builder(gather, attackMove).build();
+        ComputerSettings omniscient = new ComputerSettings.Builder(gather, attackMove).setOmniscient(true).build();
         Unit own = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.scenario.getScout(), NEAR, NEAR);
         Unit enemy = SkirmishScenario.spawnUnit(game, game.getPlayer(1), this.scenario.getScout(), FAR, FAR);
 
@@ -44,7 +48,7 @@ final class ComputerContextTest {
         Assertions.assertFalse(context.isKnown(enemy));
         Assertions.assertTrue(new ComputerContext(game, game.getPlayer(0), omniscient).isKnown(enemy));
         Assertions.assertEquals(1, context.getCount(this.scenario.getScout()));
-        Assertions.assertNull(context.getBase(), "no town hall");
+        Assertions.assertNull(context.findBase(), "no town hall");
     }
 
     private @NotNull Game createGame() {

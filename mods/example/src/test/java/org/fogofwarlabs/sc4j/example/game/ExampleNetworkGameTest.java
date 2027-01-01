@@ -19,27 +19,26 @@ import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.simulation.CompositeTickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.example.map.ExampleMaps;
 import org.fogofwarlabs.sc4j.example.order.ExampleOrders;
 import org.fogofwarlabs.sc4j.example.order.SetTickRateCommandType;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
-import org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory;
-import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
-import org.fogofwarlabs.sc4j.net.discovery.RoomSearch;
-import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
+import org.fogofwarlabs.sc4j.net.discovery.LanRoomNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -49,7 +48,7 @@ import java.util.function.BooleanSupplier;
  * Tests a network game of two people over UDP on 127.0.0.1 from a room of the example's room rules: the guest finds the host's published room
  * with its turn rate, joins it, and both pick a faction; the host's tick rate command of the example and the guest's worker order run at the same
  * tick on both machines, which keep the same state hash after every tick, see no desync and record the same replay, which plays back to the same
- * state hashes.
+ * state hashes. Both machines go back once to a state they saved while the commands were in transit.
  */
 final class ExampleNetworkGameTest {
     private static final long SEED = 20261218L;
@@ -57,8 +56,11 @@ final class ExampleNetworkGameTest {
     private static final int TICKS = 400;
 
     private static final int ORDER_TICK = 120;
-    private static final int CHANGED_TICK_MILLISECONDS = 25;
+    private static final int CHANGED_TICK_MILLIS = 25;
     private static final int NOT_CHANGED = -1;
+
+    private static final int SAVE_TICK = ORDER_TICK + 1;
+    private static final int RESTORE_TICK = 250;
 
     private static final int HOST_SLOT = 0;
     private static final int GUEST_SLOT = 1;
@@ -67,7 +69,6 @@ final class ExampleNetworkGameTest {
 
     private static final @NotNull String ROOM_NAME = "duel";
     private static final @NotNull String NO_PASSWORD = "";
-    private static final int ANY_PORT = 0;
     private static final long WAIT_SECONDS = 60L;
 
     /**
@@ -79,9 +80,9 @@ final class ExampleNetworkGameTest {
          * Creates the machine of a room's started network game.
          */
         private static @NotNull Machine of(@NotNull RoomSession<?> room) {
-            Game game = room.getNetworkGame().getGame();
-            GameSession session = room.getNetworkGame().getSession();
-            GameRecording recording = room.getRecording();
+            Game game = room.getNetworkGame().findGame();
+            GameSession session = room.getNetworkGame().findSession();
+            GameRecording recording = room.findRecording();
 
             Assertions.assertNotNull(game, "the room's game started");
             Assertions.assertNotNull(session, "the room's game started");
@@ -114,10 +115,11 @@ final class ExampleNetworkGameTest {
         }
 
         /**
-         * Runs the next tick if every machine is ready and its turns arrived; the person submits its command once at the order tick.
+         * Runs the next tick up to an end tick if every machine is ready and its turns arrived; the person submits its command once at the order
+         * tick.
          */
-        private void step(@NotNull ExampleOrders orders, @NotNull StartLocation hostStart) {
-            if (this.isDone()) {
+        private void step(@NotNull ExampleOrders orders, @NotNull StartLocation hostStart, int endTick) {
+            if (this.hasReached(endTick)) {
                 pollRoom(this.room);
 
                 return;
@@ -128,7 +130,7 @@ final class ExampleNetworkGameTest {
             if (this.room.runTick()) {
                 this.tickHashes.add(this.session.getSimulation().computeTickHash());
 
-                if (this.changeTick == NOT_CHANGED && this.game.getClock().getTickRate().getMilliseconds() == CHANGED_TICK_MILLISECONDS) {
+                if (this.changeTick == NOT_CHANGED && this.game.getClock().getTickRate().getMillis() == CHANGED_TICK_MILLIS) {
                     this.changeTick = this.game.getClock().getGameTime();
                 }
             }
@@ -139,8 +141,8 @@ final class ExampleNetworkGameTest {
          * host's start location.
          */
         private void order(@NotNull ExampleOrders orders, @NotNull StartLocation hostStart) {
-            Player person = this.session.getLocalPlayer();
-            CommandSink sink = this.session.getCommandSink();
+            Player person = this.session.findLocalPlayer();
+            CommandSink sink = this.session.findCommandSink();
 
             if (this.ordered || person == null || sink == null || this.game.getClock().getGameTime() != ORDER_TICK) {
                 return;
@@ -149,41 +151,59 @@ final class ExampleNetworkGameTest {
             if (person.getIndex() == HOST_SLOT) {
                 SetTickRateCommandType command = orders.getTickRateCommand();
 
-                sink.submit(person, command, command.create(CHANGED_TICK_MILLISECONDS));
+                sink.submit(person, command, command.create(CHANGED_TICK_MILLIS));
             } else {
                 IssueOrderCommandType command = orders.getStandardCommands().getOrderCommand();
                 Unit worker = ExampleGameScenario.findUnit(this.game, person, "north-worker");
 
                 Assertions.assertNotNull(worker, "the guest plays the north and has a worker");
 
-                sink.submit(person, command, command.create(this.game, worker, orders.getStandardOrders().getMove(),
+                sink.submit(person, command, command.create(this.game, worker, orders.getStandardOrders().getType(StandardOrder.MOVE),
                                                             OrderTarget.ofPoint(hostStart.getX(), hostStart.getY()), false));
             }
 
             this.ordered = true;
         }
 
-        private boolean isDone() {
-            return this.game.getClock().getGameTime() >= TICKS;
+        /**
+         * Goes back to a state; the state hashes of the dropped ticks are removed.
+         */
+        private void restore(@NotNull SimulationState state) {
+            state.restore();
+
+            this.tickHashes.subList(state.getTick(), this.tickHashes.size()).clear();
+            this.changeTick = NOT_CHANGED;
         }
 
-        private int getMismatchCount() {
-            NetworkSession network = this.room.getNetworkGame().getNetworkSession();
+        private boolean hasReached(int tick) {
+            return this.game.getClock().getGameTime() >= tick;
+        }
+
+        private int getDesyncCount() {
+            NetworkSession network = this.room.getNetworkGame().findNetworkSession();
 
             Assertions.assertNotNull(network, "the room's game started");
 
-            return network.getHashExchange().getDesyncMonitor().getMismatchCount();
+            return network.getHashExchange().getDesyncMonitor().getDesyncCount();
         }
     }
 
     private static void waitUntil(@NotNull BooleanSupplier condition, @NotNull Runnable round) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
 
-        while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+        while (!condition.getAsBoolean()) {
+            Assertions.assertTrue(System.nanoTime() < deadline, "the machines did not get there in time");
+
             round.run();
         }
+    }
 
-        Assertions.assertTrue(condition.getAsBoolean(), "the machines did not get there in time");
+    private static void runTo(@NotNull Machine first, @NotNull Machine second, @NotNull ExampleOrders orders, @NotNull StartLocation hostStart,
+                              int endTick) {
+        waitUntil(() -> first.hasReached(endTick) && second.hasReached(endTick), () -> {
+            first.step(orders, hostStart, endTick);
+            second.step(orders, hostStart, endTick);
+        });
     }
 
     private static void pollRoom(@NotNull RoomSession<?> room) {
@@ -194,16 +214,8 @@ final class ExampleNetworkGameTest {
         }
     }
 
-    private static void pollDirectory(@NotNull LanRoomDirectory directory) {
-        try {
-            directory.poll();
-        } catch (IOException exception) {
-            Assertions.fail(exception);
-        }
-    }
-
     private static @NotNull RoomSlot requireSlot(@NotNull RoomSession<?> room, int index) {
-        RoomState state = room.getLobby().getRoom();
+        RoomState state = room.getLobby().findRoom();
         RoomSlot slot = state == null ? null : state.findSlot(index);
 
         Assertions.assertNotNull(slot, "the room has the slot");
@@ -222,65 +234,34 @@ final class ExampleNetworkGameTest {
     }
 
     /**
-     * Hosts a room on a new network of this machine and publishes it in a room directory of that network.
+     * Hosts a room at a free port of this machine and publishes it.
      */
-    private static @NotNull RoomSession<InetSocketAddress> hostPublishedRoom(@NotNull RoomSessionFactory factory, @NotNull ModIdentity identity,
-                                                                             @NotNull ModRoomRules rules,
-                                                                             @NotNull RoomState room) throws IOException {
-        LanNetwork network = LanNetwork.open(new InetSocketAddress(LanRoomDirectory.LOOPBACK, ANY_PORT));
-        LanRoomDirectory directory;
-
-        try {
-            directory = new LanRoomDirectory(network, NetworkClock.SYSTEM, identity, List.of());
-        } catch (RuntimeException failure) {
-            network.close();
-
-            throw failure;
-        }
-
-        try {
-            return factory.host(network, rules, room, "host", NO_PASSWORD, directory, ROOM_NAME);
-        } catch (RuntimeException | IOException failure) {
-            directory.close();
-
-            throw failure;
+    private static @NotNull RoomSession<NetworkAddress> hostPublishedRoom(@NotNull RoomSessionFactory factory, @NotNull ModIdentity identity,
+                                                                          @NotNull ModRoomRules rules, @NotNull RoomState room) throws IOException {
+        try (LanRoomNetwork rooms = new LanRoomNetwork(identity, NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT))) {
+            return factory.host(rooms, rules, room, "host", NO_PASSWORD, ROOM_NAME);
         }
     }
 
     /**
-     * Searches the rooms of the host's network from a network of the guest, checks the turn rate of the room it finds and joins it.
+     * Searches the rooms at the host's address, checks the turn rate of the room it finds and joins it.
      */
-    private static @NotNull RoomSession<InetSocketAddress> joinPublishedRoom(@NotNull RoomSessionFactory factory, @NotNull ModIdentity identity,
-                                                                             @NotNull NetworkGameSettings settings,
-                                                                             @NotNull RoomSession<InetSocketAddress> host) throws IOException {
-        LanNetwork network = LanNetwork.open(new InetSocketAddress(LanRoomDirectory.LOOPBACK, ANY_PORT));
-        List<InetSocketAddress> hosts = List.of(host.getNetwork().getLocalAddress());
-        RoomJoin<InetSocketAddress> join;
+    private static @NotNull RoomSession<NetworkAddress> joinPublishedRoom(@NotNull RoomSessionFactory factory, @NotNull ModIdentity identity,
+                                                                          @NotNull NetworkGameSettings settings,
+                                                                          @NotNull RoomSession<NetworkAddress> host) throws IOException {
+        try (LanRoomNetwork rooms = new LanRoomNetwork(identity, host.getNetwork().getLocalAddress())) {
+            waitUntil(rooms::update, () -> pollRoom(host));
 
-        try (LanRoomDirectory directory = new LanRoomDirectory(network, NetworkClock.SYSTEM, identity, hosts)) {
-            RoomSearch<InetSocketAddress> search = directory.search();
+            Assertions.assertFalse(rooms.isSearchFailed());
+            Assertions.assertEquals(1, rooms.getRooms().size(), "the guest finds the host's room");
 
-            waitUntil(search::isComplete, () -> {
-                pollRoom(host);
-                pollDirectory(directory);
-            });
-
-            Assertions.assertFalse(search.isFailed());
-            Assertions.assertEquals(1, search.getRooms().size(), "the guest finds the host's room");
-
-            FoundRoom<InetSocketAddress> found = search.getRooms().getFirst();
+            FoundRoom<NetworkAddress> found = rooms.getRooms().getFirst();
 
             Assertions.assertEquals(ROOM_NAME, found.getDescription().getRoomName());
             Assertions.assertEquals(TURN_RATE, settings.readTurnRate(found.getDescription()), "the published room carries its turn rate");
 
-            join = directory.join(found, NO_PASSWORD);
-        } catch (RuntimeException | AssertionError failure) {
-            network.close();
-
-            throw failure;
+            return factory.join(rooms, found, NO_PASSWORD, "guest");
         }
-
-        return factory.join(network, join, "guest");
     }
 
     /**
@@ -305,9 +286,9 @@ final class ExampleNetworkGameTest {
 
         Assertions.assertEquals(NEUTRAL_SLOT + 1, players.size(), "both people and the map's neutral slot");
         Assertions.assertEquals(ControllerKind.HUMAN, players.get(HOST_SLOT).getControllerKind());
-        Assertions.assertSame(hostFaction, players.get(HOST_SLOT).getFaction(), "the host's faction choice");
+        Assertions.assertSame(hostFaction, players.get(HOST_SLOT).findFaction(), "the host's faction choice");
         Assertions.assertEquals(ControllerKind.HUMAN, players.get(GUEST_SLOT).getControllerKind());
-        Assertions.assertSame(guestFaction, players.get(GUEST_SLOT).getFaction(), "the guest's faction choice");
+        Assertions.assertSame(guestFaction, players.get(GUEST_SLOT).findFaction(), "the guest's faction choice");
         Assertions.assertEquals(ControllerKind.NEUTRAL, players.get(NEUTRAL_SLOT).getControllerKind());
     }
 
@@ -329,15 +310,15 @@ final class ExampleNetworkGameTest {
             Faction north = scenario.getContent().getFactions().get(0);
             Faction south = scenario.getContent().getFactions().get(1);
 
-            try (RoomSession<InetSocketAddress> host = hostPublishedRoom(factory, identity, rules, room);
-                 RoomSession<InetSocketAddress> guest = joinPublishedRoom(factory, identity, settings, host)) {
+            try (RoomSession<NetworkAddress> host = hostPublishedRoom(factory, identity, rules, room);
+                 RoomSession<NetworkAddress> guest = joinPublishedRoom(factory, identity, settings, host)) {
                 Runnable poll = () -> {
                     pollRoom(host);
                     pollRoom(guest);
                 };
 
                 waitUntil(() -> {
-                    RoomMember local = guest.getLobby().getLocalMember();
+                    RoomMember local = guest.getLobby().findLocalMember();
 
                     return local != null && local.getMapState() == LobbyMapState.PRESENT;
                 }, poll);
@@ -348,11 +329,11 @@ final class ExampleNetworkGameTest {
                 guest.getLobby().request(RoomChange.ready(true));
                 waitUntil(host::isReadyToStart, poll);
 
-                NetworkGameStart<InetSocketAddress> start = host.start(SEED);
+                NetworkGameStart<NetworkAddress> start = host.start(SEED);
 
                 waitUntil(() -> guest.getLobby().getLobbyState() == LobbyState.STARTED, poll);
 
-                NetworkGameStart<InetSocketAddress> guestStart = guest.getLobby().getStart();
+                NetworkGameStart<NetworkAddress> guestStart = guest.getLobby().findStart();
 
                 Assertions.assertNotNull(guestStart);
                 assertStartSetup(start.getSetup(), south, north);
@@ -364,10 +345,20 @@ final class ExampleNetworkGameTest {
 
                 host.reportReady();
                 guest.reportReady();
-                waitUntil(() -> first.isDone() && second.isDone(), () -> {
-                    first.step(orders, hostStart);
-                    second.step(orders, hostStart);
-                });
+                runTo(first, second, orders, hostStart, SAVE_TICK);
+
+                SimulationState firstState = first.session.getDriver().saveState();
+                SimulationState secondState = second.session.getDriver().saveState();
+
+                runTo(first, second, orders, hostStart, RESTORE_TICK);
+
+                List<Long> droppedHashes = List.copyOf(first.tickHashes);
+
+                first.restore(firstState);
+                second.restore(secondState);
+                runTo(first, second, orders, hostStart, TICKS);
+
+                Assertions.assertEquals(droppedHashes, first.tickHashes.subList(0, RESTORE_TICK), "the same ticks run again");
 
                 host.getNetworkGame().leave();
                 guest.getNetworkGame().leave();
@@ -384,8 +375,8 @@ final class ExampleNetworkGameTest {
                 }
 
                 Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
-                Assertions.assertEquals(0, first.getMismatchCount());
-                Assertions.assertEquals(0, second.getMismatchCount());
+                Assertions.assertEquals(0, first.getDesyncCount());
+                Assertions.assertEquals(0, second.getDesyncCount());
                 Assertions.assertEquals(first.changeTick, second.changeTick, "the tick rate changes at the same tick on both machines");
                 Assertions.assertTrue(first.changeTick > ORDER_TICK && first.changeTick <= latestTick, "the change ran at tick " + first.changeTick);
                 Assertions.assertTrue(firstDifference >= ORDER_TICK && firstDifference < TICKS,

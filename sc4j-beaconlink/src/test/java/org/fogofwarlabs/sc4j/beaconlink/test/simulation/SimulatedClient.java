@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.DatagramSink;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
@@ -100,7 +101,7 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
     /**
      * @return the NAT in front of the client, or {@code null} for a public host
      */
-    public @Nullable NatType getNat() {
+    public @Nullable NatType findNat() {
         return this.nat;
     }
 
@@ -108,8 +109,8 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
      * @return the local address the endpoint receives at: the host's public address
      */
     @Override
-    public @NotNull InetSocketAddress getLocalAddress() {
-        return this.address;
+    public @NotNull NetworkAddress getLocalAddress() {
+        return NetworkAddress.of(this.address);
     }
 
     /**
@@ -129,7 +130,7 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
      * @throws IOException if the endpoint is closed
      */
     @Override
-    public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
+    public void send(@NotNull ByteBuffer datagram, @NotNull NetworkAddress target) throws IOException {
         if (this.closed) {
             throw Exceptions.newIOException("The simulated client at {0} is closed.", this.address);
         }
@@ -137,7 +138,7 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
         byte[] bytes = new byte[datagram.remaining()];
 
         datagram.get(bytes);
-        this.sink.send(bytes, target);
+        this.sink.send(bytes, target.toSocketAddress());
     }
 
     /**
@@ -148,7 +149,7 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
      * @throws IOException if the endpoint is closed
      */
     @Override
-    public @Nullable InetSocketAddress receive(@NotNull ByteBuffer buffer) throws IOException {
+    public @Nullable NetworkAddress receive(@NotNull ByteBuffer buffer) throws IOException {
         if (this.closed) {
             throw Exceptions.newIOException("The simulated client at {0} is closed.", this.address);
         }
@@ -161,7 +162,7 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
 
         buffer.put(next.datagram, 0, Math.min(next.datagram.length, buffer.remaining()));
 
-        return next.source;
+        return NetworkAddress.of(next.source);
     }
 
     /**

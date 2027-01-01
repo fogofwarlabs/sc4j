@@ -83,7 +83,7 @@ final class RoomJoinTest {
         BeaconLinkClient client = this.scenario.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
                                                            this.scenario.openNat(type).openEndpoint());
 
-        this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
+        this.scenario.await(() -> client.findObservedAddress() != null, "the client registers");
 
         return client;
     }
@@ -130,7 +130,7 @@ final class RoomJoinTest {
         BeaconLinkClient hostElsewhere = this.scenario.openConnection(host, ParticipantIdentity.of(IDENTITY), List.of(ClientScenario.listed(node)));
         BeaconLinkClient joiner = this.openClient(node, NatType.PORT_RESTRICTED, IDENTITY);
 
-        this.scenario.await(() -> hostElsewhere.getObservedAddress() != null, "the host's other connection registers");
+        this.scenario.await(() -> hostElsewhere.findObservedAddress() != null, "the host's other connection registers");
 
         HostedRoom room = this.publish(host);
         HostedRoom otherRoom = this.publish(hostElsewhere);
@@ -208,7 +208,7 @@ final class RoomJoinTest {
 
         ParticipantChannel secondAccepted = this.awaitAccepted(room);
 
-        Assertions.assertEquals(ChannelState.OPEN, second.getState(), () -> "the second join fails: " + second.getFailure());
+        Assertions.assertEquals(ChannelState.OPEN, second.getState(), () -> "the second join fails: " + second.findFailure());
         Assertions.assertEquals(joiner.getParticipant(), secondAccepted.getPeer());
         Assertions.assertEquals(ChannelState.CLOSED, firstAccepted.getState(), "the host's standing channel closes");
         Assertions.assertTrue(second.send(ByteBuffer.wrap(new byte[]{4, 5})));
@@ -235,8 +235,8 @@ final class RoomJoinTest {
 
         Assertions.assertTrue(found.isPrivate());
         Assertions.assertTrue(found.isJoinable());
-        Assertions.assertEquals(IDENTITY.getModId(), Objects.requireNonNull(found.getIdentity()).getModId());
-        Assertions.assertEquals(IDENTITY.getModVersion(), found.getIdentity().getModVersion());
+        Assertions.assertEquals(IDENTITY.getModId(), Objects.requireNonNull(found.findIdentity()).getModId());
+        Assertions.assertEquals(IDENTITY.getModVersion(), found.findIdentity().getModVersion());
 
         ParticipantChannel guessed = guesser.joinRoom(found, "open barley");
         ParticipantChannel withoutPassword = friend.joinRoom(found);
@@ -244,9 +244,9 @@ final class RoomJoinTest {
         this.awaitSettled(guessed);
         this.awaitSettled(withoutPassword);
 
-        Assertions.assertEquals(ChannelFailure.JOIN_REFUSED, guessed.getFailure());
-        Assertions.assertEquals(JoinRefusal.WRONG_PASSWORD, guessed.getJoinRefusal());
-        Assertions.assertEquals(JoinRefusal.WRONG_PASSWORD, withoutPassword.getJoinRefusal());
+        Assertions.assertEquals(ChannelFailure.JOIN_REFUSED, guessed.findFailure());
+        Assertions.assertEquals(JoinRefusal.WRONG_PASSWORD, guessed.findJoinRefusal());
+        Assertions.assertEquals(JoinRefusal.WRONG_PASSWORD, withoutPassword.findJoinRefusal());
         Assertions.assertNull(room.acceptChannel());
 
         BeaconLinkClient joiner = this.openClient(node, NatType.ADDRESS_RESTRICTED, IDENTITY);
@@ -254,7 +254,7 @@ final class RoomJoinTest {
 
         this.awaitSettled(channel);
 
-        Assertions.assertEquals(ChannelState.OPEN, channel.getState(), () -> "the joiner is refused: " + channel.getJoinRefusal());
+        Assertions.assertEquals(ChannelState.OPEN, channel.getState(), () -> "the joiner is refused: " + channel.findJoinRefusal());
         Assertions.assertEquals(joiner.getParticipant(), this.awaitAccepted(room).getPeer());
 
         room.update(new RoomDescription(SETTINGS.getRoomName(), SETTINGS.getMapName(), 2, SETTINGS.getCapacity(), true, new byte[0]));
@@ -281,10 +281,10 @@ final class RoomJoinTest {
         this.awaitSettled(engineChannel);
         this.awaitSettled(modChannel);
 
-        Assertions.assertEquals(ChannelFailure.JOIN_REFUSED, engineChannel.getFailure());
-        Assertions.assertEquals(JoinRefusal.ENGINE_VERSION, engineChannel.getJoinRefusal());
-        Assertions.assertEquals(ChannelFailure.JOIN_REFUSED, modChannel.getFailure());
-        Assertions.assertEquals(JoinRefusal.MOD_VERSION, modChannel.getJoinRefusal());
+        Assertions.assertEquals(ChannelFailure.JOIN_REFUSED, engineChannel.findFailure());
+        Assertions.assertEquals(JoinRefusal.ENGINE_VERSION, engineChannel.findJoinRefusal());
+        Assertions.assertEquals(ChannelFailure.JOIN_REFUSED, modChannel.findFailure());
+        Assertions.assertEquals(JoinRefusal.MOD_VERSION, modChannel.findJoinRefusal());
         Assertions.assertNull(room.acceptChannel());
     }
 
@@ -302,8 +302,8 @@ final class RoomJoinTest {
 
         this.awaitSettled(channel);
 
-        Assertions.assertEquals(ChannelFailure.ROOM_NOT_FOUND, channel.getFailure());
-        Assertions.assertNull(channel.getJoinRefusal());
+        Assertions.assertEquals(ChannelFailure.ROOM_NOT_FOUND, channel.findFailure());
+        Assertions.assertNull(channel.findJoinRefusal());
     }
 
     @Test
@@ -338,7 +338,7 @@ final class RoomJoinTest {
 
             this.awaitSettled(channel);
 
-            Assertions.assertEquals(ChannelState.OPEN, channel.getState(), () -> "the joiner is refused: " + channel.getJoinRefusal());
+            Assertions.assertEquals(ChannelState.OPEN, channel.getState(), () -> "the joiner is refused: " + channel.findJoinRefusal());
             Assertions.assertEquals(joiner.getParticipant(), this.awaitAccepted(room).getPeer());
         } finally {
             for (RawClientScenario stranger : strangers) {
@@ -382,7 +382,7 @@ final class RoomJoinTest {
             joiner.sendSignal(node, target.getHost(), createJoinOffer(target, fingerprint, 3L, random));
             this.scenario.await(() -> standing.getState() == ChannelState.CLOSED, "a newer join replaces the channel");
 
-            Assertions.assertEquals(ChannelFailure.CLOSED_BY_PEER, standing.getFailure());
+            Assertions.assertEquals(ChannelFailure.CLOSED_BY_PEER, standing.findFailure());
             Assertions.assertNotSame(standing, host.openChannel(joiner.getParticipant()));
         }
     }
@@ -398,7 +398,7 @@ final class RoomJoinTest {
         this.awaitSettled(channel);
 
         Assertions.assertEquals(ChannelState.CLOSED, channel.getState());
-        Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, channel.getFailure());
+        Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, channel.findFailure());
         Assertions.assertNull(room.acceptChannel());
     }
 }

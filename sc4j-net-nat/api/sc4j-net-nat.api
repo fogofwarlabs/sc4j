@@ -1,17 +1,6 @@
-public final class org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState extends java.lang.Enum<org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState> {
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState ALLOWED;
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState BLOCKED;
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState CHECKING;
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState NOT_NEEDED;
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState NO_RULE;
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState UNKNOWN;
-  public static org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState[] values();
-}
-
 public interface org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall {
   public abstract boolean requestAllow(java.util.List<java.nio.file.Path>);
-  public abstract org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState check(java.nio.file.Path);
+  public abstract org.fogofwarlabs.sc4j.net.FirewallState check(java.nio.file.Path);
   public static java.nio.file.Path findCurrentProgram();
   public static org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall createDefault(org.fogofwarlabs.sc4j.base.work.WorkLane);
 }
@@ -27,8 +16,8 @@ public final class org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol extends
 
 public final class org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper implements java.io.Closeable {
   public int getInternalPort();
-  public java.lang.String getProblem();
-  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping getMapping();
+  public java.lang.String findProblem();
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping findMapping();
   public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState getState();
   public static boolean isPublicAddress(java.net.InetAddress);
   public static org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper start(int, org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration, org.fogofwarlabs.sc4j.base.work.WorkScope);
@@ -51,7 +40,7 @@ public final class org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguratio
   public int getLeaseSeconds();
   public java.lang.String getDescription();
   public java.net.InetSocketAddress getSearchAddress();
-  public java.util.List<java.net.InetSocketAddress> getGateways();
+  public java.util.List<java.net.InetSocketAddress> findGateways();
   public long getAnswerMillis();
   public static final int DEFAULT_GATEWAY_PORT = 5351;
   public static final java.lang.String DEFAULT_DESCRIPTION = "SC4J Beacon.Link";

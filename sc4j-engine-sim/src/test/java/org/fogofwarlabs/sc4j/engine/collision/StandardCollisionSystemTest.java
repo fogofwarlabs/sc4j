@@ -195,7 +195,7 @@ final class StandardCollisionSystemTest {
             });
             events.addListener(UnitBlockingEvent.TYPE, event -> {
                 answers.add("second " + event.getOtherUnit().getIndex() + " " + event.isBlocking());
-                event.setBlocking(event.getOtherUnit().getType() == this.tower);
+                event.setBlocking(event.getOtherUnit().findType() == this.tower);
             });
         });
         CollisionSystem collision = game.getSystem(CollisionSystem.KEY);

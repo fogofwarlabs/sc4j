@@ -2,17 +2,19 @@ package org.fogofwarlabs.sc4j.engine.mod;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Tests the join target of a launch: an address on this machine or another, a port alone, or a Beacon.Link room, named by its id or by a room
- * a search found.
+ * Tests the join target of a launch: an address, a host name to look up, a port alone, or a Beacon.Link room, named by its id or by a room a search
+ * found.
  */
 final class JoinTargetTest {
     private static final long CONNECTION = 0x1234L;
@@ -29,21 +31,34 @@ final class JoinTargetTest {
 
     @Test
     void parse_should_read_addresses_and_beacon_link_rooms() {
-        JoinTarget address = JoinTarget.parse("localhost:6112");
+        JoinTarget address = JoinTarget.parse("192.168.0.7:6113");
+        JoinTarget wideAddress = JoinTarget.parse("[::1]:6114");
         JoinTarget port = JoinTarget.parse("6112");
         JoinTarget room = JoinTarget.parse("beaconlink:room-7");
 
-        Assertions.assertNotNull(address.findAddress());
-        Assertions.assertEquals("localhost", address.findAddress().getHostString());
-        Assertions.assertEquals(6112, address.findAddress().getPort());
-        Assertions.assertNotNull(port.findAddress());
-        Assertions.assertEquals(JoinTarget.LOOPBACK_HOST, port.findAddress().getHostString());
+        Assertions.assertEquals(NetworkAddress.parse("192.168.0.7", 6113), address.findAddress());
+        Assertions.assertEquals(NetworkAddress.parse("::1", 6114), wideAddress.findAddress());
+        Assertions.assertEquals(NetworkAddress.ofLoopback(6112), port.findAddress());
         Assertions.assertNull(room.findAddress());
         Assertions.assertEquals("room-7", room.findBeaconLinkRoom());
         Assertions.assertEquals("beaconlink:room-7", room.toString());
         Assertions.assertThrows(IllegalArgumentException.class, () -> JoinTarget.parse("localhost"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> JoinTarget.parse("localhost:70000"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> JoinTarget.parse("beaconlink: "));
+    }
+
+    @Test
+    void look_up_should_find_the_address_of_a_host_name() throws IOException {
+        JoinTarget name = JoinTarget.parse("localhost:6112");
+        JoinTarget address = JoinTarget.parse("192.168.0.7:6113");
+        JoinTarget room = JoinTarget.parse("beaconlink:room-7");
+
+        Assertions.assertNull(name.findAddress(), "parsing a host name looks nothing up");
+        Assertions.assertEquals("localhost:6112", name.toString());
+        Assertions.assertEquals(NetworkAddress.ofLoopback(6112), name.lookUp().findAddress());
+        Assertions.assertSame(address, address.lookUp());
+        Assertions.assertSame(room, room.lookUp());
+        Assertions.assertThrows(IOException.class, () -> JoinTarget.parse("no-such-host.invalid:6112").lookUp());
     }
 
     @Test

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
+import org.fogofwarlabs.sc4j.launcher.catalog.ModCodeChecker;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.install.ModInstaller;
 import org.fogofwarlabs.sc4j.launcher.install.ModSource;
@@ -67,14 +68,14 @@ public final class InstalledMods {
     /**
      * @return the error message of the last failed mods folder scan, or {@code null} if the scan succeeded
      */
-    public @Nullable String getProblem() {
+    public @Nullable String findProblem() {
         return this.problem;
     }
 
     /**
      * @return the jar name of the mod selected last, or {@code null} if none
      */
-    public @Nullable String getSelectedJar() {
+    public @Nullable String findSelectedJar() {
         return this.selectedJar;
     }
 
@@ -93,7 +94,7 @@ public final class InstalledMods {
      * @param jarName the mod's jar name
      * @return the newer release, or {@code null} if none is known
      */
-    public @Nullable ModRelease getUpdate(@NotNull String jarName) {
+    public @Nullable ModRelease findUpdate(@NotNull String jarName) {
         return this.updates.get(jarName);
     }
 
@@ -119,7 +120,7 @@ public final class InstalledMods {
      */
     public @NotNull String findName(@NotNull String modId) {
         for (ModEntry entry : this.catalog.getEntries()) {
-            ModManifest manifest = entry.getManifest();
+            ModManifest manifest = entry.findManifest();
 
             if (manifest != null && manifest.getId().equals(modId)) {
                 return this.controller.getTexts().localize(manifest.getName());
@@ -144,12 +145,39 @@ public final class InstalledMods {
     }
 
     /**
-     * Scans the mods folder again and tells the listener.
+     * Scans the mods folder again, tells the listener and checks the code of the mods in the background.
      */
     public void refresh() {
         this.catalog = this.scan();
 
         this.controller.getListener().onCatalogChanged();
+        this.checkCode();
+    }
+
+    /**
+     * Checks the code of the mods in the background and tells the listener if one did not pass. A mod may be started before it is done: the runtime checks it too.
+     */
+    public void checkCode() {
+        ModCatalog scanned = this.catalog;
+        ModCodeChecker checker = this.services.getModCodeChecker();
+
+        this.services.getBackgroundLane().execute(() -> {
+            ModCatalog checked = scanned.checkCode(checker);
+
+            if (checked == scanned) {
+                return;
+            }
+
+            this.uiExecutor.execute(() -> {
+                if (this.catalog != scanned) {
+                    return;
+                }
+
+                this.catalog = checked;
+
+                this.controller.getListener().onCatalogChanged();
+            });
+        });
     }
 
     /**

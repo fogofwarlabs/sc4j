@@ -49,9 +49,9 @@ final class PointerCaptureTest {
          */
         @Override
         public boolean release(@NotNull InputEvent event) {
-            this.events.add(this.name + " release " + event.getButton());
+            this.events.add(this.name + " release " + event.findButton());
 
-            return event.getButton() == PointerButton.LEFT;
+            return event.findButton() == PointerButton.LEFT;
         }
 
         /**
@@ -86,7 +86,7 @@ final class PointerCaptureTest {
 
         Assertions.assertTrue(capture.handleInput(InputEvent.createButtonReleased(PointerButton.RIGHT, 0, FIRST_X, FIRST_Y)),
                               "every release is taken");
-        Assertions.assertSame(drag, capture.getDrag(), "the right release does not end the drag");
+        Assertions.assertSame(drag, capture.findDrag(), "the right release does not end the drag");
         Assertions.assertTrue(capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, SECOND_X, SECOND_Y)));
         Assertions.assertFalse(capture.isCaptured());
         Assertions.assertFalse(capture.handleInput(InputEvent.createPointerMoved(SECOND_X, SECOND_Y)));
@@ -104,7 +104,7 @@ final class PointerCaptureTest {
         capture.cancel();
 
         Assertions.assertFalse(capture.isCaptured());
-        Assertions.assertNull(capture.getDrag());
+        Assertions.assertNull(capture.findDrag());
         Assertions.assertFalse(capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, FIRST_X, FIRST_Y)));
         Assertions.assertEquals(List.of("drag cancel"), events);
     }
@@ -119,7 +119,7 @@ final class PointerCaptureTest {
         capture.begin(second);
         capture.handleInput(InputEvent.createPointerMoved(SECOND_X, SECOND_Y));
 
-        Assertions.assertSame(second, capture.getDrag());
+        Assertions.assertSame(second, capture.findDrag());
         Assertions.assertEquals(List.of("first cancel", "second move 30 40"), events);
     }
 
@@ -130,7 +130,7 @@ final class PointerCaptureTest {
         capture.cancel();
 
         Assertions.assertFalse(capture.isCaptured());
-        Assertions.assertNull(capture.getDrag());
+        Assertions.assertNull(capture.findDrag());
     }
 
     @Test

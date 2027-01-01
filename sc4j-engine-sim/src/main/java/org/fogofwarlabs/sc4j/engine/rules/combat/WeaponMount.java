@@ -173,7 +173,7 @@ public final class WeaponMount {
     /**
      * @return the filter of the mount, or {@code null} if the mount fires at every target of its weapon
      */
-    public @Nullable TargetFilter getTargets() {
+    public @Nullable TargetFilter findTargets() {
         return this.targets;
     }
 

@@ -53,15 +53,15 @@ final class JsonDialogFormatTest {
         Assertions.assertNotNull(start);
         Assertions.assertSame(start, dialog.findControl(2));
         Assertions.assertSame(ControlKinds.BUTTON, start.getKind());
-        Assertions.assertEquals("Start", start.getText());
+        Assertions.assertEquals("Start", start.findText());
         Assertions.assertEquals(TextAlignment.CENTER, start.getTextAlignment());
         Assertions.assertEquals(List.of(ControlProperties.DEFAULT, ControlProperties.HOTKEY, ControlProperties.SELECTED),
                                 List.copyOf(start.getProperties()));
         Assertions.assertEquals(Boolean.TRUE, start.find(ControlProperties.DEFAULT));
         Assertions.assertEquals(Key.S, start.find(ControlProperties.HOTKEY));
         Assertions.assertEquals(Widget.NO_ID, input.getId());
-        Assertions.assertNull(input.getName());
-        Assertions.assertNull(input.getText());
+        Assertions.assertNull(input.findName());
+        Assertions.assertNull(input.findText());
         Assertions.assertEquals(TextAlignment.LEFT, input.getTextAlignment());
         Assertions.assertEquals(12, input.find(ControlProperties.MAXIMUM_LENGTH));
         Assertions.assertFalse(input.get(ControlProperties.CANCEL, false));

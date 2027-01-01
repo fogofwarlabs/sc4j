@@ -207,12 +207,12 @@ final class SightingMemoryTest {
         Assertions.assertNull(memory.findSighting(scout), "the player's own units are not remembered");
         Assertions.assertNull(memory.findSighting(walker), "a unit of no structure type is not remembered by default");
         Assertions.assertSame(TOWER, sighting.getType());
-        Assertions.assertSame(game.getPlayer(1), sighting.getOwner());
+        Assertions.assertSame(game.getPlayer(1), sighting.findOwner());
         Assertions.assertEquals(TOWER_X, sighting.getX());
         Assertions.assertEquals(TOWER_Y, sighting.getY());
         Assertions.assertSame(sighting, memory.findSightingAt(TOWER_X, TOWER_Y));
         Assertions.assertTrue(sighting.hasTag(UnitTag.STRUCTURE), "the sighting reads the tags of the type when seen");
-        Assertions.assertNull(sighting.getVisualType(), "a unit without visual shows none");
+        Assertions.assertNull(sighting.findVisualType(), "a unit without visual shows none");
 
         scout.setPosition(FAR_X, FAR_Y);
         simulation.tick();
@@ -339,11 +339,11 @@ final class SightingMemoryTest {
         Assertions.assertNotNull(sighting, "the restore brings the sighting back with its unit");
         Assertions.assertEquals(TOWER_X, sighting.getX());
         Assertions.assertSame(TOWER, sighting.getType());
-        Assertions.assertSame(game.getPlayer(1), sighting.getOwner());
+        Assertions.assertSame(game.getPlayer(1), sighting.findOwner());
         Assertions.assertSame(captured.getHeading(), sighting.getHeading(), "the restore brings the look back");
         Assertions.assertEquals(captured.getVisualFrame(), sighting.getVisualFrame());
-        Assertions.assertSame(captured.getVisualType(), sighting.getVisualType());
-        Assertions.assertSame(captured.getAnimationKind(), sighting.getAnimationKind());
+        Assertions.assertSame(captured.findVisualType(), sighting.findVisualType());
+        Assertions.assertSame(captured.findAnimationKind(), sighting.findAnimationKind());
     }
 
     @Test
@@ -352,7 +352,7 @@ final class SightingMemoryTest {
         Game game = createSkirmishGame(skirmish);
         Simulation simulation = new Simulation(game);
         VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        MotionState motion = game.getSystem(MovementSystem.KEY).findMotionState();
         SightingMemory memory = game.getSystem(MEMORY_KEY).getMemory();
         Unit lookout = SkirmishScenario.spawnUnit(game, game.getPlayer(0), skirmish.getKeeper(), NEAR_X, TOWER_Y);
         Unit walker = SkirmishScenario.spawnUnit(game, game.getPlayer(1), skirmish.getKeeper(), TOWER_X, TOWER_Y);
@@ -373,8 +373,8 @@ final class SightingMemoryTest {
         StateSnapshot snapshot = StateSnapshot.capture(game);
 
         Assertions.assertNotNull(captured, "the memory holds the walking unit in sight");
-        Assertions.assertSame(skirmish.getFigure(), captured.getVisualType());
-        Assertions.assertSame(AnimationKind.WALK, captured.getAnimationKind(), "the sighting keeps the clip the unit plays");
+        Assertions.assertSame(skirmish.getFigure(), captured.findVisualType());
+        Assertions.assertSame(AnimationKind.WALK, captured.findAnimationKind(), "the sighting keeps the clip the unit plays");
 
         game.getUnitLifecycle().remove(walker, RemovalCause.REMOVED, 0);
         simulation.tick();
@@ -387,8 +387,8 @@ final class SightingMemoryTest {
         Sighting sighting = memory.findSighting(walker);
 
         Assertions.assertNotNull(sighting, "the restore brings the sighting back with its unit");
-        Assertions.assertSame(captured.getVisualType(), sighting.getVisualType(), "the restore brings the look back");
-        Assertions.assertSame(captured.getAnimationKind(), sighting.getAnimationKind());
+        Assertions.assertSame(captured.findVisualType(), sighting.findVisualType(), "the restore brings the look back");
+        Assertions.assertSame(captured.findAnimationKind(), sighting.findAnimationKind());
         Assertions.assertEquals(captured.getVisualFrame(), sighting.getVisualFrame());
         Assertions.assertSame(captured.getHeading(), sighting.getHeading());
     }

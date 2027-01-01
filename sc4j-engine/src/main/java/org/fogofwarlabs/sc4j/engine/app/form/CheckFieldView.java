@@ -74,7 +74,7 @@ public final class CheckFieldView implements FieldView {
      */
     @Override
     public void showValue() {
-        this.box.setChecked(Boolean.TRUE.equals(this.field.getValue()));
+        this.box.setChecked(Boolean.TRUE.equals(this.field.findValue()));
     }
 
     /**

@@ -64,7 +64,7 @@ public final class CursorSet {
             }
         }
 
-        for (CursorContext current = context; current != null; current = current.getFallback()) {
+        for (CursorContext current = context; current != null; current = current.findFallback()) {
             DetailSet<Picture> pictures = this.cursors.get(current);
 
             if (pictures != null) {

@@ -160,7 +160,7 @@ public final class PortMappingConfiguration {
     /**
      * @return the PCP and NAT-PMP servers' addresses and ports, or {@code null} for port {@value #DEFAULT_GATEWAY_PORT} at each local subnet's first address
      */
-    public @Nullable List<@NotNull InetSocketAddress> getGateways() {
+    public @Nullable List<@NotNull InetSocketAddress> findGateways() {
         return this.gateways;
     }
 

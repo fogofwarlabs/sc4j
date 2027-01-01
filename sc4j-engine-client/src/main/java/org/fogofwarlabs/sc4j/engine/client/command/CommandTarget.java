@@ -71,7 +71,7 @@ public final class CommandTarget {
     /**
      * @return the target unit, or {@code null} for a map position
      */
-    public @Nullable Unit getUnit() {
+    public @Nullable Unit findUnit() {
         return this.unit;
     }
 }

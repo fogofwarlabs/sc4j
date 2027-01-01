@@ -49,6 +49,17 @@ final class ThreadCreationCheckTest {
     }
 
     @Test
+    void find_source_thread_creations_should_skip_shutdown_hooks_only() {
+        String code = String.join("\n",
+                                  "Runtime.getRuntime().addShutdownHook(new Thread(this::restore, NAME));",
+                                  "Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().name(NAME).unstarted(this::restore));",
+                                  "start(new Thread(this::restore));",
+                                  "Thread.ofPlatform().start(this::restore);");
+
+        Assertions.assertEquals(List.of("3: new Thread(", "4: Thread.ofPlatform"), ThreadCreationCheck.findSourceThreadCreations(code));
+    }
+
+    @Test
     void find_source_thread_creations_should_find_default_executors_and_skip_given_ones() {
         String code = String.join("\n",
                                   "import java.util.Timer;",

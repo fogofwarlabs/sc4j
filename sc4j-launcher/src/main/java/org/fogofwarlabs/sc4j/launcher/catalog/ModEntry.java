@@ -59,14 +59,14 @@ public final class ModEntry {
     /**
      * @return the manifest and images read from the jar, or {@code null} if the jar or its manifest is broken
      */
-    public @Nullable ModArchive getArchive() {
+    public @Nullable ModArchive findArchive() {
         return this.archive;
     }
 
     /**
      * @return the validated manifest, or {@code null} if the jar or its manifest is broken
      */
-    public @Nullable ModManifest getManifest() {
+    public @Nullable ModManifest findManifest() {
         return this.archive == null ? null : this.archive.getManifest();
     }
 

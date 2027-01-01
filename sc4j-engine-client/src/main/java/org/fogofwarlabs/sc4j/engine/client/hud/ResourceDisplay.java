@@ -12,7 +12,7 @@ public interface ResourceDisplay extends HudPart {
     /**
      * @return the player whose resources a session without local player shows, or {@code null} for none
      */
-    @Nullable Player getViewedPlayer();
+    @Nullable Player findViewedPlayer();
 
     /**
      * Sets the player whose resources a session without local player shows, for example the player a replay's viewer follows.

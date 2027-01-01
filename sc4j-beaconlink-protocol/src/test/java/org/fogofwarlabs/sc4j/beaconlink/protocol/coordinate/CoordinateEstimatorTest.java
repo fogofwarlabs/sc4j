@@ -183,7 +183,7 @@ final class CoordinateEstimatorTest {
         Assertions.assertEquals(CoordinateSample.SKIPPED, estimator.update(remoteKey, remote, CoordinateEstimator.MAXIMUM_ROUND_TRIP_MILLIS + 1L, 0L));
         Assertions.assertEquals(0, estimator.getSampleCount());
         Assertions.assertEquals(CoordinateReport.MAXIMUM_ERROR, estimator.getError());
-        Assertions.assertNull(estimator.getSettledCoordinate());
+        Assertions.assertNull(estimator.findSettledCoordinate());
         Assertions.assertEquals(-1L, estimator.estimateRoundTripMillis(remote.getCoordinate()));
 
         for (int round = 0; round < SETTLING_ROUNDS; round++) {
@@ -204,7 +204,7 @@ final class CoordinateEstimatorTest {
         long estimated = estimator.estimateRoundTripMillis(remote.getCoordinate());
 
         Assertions.assertTrue(estimator.isSettled(), estimator.toString());
-        Assertions.assertNotNull(estimator.getSettledCoordinate());
+        Assertions.assertNotNull(estimator.findSettledCoordinate());
         Assertions.assertTrue(Math.abs(estimated - ROUND_TRIP_MILLIS) <= ROUND_TRIP_MILLIS * REQUIRED_ESTIMATE_ERROR, "estimate " + estimated);
     }
 }

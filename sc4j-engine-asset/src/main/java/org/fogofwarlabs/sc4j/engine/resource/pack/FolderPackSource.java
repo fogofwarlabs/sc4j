@@ -1,15 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.resource.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceInput;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.channels.FileChannel;
 import java.nio.channels.ReadableByteChannel;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
+import java.nio.channels.SeekableByteChannel;
+import java.nio.file.NoSuchFileException;
 
 /**
  * Reads the files of an engine standard data pack from a folder.
@@ -19,10 +19,10 @@ final class FolderPackSource implements PackSource {
      * Reads one file of the folder from any offset; each channel seeks to its offset.
      */
     private static final class FileInput implements ResourceInput {
-        private final @NotNull Path file;
+        private final @NotNull LocalFile file;
         private final long size;
 
-        private FileInput(@NotNull Path file, long size) {
+        private FileInput(@NotNull LocalFile file, long size) {
             this.file = file;
             this.size = size;
         }
@@ -50,7 +50,7 @@ final class FolderPackSource implements PackSource {
                 throw Exceptions.newIllegalArgumentException("The offset {0} is outside the file of {1} bytes.", offset, this.size);
             }
 
-            FileChannel channel = FileChannel.open(this.file, StandardOpenOption.READ);
+            SeekableByteChannel channel = this.file.openChannel();
 
             try {
                 return channel.position(offset);
@@ -63,14 +63,14 @@ final class FolderPackSource implements PackSource {
     }
 
 
-    private final @NotNull Path root;
+    private final @NotNull LocalFolder root;
 
     /**
      * Creates a {@link FolderPackSource} instance.
      *
      * @param root the pack folder
      */
-    FolderPackSource(@NotNull Path root) {
+    FolderPackSource(@NotNull LocalFolder root) {
         this.root = root;
     }
 
@@ -79,7 +79,7 @@ final class FolderPackSource implements PackSource {
      */
     @Override
     public @NotNull String getLocation() {
-        return this.root.toString();
+        return this.root.getLocation();
     }
 
 
@@ -92,7 +92,7 @@ final class FolderPackSource implements PackSource {
      */
     @Override
     public byte @NotNull [] read(@NotNull String path) throws IOException {
-        return Files.readAllBytes(this.root.resolve(PackSource.checkPath(path)));
+        return this.root.getFile(PackSource.checkPath(path)).readAllBytes();
     }
 
     /**
@@ -104,13 +104,19 @@ final class FolderPackSource implements PackSource {
      */
     @Override
     public @NotNull ResourceInput open(@NotNull String path) throws IOException {
-        Path file = this.root.resolve(PackSource.checkPath(path));
+        LocalFile file = this.root.getFile(PackSource.checkPath(path));
 
-        if (!Files.isRegularFile(file)) {
-            throw Exceptions.newIOException("The pack {0} has no file {1}.", this.root, path);
+        try {
+            long size = file.getSize();
+
+            if (file.exists()) {
+                return new FileInput(file, size);
+            }
+        } catch (NoSuchFileException exception) {
+            throw Exceptions.newIOException(exception, "The pack {0} has no file {1}.", this.getLocation(), path);
         }
 
-        return new FileInput(file, Files.size(file));
+        throw Exceptions.newIOException("The pack {0} has no file {1}.", this.getLocation(), path);
     }
 
 

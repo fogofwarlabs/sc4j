@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.camera.scripted;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraControl;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * reaches the target or stops moving; starting another scroll first runs a pending callback. The scroll stays active after arrival until
  * {@link #finish} or {@link #reset}.
  */
-public final class CameraTargetScroll {
+public final class CameraTargetScroll implements StatePart {
     private final int alignmentMask;
     private final int speed;
     private final @NotNull ScrollStepTable steps;
@@ -177,5 +178,37 @@ public final class CameraTargetScroll {
 
         this.indexX = 0;
         this.indexY = 0;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the scroll with its arrival callback. The callback runs again when the scroll arrives again after a restore.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        boolean savedActive = this.active;
+        int savedTargetX = this.targetX;
+        int savedTargetY = this.targetY;
+        Runnable savedCallback = this.callback;
+        float savedLastX = this.lastX;
+        float savedLastY = this.lastY;
+        int savedIndexX = this.indexX;
+        int savedIndexY = this.indexY;
+
+        return () -> {
+            this.active   = savedActive;
+            this.targetX  = savedTargetX;
+            this.targetY  = savedTargetY;
+            this.callback = savedCallback;
+
+            this.lastX = savedLastX;
+            this.lastY = savedLastY;
+
+            this.indexX = savedIndexX;
+            this.indexY = savedIndexY;
+        };
     }
 }

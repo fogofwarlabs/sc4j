@@ -43,7 +43,7 @@ public interface GameView {
      *
      * @return the player this client plays, or {@code null} for an observer or a replay viewer
      */
-    @Nullable Player getLocalPlayer();
+    @Nullable Player findLocalPlayer();
 
     /**
      * Finds the player whose sight the client shows: the fog, the minimap, the drawn and picked units and the HUD's resources follow it. The
@@ -52,7 +52,7 @@ public interface GameView {
      * @return the viewed player, or {@code null} to show everything without fog
      */
     default @Nullable Player findViewedPlayer() {
-        return this.getLocalPlayer();
+        return this.findLocalPlayer();
     }
 
     /**

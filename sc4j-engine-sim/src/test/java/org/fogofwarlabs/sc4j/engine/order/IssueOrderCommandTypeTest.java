@@ -52,7 +52,7 @@ final class IssueOrderCommandTypeTest {
         public @NotNull ActionVerdict check(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType,
                                             @NotNull OrderTarget target, boolean queued) {
             this.request = request;
-            this.operand = target.getOperand();
+            this.operand = target.findOperand();
 
             return ActionVerdict.ALLOWED;
         }
@@ -93,7 +93,7 @@ final class IssueOrderCommandTypeTest {
         Assertions.assertTrue(read.hasTargetPoint());
         Assertions.assertEquals(-5, read.getTargetX());
         Assertions.assertEquals(700, read.getTargetY());
-        Assertions.assertEquals(game.getPool(Unit.KIND).createRef(target), read.getTargetUnit());
+        Assertions.assertEquals(game.getPool(Unit.KIND).createRef(target), read.findTargetUnit());
         Assertions.assertTrue(read.hasOperand());
         Assertions.assertEquals(definition.getKinds().indexOf(UnitType.KIND), read.getOperandKindIndex());
         Assertions.assertEquals(definition.getTypes(UnitType.KIND).indexOf(this.soldier), read.getOperandIndex());
@@ -142,7 +142,7 @@ final class IssueOrderCommandTypeTest {
 
         this.commands.execute(game, game.getPlayer(0), command);
 
-        Assertions.assertNull(game.getSystem(OrderSystem.KEY).getOrderType(unit));
+        Assertions.assertNull(game.getSystem(OrderSystem.KEY).findOrderType(unit));
     }
 
     @Test
@@ -161,25 +161,25 @@ final class IssueOrderCommandTypeTest {
         Assertions.assertSame(game.getPlayer(0), request.getPlayer());
         Assertions.assertSame(this.commands, request.findCommand());
         Assertions.assertFalse(request.isPreview());
-        Assertions.assertSame(this.move, game.getSystem(OrderSystem.KEY).getOrderType(unit));
+        Assertions.assertSame(this.move, game.getSystem(OrderSystem.KEY).findOrderType(unit));
     }
 
     @Test
     void execute_should_order_only_units_of_the_issuing_player() {
         Game game = this.createGame();
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        MotionState motion = game.getSystem(MovementSystem.KEY).findMotionState();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Unit unit = this.createUnit(game, 0);
         Unit other = this.createUnit(game, 1);
 
         this.commands.execute(game, game.getPlayer(1), this.commands.create(game, unit, this.move, OrderTarget.ofPoint(90, 90), false));
 
-        Assertions.assertNull(orders.getOrderType(unit));
+        Assertions.assertNull(orders.findOrderType(unit));
 
         this.commands.execute(game, game.getPlayer(0), this.commands.create(game, unit, this.move, OrderTarget.of(90, 90, other), false));
 
-        Assertions.assertSame(this.move, orders.getOrderType(unit));
-        Assertions.assertSame(other, orders.getOrderTargetUnit(unit));
+        Assertions.assertSame(this.move, orders.findOrderType(unit));
+        Assertions.assertSame(other, orders.findOrderTargetUnit(unit));
         Assertions.assertEquals(90, motion.getMovementDestinationX(unit));
 
         this.commands.execute(game, game.getPlayer(0), this.commands.create(game, unit, this.move, OrderTarget.ofPoint(40, 40), true));
@@ -196,7 +196,7 @@ final class IssueOrderCommandTypeTest {
         this.commands.execute(game, game.getPlayer(0),
                               new IssueOrderCommand(game.getPool(Unit.KIND).createRef(unit), 0, true, 0, 0, null, UNKNOWN_KIND_INDEX, 0, false));
 
-        Assertions.assertSame(this.move, orders.getOrderType(unit));
+        Assertions.assertSame(this.move, orders.findOrderType(unit));
         Assertions.assertEquals(90, orders.getOrderTargetX(unit));
     }
 

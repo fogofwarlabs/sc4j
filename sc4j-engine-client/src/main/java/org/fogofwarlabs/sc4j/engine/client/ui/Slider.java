@@ -257,7 +257,7 @@ public class Slider extends Widget {
      * Called when the layer drops the press of the widget without a release: the held part lets go and a dragged thumb stops.
      */
     @Override
-    protected void onPressCanceled() {
+    protected void onPressCancelled() {
         this.model.release();
     }
 

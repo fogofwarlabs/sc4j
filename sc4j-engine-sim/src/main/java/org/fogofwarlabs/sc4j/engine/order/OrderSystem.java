@@ -28,7 +28,7 @@ import java.util.List;
  *     <li>{@link #assignOrder} gives an order chosen by the game's rules without the validator; {@link #checkAssignment} checks it without
  *     giving it.</li>
  * </ul>
- * The system keeps the order state of a unit: the current order type ({@link #getOrderType}), its target point, target unit and operand
+ * The system keeps the order state of a unit: the current order type ({@link #findOrderType}), its target point, target unit and operand
  * ({@link #findOrderOperand}), and the queued orders ({@link #getQueuedOrderCount}, {@link #getQueuedOrders}). It keeps of a target what the
  * order type's {@link OrderProperties#TARGET_KIND} takes; positions are world units. A unit in the game off the map ({@link Unit#isInWorld()})
  * runs no order behavior. The engine default is {@link StandardOrderSystem}; a game without order system gets {@link NoOrders}.
@@ -48,7 +48,7 @@ public interface OrderSystem extends GameSystem {
     /**
      * The key of the order system.
      */
-    @NotNull SystemKey<OrderSystem> KEY = SystemKey.of("orders", OrderSystem.class);
+    @NotNull SystemKey<OrderSystem> KEY = SystemKey.of("orders", OrderSystem.class, NoOrders::new);
 
     /**
      * Returns the current order type of a unit.
@@ -56,7 +56,7 @@ public interface OrderSystem extends GameSystem {
      * @param unit the unit
      * @return the order type, or {@code null} if the unit has no order
      */
-    @Nullable OrderType getOrderType(@NotNull Unit unit);
+    @Nullable OrderType findOrderType(@NotNull Unit unit);
 
     /**
      * Returns the horizontal map position of the target of a unit's current order.
@@ -80,10 +80,10 @@ public interface OrderSystem extends GameSystem {
      * @param unit the unit
      * @return the target unit, or {@code null} for a point target or a removed target unit
      */
-    @Nullable Unit getOrderTargetUnit(@NotNull Unit unit);
+    @Nullable Unit findOrderTargetUnit(@NotNull Unit unit);
 
     /**
-     * Finds the content operand of a unit's current order ({@link OrderTarget#getOperand()}).
+     * Finds the content operand of a unit's current order ({@link OrderTarget#findOperand()}).
      * <p>
      * The default returns {@code null}.
      *
@@ -112,7 +112,7 @@ public interface OrderSystem extends GameSystem {
     void setOrderTargetUnit(@NotNull Unit unit, @Nullable Unit targetUnit);
 
     /**
-     * Sets the content operand of a unit's current order ({@link OrderTarget#getOperand()}).
+     * Sets the content operand of a unit's current order ({@link OrderTarget#findOperand()}).
      * <p>
      * The default throws {@link UnsupportedOperationException}: the system keeps no operand.
      *

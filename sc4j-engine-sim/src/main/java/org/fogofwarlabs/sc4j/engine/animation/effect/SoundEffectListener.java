@@ -151,7 +151,7 @@ public final class SoundEffectListener implements TickListener {
         int count = 0;
 
         for (int earlier = 0; earlier < index; earlier++) {
-            if (sounds.getSound(earlier) == sound && Objects.equals(sounds.getSource(earlier), source)) {
+            if (sounds.getSound(earlier) == sound && Objects.equals(sounds.findSource(earlier), source)) {
                 count++;
             }
         }
@@ -268,9 +268,9 @@ public final class SoundEffectListener implements TickListener {
         }
 
         for (int index = 0; index < gameSounds.getCount(); index++) {
-            Entity source = gameSounds.getSource(index);
+            Entity source = gameSounds.findSource(index);
             SoundType sound = gameSounds.getSound(index);
-            SoundEffect effect = new SoundEffect(source, sound, gameSounds.getX(index), gameSounds.getY(index), gameSounds.getValues(index));
+            SoundEffect effect = new SoundEffect(source, sound, gameSounds.getX(index), gameSounds.getY(index), gameSounds.findValues(index));
             int occurrence = countEarlierEqualSounds(gameSounds, index, source, sound);
             Object sourceKey = source != null ? source : NO_SOURCE;
             Object kind = occurrence == 0 ? sound : new Occurrence(sound, occurrence);

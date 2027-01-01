@@ -91,7 +91,7 @@ public final class TypeSetProperty<R extends ContentType> extends TypeProperty<S
      * @return the empty set
      */
     @Override
-    public @NotNull Set<R> getDefaultValue() {
+    public @NotNull Set<R> findDefaultValue() {
         return Set.of();
     }
 

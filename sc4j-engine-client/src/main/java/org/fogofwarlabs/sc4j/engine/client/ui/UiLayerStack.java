@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -63,16 +65,27 @@ public final class UiLayerStack {
 
     private final @NotNull List<@NotNull UiLayer> layers;
     private final @NotNull PointerCapture pointerCapture;
+    private final @NotNull TextClipboard clipboard;
 
     private float surfaceWidth;
     private float surfaceHeight;
 
     /**
-     * Creates an empty {@link UiLayerStack} instance.
+     * Creates an empty {@link UiLayerStack} instance with a clipboard that holds no text.
      */
     public UiLayerStack() {
+        this(new WindowClipboard(() -> null));
+    }
+
+    /**
+     * Creates an empty {@link UiLayerStack} instance.
+     *
+     * @param clipboard the clipboard of the layers it opens
+     */
+    public UiLayerStack(@NotNull TextClipboard clipboard) {
         this.layers         = new ArrayList<>();
         this.pointerCapture = new PointerCapture();
+        this.clipboard      = clipboard;
 
         this.surfaceWidth  = 0;
         this.surfaceHeight = 0;
@@ -88,14 +101,14 @@ public final class UiLayerStack {
     /**
      * @return the layer drawn last and asked first, or {@code null} without layers
      */
-    public @Nullable UiLayer getTop() {
+    public @Nullable UiLayer findTop() {
         return this.layers.isEmpty() ? null : this.layers.getFirst();
     }
 
     /**
      * @return the top modal layer, or {@code null} if no modal layer is open
      */
-    public @Nullable UiLayer getModal() {
+    public @Nullable UiLayer findModal() {
         for (UiLayer layer : this.layers) {
             if (layer.isModal()) {
                 return layer;
@@ -109,7 +122,7 @@ public final class UiLayerStack {
      * @return {@code true} if a modal layer is open, {@code false} otherwise
      */
     public boolean hasModal() {
-        return this.getModal() != null;
+        return this.findModal() != null;
     }
 
     /**
@@ -119,7 +132,7 @@ public final class UiLayerStack {
      * @return {@code true} if a layer takes typed text, {@code false} otherwise
      */
     public boolean isTakingText() {
-        UiLayer modal = this.getModal();
+        UiLayer modal = this.findModal();
 
         if (modal != null) {
             return modal.isTakingText();
@@ -139,6 +152,13 @@ public final class UiLayerStack {
      */
     public @NotNull PointerCapture getPointerCapture() {
         return this.pointerCapture;
+    }
+
+    /**
+     * @return the clipboard of the layers it opens
+     */
+    public @NotNull TextClipboard getClipboard() {
+        return this.clipboard;
     }
 
     /**
@@ -173,8 +193,8 @@ public final class UiLayerStack {
 
 
     /**
-     * Opens a layer over the others and places it on the last surface or in its space; a layer already open moves to the top. A modal layer
-     * cancels the running pointer drag.
+     * Opens a layer over the others, sets its clipboard and places it on the last surface or in its space; a layer already open moves to the top.
+     * A modal layer cancels the running pointer drag.
      *
      * @param layer the layer
      */
@@ -185,6 +205,7 @@ public final class UiLayerStack {
 
         this.layers.remove(layer);
         this.layers.addFirst(layer);
+        layer.setClipboard(this.clipboard);
         this.placeLayer(layer);
     }
 
@@ -256,7 +277,7 @@ public final class UiLayerStack {
         return switch (event.getType()) {
             case POINTER_MOVED -> this.movePointer(event);
             case BUTTON_PRESSED -> {
-                if (event.getButton() == PointerButton.LEFT) {
+                if (event.findButton() == PointerButton.LEFT) {
                     for (UiLayer layer : List.copyOf(this.layers)) {
                         layer.cancelPress();
                     }
@@ -276,7 +297,7 @@ public final class UiLayerStack {
                  CHARACTER_TYPED,
                  COMPOSITION_CHANGED,
                  COMPOSITION_COMMITTED,
-                 COMPOSITION_CANCELED -> this.routeKey(event);
+                 COMPOSITION_CANCELLED -> this.routeKey(event);
         };
     }
 
@@ -365,7 +386,7 @@ public final class UiLayerStack {
      * layers top first until one uses it.
      */
     private boolean routeKey(@NotNull InputEvent event) {
-        UiLayer modal = this.getModal();
+        UiLayer modal = this.findModal();
 
         if (modal != null) {
             return modal.handleInput(event) || !event.isCompositionEvent();

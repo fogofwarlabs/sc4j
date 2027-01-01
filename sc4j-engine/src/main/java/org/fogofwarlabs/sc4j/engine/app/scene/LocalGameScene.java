@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
@@ -8,13 +9,13 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
+import org.fogofwarlabs.sc4j.engine.file.GameFileLibrary;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.file.SavedGame;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
-import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
@@ -23,10 +24,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
- * Plays a local game on the session scene, new from a setup or loaded from a saved game ({@link ModRun#readSave}): the common part of the
+ * Plays a local game on the session scene, new from a setup or loaded from a saved game ({@link GameFileLibrary#readSave}): the common part of the
  * engine default game scene ({@link StandardGameScene}) and of a mod's own local game scenes. The subclass creates the game's session
  * ({@link #createSession}), for example with or without a local player, and shows what follows the decided game ({@link #onDecided}).
  * <p>
@@ -56,8 +56,8 @@ public abstract class LocalGameScene extends SessionScene {
         @NotNull Game createGame(@NotNull SceneClient context) throws IOException;
     }
 
-    private static @NotNull Game loadGame(@NotNull StandardClient standard, @NotNull SceneClient context, @NotNull Path file) throws IOException {
-        SavedGame saved = context.getRun().readSave(file);
+    private static @NotNull Game loadGame(@NotNull StandardClient standard, @NotNull SceneClient context, @NotNull LocalFile file) throws IOException {
+        SavedGame saved = context.getRun().getSaves().readSave(file);
 
         try {
             return saved.createGame(standard.getGames());
@@ -93,7 +93,7 @@ public abstract class LocalGameScene extends SessionScene {
      * @param standard the shared services of the scenes
      * @param saveFile the file of the saved game, in a save format of the run
      */
-    protected LocalGameScene(@NotNull StandardClient standard, @NotNull Path saveFile) {
+    protected LocalGameScene(@NotNull StandardClient standard, @NotNull LocalFile saveFile) {
         this(standard, context -> loadGame(standard, context, saveFile));
     }
 
@@ -121,7 +121,7 @@ public abstract class LocalGameScene extends SessionScene {
     /**
      * @return the game, or {@code null} before the scene opens
      */
-    public @Nullable Game getGame() {
+    public @Nullable Game findGame() {
         return this.game;
     }
 
@@ -140,7 +140,8 @@ public abstract class LocalGameScene extends SessionScene {
      * stays open and uses it from its next {@link #update}; it is prepared again each time its tasks finished until it queues none. A
      * {@link SceneSwitcher} does not call it. The default queues none.
      * <p>
-     * Queues one task that creates the game, or loads the saved game ({@link ModRun#readSave}), for the next open, or none once the scene has its game.
+     * Queues one task that creates the game, or loads the saved game ({@link GameFileLibrary#readSave}), for the next open, or none once the scene
+     * has its game.
      *
      * @param loading the loading service of the loading scene
      */
@@ -167,10 +168,10 @@ public abstract class LocalGameScene extends SessionScene {
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      * <p>
-     * Takes the game the preparation created ({@link #prepare}), or creates the game or loads the saved game ({@link ModRun#readSave}) when the
-     * scene was not prepared, and creates its session ({@link #createSession}) with the replay recorder, sets the game speed of the run's engine
-     * settings, opens the screen and shows the game's description ({@link StandardClient#describe}) as a message. The session of an earlier open
-     * is closed.
+     * Takes the game the preparation created ({@link #prepare}), or creates the game or loads the saved game ({@link GameFileLibrary#readSave}) when
+     * the scene was not prepared, and creates its session ({@link #createSession}) with the replay recorder, sets the game speed of the run's engine
+     * settings, opens the screen and shows the game's description ({@link StandardClient#describe}) as a message. The session and the game of an
+     * earlier open are closed.
      *
      * @param context the client's shared services
      * @throws IOException if the saved game cannot be read, does not fit the games of the mod or its state does not restore
@@ -178,24 +179,38 @@ public abstract class LocalGameScene extends SessionScene {
     @Override
     public void open(@NotNull SceneClient context) throws IOException {
         StandardClient standard = this.getStandard();
+        Game previous = this.game;
         Game created = this.takeGame(context);
-        GameSession started = this.createSession(context, created);
-        RecordingStart recordingStart = new RecordingStart.Builder(created).addMember(standard.getMemberName(), started.getLocalPlayer())
-                                                                           .setRecordingMillis(System.currentTimeMillis())
-                                                                           .build();
+        GameSession started;
+
+        try {
+            started = this.createSession(context, created);
+        } catch (RuntimeException exception) {
+            created.close();
+
+            throw exception;
+        }
+
+        this.game = created;
+
+        GameFileStart recordingStart = new GameFileStart.Builder(created).addMember(standard.getMemberName(), started.findLocalPlayer())
+                                                                         .setRecordingMillis(System.currentTimeMillis())
+                                                                         .build();
         GameRecording startedRecording = standard.createRecording(recordingStart);
 
         if (startedRecording != null) {
             started.getSimulation().setRecorder(startedRecording);
         }
 
-        this.game = created;
-
         this.setRecording(startedRecording);
         this.pacer.setGameClock(created.getClock());
         this.pacer.setSpeed(context.getRun().getContext().getSettings().get(EngineSettings.GAME_SPEED));
         this.openScreen(started, this.pacer, this.pacer::setPaused);
         this.addMessage(standard.describe(created.getSetup()));
+
+        if (previous != null) {
+            previous.close();
+        }
     }
 
     /**
@@ -231,10 +246,10 @@ public abstract class LocalGameScene extends SessionScene {
      * Shows the pacer's pause in the screen's frame time ({@link GameScreen#setPaused}) and runs the ticks the time allows at the game speed;
      * once the game is decided, stores the replay and calls {@link #onDecided} once.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param elapsedMillis the time since the last update in milliseconds
      */
     @Override
-    protected final void updateSession(long elapsedMilliseconds) {
+    protected final void updateSession(long elapsedMillis) {
         Game current = this.requireGame();
         GameSession playing = this.getSession();
 
@@ -244,7 +259,7 @@ public abstract class LocalGameScene extends SessionScene {
             return;
         }
 
-        this.pacer.update(elapsedMilliseconds, () -> !current.getOutcome().isGameOver() && playing.runTick());
+        this.pacer.update(elapsedMillis, () -> !current.getOutcome().isGameOver() && playing.runTick());
 
         if (!current.getOutcome().isGameOver()) {
             return;
@@ -307,5 +322,26 @@ public abstract class LocalGameScene extends SessionScene {
         }
 
         return current;
+    }
+
+    /**
+     * Closes the scene's session, then its game ({@link Game#close()}) and a prepared game the scene did not open.
+     */
+    @Override
+    public void close() {
+        Game current = this.game;
+        Game prepared = this.preparedGame;
+
+        this.preparedGame = null;
+
+        super.close();
+
+        if (current != null) {
+            current.close();
+        }
+
+        if (prepared != null) {
+            prepared.close();
+        }
     }
 }

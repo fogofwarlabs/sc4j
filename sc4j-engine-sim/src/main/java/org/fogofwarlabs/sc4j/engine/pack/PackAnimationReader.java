@@ -22,7 +22,7 @@ import java.util.*;
  * The animations of a sheet are one program: the sheet's animations in file order, each a label at its first instruction. The program of a
  * set with one sheet has the id of the set, its frames are drawn from the sheet of the visual; the program of the sheet at index {@code n} of a
  * set with own sheets has the id of the set followed by {@code /n}, its clips draw their frames from that sheet with the sheet's
- * {@code rows} as facing rows ({@link AnimationClip#getSheet()}). An animation named by a kind of the file or an engine kind
+ * {@code rows} as facing rows ({@link AnimationClip#findSheet()}). An animation named by a kind of the file or an engine kind
  * ({@link AnimationKind#getEngineKinds()}) is that kind's animation of the set, once per set; others are blocks to jump to or call. An object
  * {@code {"label": name}} labels the next instruction. Labels are resolved in a first pass, so an instruction may name a later label; content
  * ids resolve through the content reader.

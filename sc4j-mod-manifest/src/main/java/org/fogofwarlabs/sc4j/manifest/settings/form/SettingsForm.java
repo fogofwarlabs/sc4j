@@ -48,13 +48,13 @@ public final class SettingsForm {
         Map<String, FormField> fields = new LinkedHashMap<>();
 
         for (SettingDefinition<?> definition : schema.getDefinitions()) {
-            String sharedName = definition.getSharedName();
+            String sharedName = definition.findSharedName();
             FormField field = sharedName == null ? null : sharedFields.get(sharedName);
 
             if (field == null) {
                 Object saved = savedValues.get(definition.getName());
 
-                field = new FormField(definition, saved != null ? saved : getDefaultValue(definition));
+                field = new FormField(definition, saved != null ? saved : findDefaultValue(definition));
             }
 
             if (sharedName != null) {
@@ -113,7 +113,7 @@ public final class SettingsForm {
     private static <T> @Nullable Object readValue(@NotNull SettingValues values, @NotNull SettingDefinition<T> definition) {
         T value = values.find(definition.getKey());
 
-        return value != null ? definition.toJson(value) : getDefaultValue(definition);
+        return value != null ? definition.toJson(value) : findDefaultValue(definition);
     }
 
     /**
@@ -123,8 +123,8 @@ public final class SettingsForm {
      * @param definition the setting
      * @return the value in the settings value file's form, or {@code null} for an empty field
      */
-    private static <T> @Nullable Object getDefaultValue(@NotNull SettingDefinition<T> definition) {
-        T defaultValue = definition.getDefaultValue();
+    private static <T> @Nullable Object findDefaultValue(@NotNull SettingDefinition<T> definition) {
+        T defaultValue = definition.findDefaultValue();
 
         if (defaultValue == null) {
             return definition.getType() == SettingType.BOOLEAN ? Boolean.FALSE : null;
@@ -236,8 +236,8 @@ public final class SettingsForm {
      */
     public void resetToDefaults() {
         for (FormField field : this.fields) {
-            if (field.getDefinition().getSharedName() == null) {
-                field.setInput(getDefaultValue(field.getDefinition()));
+            if (field.getDefinition().findSharedName() == null) {
+                field.setInput(findDefaultValue(field.getDefinition()));
             }
         }
     }
@@ -271,9 +271,9 @@ public final class SettingsForm {
 
         for (Map.Entry<String, FormField> entry : this.fieldsByKey.entrySet()) {
             FormField field = entry.getValue();
-            Object value = field.getValue();
+            Object value = field.findValue();
 
-            if (value != null && (field.getDefinition().getSharedName() != null || !field.isDefault())) {
+            if (value != null && (field.getDefinition().findSharedName() != null || !field.isDefault())) {
                 savedValues.put(entry.getKey(), value);
             }
         }

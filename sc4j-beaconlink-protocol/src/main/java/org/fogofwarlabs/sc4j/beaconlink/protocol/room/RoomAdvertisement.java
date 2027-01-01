@@ -259,7 +259,7 @@ public final class RoomAdvertisement extends TopicRecord {
     /**
      * @return the host's settled network coordinate when it signed the advertisement, or {@code null} if it had none
      */
-    public @Nullable NetworkCoordinate getCoordinate() {
+    public @Nullable NetworkCoordinate findCoordinate() {
         return this.coordinate;
     }
 

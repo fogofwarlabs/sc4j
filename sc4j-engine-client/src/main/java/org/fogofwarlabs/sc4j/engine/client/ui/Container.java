@@ -38,7 +38,7 @@ public class Container extends Widget {
     /**
      * @return the layout of the children, or {@code null} if they keep their own bounds
      */
-    public final @Nullable Layout getLayout() {
+    public final @Nullable Layout findLayout() {
         return this.layout;
     }
 
@@ -74,9 +74,9 @@ public class Container extends Widget {
      * @throws IndexOutOfBoundsException if the position is outside the drawing order
      */
     public final void add(int index, @NotNull Widget child) {
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
 
-        if (child.getParent() != null || child instanceof UiLayer) {
+        if (child.findParent() != null || child instanceof UiLayer) {
             throw Exceptions.newIllegalArgumentException("The widget {0} is in a container already or is a layer.", child);
         }
 
@@ -102,7 +102,7 @@ public class Container extends Widget {
      * @return {@code true} if the widget was a child of this container, {@code false} otherwise
      */
     public final boolean remove(@NotNull Widget child) {
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
 
         if (!this.children.contains(child)) {
             return false;
@@ -195,7 +195,7 @@ public class Container extends Widget {
         this.onAttached(layer);
 
         for (Widget child : joined) {
-            if (child.getParent() == this) {
+            if (child.findParent() == this) {
                 child.attachTree(layer);
             }
         }

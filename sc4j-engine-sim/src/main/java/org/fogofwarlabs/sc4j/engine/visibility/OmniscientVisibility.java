@@ -116,6 +116,17 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
     }
 
     /**
+     * Tells whether a unit is cloaked, whichever players detect it.
+     *
+     * @param unit the unit
+     * @return {@code false}: cloaking hides nothing here and is not kept
+     */
+    @Override
+    public boolean isCloaked(@NotNull Unit unit) {
+        return false;
+    }
+
+    /**
      * Runs this phase of the current tick.
      * <p>
      * Does nothing.

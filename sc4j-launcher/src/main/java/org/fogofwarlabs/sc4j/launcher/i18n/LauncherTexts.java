@@ -204,9 +204,9 @@ public final class LauncherTexts {
      */
     public @NotNull String describeNodePing(@NotNull NodePingResult result) {
         String key = NODE_PING_KEY_PREFIX + result.getStatus().name().toLowerCase(Locale.ROOT);
-        String software = result.getSoftware();
+        String software = result.findSoftware();
 
-        return this.format(key, result.getRoundTripMillis(), software == null ? "" : software, describeAddress(result.getObservedAddress()));
+        return this.format(key, result.getRoundTripMillis(), software == null ? "" : software, describeAddress(result.findObservedAddress()));
     }
 
     /**

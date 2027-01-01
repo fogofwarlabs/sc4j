@@ -32,7 +32,7 @@ public final class NoOrders implements OrderSystem, TickPhase {
      * @return {@code null}: no unit has an order
      */
     @Override
-    public @Nullable OrderType getOrderType(@NotNull Unit unit) {
+    public @Nullable OrderType findOrderType(@NotNull Unit unit) {
         return null;
     }
 
@@ -65,7 +65,7 @@ public final class NoOrders implements OrderSystem, TickPhase {
      * @return {@code null}: no unit has an order
      */
     @Override
-    public @Nullable Unit getOrderTargetUnit(@NotNull Unit unit) {
+    public @Nullable Unit findOrderTargetUnit(@NotNull Unit unit) {
         return null;
     }
 

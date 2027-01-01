@@ -1,6 +1,10 @@
 package org.fogofwarlabs.sc4j.net.transfer;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
+import org.fogofwarlabs.sc4j.base.permission.PermissionPrompt;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -17,8 +21,8 @@ import java.util.function.BooleanSupplier;
 /**
  * Tests the transfer of payloads between two peers over a link in memory: a payload arrives byte for byte through loss, reordering and a
  * small receive buffer; a download resumes after the bytes its sink holds and checks the whole payload's digest; a request of an unknown key
- * is refused; a payload larger than the sink takes fails before any byte is written, and a file takes one sink at a time; a withdrawn offer,
- * a cancel and a silent peer end the transfer on both sides.
+ * is refused; a payload larger than the sink takes fails before any byte is written, a file takes one sink at a time, and a file the run may not
+ * use is refused; a withdrawn offer, a cancel and a silent peer end the transfer on both sides.
  */
 final class TransferServiceTest {
     private static final @NotNull String HOLDER = "holder";
@@ -52,8 +56,8 @@ final class TransferServiceTest {
     private static final long RESUMED_NETWORK_SEED = 4L;
     private static final long WITHDRAWN_PAYLOAD_SEED = 5L;
     private static final long WITHDRAWN_NETWORK_SEED = 6L;
-    private static final long CANCELED_PAYLOAD_SEED = 7L;
-    private static final long CANCELED_NETWORK_SEED = 8L;
+    private static final long CANCELLED_PAYLOAD_SEED = 7L;
+    private static final long CANCELLED_NETWORK_SEED = 8L;
     private static final long LIMITED_PAYLOAD_SEED = 11L;
     private static final long LIMITED_NETWORK_SEED = 12L;
 
@@ -82,7 +86,7 @@ final class TransferServiceTest {
             network.advance(FRAME_MILLIS);
 
             for (TransferService<?> service : services) {
-                service.update();
+                service.poll();
             }
         }
     }
@@ -100,15 +104,15 @@ final class TransferServiceTest {
 
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink output = FileTransferSink.open(target)) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(target))) {
             TransferOffer offer = holder.offer(KEY, input);
             TransferDownload<String> download = requester.request(HOLDER, KEY, output);
 
             run(network, download::isDone, holder, requester);
 
-            Assertions.assertEquals(TransferState.COMPLETE, download.getState(), () -> String.valueOf(download.getFailure()));
-            Assertions.assertEquals(offer.getPayload(), download.getPayload());
+            Assertions.assertEquals(TransferState.COMPLETE, download.getState(), () -> String.valueOf(download.findFailure()));
+            Assertions.assertEquals(offer.getPayload(), download.findPayload());
             Assertions.assertEquals(contents.length, download.getReceivedBytes());
 
             run(network, () -> holder.getUploadCount() == 0, holder, requester);
@@ -131,10 +135,10 @@ final class TransferServiceTest {
 
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
-             FileTransferSource input = FileTransferSource.open(source)) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source))) {
             holder.offer(KEY, input);
 
-            try (FileTransferSink output = FileTransferSink.open(resumed)) {
+            try (FileTransferSink output = FileTransferSink.open(LocalFile.of(resumed))) {
                 TransferDownload<String> download = requester.request(HOLDER, KEY, output);
 
                 run(network, download::isDone, holder, requester);
@@ -148,13 +152,13 @@ final class TransferServiceTest {
                                   "only the missing bytes are sent: " + network.getSentCount(HOLDER) + " of " + chunks);
             Assertions.assertArrayEquals(contents, Files.readAllBytes(resumed));
 
-            try (FileTransferSink output = FileTransferSink.open(corrupt)) {
+            try (FileTransferSink output = FileTransferSink.open(LocalFile.of(corrupt))) {
                 TransferDownload<String> download = requester.request(HOLDER, KEY, output);
 
                 run(network, download::isDone, holder, requester);
 
                 Assertions.assertEquals(TransferState.FAILED, download.getState());
-                Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.getFailure());
+                Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.findFailure());
             }
 
             Assertions.assertEquals(0, Files.size(corrupt), "the bytes that do not match are dropped");
@@ -170,22 +174,22 @@ final class TransferServiceTest {
 
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink unknownOutput = FileTransferSink.open(folder.resolve("unknown"));
-             FileTransferSink output = FileTransferSink.open(folder.resolve("target"))) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink unknownOutput = FileTransferSink.open(LocalFile.of(folder.resolve("unknown")));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(folder.resolve("target")))) {
             TransferOffer offer = holder.offer(KEY, input);
             TransferDownload<String> unknown = requester.request(HOLDER, TransferKey.of("replay"), unknownOutput);
             TransferDownload<String> download = requester.request(HOLDER, KEY, output);
 
             run(network, () -> unknown.isDone() && download.getReceivedBytes() > 0, holder, requester);
 
-            Assertions.assertEquals(TransferFailure.REFUSED, unknown.getFailure());
+            Assertions.assertEquals(TransferFailure.REFUSED, unknown.findFailure());
             Assertions.assertEquals(TransferState.RECEIVING, download.getState());
 
             offer.withdraw();
             run(network, download::isDone, holder, requester);
 
-            Assertions.assertEquals(TransferFailure.CANCELED_BY_PEER, download.getFailure());
+            Assertions.assertEquals(TransferFailure.CANCELLED_BY_PEER, download.findFailure());
             Assertions.assertEquals(0, holder.getUploadCount());
             Assertions.assertTrue(holder.getOffers().isEmpty());
         }
@@ -200,47 +204,63 @@ final class TransferServiceTest {
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
              TransferSource input = new ByteArrayTransferSource(contents);
-             FileTransferSink output = FileTransferSink.open(target, SMALL_SINK_LENGTH)) {
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(target), SMALL_SINK_LENGTH)) {
             TransferOffer offer = holder.offer(KEY, TransferPayload.of(contents.length, DigestUtils.sha256(contents)), input);
             TransferDownload<String> download = requester.request(HOLDER, KEY, output);
 
-            Assertions.assertThrows(IOException.class, () -> FileTransferSink.open(target), "the file takes one sink at a time");
+            Assertions.assertThrows(IOException.class, () -> FileTransferSink.open(LocalFile.of(target)), "the file takes one sink at a time");
             Assertions.assertThrows(IllegalArgumentException.class,
                                     () -> holder.offer(KEY, TransferPayload.of(SMALL_SINK_LENGTH, offer.getPayload().getDigest()), input));
 
             run(network, download::isDone, holder, requester);
             run(network, () -> holder.getUploadCount() == 0, holder, requester);
 
-            Assertions.assertEquals(TransferFailure.TOO_LARGE, download.getFailure());
-            Assertions.assertEquals(contents.length, Objects.requireNonNull(download.getPayload()).getSize());
+            Assertions.assertEquals(TransferFailure.TOO_LARGE, download.findFailure());
+            Assertions.assertEquals(contents.length, Objects.requireNonNull(download.findPayload()).getSize());
             Assertions.assertEquals(0, output.getLength());
         }
 
-        try (FileTransferSink reopened = FileTransferSink.open(target)) {
+        try (FileTransferSink reopened = FileTransferSink.open(LocalFile.of(target))) {
             Assertions.assertEquals(Long.MAX_VALUE, reopened.getMaximumLength(), "a closed sink releases its file");
         }
     }
 
     @Test
+    void files_the_run_may_not_use_are_refused(@TempDir @NotNull Path folder) throws IOException {
+        Path ownFolder = Files.createDirectory(folder.resolve("own"));
+        Path source = Files.write(folder.resolve("source"), new byte[]{1});
+        Path target = folder.resolve("target");
+        PermissionStore permissions = new PermissionStore(ownFolder, PermissionPrompt.unavailable(), Runnable::run);
+
+        Assertions.assertThrows(PermissionDeniedException.class, () -> FileTransferSource.open(LocalFile.of(source, permissions)));
+        Assertions.assertThrows(PermissionDeniedException.class, () -> FileTransferSink.open(LocalFile.of(target, permissions)));
+        Assertions.assertFalse(Files.exists(target));
+
+        try (FileTransferSink output = FileTransferSink.open(LocalFile.of(ownFolder.resolve("target"), permissions))) {
+            Assertions.assertEquals(0L, output.getLength());
+        }
+    }
+
+    @Test
     void cancel_ends_the_upload_and_a_silent_peer_times_out(@TempDir @NotNull Path folder) throws IOException {
-        Path source = Files.write(folder.resolve("source"), createPayload(STREAMED_PAYLOAD, CANCELED_PAYLOAD_SEED));
-        MemoryTransferNetwork network = new MemoryTransferNetwork(CANCELED_NETWORK_SEED);
+        Path source = Files.write(folder.resolve("source"), createPayload(STREAMED_PAYLOAD, CANCELLED_PAYLOAD_SEED));
+        MemoryTransferNetwork network = new MemoryTransferNetwork(CANCELLED_NETWORK_SEED);
 
         network.setDelay(STEADY_DELAY_MILLIS, 0);
 
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink output = FileTransferSink.open(folder.resolve("target"))) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(folder.resolve("target")))) {
             holder.offer(KEY, input);
 
-            TransferDownload<String> canceled = requester.request(HOLDER, KEY, output);
+            TransferDownload<String> cancelled = requester.request(HOLDER, KEY, output);
 
-            run(network, () -> canceled.getReceivedBytes() > 0, holder, requester);
-            canceled.cancel();
+            run(network, () -> cancelled.getReceivedBytes() > 0, holder, requester);
+            cancelled.cancel();
             run(network, () -> holder.getUploadCount() == 0, holder, requester);
 
-            Assertions.assertEquals(TransferState.CANCELED, canceled.getState());
+            Assertions.assertEquals(TransferState.CANCELLED, cancelled.getState());
 
             TransferDownload<String> silent = requester.request(HOLDER, KEY, output);
 
@@ -251,7 +271,7 @@ final class TransferServiceTest {
 
             run(network, silent::isDone, holder, requester);
 
-            Assertions.assertEquals(TransferFailure.TIMED_OUT, silent.getFailure());
+            Assertions.assertEquals(TransferFailure.TIMED_OUT, silent.findFailure());
             Assertions.assertTrue(network.getClock().getMillis() - start >= TransferService.IDLE_MILLIS);
 
             run(network, () -> holder.getUploadCount() == 0, holder, requester);
@@ -270,8 +290,8 @@ final class TransferServiceTest {
 
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink output = FileTransferSink.open(target)) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(target))) {
             holder.offer(KEY, input);
 
             TransferDownload<String> download = requester.request(HOLDER, KEY, output);

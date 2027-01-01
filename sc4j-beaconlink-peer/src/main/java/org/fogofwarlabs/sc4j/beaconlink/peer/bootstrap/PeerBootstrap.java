@@ -96,7 +96,7 @@ public final class PeerBootstrap {
     public void start(long nowMillis) {
         for (ConfiguredNode contact : this.knownNodes.getContacts(KnownNodes.BOOTSTRAP_PEERS, List.of(this.peer.getKey()))) {
             InetSocketAddress address = contact.resolve();
-            IdentityKey pinned = contact.getKey();
+            IdentityKey pinned = contact.findKey();
 
             if (address == null) {
                 LOGGER.warning("The seed {0} cannot be resolved.", contact);

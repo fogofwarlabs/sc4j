@@ -40,7 +40,7 @@ public final class BooleanSetting extends SettingDefinition<Boolean> {
      */
     @Override
     @NotNull BooleanSetting withDefaultValue(@Nullable Boolean defaultValue) {
-        return new BooleanSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage());
+        return new BooleanSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage());
     }
 
     /**
@@ -69,7 +69,7 @@ public final class BooleanSetting extends SettingDefinition<Boolean> {
      * Runs the type's declarative checks on a value. A boolean value has none.
      *
      * @param value    the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @Override
     public void check(@NotNull Boolean value, @NotNull ValidationResult.Builder problems) {

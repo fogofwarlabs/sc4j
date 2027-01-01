@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -7,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
  * Holds the targeted action waiting for the player to point at its target. The {@link StandardCommandIssuer} starts it for a targeted action and
  * issues it at the next target; a user interface with its own targeting rules may start an action here as well.
  */
-public final class TargetingMode {
+public final class TargetingMode implements StatePart {
     private @Nullable CommandAction action;
 
     /**
@@ -20,7 +21,7 @@ public final class TargetingMode {
     /**
      * @return the targeted action waiting for its target, or {@code null} if none
      */
-    public @Nullable CommandAction getAction() {
+    public @Nullable CommandAction findAction() {
         return this.action;
     }
 
@@ -52,5 +53,19 @@ public final class TargetingMode {
         this.action = null;
 
         return active;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the waiting action.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        CommandAction waiting = this.action;
+
+        return () -> this.action = waiting;
     }
 }

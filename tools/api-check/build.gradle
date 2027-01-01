@@ -4,8 +4,12 @@ plugins {
 }
 
 // The API tools of the engine (docs/api-policy.md): the public API listing of an engine module over the JDK's javap (apiDump, apiCheck),
-// without the elements annotated ApiStatus.Internal. The root build runs them as JavaExec tasks; no dependency beyond the JDK and the engine
-// base.
+// without the elements annotated ApiStatus.Internal, and the check of what the engine leaves open to mods without a decision (checkOutside)
+// over the rules of the mod check. The root build runs them as JavaExec tasks; no dependency beyond the JDK, the engine base and the mod check.
 dependencies {
     implementation project(':sc4j-base')
+    implementation project(':sc4j-mod-check')
+
+    // Classes compiled from sources and their jars (org.fogofwarlabs.sc4j.manifest.test.TestSourceUtils, TestJarUtils).
+    testImplementation testFixtures(project(':sc4j-mod-manifest'))
 }

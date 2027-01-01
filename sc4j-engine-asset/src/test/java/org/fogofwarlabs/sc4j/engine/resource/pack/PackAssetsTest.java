@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.resource.pack;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.resource.*;
 import org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding;
@@ -224,7 +226,7 @@ final class PackAssetsTest {
         Files.writeString(folder.resolve("mixed.json"), CHANNEL_DEFINITION, StandardCharsets.UTF_8);
         ImageIO.write(mixed, "png", folder.resolve("mixed.png").toFile());
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             pack.addLayerRole(glow);
 
             SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("mixed"));
@@ -241,7 +243,7 @@ final class PackAssetsTest {
     void load_should_read_sprite_sheet_colour_mask_and_shadow_frames(@TempDir @NotNull Path folder) throws IOException {
         writePack(folder);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("knight"));
             PixelStorage color = (PixelStorage) sheet.getLayer(LayerRoles.COLOR).getStorage();
             PixelStorage teamMask = (PixelStorage) sheet.getLayer(LayerRoles.TEAM_MASK).getStorage();
@@ -268,7 +270,7 @@ final class PackAssetsTest {
         writePack(folder);
         writePaletteShadow(folder.resolve("units/knight_shadow.png"));
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("knight"));
             PixelStorage shadow = (PixelStorage) sheet.getLayer(LayerRoles.SHADOW).getStorage();
 
@@ -292,7 +294,7 @@ final class PackAssetsTest {
             }
         }
 
-        try (PackAssets folderPack = PackAssets.open(packFolder); PackAssets zipPack = PackAssets.open(archive)) {
+        try (PackAssets folderPack = PackAssets.open(LocalFolder.of(packFolder)); PackAssets zipPack = PackAssets.open(LocalFile.of(archive))) {
             SpriteSheet expected = folderPack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("knight"));
             SpriteSheet actual = zipPack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("knight"));
             LayerStorage expectedColor = expected.getLayer(LayerRoles.COLOR).getStorage();
@@ -311,7 +313,7 @@ final class PackAssetsTest {
     void load_should_read_palettes_string_tables_sounds_and_files(@TempDir @NotNull Path folder) throws IOException {
         writePack(folder);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             Palette palette = pack.load(ResourceTypes.PALETTE, ResourceKey.of("gray"));
             StringTable strings = pack.load(ResourceTypes.STRING_TABLE, ResourceKey.of("en"));
             EncodedSound sound = pack.load(ResourceTypes.SOUND, ResourceKey.of("click"));
@@ -335,7 +337,7 @@ final class PackAssetsTest {
     void add_type_should_load_a_mod_format_through_the_provider(@TempDir @NotNull Path folder) throws IOException {
         writePack(folder);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             ResourceProvider provider = pack;
 
             pack.addType(NOTE, "notes", (files, path) -> new String(files.read(path), StandardCharsets.UTF_8).strip());
@@ -352,7 +354,7 @@ final class PackAssetsTest {
     void add_type_and_role_should_fail_after_the_first_read(@TempDir @NotNull Path folder) throws IOException {
         writePack(folder);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             Assertions.assertFalse(pack.contains(NOTE, ResourceKey.of("first")), "not offered");
             Assertions.assertThrows(IllegalStateException.class, () -> pack.addType(NOTE, "notes", (files, path) -> path));
             Assertions.assertThrows(IllegalStateException.class, () -> pack.addLayerRole(new LayerRole("glow", RoleKind.SCALAR)));
@@ -363,7 +365,7 @@ final class PackAssetsTest {
     void load_should_read_tile_graphics_shape_and_tile_codes(@TempDir @NotNull Path folder) throws IOException {
         writeTilesetPack(folder, "diamond", "[0, 2]");
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             TileGraphics tiles = pack.load(ResourceTypes.TILE_GRAPHICS, ResourceKey.of("meadow"));
             TilesetLegend legend = pack.load(ResourceTypes.TILESET_LEGEND, ResourceKey.of("meadow"));
 
@@ -387,11 +389,11 @@ final class PackAssetsTest {
         writeTilesetPack(folder.resolve("shape"), "hexagon", "[0]");
         writeTilesetPack(folder.resolve("tile"), "square", "[4]");
 
-        try (PackAssets pack = PackAssets.open(folder.resolve("shape"))) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder.resolve("shape")))) {
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.TILE_GRAPHICS, ResourceKey.of("meadow")));
         }
 
-        try (PackAssets pack = PackAssets.open(folder.resolve("tile"))) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder.resolve("tile")))) {
             Assertions.assertEquals(TileShape.SQUARE, pack.load(ResourceTypes.TILE_GRAPHICS, ResourceKey.of("meadow")).getShape());
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.TILESET_LEGEND, ResourceKey.of("meadow")));
         }
@@ -401,7 +403,7 @@ final class PackAssetsTest {
     void load_should_read_trimmed_font_glyphs_from_the_glyph_sheet(@TempDir @NotNull Path folder) throws IOException {
         writeTilesetPack(folder, "square", "[0]");
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             FontFace font = pack.load(ResourceTypes.FONT, ResourceKey.of("body"));
             FontGlyph letter = font.findGlyph('A');
             FontGlyph space = font.findGlyph(' ');
@@ -425,7 +427,7 @@ final class PackAssetsTest {
         Files.writeString(folder.resolve("fonts/body.json"), "{\"image\": \"body.png\", \"cellWidth\": 4, \"cellHeight\": 4, \"characters\": \"AA\"}",
                           StandardCharsets.UTF_8);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.FONT, ResourceKey.of("body")));
         }
     }
@@ -434,7 +436,7 @@ final class PackAssetsTest {
     void load_should_report_unlisted_and_unsupported_resources_as_not_found(@TempDir @NotNull Path folder) throws IOException {
         writePack(folder);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             ResourceKey missing = ResourceKey.of("missing");
             List<ResourceType<?>> types = List.of(ResourceTypes.SPRITE_SHEET, ResourceTypes.PALETTE, ResourceTypes.TILE_GRAPHICS,
                                                   ResourceTypes.TILESET_LEGEND, ResourceTypes.PICTURE, ResourceTypes.SOUND,
@@ -457,7 +459,7 @@ final class PackAssetsTest {
     void contains_should_tell_the_listed_resources_from_the_manifest(@TempDir @NotNull Path folder) throws IOException {
         writePack(folder);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             Assertions.assertTrue(pack.contains(ResourceTypes.FILE, ResourceKey.of("dialogs/menu")));
             Assertions.assertFalse(pack.contains(ResourceTypes.FILE, ResourceKey.of("missing")));
             Assertions.assertFalse(pack.contains(NOTE, ResourceKey.of("knight")), "the pack has no notes");
@@ -483,14 +485,14 @@ final class PackAssetsTest {
         writePicture(folder.resolve("hud/panel.png"), FRAME_SIZE * COLUMNS, 0);
         writeMask(folder.resolve("hud/panel_team.png"));
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             Picture menu = pack.load(ResourceTypes.PICTURE, ResourceKey.of("screens/menu"));
             Picture panel = pack.load(ResourceTypes.PICTURE, ResourceKey.of("hud/panel"));
-            PixelStorage teamMask = panel.getTeamMask();
+            PixelStorage teamMask = panel.findTeamMask();
 
             Assertions.assertEquals(FRAME_SIZE * COLUMNS, menu.getWidth());
             Assertions.assertEquals(FRAME_SIZE, menu.getHeight());
-            Assertions.assertNull(menu.getTeamMask());
+            Assertions.assertNull(menu.findTeamMask());
             Assertions.assertEquals(0, menu.getBorderLeft() + menu.getBorderRight() + menu.getAnchorX());
             Assertions.assertEquals(OPAQUE | 1, menu.getColor().getValue(FRAME_SIZE, 0));
             Assertions.assertNotNull(teamMask);
@@ -503,33 +505,49 @@ final class PackAssetsTest {
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.PICTURE, ResourceKey.of("hud/broken")),
                                     "the borders are wider than the picture");
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.PICTURE, ResourceKey.of("hud/text")),
-                                    "neither a PNG nor a definition");
+                                    "neither a picture nor a definition");
+        }
+    }
+
+    @Test
+    void load_should_read_a_jpeg_picture(@TempDir @NotNull Path folder) throws IOException {
+        BufferedImage picture = new BufferedImage(FRAME_SIZE * COLUMNS, FRAME_SIZE, BufferedImage.TYPE_INT_RGB);
+
+        Files.writeString(folder.resolve(PackManifest.FILE_NAME), """
+                                                                  {"format": 1, "pictures": {"photo": "photo.jpg", "scan": "scan.jpeg"}}
+                                                                  """, StandardCharsets.UTF_8);
+        Assertions.assertTrue(ImageIO.write(picture, "jpg", folder.resolve("photo.jpg").toFile()));
+        Files.copy(folder.resolve("photo.jpg"), folder.resolve("scan.jpeg"));
+
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
+            Assertions.assertEquals(FRAME_SIZE * COLUMNS, pack.load(ResourceTypes.PICTURE, ResourceKey.of("photo")).getWidth());
+            Assertions.assertEquals(FRAME_SIZE, pack.load(ResourceTypes.PICTURE, ResourceKey.of("scan")).getHeight());
         }
     }
 
     @Test
     void open_should_reject_a_missing_or_invalid_manifest(@TempDir @NotNull Path folder) throws IOException {
-        Assertions.assertThrows(IOException.class, () -> PackAssets.open(folder));
+        Assertions.assertThrows(IOException.class, () -> PackAssets.open(LocalFolder.of(folder)));
 
         for (String manifest : List.of("{\"format\": 2}", "{\"namespace\": \"test\"}", "{\"format\": 1, \"sounds\": {\"a b\": \"bang.wav\"}}",
                                        "{\"format\": 1, \"spriteSheets\": {\"a\": \"../a.json\"}}", "{\"format\": 1, \"sounds\": 3}",
                                        "{\"format\": 1, \"content\": \"/content.json\"}")) {
             Files.writeString(folder.resolve(PackManifest.FILE_NAME), manifest, StandardCharsets.UTF_8);
 
-            Assertions.assertThrows(IOException.class, () -> PackAssets.open(folder), manifest);
+            Assertions.assertThrows(IOException.class, () -> PackAssets.open(LocalFolder.of(folder)), manifest);
         }
 
         Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"namespace\": \"test\", \"content\": \"content.json\"}",
                           StandardCharsets.UTF_8);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
-            Assertions.assertEquals("test", pack.getManifest().getNamespace());
-            Assertions.assertEquals("content.json", pack.getManifest().getContent());
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
+            Assertions.assertEquals("test", pack.getManifest().findNamespace());
+            Assertions.assertEquals("content.json", pack.getManifest().findContent());
         }
     }
 
     @Test
-    void load_should_reject_sprite_sheet_and_tileset_pictures_that_are_not_png(@TempDir @NotNull Path folder) throws IOException {
+    void load_should_reject_sprite_sheet_and_tileset_pictures_of_an_unknown_format(@TempDir @NotNull Path folder) throws IOException {
         Path tilesetFolder = folder.resolve("tileset");
         BufferedImage picture = new BufferedImage(TILE_SIZE * TILE_COLUMNS, TILE_SIZE * TILE_ROWS, BufferedImage.TYPE_3BYTE_BGR);
 
@@ -539,7 +557,7 @@ final class PackAssetsTest {
         Assertions.assertTrue(ImageIO.write(picture, "bmp", folder.resolve("fx/smoke.png").toFile()));
         Assertions.assertTrue(ImageIO.write(picture, "bmp", tilesetFolder.resolve("tiles/meadow.png").toFile()));
 
-        try (PackAssets pack = PackAssets.open(folder); PackAssets tilesets = PackAssets.open(tilesetFolder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder)); PackAssets tilesets = PackAssets.open(LocalFolder.of(tilesetFolder))) {
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("smoke")));
             Assertions.assertThrows(IOException.class, () -> tilesets.load(ResourceTypes.TILE_GRAPHICS, ResourceKey.of("meadow")));
             Assertions.assertNotNull(pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("knight")));
@@ -551,7 +569,7 @@ final class PackAssetsTest {
         writePack(folder);
         writePicture(folder.resolve("fx/smoke.png"), 1, 0);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("smoke")));
         }
     }
@@ -562,11 +580,11 @@ final class PackAssetsTest {
 
         writeSparkPack(folder, SPARK_RGB, SPARK_RGB);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("spark")), "unknown role glow");
         }
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             pack.addLayerRole(glow);
             pack.addLayerRole(glow);
 
@@ -581,7 +599,7 @@ final class PackAssetsTest {
                                                             {"layers": %s, "frameWidth": 2, "frameHeight": 2, "columns": 2, "rows": 1, "anchor": {"x": 1, "y": 1}}
                                                             """.formatted(layers), StandardCharsets.UTF_8);
 
-            try (PackAssets pack = PackAssets.open(folder)) {
+            try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
                 Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("spark")), layers);
             }
         }
@@ -591,7 +609,7 @@ final class PackAssetsTest {
     void load_should_cut_trimmed_frames_to_their_visible_box_and_store_equal_frames_once(@TempDir @NotNull Path folder) throws IOException {
         writeSparkPack(folder, SPARK_RGB, SPARK_RGB);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             pack.addLayerRole(new LayerRole("glow", RoleKind.SCALAR));
 
             SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("spark"));
@@ -617,7 +635,7 @@ final class PackAssetsTest {
 
         writeSparkPack(folder, frameColors);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             pack.addLayerRole(glow);
 
             SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("spark"));

@@ -2,12 +2,13 @@ package org.fogofwarlabs.sc4j.net.transfer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
 /**
@@ -22,8 +23,9 @@ public final class FileTransferSource implements TransferSource {
      * @return the created {@link FileTransferSource} instance
      * @throws IOException if the file cannot be opened
      */
-    public static @NotNull FileTransferSource open(@NotNull Path file) throws IOException {
-        FileChannel channel = FileChannel.open(file, StandardOpenOption.READ);
+    @OpenToMods("Uses LocalFile of the run.")
+    public static @NotNull FileTransferSource open(@NotNull LocalFile file) throws IOException {
+        FileChannel channel = FileChannel.open(file.resolvePath(false), StandardOpenOption.READ);
 
         try {
             return new FileTransferSource(channel, channel.size());
@@ -83,6 +85,7 @@ public final class FileTransferSource implements TransferSource {
      * @param target the buffer that receives the bytes
      * @throws IOException if the bytes cannot be read or the file ends before the buffer is full
      */
+    @OpenToMods("The file it was opened for.")
     @Override
     public void read(long offset, @NotNull ByteBuffer target) throws IOException {
         readFully(this.channel, offset, target);

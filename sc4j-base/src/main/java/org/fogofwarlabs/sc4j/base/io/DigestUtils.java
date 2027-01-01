@@ -64,13 +64,25 @@ public final class DigestUtils {
      * @throws AssertionError if the Java runtime has no SHA-256 algorithm
      */
     public static byte @NotNull [] sha256(@NotNull Path file) throws IOException {
+        try (InputStream input = Files.newInputStream(file)) {
+            return sha256(input);
+        }
+    }
+
+    /**
+     * Computes the SHA-256 digest of the rest of a stream, read in blocks.
+     *
+     * @param input the stream, which the caller closes
+     * @return the {@value #SHA_256_LENGTH} digest bytes
+     * @throws IOException    if the stream cannot be read
+     * @throws AssertionError if the Java runtime has no SHA-256 algorithm
+     */
+    public static byte @NotNull [] sha256(@NotNull InputStream input) throws IOException {
         MessageDigest digest = newSha256();
         byte[] block = new byte[READ_BLOCK_SIZE];
 
-        try (InputStream input = Files.newInputStream(file)) {
-            for (int read = input.read(block); read >= 0; read = input.read(block)) {
-                digest.update(block, 0, read);
-            }
+        for (int read = input.read(block); read >= 0; read = input.read(block)) {
+            digest.update(block, 0, read);
         }
 
         return digest.digest();

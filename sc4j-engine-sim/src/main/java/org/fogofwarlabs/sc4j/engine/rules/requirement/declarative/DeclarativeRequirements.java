@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * Holds the declarative requirements of a mod: at most one {@link Requirement} per action and type, for the engine actions and the actions of
- * the mod. A type without a requirement has only the built-in condition of its action ({@link RequirementAction#getBaseCondition}). The set is
+ * the mod. A type without a requirement has only the built-in condition of its action ({@link RequirementAction#findBaseCondition}). The set is
  * immutable and shared by every game of a definition.
  */
 public final class DeclarativeRequirements {

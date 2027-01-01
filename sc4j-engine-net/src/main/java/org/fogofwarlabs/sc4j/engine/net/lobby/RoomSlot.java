@@ -116,7 +116,7 @@ public final class RoomSlot {
     /**
      * @return the member that plays the slot, or {@code null} unless the slot is {@link SlotState#HUMAN}
      */
-    public @Nullable LockstepPeer getMember() {
+    public @Nullable LockstepPeer findMember() {
         return this.member;
     }
 
@@ -137,7 +137,7 @@ public final class RoomSlot {
     /**
      * @return the faction, or {@code null} for one the rules choose at the start
      */
-    public @Nullable Faction getFaction() {
+    public @Nullable Faction findFaction() {
         return this.faction;
     }
 

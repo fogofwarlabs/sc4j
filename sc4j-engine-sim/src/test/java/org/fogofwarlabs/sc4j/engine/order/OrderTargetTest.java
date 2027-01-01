@@ -19,13 +19,13 @@ final class OrderTargetTest {
         OrderTarget site = OrderTarget.of(SITE_X, SITE_Y, null, farm);
         OrderTarget morph = OrderTarget.ofOperand(farm);
 
-        Assertions.assertSame(farm, site.getOperand());
+        Assertions.assertSame(farm, site.findOperand());
         Assertions.assertSame(farm, site.findOperand(UnitType.KIND));
         Assertions.assertNull(site.findOperand(TechType.KIND));
         Assertions.assertEquals(SITE_X, site.getX());
         Assertions.assertTrue(morph.isNone());
-        Assertions.assertSame(farm, morph.getOperand());
-        Assertions.assertNull(OrderTarget.ofPoint(SITE_X, SITE_Y).getOperand());
+        Assertions.assertSame(farm, morph.findOperand());
+        Assertions.assertNull(OrderTarget.ofPoint(SITE_X, SITE_Y).findOperand());
     }
 
     @Test
@@ -33,11 +33,11 @@ final class OrderTargetTest {
         UnitType farm = new UnitType(ContentId.of("test", "farm"));
         MutableOrderTarget target = new MutableOrderTarget().setPoint(SITE_X, SITE_Y).setOperand(farm);
 
-        Assertions.assertSame(farm, target.getOperand());
-        Assertions.assertSame(farm, new MutableOrderTarget().set(target).getOperand());
+        Assertions.assertSame(farm, target.findOperand());
+        Assertions.assertSame(farm, new MutableOrderTarget().set(target).findOperand());
 
         target.setPoint(0, 0);
 
-        Assertions.assertNull(target.getOperand());
+        Assertions.assertNull(target.findOperand());
     }
 }

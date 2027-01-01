@@ -68,9 +68,9 @@ final class EnvelopeTest {
 
     private static @NotNull Envelope decode(byte @NotNull [] datagram) {
         DecodeResult result = Envelope.decode(datagram, datagram.length);
-        Envelope envelope = result.getEnvelope();
+        Envelope envelope = result.findEnvelope();
 
-        Assertions.assertNull(result.getFailure());
+        Assertions.assertNull(result.findFailure());
         Assertions.assertNotNull(envelope);
 
         return envelope;
@@ -78,9 +78,9 @@ final class EnvelopeTest {
 
     private static @NotNull DecodeFailure reject(byte @NotNull [] datagram) {
         DecodeResult result = Envelope.decode(datagram, datagram.length);
-        DecodeFailure failure = result.getFailure();
+        DecodeFailure failure = result.findFailure();
 
-        Assertions.assertNull(result.getEnvelope());
+        Assertions.assertNull(result.findEnvelope());
         Assertions.assertNotNull(failure);
 
         return failure;
@@ -251,10 +251,10 @@ final class EnvelopeTest {
         ProbeMessage readProbe = (ProbeMessage) decode(this.encoder.encodeRequest(new ProbeMessage(-3L), 1L)).getBody();
 
         Assertions.assertEquals(-3L, readDialBack.getNonce());
-        Assertions.assertEquals(address, readDialBack.getAddress());
+        Assertions.assertEquals(address, readDialBack.findAddress());
         Assertions.assertEquals(PROOF_NONCE, readDialBack.getCard().getProofNonce());
         Assertions.assertEquals(4L, readRefusal.getNonce());
-        Assertions.assertNull(readRefusal.getAddress());
+        Assertions.assertNull(readRefusal.findAddress());
         Assertions.assertEquals(-3L, readProbe.getNonce());
     }
 
@@ -324,7 +324,7 @@ final class EnvelopeTest {
         FindPeersMessage readFind = (FindPeersMessage) decode(this.encoder.encodePaddedRequest(new FindPeersMessage(target, CARD), 1L)).getBody();
         FindPeersMessage readClientFind = (FindPeersMessage) decode(this.encoder.encodeRequest(new FindPeersMessage(target, null), 1L)).getBody();
         PeersMessage readPeers = (PeersMessage) decode(this.encoder.encodeReply(new PeersMessage(REPORT, List.of(contact)), 1L)).getBody();
-        PeerCard readCard = readFind.getCard();
+        PeerCard readCard = readFind.findCard();
 
         Assertions.assertEquals(-1L, readHello.getCard().getProofNonce());
         Assertions.assertFalse(readHello.getCard().isReachable());
@@ -336,7 +336,7 @@ final class EnvelopeTest {
         Assertions.assertTrue(readCard.isReachable());
         Assertions.assertEquals(COORDINATE, readCard.getCoordinate().getCoordinate());
         Assertions.assertEquals(CoordinateReport.MAXIMUM_ERROR, readHello.getCard().getCoordinate().getError());
-        Assertions.assertNull(readClientFind.getCard());
+        Assertions.assertNull(readClientFind.findCard());
         Assertions.assertEquals(COORDINATE, readPeers.getCoordinate().getCoordinate());
         Assertions.assertEquals(COORDINATE_ERROR, readPeers.getCoordinate().getError());
         Assertions.assertEquals(List.of(contact), readPeers.getPeers());
@@ -503,7 +503,7 @@ final class EnvelopeTest {
 
         for (byte[] datagram : datagrams) {
             for (int length = 0; length < datagram.length; length++) {
-                Assertions.assertNull(Envelope.decode(datagram, length).getEnvelope(), "length " + length);
+                Assertions.assertNull(Envelope.decode(datagram, length).findEnvelope(), "length " + length);
             }
         }
 
@@ -515,7 +515,7 @@ final class EnvelopeTest {
                 changed[random.nextInt(changed.length)] ^= (byte) (1 + random.nextInt(BYTE_MASK));
             }
 
-            Envelope envelope = Envelope.decode(changed, changed.length).getEnvelope();
+            Envelope envelope = Envelope.decode(changed, changed.length).findEnvelope();
 
             Assertions.assertTrue(envelope == null || !envelope.isSignatureValid(), "round " + round);
         }
@@ -550,7 +550,7 @@ final class EnvelopeTest {
                                                       : BOUNDARY_BYTES[random.nextInt(BOUNDARY_BYTES.length)];
             }
 
-            Envelope envelope = Envelope.decode(changed, changed.length).getEnvelope();
+            Envelope envelope = Envelope.decode(changed, changed.length).findEnvelope();
 
             if (envelope == null) {
                 continue;
@@ -561,7 +561,7 @@ final class EnvelopeTest {
             Message body = envelope.getBody();
             byte[] again = envelope.isReply() ? this.encoder.encodeReply(body, 1L) : this.encoder.encodeRequest(body, 1L);
 
-            Assertions.assertNotNull(Envelope.decode(again, again.length).getEnvelope(), "round " + round + ": " + body.getKind());
+            Assertions.assertNotNull(Envelope.decode(again, again.length).findEnvelope(), "round " + round + ": " + body.getKind());
 
             for (TopicRecord record : findRecords(body)) {
                 Assertions.assertNotNull(record.getRecordId());

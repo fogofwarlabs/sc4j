@@ -35,7 +35,7 @@ import java.util.List;
  *     <li>the flags (one byte: {@value #QUEUED_FLAG} for a queued order, {@value #POINT_FLAG} for a target with a point);</li>
  *     <li>the target point (four bytes each, {@code 0} without one);</li>
  *     <li>the target unit reference (eight bytes, {@link EntityRef#NONE} for none);</li>
- *     <li>the operand ({@link OrderTarget#getOperand()}): the index of its kind among the content's kinds plus one ({@value #NO_OPERAND} for
+ *     <li>the operand ({@link OrderTarget#findOperand()}): the index of its kind among the content's kinds plus one ({@value #NO_OPERAND} for
  *     none) and its index in the kind (two bytes each, {@code 0} without one).</li>
  * </ul>
  * Executing a command does nothing for a stale unit reference or an order type or operand index outside the content; a stale target unit
@@ -109,7 +109,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
     public @NotNull IssueOrderCommand create(@NotNull Game game, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
                                              boolean queued) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
-        Unit targetUnit = target.getUnit();
+        Unit targetUnit = target.findUnit();
         EntityRef<Unit> targetRef = targetUnit != null ? units.createRef(targetUnit) : null;
         boolean point = target.hasPoint();
         int orderTypeIndex = game.getContent().getTable(OrderType.KIND).indexOf(orderType);
@@ -118,7 +118,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
             throw Exceptions.newIllegalArgumentException("The order type {0} is not registered in the game content.", orderType);
         }
 
-        ContentType operand = target.getOperand();
+        ContentType operand = target.findOperand();
         int operandKindIndex = TypeRegistry.NO_INDEX;
         int operandIndex = 0;
 
@@ -196,7 +196,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
               .writeByte(flags)
               .writeInt(command.getTargetX())
               .writeInt(command.getTargetY())
-              .writeLong(EntityRef.encode(command.getTargetUnit()))
+              .writeLong(EntityRef.encode(command.findTargetUnit()))
               .writeShort(operandKind)
               .writeShort(command.getOperandIndex());
     }
@@ -238,7 +238,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
         }
 
         OrderType orderType = orderTypes.get(command.getOrderTypeIndex());
-        Unit targetUnit = units.resolve(command.getTargetUnit());
+        Unit targetUnit = units.resolve(command.findTargetUnit());
         MutableOrderTarget target = new MutableOrderTarget();
 
         if (command.hasTargetPoint()) {

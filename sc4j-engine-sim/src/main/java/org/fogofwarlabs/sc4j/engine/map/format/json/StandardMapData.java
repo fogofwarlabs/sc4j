@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.map.format.json;
 
-import org.fogofwarlabs.sc4j.engine.map.MapDataKey;
+import org.fogofwarlabs.sc4j.engine.content.type.DataKey;
 import org.fogofwarlabs.sc4j.engine.map.RectangleRegion;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerVariable;
@@ -25,7 +25,7 @@ public final class StandardMapData {
     /**
      * The key of the data of the engine map format in a map ({@link org.fogofwarlabs.sc4j.engine.map.MapModel#find}).
      */
-    public static final @NotNull MapDataKey<StandardMapData> KEY = MapDataKey.of("sc4j:standard-map-data", StandardMapData.class);
+    public static final @NotNull DataKey<StandardMapData> KEY = DataKey.of("sc4j:standard-map-data", StandardMapData.class);
 
     private final @NotNull String tilesetName;
     private final @NotNull Map<@NotNull Character, @NotNull StandardMapTile> legend;

@@ -59,12 +59,12 @@ final class PresentThrottleTest {
 
         throttle.setFrameRateLimit(HIGH_FRAME_RATE_LIMIT);
 
-        Assertions.assertEquals(DRAW_INTERVAL, throttle.getPresentIntervalMilliseconds());
+        Assertions.assertEquals(DRAW_INTERVAL, throttle.getPresentIntervalMillis());
 
         throttle.setFrameRateLimit(LOW_FRAME_RATE_LIMIT);
         throttle.setActive(true, START);
 
-        Assertions.assertEquals(LOW_LIMIT_INTERVAL, throttle.getPresentIntervalMilliseconds());
+        Assertions.assertEquals(LOW_LIMIT_INTERVAL, throttle.getPresentIntervalMillis());
         Assertions.assertFalse(throttle.takePresentDue(START + DRAW_INTERVAL), "the limit's period, not the draw interval");
         Assertions.assertFalse(throttle.takePresentDue(START + LOW_LIMIT_INTERVAL - 1));
         Assertions.assertTrue(throttle.takePresentDue(START + LOW_LIMIT_INTERVAL));
@@ -101,7 +101,7 @@ final class PresentThrottleTest {
     void getters_should_return_the_draw_interval_and_the_set_frame_rate_limit() {
         PresentThrottle throttle = new PresentThrottle(DRAW_INTERVAL);
 
-        Assertions.assertEquals(DRAW_INTERVAL, throttle.getDrawIntervalMilliseconds());
+        Assertions.assertEquals(DRAW_INTERVAL, throttle.getDrawIntervalMillis());
         Assertions.assertEquals(0, throttle.getFrameRateLimit());
 
         throttle.setFrameRateLimit(LOW_FRAME_RATE_LIMIT);

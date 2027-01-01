@@ -67,7 +67,7 @@ final class SoundEffectListenerTest {
         }
 
         @Override
-        public @Nullable VisualType getVisualType() {
+        public @Nullable VisualType findVisualType() {
             return null;
         }
 
@@ -103,7 +103,7 @@ final class SoundEffectListenerTest {
         }
 
         @Override
-        public @Nullable Entity getSource(int index) {
+        public @Nullable Entity findSource(int index) {
             Objects.checkIndex(index, this.count);
 
             return null;
@@ -259,7 +259,7 @@ final class SoundEffectListenerTest {
         Unit unit = scenario.spawnUnit(UNIT_X, UNIT_Y);
 
         simulation.addTickListener(new SoundEffectListener(journal, playing(effect -> {
-            sources.add(effect.getSource());
+            sources.add(effect.findSource());
             played.add(describe(effect));
         })));
         snapshot.capture(scenario.getGame(), true);
@@ -378,7 +378,7 @@ final class SoundEffectListenerTest {
         List<Entity> sources = new ArrayList<>();
 
         timeline.getSimulation().addTickListener(new SoundEffectListener(journal, playing(effect -> {
-            sources.add(effect.getSource());
+            sources.add(effect.findSource());
             played.add(describe(effect));
         })));
         timeline.advance(TickInputs.NONE);
@@ -430,7 +430,7 @@ final class SoundEffectListenerTest {
         Unit unit = scenario.spawnUnit(UNIT_X, UNIT_Y);
 
         simulation.addTickListener(new SoundEffectListener(journal, playing(effect -> {
-            sources.add(effect.getSource());
+            sources.add(effect.findSource());
             played.add(describe(effect));
         })));
         simulation.setupTick();
@@ -476,7 +476,7 @@ final class SoundEffectListenerTest {
 
         source.setPosition(UNIT_X, UNIT_Y);
         simulation.addTickListener(new SoundEffectListener(simulation.getEffects(), playing(effect -> {
-            sources.add(effect.getSource());
+            sources.add(effect.findSource());
             played.add(describe(effect));
         })));
         simulation.tick();

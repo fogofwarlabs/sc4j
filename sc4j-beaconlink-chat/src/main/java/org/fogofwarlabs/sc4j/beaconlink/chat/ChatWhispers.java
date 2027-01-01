@@ -49,7 +49,7 @@ final class ChatWhispers {
     /**
      * @return the player the input whispers to, or {@code null} while it says lines in the channel
      */
-    @Nullable LinkPlayer getTarget() {
+    @Nullable LinkPlayer findTarget() {
         return this.target;
     }
 
@@ -215,7 +215,7 @@ final class ChatWhispers {
         }
 
         String prefix = CommunityText.WHISPER_TO.format(this.getLocale(), name);
-        PlayerPresence receiver = this.community.getPresence(whisper.getOther());
+        PlayerPresence receiver = this.community.findPresence(whisper.getOther());
 
         this.history.add(ChatEntry.createWhisper(prefix, whisper.getText(), whisper.getOther(), name, true));
 

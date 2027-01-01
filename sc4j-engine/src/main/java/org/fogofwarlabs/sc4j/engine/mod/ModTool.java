@@ -1,23 +1,24 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.List;
-
 /**
- * Runs a command line tool of a mod, such as a data check or an export, inside the mod's run: the mod registers it under an id of the
- * manifest's {@code tools} ({@link ModRegistration#registerTool}), and the mod host runs it instead of a client or headless task
- * ({@code sc4j-runtime --tool <id>}, or the launcher command {@code tool <mod id> <tool id>}).
+ * Runs a command line tool of a mod, such as a data check or an export, without the mod: an entry of the manifest's {@code tools} names the class,
+ * which needs a public constructor without arguments, and the mod host runs it by its id ({@link ModHost#runTool}, {@code sc4j-runtime --tool <id>},
+ * or the launcher command {@code tool <mod id> <tool id>}). The mod's entry class is neither created nor loaded. A job on the loaded mod is a
+ * {@link ModTask}.
  */
-@FunctionalInterface
 public interface ModTool {
     /**
-     * Runs the tool to its end.
+     * Runs the tool to its end. The tool closes what it opens; the mod host closes the context's work scope afterwards.
+     * <p>
+     * A required setting may have no value ({@link SettingValues#hasValue}), and changed settings are not saved.
      *
-     * @param run       the mod's run: context, game definition, resources, formats and services
-     * @param arguments the tool's arguments
+     * @param context the manifest, settings, files, logger, translator, locale and arguments of the run
      * @return the tool's exit status, {@code 0} for success
      * @throws ModException if the tool refuses its arguments or fails
      */
-    int run(@NotNull ModRun run, @NotNull List<@NotNull String> arguments) throws ModException;
+    int run(@NotNull ModContext context) throws ModException;
 }

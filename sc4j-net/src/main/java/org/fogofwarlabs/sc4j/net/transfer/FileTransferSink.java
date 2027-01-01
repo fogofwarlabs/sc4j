@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.net.transfer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -24,7 +26,7 @@ public final class FileTransferSink implements TransferSink {
      * @return the created {@link FileTransferSink} instance
      * @throws IOException if the file cannot be opened or another sink holds it
      */
-    public static @NotNull FileTransferSink open(@NotNull Path file) throws IOException {
+    public static @NotNull FileTransferSink open(@NotNull LocalFile file) throws IOException {
         return open(file, Long.MAX_VALUE);
     }
 
@@ -36,8 +38,10 @@ public final class FileTransferSink implements TransferSink {
      * @return the created {@link FileTransferSink} instance
      * @throws IOException if the file cannot be opened or another sink holds it
      */
-    public static @NotNull FileTransferSink open(@NotNull Path file, long maximumLength) throws IOException {
-        FileChannel channel = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);
+    @OpenToMods("Uses LocalFile of the run.")
+    public static @NotNull FileTransferSink open(@NotNull LocalFile file, long maximumLength) throws IOException {
+        Path path = file.resolvePath(true);
+        FileChannel channel = FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);
         FileLock lock;
 
         try {
@@ -77,6 +81,7 @@ public final class FileTransferSink implements TransferSink {
      * @return the file's size in bytes
      * @throws IOException if the size cannot be read
      */
+    @OpenToMods("The file it was opened for.")
     @Override
     public long getLength() throws IOException {
         return this.channel.size();
@@ -98,6 +103,7 @@ public final class FileTransferSink implements TransferSink {
      * @param target the buffer that receives the bytes
      * @throws IOException if the bytes cannot be read or the file ends before the buffer is full
      */
+    @OpenToMods("The file it was opened for.")
     @Override
     public void read(long offset, @NotNull ByteBuffer target) throws IOException {
         FileTransferSource.readFully(this.channel, offset, target);
@@ -109,6 +115,7 @@ public final class FileTransferSink implements TransferSink {
      * @param data the bytes, read from their position to their limit
      * @throws IOException if the bytes cannot be written or the file would hold more than the sink takes
      */
+    @OpenToMods("The file it was opened for.")
     @Override
     public void write(@NotNull ByteBuffer data) throws IOException {
         long position = this.channel.size();
@@ -127,6 +134,7 @@ public final class FileTransferSink implements TransferSink {
      *
      * @throws IOException if the file cannot be emptied
      */
+    @OpenToMods("The file it was opened for.")
     @Override
     public void truncate() throws IOException {
         this.channel.truncate(0);

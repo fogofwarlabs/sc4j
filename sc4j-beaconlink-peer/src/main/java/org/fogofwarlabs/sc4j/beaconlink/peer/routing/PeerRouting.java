@@ -364,7 +364,7 @@ public final class PeerRouting {
     private @Nullable DropReason handleFindPeers(@NotNull Envelope envelope, @NotNull FindPeersMessage find, @NotNull InetSocketAddress source,
                                                  long nowMillis) {
         IdentityKey key = envelope.getSender();
-        PeerCard card = find.getCard();
+        PeerCard card = find.findCard();
 
         if (envelope.getLength() < PeersMessage.MAXIMUM_DATAGRAM_LENGTH) {
             return DropReason.UNPADDED;

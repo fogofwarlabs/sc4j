@@ -187,7 +187,7 @@ public final class ScriptMachineSettings {
     /**
      * @return the random generator of {@code Math.random()}, or {@code null} for the machine's own
      */
-    public @Nullable DeterministicRandom getRandom() {
+    public @Nullable DeterministicRandom findRandom() {
         return this.random;
     }
 

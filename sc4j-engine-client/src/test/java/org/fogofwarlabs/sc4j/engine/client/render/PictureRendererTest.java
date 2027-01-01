@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.render;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
@@ -48,7 +49,7 @@ final class PictureRendererTest {
         Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\", \"pictures\": {\"icons/red\": \"icon.png\"}}",
                           StandardCharsets.UTF_8);
 
-        return PackAssets.open(folder);
+        return PackAssets.open(LocalFolder.of(folder));
     }
 
     private static void writePicture(@NotNull Path folder, @NotNull String name, int size, int color) throws IOException {
@@ -112,7 +113,7 @@ final class PictureRendererTest {
                                                        {"format": 1, "namespace": "test", "pictures": {"icon": "icon.png", "icon-2x": "icon-2x.png", "wrong": "icon.png", "wrong-2x": "wrong-2x.png"}}
                                                        """, StandardCharsets.UTF_8);
 
-        try (PackAssets pack = PackAssets.open(folder);
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder));
              CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
              PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool(), TextureSampling.PICTURE)) {
             Picture icon = renderer.getPicture(ResourceKey.of("icon"));

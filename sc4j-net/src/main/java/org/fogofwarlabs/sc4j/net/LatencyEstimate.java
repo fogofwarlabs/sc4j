@@ -5,27 +5,27 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the estimated round trip time to another participant before any channel to it exists, from the network coordinates of both sides
- * (a room's host, a player of a channel). A room or player list sorts by it (known estimates from the shortest, unknown ones last) and
- * filters by its class ({@link #isWithin}). It is unknown while the network coordinate of either side has not settled; a channel then
- * measures the real delay.
+ * Holds the round trip time to another participant, or that it is unknown: the one last measured on a connection to it, or before any connection
+ * exists the one estimated from the network coordinates of both sides (a room's host, a player of a channel), which is unknown while either
+ * coordinate has not settled. A room or player list sorts by it (known round trip times from the shortest, unknown ones last) and filters by
+ * its class ({@link #isWithin}).
  */
 public final class LatencyEstimate implements Comparable<LatencyEstimate> {
     /**
-     * The estimate of a participant whose round trip time cannot be estimated yet.
+     * The estimate of a participant whose round trip time was neither measured nor estimated yet.
      */
     public static final @NotNull LatencyEstimate UNKNOWN = new LatencyEstimate(-1L);
 
     /**
      * Creates a {@link LatencyEstimate} instance of a known round trip time.
      *
-     * @param roundTripMillis the estimated round trip time, in milliseconds
+     * @param roundTripMillis the measured or estimated round trip time, in milliseconds
      * @return the created {@link LatencyEstimate} instance
      * @throws IllegalArgumentException if the time is negative
      */
     public static @NotNull LatencyEstimate of(long roundTripMillis) {
         if (roundTripMillis < 0L) {
-            throw Exceptions.newIllegalArgumentException("The estimated round trip time {0} ms is negative.", roundTripMillis);
+            throw Exceptions.newIllegalArgumentException("The round trip time {0} ms is negative.", roundTripMillis);
         }
 
         return new LatencyEstimate(roundTripMillis);
@@ -39,21 +39,21 @@ public final class LatencyEstimate implements Comparable<LatencyEstimate> {
     }
 
     /**
-     * @return {@code true} if the round trip time is estimated, {@code false} otherwise
+     * @return {@code true} if the round trip time is known, {@code false} otherwise
      */
     public boolean isKnown() {
         return this.roundTripMillis >= 0L;
     }
 
     /**
-     * @return the estimated round trip time in milliseconds, or {@code -1} if it is unknown
+     * @return the round trip time in milliseconds, or {@code -1} if it is unknown
      */
     public long getRoundTripMillis() {
         return this.roundTripMillis;
     }
 
     /**
-     * @return the class of the estimated round trip time, {@link LatencyClass#UNKNOWN} if it is unknown
+     * @return the class of the round trip time, {@link LatencyClass#UNKNOWN} if it is unknown
      */
     public @NotNull LatencyClass getLatencyClass() {
         return this.isKnown() ? LatencyClass.of(this.roundTripMillis) : LatencyClass.UNKNOWN;

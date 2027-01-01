@@ -61,7 +61,7 @@ public final class StateHashHistory {
         /**
          * @return the breakdown of the tick's state, or {@code null} for none
          */
-        public @Nullable StateHashBreakdown getBreakdown() {
+        public @Nullable StateHashBreakdown findBreakdown() {
             return this.breakdown;
         }
     }

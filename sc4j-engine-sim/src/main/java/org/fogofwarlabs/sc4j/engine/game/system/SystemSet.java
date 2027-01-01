@@ -4,20 +4,33 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 /**
- * Holds the systems of one game in registration order.
+ * Holds the systems of one game: the registered ones in registration order, and the defaults of keys without registration
+ * ({@link SystemKey#hasDefault()}), each created when its key is looked up the first time. The count and the positions cover only the
+ * registered systems.
  * <p>
  * A lookup by key is one array read by the key's lookup position, so a system may also look another one up in the tick.
  */
 public final class SystemSet {
     private final @NotNull SystemKey<?> @NotNull [] keys;
     private final @NotNull GameSystem @NotNull [] systems;
-    private final @Nullable GameSystem @NotNull [] systemsByLookup;
+    private @Nullable GameSystem @NotNull [] systemsByLookup;
 
-    private boolean attached;
+    /**
+     * The defaults created before the systems are attached, in creation order.
+     */
+    private final @NotNull List<@NotNull GameSystem> unattachedDefaults;
+
+    private @Nullable Game game;
     private int attachedCount;
 
     /**
@@ -37,7 +50,9 @@ public final class SystemSet {
         this.systems         = systems;
         this.systemsByLookup = new GameSystem[lookupLength];
 
-        this.attached      = false;
+        this.unattachedDefaults = new ArrayList<>();
+
+        this.game          = null;
         this.attachedCount = 0;
 
         for (int index = 0; index < keys.length; index++) {
@@ -46,7 +61,7 @@ public final class SystemSet {
     }
 
     /**
-     * @return the number of systems
+     * @return the number of registered systems
      */
     public int getCount() {
         return this.systems.length;
@@ -78,7 +93,7 @@ public final class SystemSet {
      * @param <S> the system type
      * @param key the key
      * @return the system
-     * @throws IllegalArgumentException if the key is not registered
+     * @throws IllegalArgumentException if the key is not registered and has no default
      */
     public <S extends GameSystem> @NotNull S get(@NotNull SystemKey<S> key) {
         S system = this.find(key);
@@ -91,23 +106,37 @@ public final class SystemSet {
     }
 
     /**
-     * Finds the system of a key.
+     * Finds the system of a key: the registered one, else the key's default, created and attached on the first call.
      *
      * @param <S> the system type
      * @param key the key
-     * @return the system, or {@code null} if the key is not registered
+     * @return the system, or {@code null} if the key is not registered and has no default
+     * @throws IllegalStateException if the default of the key keeps state or holds resources
      */
     public <S extends GameSystem> @Nullable S find(@NotNull SystemKey<S> key) {
         int position = key.getLookupPosition();
+        S system = position < this.systemsByLookup.length ? key.getType().cast(this.systemsByLookup[position]) : null;
 
-        return position < this.systemsByLookup.length ? key.getType().cast(this.systemsByLookup[position]) : null;
+        return system != null ? system : this.addDefault(key);
+    }
+
+    /**
+     * Checks whether {@link #find} has a system for a key, without creating a default.
+     *
+     * @param key the key
+     * @return {@code true} if the key is registered or has a default, {@code false} otherwise
+     */
+    public boolean contains(@NotNull SystemKey<?> key) {
+        int position = key.getLookupPosition();
+
+        return key.hasDefault() || position < this.systemsByLookup.length && this.systemsByLookup[position] != null;
     }
 
     /**
      * @return {@code true} if {@link #attach} ran, {@code false} otherwise
      */
     public boolean isAttached() {
-        return this.attached;
+        return this.game != null;
     }
 
     /**
@@ -119,33 +148,74 @@ public final class SystemSet {
 
 
     /**
-     * Creates the context of the event listener factories of the game: its setup, its map and every system of this set.
+     * Creates the context of the event listener factories of the game: its setup, its map and every system of this set, defaults included.
      *
      * @param setup the setup of the game
      * @param map   the map of the game, or {@code null} for none
      * @return the created context
      */
     public @NotNull SystemContext createContext(@NotNull GameSetup setup, @Nullable MapModel map) {
-        return new SystemCreationContext(setup, map, this.keys, this.systems, this.systems.length);
+        return new SystemSetContext(setup, map, this);
     }
 
     /**
-     * Attaches every system to its game, in registration order. A failure of a system's attach ends the attach; the systems attached up to it,
-     * the failed one included, are counted ({@link #getAttachedCount()}).
+     * Attaches every system to its game: the defaults looked up so far, then the registered systems in registration order. A failure of a
+     * system's attach ends the attach; the registered systems attached up to it, the failed one included, are counted
+     * ({@link #getAttachedCount()}).
      *
      * @param game the game the systems belong to
      * @throws IllegalStateException if the systems are already attached
      */
     public void attach(@NotNull Game game) {
-        if (this.attached) {
+        if (this.game != null) {
             throw Exceptions.newIllegalStateException("The systems are already attached.");
         }
 
-        this.attached = true;
+        this.game = game;
+
+        for (GameSystem system : this.unattachedDefaults) {
+            system.attach(game);
+        }
+
+        this.unattachedDefaults.clear();
 
         for (GameSystem system : this.systems) {
             this.attachedCount++;
             system.attach(game);
         }
+    }
+
+    /**
+     * Creates the default of a key and attaches it, at once or with the other systems if they are not attached yet.
+     *
+     * @return the created default, or {@code null} if the key has none
+     */
+    private <S extends GameSystem> @Nullable S addDefault(@NotNull SystemKey<S> key) {
+        S system = key.createDefault();
+
+        if (system == null) {
+            return null;
+        }
+
+        if (system instanceof StateHashContributor || system instanceof SnapshotContributor || system instanceof AutoCloseable) {
+            throw Exceptions.newIllegalStateException("The default of the system {0} keeps state or holds resources: {1}",
+                                                      key, system.getClass().getName());
+        }
+
+        int position = key.getLookupPosition();
+
+        if (position >= this.systemsByLookup.length) {
+            this.systemsByLookup = Arrays.copyOf(this.systemsByLookup, position + 1);
+        }
+
+        this.systemsByLookup[position] = system;
+
+        if (this.game != null) {
+            system.attach(this.game);
+        } else {
+            this.unattachedDefaults.add(system);
+        }
+
+        return system;
     }
 }

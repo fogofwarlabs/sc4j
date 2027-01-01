@@ -639,9 +639,9 @@ public class ScrollPane extends Container {
         float top = 0;
         Widget current = widget;
 
-        while (current != null && current.getParent() != this.content) {
+        while (current != null && current.findParent() != this.content) {
             top += current.getY();
-            current = current.getParent();
+            current = current.findParent();
         }
 
         if (current == null) {

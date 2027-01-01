@@ -33,7 +33,7 @@ public final class TableUnitBounds implements UnitBounds {
      */
     @Override
     public int getLeft(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (type == null) {
             return unit.getPositionX();
@@ -48,7 +48,7 @@ public final class TableUnitBounds implements UnitBounds {
      */
     @Override
     public int getTop(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (type == null) {
             return unit.getPositionY();
@@ -63,7 +63,7 @@ public final class TableUnitBounds implements UnitBounds {
      */
     @Override
     public int getRight(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (type == null) {
             return unit.getPositionX();
@@ -78,7 +78,7 @@ public final class TableUnitBounds implements UnitBounds {
      */
     @Override
     public int getBottom(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (type == null) {
             return unit.getPositionY();
@@ -134,7 +134,7 @@ public final class TableUnitBounds implements UnitBounds {
      */
     @Override
     public boolean isPlaced(@NotNull Unit unit) {
-        return unit.getType() != null && (unit.isInWorld() || !unit.isInGame());
+        return unit.findType() != null && (unit.isInWorld() || !unit.isInGame());
     }
 
     private int getExtent(int typeIndex, int offset) {

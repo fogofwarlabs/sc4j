@@ -381,7 +381,7 @@ final class EntityPoolTest {
     @Test
     void commit_should_follow_the_policy_and_its_generation_rule() {
         EntityPool<Unit> pool = createPool(3, InitializeTimedPolicy.INSTANCE);
-        Unit first = pool.getFirstFree();
+        Unit first = pool.findFirstFree();
 
         Assertions.assertNotNull(first);
         Assertions.assertEquals(3, first.getIndex());
@@ -392,12 +392,12 @@ final class EntityPoolTest {
 
         Assertions.assertEquals(2, pool.getGeneration(first.getIndex()));
         Assertions.assertFalse(pool.isAllocated(first.getIndex()));
-        Assertions.assertSame(first, pool.getFirstFree());
+        Assertions.assertSame(first, pool.findFirstFree());
 
         pool.commit(first);
 
         Assertions.assertTrue(pool.isAllocated(first.getIndex()));
-        Assertions.assertNull(pool.getNextFree(first));
+        Assertions.assertNull(pool.findNextFree(first));
         Assertions.assertThrows(IllegalStateException.class, () -> pool.commit(first));
 
         pool.free(first);
@@ -406,14 +406,14 @@ final class EntityPoolTest {
         Assertions.assertSame(first, pool.allocate());
         Assertions.assertEquals(4, pool.getGeneration(first.getIndex()));
         Assertions.assertEquals(List.of(2, 1), readIndices(pool, 2));
-        Assertions.assertNull(pool.getFirstFree());
+        Assertions.assertNull(pool.findFirstFree());
         Assertions.assertNull(pool.allocate());
     }
 
     @Test
     void advance_generation_should_require_the_initialize_timing() {
         EntityPool<Unit> pool = createPool(1, StandardSlotPolicy.REUSE_RECENT);
-        Unit unit = pool.getFirstFree();
+        Unit unit = pool.findFirstFree();
 
         Assertions.assertNotNull(unit);
         Assertions.assertThrows(IllegalStateException.class, () -> pool.advanceGeneration(unit));
@@ -431,8 +431,8 @@ final class EntityPoolTest {
 
         Assertions.assertEquals(0, pool.getAllocatedCount());
         Assertions.assertEquals(0, pool.getGeneration(1));
-        Assertions.assertNull(pool.getFirstFree());
-        Assertions.assertNull(pool.getFirstUsed());
+        Assertions.assertNull(pool.findFirstFree());
+        Assertions.assertNull(pool.findFirstUsed());
 
         pool.restoreAllocated(3);
         pool.restoreAllocated(1);
@@ -451,7 +451,7 @@ final class EntityPoolTest {
 
         Assertions.assertEquals(List.of(1, 2, 3), readIndices(pool, 3));
         Assertions.assertEquals(4, pool.getCapacity());
-        Assertions.assertSame(pool.get(4), pool.getFirstFree());
+        Assertions.assertSame(pool.get(4), pool.findFirstFree());
         Assertions.assertEquals(-1, pool.getColumn(KEPT_COLUMN).get(4));
         Assertions.assertEquals(List.of(4, 5), readIndices(pool, 2));
         Assertions.assertEquals(5, pool.getCapacity());
@@ -580,7 +580,7 @@ final class EntityPoolTest {
 
         policy.requireFreeSlots().addFirst(unit.getIndex());
 
-        Assertions.assertSame(unit, pool.getFirstFree());
+        Assertions.assertSame(unit, pool.findFirstFree());
         Assertions.assertThrows(IllegalStateException.class, pool::allocate);
         Assertions.assertThrows(IllegalStateException.class, () -> pool.commit(unit));
         Assertions.assertEquals(1, pool.getAllocatedCount());
@@ -647,7 +647,7 @@ final class EntityPoolTest {
             pool.retire(unit);
             policy.requireFreeSlots().addFirst(unit.getIndex());
 
-            Assertions.assertSame(unit, pool.getFirstFree());
+            Assertions.assertSame(unit, pool.findFirstFree());
             Assertions.assertThrows(IllegalStateException.class, pool::allocate, rule.name());
             Assertions.assertThrows(IllegalStateException.class, () -> pool.commit(unit), rule.name());
             Assertions.assertTrue(pool.isRetired(unit.getIndex()));
@@ -832,7 +832,7 @@ final class EntityPoolTest {
     private static <E extends Entity> @NotNull List<Integer> readFree(@NotNull EntityPool<E> pool) {
         List<Integer> indices = new ArrayList<>();
 
-        for (E entity = pool.getFirstFree(); entity != null; entity = pool.getNextFree(entity)) {
+        for (E entity = pool.findFirstFree(); entity != null; entity = pool.findNextFree(entity)) {
             indices.add(entity.getIndex());
         }
 
@@ -842,7 +842,7 @@ final class EntityPoolTest {
     private static <E extends Entity> @NotNull List<Integer> readUsed(@NotNull EntityPool<E> pool) {
         List<Integer> indices = new ArrayList<>();
 
-        for (E entity = pool.getFirstUsed(); entity != null; entity = pool.getNextUsed(entity)) {
+        for (E entity = pool.findFirstUsed(); entity != null; entity = pool.findNextUsed(entity)) {
             indices.add(entity.getIndex());
         }
 

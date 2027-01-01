@@ -3,20 +3,24 @@ package org.fogofwarlabs.sc4j.engine.client.ffmpeg;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClip;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.ShortBuffer;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Checks that the FFmpeg video decoder reads the size, frames, alpha, timing and audio of small clips and opens many streams.
+ * Checks that the FFmpeg video decoder reads the size, frames, alpha, timing and audio of small clips, opens many streams and opens no address a
+ * clip names.
  */
 final class FfmpegVideoDecoderTest {
     private static final @NotNull FfmpegVideoDecoder DECODER = new FfmpegVideoDecoder();
@@ -44,6 +48,25 @@ final class FfmpegVideoDecoderTest {
     private static final int ROUNDS = 8;
     private static final int OPEN_AT_ONCE = 8;
 
+    /**
+     * A DASH playlist of one video at an address.
+     */
+    private static final @NotNull String PLAYLIST = """
+                                                    <?xml version="1.0"?>
+                                                    <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT4S"
+                                                         profiles="urn:mpeg:dash:profile:isoff-on-demand:2011">
+                                                      <Period>
+                                                        <AdaptationSet contentType="video" mimeType="video/mp4">
+                                                          <Representation id="1" bandwidth="1000" width="16" height="16" codecs="avc1.42E01E">
+                                                            <BaseURL>http://127.0.0.1:%d/clip.mp4</BaseURL>
+                                                          </Representation>
+                                                        </AdaptationSet>
+                                                      </Period>
+                                                    </MPD>
+                                                    """;
+    private static final int CONNECTION_BACKLOG = 8;
+    private static final long PLAYLIST_SECONDS = 60;
+
     private static void assertColor(byte @Nullable [] pixels, int red, int green, int blue, int alpha) {
         Assertions.assertNotNull(pixels);
         Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SIZE * VideoTestResources.COLOR_CLIP_SIZE * RGBA_BYTES, pixels.length);
@@ -57,12 +80,25 @@ final class FfmpegVideoDecoderTest {
         }
     }
 
+    /**
+     * Counts and closes the connections to a server until it closes.
+     */
+    private static void countConnections(@NotNull ServerSocket server, @NotNull AtomicInteger connections) {
+        while (!server.isClosed()) {
+            try (var _ = server.accept()) {
+                connections.incrementAndGet();
+            } catch (IOException exception) {
+                // The server closed, or the client closed the connection first.
+            }
+        }
+    }
+
     @Test
     void open_should_read_size_frame_period_and_audio_format() throws IOException {
         try (VideoStream stream = DECODER.open(VideoTestResources.readColorClip(), true)) {
             Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SIZE, stream.getWidth());
             Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SIZE, stream.getHeight());
-            Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAME_MILLISECONDS, stream.getFrameMilliseconds());
+            Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAME_MILLIS, stream.getFrameMillis());
             Assertions.assertEquals(1, stream.getAudioChannels());
             Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SAMPLE_RATE, stream.getAudioSampleRate());
         }
@@ -73,7 +109,7 @@ final class FfmpegVideoDecoderTest {
         try (VideoStream stream = DECODER.open(VideoTestResources.readColorClip(), false)) {
             Assertions.assertEquals(0, stream.getAudioChannels());
             Assertions.assertEquals(0, stream.getAudioSampleRate());
-            Assertions.assertEquals(0, stream.readAudio(AUDIO_END).length);
+            Assertions.assertNull(stream.readAudio(AUDIO_END));
         }
     }
 
@@ -83,13 +119,28 @@ final class FfmpegVideoDecoderTest {
     }
 
     @Test
+    @Timeout(PLAYLIST_SECONDS)
+    void open_should_refuse_a_playlist_without_connecting_to_its_address() throws IOException {
+        AtomicInteger connections = new AtomicInteger();
+
+        try (ServerSocket server = new ServerSocket(0, CONNECTION_BACKLOG, InetAddress.ofLiteral("127.0.0.1"))) {
+            Thread.ofPlatform().daemon().start(() -> countConnections(server, connections));
+
+            byte[] playlist = PLAYLIST.formatted(server.getLocalPort()).getBytes(StandardCharsets.UTF_8);
+
+            Assertions.assertThrows(IOException.class, () -> DECODER.open(playlist, false));
+            Assertions.assertEquals(0, connections.get());
+        }
+    }
+
+    @Test
     void read_next_frame_should_return_the_frames_in_order_then_null() throws IOException {
         try (VideoStream stream = DECODER.open(VideoTestResources.readColorClip(), false)) {
             assertColor(stream.readNextFrame(), FULL, 0, 0, FULL);
-            Assertions.assertEquals(0, stream.getLastFrameMilliseconds());
+            Assertions.assertEquals(0, stream.getLastFrameMillis());
 
             assertColor(stream.readNextFrame(), 0, FULL, 0, FULL);
-            Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAME_MILLISECONDS, stream.getLastFrameMilliseconds());
+            Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAME_MILLIS, stream.getLastFrameMillis());
 
             assertColor(stream.readNextFrame(), 0, 0, FULL, VideoTestResources.TRANSLUCENT_ALPHA);
             Assertions.assertNull(stream.readNextFrame());
@@ -149,13 +200,15 @@ final class FfmpegVideoDecoderTest {
     }
 
     @Test
-    void read_audio_should_return_mono_16_bit_samples_up_to_the_time() throws IOException {
+    void read_audio_should_return_a_mono_clip_up_to_the_time() throws IOException {
         try (VideoStream stream = DECODER.open(VideoTestResources.readColorClip(), true)) {
-            byte[] samples = stream.readAudio(AUDIO_END);
+            SoundClip samples = stream.readAudio(AUDIO_END);
 
-            Assertions.assertTrue(samples.length > 0);
-            Assertions.assertEquals(0, samples.length % Short.BYTES);
-            Assertions.assertEquals(0, stream.readAudio(AUDIO_END).length);
+            Assertions.assertNotNull(samples);
+            Assertions.assertTrue(samples.getFrameCount() > 0);
+            Assertions.assertEquals(1, samples.getChannelCount());
+            Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SAMPLE_RATE, samples.getSampleRate());
+            Assertions.assertNull(stream.readAudio(AUDIO_END));
         }
     }
 
@@ -164,15 +217,16 @@ final class FfmpegVideoDecoderTest {
         try (VideoStream stream = DECODER.open(VideoTestResources.readFlacClip(), true)) {
             Assertions.assertEquals(STEREO, stream.getAudioChannels());
 
-            ShortBuffer samples = ByteBuffer.wrap(stream.readAudio(AUDIO_END)).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();
+            SoundClip samples = stream.readAudio(AUDIO_END);
 
-            Assertions.assertTrue(samples.remaining() > 0);
-            Assertions.assertEquals(0, samples.remaining() % STEREO);
+            Assertions.assertNotNull(samples);
+            Assertions.assertEquals(STEREO, samples.getChannelCount());
+            Assertions.assertTrue(samples.getFrameCount() > 0);
 
-            for (int index = 0; index < samples.remaining(); index++) {
+            for (int index = 0; index < samples.getFrameCount() * STEREO; index++) {
                 int expected = index % STEREO == 0 ? VideoTestResources.FLAC_CLIP_LEFT_SAMPLE : VideoTestResources.FLAC_CLIP_RIGHT_SAMPLE;
 
-                Assertions.assertEquals(expected, samples.get(index), "sample " + index);
+                Assertions.assertEquals(expected, samples.getSample(index), "sample " + index);
             }
         }
     }
@@ -218,6 +272,6 @@ final class FfmpegVideoDecoderTest {
 
         Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SIZE, clip.getWidth());
         Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAMES, clip.getFrameCount());
-        Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAMES * VideoTestResources.COLOR_CLIP_FRAME_MILLISECONDS, clip.getTotalDuration());
+        Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAMES * VideoTestResources.COLOR_CLIP_FRAME_MILLIS, clip.getTotalDuration());
     }
 }

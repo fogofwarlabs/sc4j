@@ -90,7 +90,7 @@ public final class OrderButton {
     /**
      * @return the order type of a target point without a unit, or {@code null} if it is the order type
      */
-    public @Nullable OrderType getPointOrderType() {
+    public @Nullable OrderType findPointOrderType() {
         return this.pointOrderType;
     }
 
@@ -104,7 +104,7 @@ public final class OrderButton {
     /**
      * @return the hotkey, or {@code null} for none
      */
-    public @Nullable Hotkey getHotkey() {
+    public @Nullable Hotkey findHotkey() {
         return this.hotkey;
     }
 
@@ -118,14 +118,14 @@ public final class OrderButton {
     /**
      * @return the tag a selected unit needs to show the button, or {@code null} for none
      */
-    public @Nullable UnitTag getRequiredTag() {
+    public @Nullable UnitTag findRequiredTag() {
         return this.requiredTag;
     }
 
     /**
      * @return the tag a selected unit must not have to show the button, or {@code null} for none
      */
-    public @Nullable UnitTag getExcludedTag() {
+    public @Nullable UnitTag findExcludedTag() {
         return this.excludedTag;
     }
 

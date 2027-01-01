@@ -29,7 +29,8 @@ import java.util.random.RandomGenerator;
  * over disjoint paths; with an empty routing table, in the first peers of a network, it takes the peers it knows instead), asks them for
  * members and an address token ({@code GET_TOPIC}), announces itself to them with that token ({@code ANNOUNCE}), and grafts members into its
  * mesh: members that strangers reach first, each after a {@code GET_TOPIC} of its own for the token (which is also a peer exchange). The
- * peer looks the topic up again every announce interval, which renews its announcements, or every six rounds while its mesh is empty.
+ * peer looks the topic up again every announce interval, which renews its announcements, or every six rounds while its mesh is empty and no
+ * storing peer was found.
  * <p>
  * Gossip: a new record is pushed at once to every mesh neighbour and every subscribed client ({@code GOSSIP}); every round the IDs of the
  * records taken in since the last round go to the mesh neighbours and to a few other members, and the IDs of the last two rounds to the

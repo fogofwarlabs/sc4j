@@ -307,6 +307,6 @@ public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
     public <V> @NotNull V get(@NotNull ConstantProperty<V> property, @NotNull T type) {
         V value = this.getContent().getDefinition(this.getKind(), this.requireIndex(type)).get(property);
 
-        return value != null ? value : property.getDefaultValue();
+        return value != null ? value : property.findDefaultValue();
     }
 }

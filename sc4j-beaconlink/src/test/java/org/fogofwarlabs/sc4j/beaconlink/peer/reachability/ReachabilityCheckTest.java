@@ -69,7 +69,7 @@ final class ReachabilityCheckTest {
 
             Assertions.assertEquals(fullCone ? Reachability.REACHABLE : Reachability.NOT_REACHABLE, peer.getReachability());
             Assertions.assertEquals(fullCone, peer.getReachability().isFullPeer());
-            Assertions.assertEquals(requester.getNat().getPublicAddresses().getFirst(), peer.getObservedAddress());
+            Assertions.assertEquals(requester.getNat().getPublicAddresses().getFirst(), peer.findObservedAddress());
 
             if (fullCone) {
                 Assertions.assertEquals(1L, peer.getStatistics().getHandledCount(MessageKind.PROBE), "the probe proved the reachability");
@@ -92,7 +92,7 @@ final class ReachabilityCheckTest {
                                 "the self-test of a peer outside every NAT");
 
             Assertions.assertEquals(Reachability.REACHABLE, peer.getReachability());
-            Assertions.assertEquals(requester.getLocalAddress(), peer.getObservedAddress());
+            Assertions.assertEquals(requester.getLocalAddress(), peer.findObservedAddress());
         }
     }
 
@@ -112,7 +112,7 @@ final class ReachabilityCheckTest {
                                 "the first peer is proved reachable");
             network.runRounds(ROUND_MILLIS, IDLE_ROUNDS);
 
-            Assertions.assertNull(first.getPeer().getObservedAddress(), "no dial-back proved it");
+            Assertions.assertNull(first.getPeer().findObservedAddress(), "no dial-back proved it");
             Assertions.assertEquals(Reachability.NOT_VERIFIED, newcomer.getPeer().getReachability(), "the first peer knows no third peer");
         }
     }

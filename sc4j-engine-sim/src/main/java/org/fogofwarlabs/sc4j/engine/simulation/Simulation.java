@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.simulation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.NoWaitSection;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -36,6 +37,9 @@ import java.util.function.LongSupplier;
  * The hash of tick {@code n} ({@link #computeTickHash()}) is the game's state hash before tick {@code n}'s commands, with the clock at tick
  * {@code n}. {@link #computeSharedTickHash()} takes the shared hash at the same point; a prepared tick takes it once and keeps it until its
  * commands run.
+ * <p>
+ * A tick, its preparation and a setup tick run in a {@link NoWaitSection}: code in them that would wait for the user's answer, such as the first
+ * use of a file outside the mod folder, is refused at once.
  * <p>
  * Determinism contract: the commands of a tick come only from the inputs and run at the command point in submission order. The simulation is
  * not thread-safe.
@@ -78,6 +82,7 @@ public final class Simulation {
 
     private final @NotNull TickEffects effects;
     private final @NotNull List<@NotNull TickListener> listeners;
+    private final @NotNull List<@NotNull StatePart> stateParts;
 
     private final @NotNull ExecutingSink sink;
     private final @NotNull Runnable commandPoint;
@@ -123,8 +128,9 @@ public final class Simulation {
         this.inputs      = inputs;
         this.inputsBound = inputsBound;
 
-        this.effects   = new TickEffects();
-        this.listeners = new ArrayList<>();
+        this.effects    = new TickEffects();
+        this.listeners  = new ArrayList<>();
+        this.stateParts = new ArrayList<>();
 
         this.sink         = new ExecutingSink();
         this.commandPoint = this::applyInputs;
@@ -221,7 +227,7 @@ public final class Simulation {
     /**
      * @return the recorder of the ticks, or {@code null} if none is set
      */
-    public @Nullable TickRecorder getRecorder() {
+    public @Nullable TickRecorder findRecorder() {
         return this.recorder;
     }
 
@@ -280,6 +286,24 @@ public final class Simulation {
      */
     public void removeTickListener(@NotNull TickListener listener) {
         this.listeners.remove(listener);
+    }
+
+    /**
+     * Adds a part beside the game that every later {@link SimulationState} includes. The parts are restored in the order they are added.
+     *
+     * @param part the part
+     */
+    public void addStatePart(@NotNull StatePart part) {
+        this.stateParts.add(part);
+    }
+
+    /**
+     * Removes a part beside the game. The states that were saved before keep its values.
+     *
+     * @param part the part; a part that was not added changes nothing
+     */
+    public void removeStatePart(@NotNull StatePart part) {
+        this.stateParts.remove(part);
     }
 
     /**
@@ -348,8 +372,10 @@ public final class Simulation {
             this.frontierTick = tick + 1;
         }
 
-        current.getMachineInputs().prepare(tick, frontier);
-        current.getLocalActions().prepare(tick);
+        try (var ignored = NoWaitSection.enter()) {
+            current.getMachineInputs().prepare(tick, frontier);
+            current.getLocalActions().prepare(tick);
+        }
     }
 
     /**
@@ -387,7 +413,7 @@ public final class Simulation {
         this.closeTickHash();
         actions.setRunning(true);
 
-        try {
+        try (var ignored = NoWaitSection.enter()) {
             current.getTickRunner().runSetupTick();
 
             for (int index = 0; index < this.listeners.size(); index++) {
@@ -445,22 +471,8 @@ public final class Simulation {
      * @throws IllegalStateException if a checked restore's snapshot has no state hash, or rebuilding the local state changed the state hash
      */
     public void restore(@NotNull StateSnapshotBuffer snapshot, boolean checked) throws IOException {
-        Game current = this.game;
-
-        this.prepared = false;
-
-        this.closeTickHash();
-        current.getLocalActions().setRunning(false);
-        current.getMachineInputs().onRestore();
-        snapshot.restore(current, checked);
-
-        int tick = current.getClock().getTick();
-
-        this.effects.rollback(tick);
-
-        for (int index = 0; index < this.listeners.size(); index++) {
-            this.listeners.get(index).onRestore(this.game, tick);
-        }
+        this.restoreGame(snapshot, checked);
+        this.notifyRestored();
     }
 
     /**
@@ -513,6 +525,93 @@ public final class Simulation {
         this.effects.dropCourse();
     }
 
+    /**
+     * Saves the state of the game and of the parts beside it between two ticks: the recorder, the parts added with {@link #addStatePart}, then the
+     * inputs of the simulation if they are a {@link StatePart}. Only a driver that runs every tick once calls it
+     * ({@link SimulationDriver#saveState()}).
+     *
+     * @return the created {@link SimulationState} instance
+     * @throws IllegalStateException if the game cannot snapshot ({@link Game#canSnapshot()}), a tick failed or is prepared, or the recorder is no
+     *                               {@link StatePart}
+     */
+    public @NotNull SimulationState saveState() {
+        if (this.isFailed()) {
+            throw Exceptions.newIllegalStateException("A tick of the game failed.");
+        }
+
+        if (this.prepared) {
+            throw Exceptions.newIllegalStateException("The state of a game is saved between two ticks.");
+        }
+
+        List<StatePart> parts = new ArrayList<>();
+
+        if (this.recorder instanceof StatePart part) {
+            parts.add(part);
+        } else if (this.recorder != null) {
+            throw Exceptions.newIllegalStateException("The recorder of the game cannot save a state.");
+        }
+
+        parts.addAll(this.stateParts);
+
+        if (this.inputs instanceof StatePart part) {
+            parts.add(part);
+        }
+
+        return new SimulationState(this, parts);
+    }
+
+    /**
+     * Restores a {@link SimulationState}: the game, its machine inputs, then the values beside it. The listeners are called last.
+     *
+     * @param snapshot      the snapshot of the game with its state hash
+     * @param machineInputs the machine inputs ({@link MachineInputRecord#copyValues()})
+     * @param parts         the saved values of the parts beside the game
+     * @throws IOException           if the snapshot does not fit the game
+     * @throws IllegalStateException if a part cannot go back to the tick; the game is unchanged then
+     */
+    void restoreState(@NotNull StateSnapshotBuffer snapshot, byte @NotNull [] machineInputs,
+                      @NotNull List<StatePart.@NotNull SavedValues> parts) throws IOException {
+        for (int index = 0; index < parts.size(); index++) {
+            parts.get(index).checkRestore();
+        }
+
+        this.effects.dropQueued();
+
+        this.restoreGame(snapshot, true);
+        this.dropCourse();
+        this.game.getMachineInputs().setValues(machineInputs);
+
+        for (int index = 0; index < parts.size(); index++) {
+            parts.get(index).restore();
+        }
+
+        this.notifyRestored();
+    }
+
+    /**
+     * Restores the game from a snapshot as {@link #restore} does, without calling the listeners.
+     */
+    private void restoreGame(@NotNull StateSnapshotBuffer snapshot, boolean checked) throws IOException {
+        Game current = this.game;
+
+        this.prepared = false;
+
+        this.closeTickHash();
+        current.getLocalActions().setRunning(false);
+        current.getMachineInputs().onRestore();
+        snapshot.restore(current, checked);
+
+        this.effects.rollback(current.getClock().getTick());
+    }
+
+    private void notifyRestored() {
+        int tick = this.game.getClock().getTick();
+
+        for (int index = 0; index < this.listeners.size(); index++) {
+            this.listeners.get(index).onRestore(this.game, tick);
+        }
+    }
+
     private void runTick(boolean record) {
         Game current = this.game;
         int tick = current.getClock().getTick();
@@ -520,7 +619,7 @@ public final class Simulation {
 
         this.prepareTick();
 
-        try {
+        try (var ignored = NoWaitSection.enter()) {
             this.inputs.prepare(current, tick);
 
             if (listener != null && this.hashSchedule.isHashTick(tick)) {

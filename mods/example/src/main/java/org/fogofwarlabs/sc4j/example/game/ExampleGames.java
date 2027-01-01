@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * Gives the engine the example's games ({@link ModGames}): its maps, the setups of games of computer players and new games of a setup in their
- * start state with the example's command types. The engine's default headless tasks, network games and default client run them. Its network
+ * start state with the example's command types. The engine's default tasks, network games and default client run them. Its network
  * rooms have the engine's room rules ({@link ModGames#createRoomRules}): one slot of each start location, the factions the members pick, and the
  * room's turn rate as the mod data of its published description.
  * <p>

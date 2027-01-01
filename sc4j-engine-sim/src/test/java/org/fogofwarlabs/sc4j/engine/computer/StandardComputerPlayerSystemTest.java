@@ -213,10 +213,10 @@ final class StandardComputerPlayerSystemTest {
         Assertions.assertEquals(List.of("player 1 says 10 at tick 1", "player 3 says 30 at tick 1",
                                         "player 1 says 11 at tick 3", "player 3 says 31 at tick 3"), log);
         Assertions.assertSame(game.getSystem(ComputerPlayerSystem.KEY), system);
-        Assertions.assertNull(system.getController(game.getPlayer(0)));
-        Assertions.assertNull(system.getController(game.getPlayer(2)));
+        Assertions.assertNull(system.findController(game.getPlayer(0)));
+        Assertions.assertNull(system.findController(game.getPlayer(2)));
 
-        ComputerController controller = system.getController(game.getPlayer(1));
+        ComputerController controller = system.findController(game.getPlayer(1));
 
         Assertions.assertNotNull(controller);
         Assertions.assertSame(game.getPlayer(1), controller.getPlayer());

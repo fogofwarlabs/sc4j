@@ -77,7 +77,7 @@ public class ModRoomRules extends StandardRoomRules {
 
     /**
      * Sets the controller kind of the members' player slots in the setup: {@link ControllerKind#HUMAN} for people,
-     * {@link ControllerKind#COMPUTER} for computer players every machine runs, such as in a headless task.
+     * {@link ControllerKind#COMPUTER} for computer players every machine runs, such as in a task.
      *
      * @param memberKind the controller kind
      */

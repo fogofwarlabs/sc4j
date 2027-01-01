@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.fogofwarlabs.sc4j.net.reliable.MessageFraming;
 import org.fogofwarlabs.sc4j.net.reliable.ReliableStream;
@@ -38,22 +39,22 @@ final class LobbyConnection<A> {
     }
 
     /**
-     * Returns the round trip time to the other end: the one the network last measured ({@link PeerReachability#getRoundTripMillis}), or the one
+     * Returns the round trip time to the other end: the one the network last measured ({@link PeerReachability#getLatencyEstimate}), or the one
      * the connection measured on a network that measures none.
      *
      * @param reachability the reachability of the connection's network
-     * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} before a measurement
+     * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} before a measurement
      */
-    long getRoundTripMillis(@NotNull PeerReachability<A> reachability) {
-        long measured = reachability.getRoundTripMillis(this.stream.getRemote());
+    @NotNull LatencyEstimate getLatencyEstimate(@NotNull PeerReachability<A> reachability) {
+        LatencyEstimate measured = reachability.getLatencyEstimate(this.stream.getRemote());
 
-        if (measured != PeerReachability.UNKNOWN_ROUND_TRIP) {
+        if (measured.isKnown()) {
             return measured;
         }
 
         RoundTripEstimator roundTrip = this.stream.getRoundTrip();
 
-        return roundTrip.isMeasured() ? roundTrip.getRoundTripMillis() : PeerReachability.UNKNOWN_ROUND_TRIP;
+        return roundTrip.isMeasured() ? LatencyEstimate.of(roundTrip.getRoundTripMillis()) : LatencyEstimate.UNKNOWN;
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.example;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
@@ -16,7 +17,10 @@ import org.fogofwarlabs.sc4j.example.map.ExampleMaps;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -29,7 +33,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests the example booted by the engine's mod host on the engine's headless tasks: its jar plays a computer game to its end and records its
+ * Tests the example booted by the engine's mod host on the engine's tasks: its jar plays a computer game to its end and records its
  * replay, a run of that replay reproduces the state hash of every tick and the outcome, two machines in one process play the same network
  * game, two runtimes of its jar play one network game with the same state hashes, outcome and replay, which plays back to those hashes, its
  * tool lists its maps, and it refuses an unknown map and a damaged replay.
@@ -37,6 +41,9 @@ import java.util.List;
 final class ExampleModTest {
     private static final @NotNull String SEED = "20261217";
     private static final @NotNull String NETWORK_TICKS = "300";
+    private static final @NotNull String INSTALL_FOLDER = "install";
+
+    private static @NotNull JarModSource jar;
 
     private static @NotNull LaunchRequest createTask(@NotNull String name) {
         return new LaunchRequest.Builder().setTask(name).build();
@@ -45,15 +52,29 @@ final class ExampleModTest {
     private static @NotNull ModHost openJar(@NotNull Path directory, @NotNull String @NotNull ... arguments) throws IOException,
                                                                                                                     ModException,
                                                                                                                     SettingValuesException {
-        return ModHost.open(JarModSource.read(ExampleTestResources.getModJar()),
-                            TestModHost.createOptions(directory).setArguments(List.of(arguments)).build());
+        return ModHost.open(jar, TestModHost.createOptions(directory.resolve(INSTALL_FOLDER)).setArguments(List.of(arguments))
+                                            .setArgumentsTyped(true).build());
     }
 
     private static @NotNull ModHost openClasses(@NotNull Path directory, @NotNull String @NotNull ... arguments) throws IOException,
                                                                                                                         ManifestException,
                                                                                                                         ModException,
                                                                                                                         SettingValuesException {
-        return TestModHost.open(TestModHost.readManifest(ExampleMod.class), new ExampleMod(), directory, arguments);
+        return TestModHost.open(TestModHost.readManifest(ExampleMod.class), new ExampleMod(), directory.resolve(INSTALL_FOLDER), arguments);
+    }
+
+    private static @Nullable ReplayRequest findReplay(@NotNull ModHost host, @NotNull Path file) throws IOException {
+        return ReplayRequest.find(LocalFile.of(file), host.getRun().getReplays().getFormats());
+    }
+
+    @BeforeAll
+    static void readJar() throws ModException {
+        jar = JarModSource.read(ExampleTestResources.getModJar());
+    }
+
+    @AfterAll
+    static void closeJar() throws IOException {
+        jar.close();
     }
 
 
@@ -78,7 +99,7 @@ final class ExampleModTest {
 
         try (ModHost host = openJar(directory, PlayReplayTask.TICK_HASHES_OPTION, replayHashes.toString(),
                                     PlayReplayTask.OUTCOME_OPTION, replayOutcome.toString())) {
-            ReplayRequest request = ReplayRequest.find(replay, host.getRun().getReplayFormats());
+            ReplayRequest request = findReplay(host, replay);
 
             Assertions.assertNotNull(request, "the example reads its own replay");
             host.launch(new LaunchRequest.Builder().setTask(PlayReplayTask.NAME).setReplay(request).build());
@@ -113,7 +134,7 @@ final class ExampleModTest {
                                                              NetworkGameTask.TICKS_OPTION, NETWORK_TICKS);
         TaskOutput host = machines.getFirst();
         TaskOutput guest = machines.getLast();
-        byte[] replay = host.getReplay();
+        byte[] replay = host.findReplay();
         Path replayFile = directory.resolve("network-game.sc4r");
         Path replayHashes = directory.resolve("network-replay-hashes.txt");
 
@@ -121,12 +142,12 @@ final class ExampleModTest {
         Assertions.assertEquals(host.getTickHashes(), guest.getTickHashes(), "both runtimes reach the same state after every tick");
         Assertions.assertEquals(host.getOutcome(), guest.getOutcome());
         Assertions.assertNotNull(replay, "the host writes its replay");
-        Assertions.assertArrayEquals(replay, guest.getReplay(), "both runtimes write the same replay");
+        Assertions.assertArrayEquals(replay, guest.findReplay(), "both runtimes write the same replay");
 
         Files.write(replayFile, replay);
 
         try (ModHost runtime = openJar(directory.resolve("replay"), PlayReplayTask.TICK_HASHES_OPTION, replayHashes.toString())) {
-            ReplayRequest request = ReplayRequest.find(replayFile, runtime.getRun().getReplayFormats());
+            ReplayRequest request = findReplay(runtime, replayFile);
 
             Assertions.assertNotNull(request, "the example reads the network game's replay");
             runtime.launch(new LaunchRequest.Builder().setTask(PlayReplayTask.NAME).setReplay(request).build());
@@ -137,17 +158,16 @@ final class ExampleModTest {
 
     @Test
     void the_maps_tool_prints_the_names_of_the_maps(@TempDir @NotNull Path directory) throws IOException,
-                                                                                             ManifestException,
                                                                                              ModException,
                                                                                              SettingValuesException {
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
         PrintStream standardOutput = System.out;
         int status;
 
-        try (ModHost host = openClasses(directory)) {
-            System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
+        System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
 
-            status = host.runTool(ExampleMod.MAPS_TOOL, List.of());
+        try {
+            status = ModHost.runTool(jar, TestModHost.createOptions(directory.resolve(INSTALL_FOLDER)).build(), "maps");
         } finally {
             System.setOut(standardOutput);
         }
@@ -169,7 +189,7 @@ final class ExampleModTest {
         }
 
         try (ModHost host = openClasses(directory)) {
-            ReplayRequest request = ReplayRequest.find(damaged, host.getRun().getReplayFormats());
+            ReplayRequest request = findReplay(host, damaged);
 
             Assertions.assertNotNull(request, "the damaged replay starts like an engine replay");
             Assertions.assertThrows(ModException.class,

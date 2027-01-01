@@ -8,14 +8,13 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
 /**
- * Reads a font definition of a pack: a PNG glyph sheet of equal cells, one character per cell in the order of the definition's
+ * Reads a font definition of a pack: a glyph sheet of equal cells, one character per cell in the order of the definition's
  * {@code characters}, into a {@link FontFace} whose coverage is the alpha channel of the sheet.
  * <p>
  * Each glyph is the bounding box of the pixels of its cell that are not fully transparent. The glyph starts at the pen position, its
@@ -67,7 +66,8 @@ final class PackFontUtils {
      * @param source         the pack files
      * @param definitionPath the pack path of the font definition
      * @return the font face
-     * @throws IOException if a file cannot be read, the sheet is not a PNG of whole cells or too small for the characters, a character is listed twice or a field is invalid
+     * @throws IOException if a file cannot be read, the sheet does not have whole cells or is too small for the characters, a character is listed
+     *                     twice or a field is invalid
      */
     static @NotNull FontFace read(@NotNull ResourceFiles source, @NotNull String definitionPath) throws IOException {
         JsonObjectReader definition = JsonObjectReader.parse(source.read(definitionPath), definitionPath);
@@ -84,7 +84,7 @@ final class PackFontUtils {
         }
 
         String path = PackSource.resolveSibling(definitionPath, definition.getText(IMAGE_FIELD));
-        BufferedImage image = PackSpriteSheetUtils.readImage(source, definitionPath, path);
+        PixelStorage image = PackSpriteSheetUtils.readImage(source, definitionPath, path);
 
         int columns = image.getWidth() / cellWidth;
 
@@ -94,7 +94,7 @@ final class PackFontUtils {
                                             definitionPath, path, image.getWidth(), image.getHeight(), cellWidth, cellHeight, characters.length);
         }
 
-        int[] colors = PackSpriteSheetUtils.readArgbPixels(image);
+        int[] colors = PackSpriteSheetUtils.readColors(image);
         byte[] coverage = new byte[colors.length];
         List<FontGlyph> glyphs = new ArrayList<>(characters.length);
 

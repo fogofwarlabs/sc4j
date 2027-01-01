@@ -39,7 +39,7 @@ public interface LinkOverlay extends Closeable {
      * @param participant the participant
      * @return the overlay's channel to the participant, or {@code null} if the participant was not added
      */
-    @Nullable ParticipantChannel getChannel(@NotNull LinkParticipant participant);
+    @Nullable ParticipantChannel findChannel(@NotNull LinkParticipant participant);
 
     /**
      * Tells whether a kept participant is lost: a channel to it closed before it opened, and no channel to it opened since. A participant

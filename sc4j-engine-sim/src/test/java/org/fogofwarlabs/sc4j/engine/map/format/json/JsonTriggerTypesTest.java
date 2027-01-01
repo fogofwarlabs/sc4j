@@ -3,14 +3,10 @@ package org.fogofwarlabs.sc4j.engine.map.format.json;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelation;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.game.Team;
-import org.fogofwarlabs.sc4j.engine.map.MapDataKey;
 import org.fogofwarlabs.sc4j.engine.map.MapDataView;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.RectangleRegion;
@@ -40,7 +36,7 @@ final class JsonTriggerTypesTest {
     /**
      * The data of a game's own map extension: the switch of a map without one.
      */
-    private static final @NotNull MapDataKey<Integer> SWITCH_KEY = MapDataKey.of("test:switch", Integer.class);
+    private static final @NotNull DataKey<Integer> SWITCH_KEY = DataKey.of("test:switch", Integer.class);
 
     /**
      * A game's own selector: the players of a parity of slot.
@@ -114,8 +110,8 @@ final class JsonTriggerTypesTest {
         SetRelationAction action = (SetRelationAction) relation.read(this.createFields("{\"type\": \"set-relation\", \"otherPlayer\": 1, " +
                                                                                        "\"relation\": \"ally\"}"));
 
-        Assertions.assertSame(this.ford, condition.getUnits().getRegion());
-        Assertions.assertSame(this.schema.getTypes(UnitType.KIND).get(ContentId.of("test", "spearman")), condition.getUnits().getUnitType());
+        Assertions.assertSame(this.ford, condition.getUnits().findRegion());
+        Assertions.assertSame(this.schema.getTypes(UnitType.KIND).get(ContentId.of("test", "spearman")), condition.getUnits().findUnitType());
         Assertions.assertSame(Comparison.AT_MOST, condition.getComparison());
         Assertions.assertEquals(2, condition.getAmount());
         Assertions.assertSame(PlayerSelector.CURRENT, action.getPlayer());
@@ -258,9 +254,9 @@ final class JsonTriggerTypesTest {
 
     @Test
     void trigger_types_read_the_data_of_the_map_extensions() throws IOException {
-        JsonTriggerFields fields = this.createFields("{}");
+        JsonTriggerFieldReader fields = this.createFields("{}");
         JsonTriggerFieldWriter writer = new JsonTriggerFieldWriter("test", JsonTriggerTypes.STANDARD, this.map);
-        MapDataKey<Integer> missing = MapDataKey.of("test:missing", Integer.class);
+        DataKey<Integer> missing = DataKey.of("test:missing", Integer.class);
 
         Assertions.assertEquals(SWITCH, fields.requireMapData(SWITCH_KEY));
         Assertions.assertEquals(SWITCH, writer.requireMapData(SWITCH_KEY));
@@ -312,11 +308,11 @@ final class JsonTriggerTypesTest {
         return true;
     }
 
-    private @NotNull JsonTriggerFields createFields(@NotNull String json) throws IOException {
+    private @NotNull JsonTriggerFieldReader createFields(@NotNull String json) throws IOException {
         return this.createFields(json, JsonTriggerTypes.STANDARD);
     }
 
-    private @NotNull JsonTriggerFields createFields(@NotNull String json, @NotNull JsonTriggerTypes triggerTypes) throws IOException {
+    private @NotNull JsonTriggerFieldReader createFields(@NotNull String json, @NotNull JsonTriggerTypes triggerTypes) throws IOException {
         JsonObjectReader object = JsonObjectReader.parse(json.getBytes(StandardCharsets.UTF_8), "test");
         PropertyReadContext types = new PropertyReadContext() {
             @Override
@@ -325,6 +321,6 @@ final class JsonTriggerTypesTest {
             }
         };
 
-        return new JsonTriggerFields(object, types, triggerTypes, this.map);
+        return new JsonTriggerFieldReader(object, types, triggerTypes, this.map);
     }
 }

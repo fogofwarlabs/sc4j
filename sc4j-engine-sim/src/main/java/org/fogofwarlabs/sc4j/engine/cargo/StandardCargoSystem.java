@@ -374,10 +374,10 @@ public class StandardCargoSystem implements CargoSystem {
             return ActionVerdict.UNSUPPORTED;
         }
 
-        Player owner = container.getOwner();
+        Player owner = container.findOwner();
         int size = this.getSize(unit);
 
-        if (unit == container || !unit.isInGame() || !unit.isInWorld() || size <= 0 || owner == null || unit.getOwner() != owner) {
+        if (unit == container || !unit.isInGame() || !unit.isInWorld() || size <= 0 || owner == null || unit.findOwner() != owner) {
             return ActionVerdict.INVALID_TARGET;
         }
 
@@ -564,14 +564,14 @@ public class StandardCargoSystem implements CargoSystem {
      * Computes a cargo space of a unit: the value of its type after its owner's modifiers of the stat, at least {@code 0}.
      */
     private int computeSpace(@NotNull Unit unit, @NotNull ConstantProperty<Integer> property, @NotNull Stat<UnitType> stat) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (type == null) {
             return 0;
         }
 
         int space = requireAttached(this.unitTypes).get(property, type);
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
 
         if (owner == null) {
             return space;

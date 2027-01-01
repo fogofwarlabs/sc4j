@@ -529,7 +529,7 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
     protected void onUnitSpawned(@NotNull UnitSpawnedEvent event) {
         Unit unit = event.getUnit();
 
-        this.addCapacities(unit.getOwner(), unit.getType(), false, 1);
+        this.addCapacities(unit.findOwner(), unit.findType(), false, 1);
     }
 
     /**
@@ -540,8 +540,8 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
      */
     protected void onUnitCompleted(@NotNull UnitCompletedEvent event) {
         Unit unit = event.getUnit();
-        Player owner = unit.getOwner();
-        UnitType type = unit.getType();
+        Player owner = unit.findOwner();
+        UnitType type = unit.findType();
 
         if (owner != null && type != null) {
             this.addCapacityProvided(owner, type, 1);
@@ -556,8 +556,8 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
      */
     protected void onUnitConstructionRestarted(@NotNull UnitConstructionRestartedEvent event) {
         Unit unit = event.getUnit();
-        Player owner = unit.getOwner();
-        UnitType type = unit.getType();
+        Player owner = unit.findOwner();
+        UnitType type = unit.findType();
 
         if (owner != null && type != null) {
             this.addCapacityProvided(owner, type, -1);
@@ -573,7 +573,7 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
     protected void onUnitRemoved(@NotNull UnitRemovedEvent event) {
         Unit unit = event.getUnit();
 
-        this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), -1);
+        this.addCapacities(unit.findOwner(), unit.findType(), unit.isComplete(), -1);
     }
 
     /**
@@ -585,10 +585,10 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
      */
     protected void onUnitOwnerChanged(@NotNull UnitOwnerChangedEvent event) {
         Unit unit = event.getUnit();
-        Player previousOwner = event.getPreviousOwner();
+        Player previousOwner = event.findPreviousOwner();
 
-        this.addCapacities(previousOwner, unit.getType(), unit.isComplete(), -1);
-        this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
+        this.addCapacities(previousOwner, unit.findType(), unit.isComplete(), -1);
+        this.addCapacities(unit.findOwner(), unit.findType(), unit.isComplete(), 1);
     }
 
     /**
@@ -600,10 +600,10 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
      */
     protected void onUnitTypeChanged(@NotNull UnitTypeChangedEvent event) {
         Unit unit = event.getUnit();
-        UnitType previousType = event.getPreviousType();
+        UnitType previousType = event.findPreviousType();
 
-        this.addCapacities(unit.getOwner(), previousType, unit.isComplete(), -1);
-        this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
+        this.addCapacities(unit.findOwner(), previousType, unit.isComplete(), -1);
+        this.addCapacities(unit.findOwner(), unit.findType(), unit.isComplete(), 1);
     }
 
     /**

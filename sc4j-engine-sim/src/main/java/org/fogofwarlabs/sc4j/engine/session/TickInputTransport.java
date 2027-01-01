@@ -12,7 +12,7 @@ import java.util.List;
  * tick. Every participant sends one input per tick without gap, so the {@code n}-th turn of a participant is its input of tick {@code n}.
  * {@link #receiveTurns()} takes the next tick once the input of every participant has arrived.
  * <p>
- * {@link #getHeldTurns} and {@link #peekTurn} read inputs that arrived before their tick is confirmed. {@link #getPeerTiming()} reports the
+ * {@link #getHeldTurns} and {@link #peekTurn} read inputs that arrived before their tick is confirmed. {@link #findPeerTiming()} reports the
  * other participants' timing, if the transport measures it.
  * <p>
  * Determinism contract: the confirmed ticks are the same on every machine, with the same inputs in the transport's execution order; peeked
@@ -45,7 +45,7 @@ public interface TickInputTransport extends LockstepTransport {
     /**
      * @return the timing of the other participants as the transport measures it, or {@code null} for a transport that measures none
      */
-    default @Nullable PeerTiming getPeerTiming() {
+    default @Nullable PeerTiming findPeerTiming() {
         return null;
     }
 }

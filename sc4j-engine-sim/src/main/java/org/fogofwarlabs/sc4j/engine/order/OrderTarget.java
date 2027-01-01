@@ -12,7 +12,7 @@ import java.util.Objects;
  * Names what an order is aimed at: nothing, a point, a unit, or a point and a unit. Positions are world units; a unit target without a point
  * stands at the unit's position.
  * <p>
- * A target may carry a content operand ({@link #getOperand()}), such as the building type of a build order or the type a unit morphs into. The
+ * A target may carry a content operand ({@link #findOperand()}), such as the building type of a build order or the type a unit morphs into. The
  * order system keeps it with the order ({@link OrderSystem#findOrderOperand}).
  * <p>
  * The factories create read-only targets; {@link MutableOrderTarget} is the reusable form. The order system copies what it keeps of a target.
@@ -163,14 +163,14 @@ public class OrderTarget {
     /**
      * @return the target unit, or {@code null} if the target names none
      */
-    public @Nullable Unit getUnit() {
+    public @Nullable Unit findUnit() {
         return this.unit;
     }
 
     /**
      * @return the content operand of the order, such as the building type of a build order, or {@code null} if the target carries none
      */
-    public @Nullable ContentType getOperand() {
+    public @Nullable ContentType findOperand() {
         return this.operand;
     }
 

@@ -38,5 +38,5 @@ public interface RoomJoin<A> {
     /**
      * @return why the host refused the join on the network, apart from its lobby's answer, or {@code null} if it did not
      */
-    @Nullable JoinRefusal getRefusal();
+    @Nullable JoinRefusal findRefusal();
 }

@@ -27,7 +27,7 @@ final class TranslationCodecUtilsTest {
         Assertions.assertEquals(request.getText(), decoded.getText());
         Assertions.assertEquals(request.getTarget(), decoded.getTarget());
         Assertions.assertEquals(TranslationPriority.BACKGROUND, decoded.getPriority());
-        Assertions.assertNull(decoded.getContext());
+        Assertions.assertNull(decoded.findContext());
         Assertions.assertEquals(2, decoded.getProtectedSpans().size());
 
         for (int index = 0; index < request.getProtectedSpans().size(); index++) {
@@ -48,7 +48,7 @@ final class TranslationCodecUtilsTest {
                                                                      .build();
         TranslationRequest request = new TranslationRequest.Builder("tower", Locale.KOREAN).setContext(context).build();
 
-        TranslationContext decoded = TranslationCodecUtils.decodeRequest(TranslationCodecUtils.encodeRequest(request)).getContext();
+        TranslationContext decoded = TranslationCodecUtils.decodeRequest(TranslationCodecUtils.encodeRequest(request)).findContext();
 
         Assertions.assertNotNull(decoded);
         Assertions.assertEquals(context.getId(), decoded.getId());
@@ -67,7 +67,7 @@ final class TranslationCodecUtilsTest {
 
             Assertions.assertEquals(translation.getOriginalText(), decoded.getOriginalText());
             Assertions.assertEquals(translation.getTranslatedText(), decoded.getTranslatedText());
-            Assertions.assertEquals(translation.getSource(), decoded.getSource());
+            Assertions.assertEquals(translation.findSource(), decoded.findSource());
             Assertions.assertEquals(translation.getStatus(), decoded.getStatus());
         }
     }

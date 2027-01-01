@@ -139,8 +139,8 @@ final class SelectionBoxTest {
 
         Assertions.assertNotNull(scout);
         Assertions.assertNotNull(keep);
-        Assertions.assertSame(view.getLocalPlayer(), view.getUnitView(scout).getOwner());
-        Assertions.assertNotSame(view.getLocalPlayer(), view.getUnitView(keep).getOwner());
+        Assertions.assertSame(view.findLocalPlayer(), view.getUnitView(scout).findOwner());
+        Assertions.assertNotSame(view.findLocalPlayer(), view.getUnitView(keep).findOwner());
 
         click(box, capture, SCOUT_X, SCOUT_Y, 0);
 
@@ -169,7 +169,7 @@ final class SelectionBoxTest {
         drag(box, capture, KEEP_X - KEEP_BOX_HALF_SIZE, KEEP_Y - KEEP_BOX_HALF_SIZE, KEEP_X + KEEP_BOX_HALF_SIZE, KEEP_Y + KEEP_BOX_HALF_SIZE, 0);
 
         Assertions.assertEquals(1, selection.getSize(), "a box without the player's units selects one other unit alone");
-        Assertions.assertNotSame(view.getLocalPlayer(), view.getUnitView(selection.getUnits().getFirst()).getOwner());
+        Assertions.assertNotSame(view.findLocalPlayer(), view.getUnitView(selection.getUnits().getFirst()).findOwner());
 
         drag(box, capture,
              SCOUT_X - SCOUT_BOX_HALF_SIZE, SCOUT_Y - SCOUT_BOX_HALF_SIZE,
@@ -194,9 +194,9 @@ final class SelectionBoxTest {
         CommandTarget groundTarget = picker.pick(GROUND_X, GROUND_Y);
 
         Assertions.assertNotNull(unitTarget);
-        Assertions.assertSame(scout, unitTarget.getUnit());
+        Assertions.assertSame(scout, unitTarget.findUnit());
         Assertions.assertNotNull(groundTarget);
-        Assertions.assertNull(groundTarget.getUnit());
+        Assertions.assertNull(groundTarget.findUnit());
         Assertions.assertEquals((int) GROUND_X, groundTarget.getX());
         Assertions.assertNull(picker.pick(SCREEN_WIDTH, 0), "outside the world view");
     }

@@ -122,7 +122,7 @@ public final class KeyBindingFieldView implements FieldView {
      */
     @Override
     public void showValue() {
-        Map<?, ?> bindings = this.field.getValue() instanceof Map<?, ?> value ? value : Map.of();
+        Map<?, ?> bindings = this.field.findValue() instanceof Map<?, ?> value ? value : Map.of();
 
         for (int index = 0; index < this.actions.size(); index++) {
             Object stroke = bindings.get(this.actions.get(index));
@@ -157,7 +157,7 @@ public final class KeyBindingFieldView implements FieldView {
      * Shows the captured key of a field in the text form of key strokes, empty for none.
      */
     private static void showStroke(@NotNull KeyCaptureField keyField) {
-        Hotkey key = keyField.getCapturedKey();
+        Hotkey key = keyField.findCapturedKey();
 
         keyField.setText(key != null ? KeyStrokeUtils.toKeyStroke(key).toString() : "");
     }

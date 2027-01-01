@@ -30,14 +30,14 @@ final class WeaponMountTest {
         TargetFilter air = new TargetFilter.Builder().addLayer(MovementLayer.AIR).build();
         List<WeaponMount> mounts = List.of(WeaponMount.of(BOW, air), WeaponMount.of(SPEAR));
         List<WeaponMount> read = ValueCodecScenario.roundTrip(WeaponMount.LIST_CODEC, content, mounts);
-        TargetFilter readFilter = read.getFirst().getTargets();
+        TargetFilter readFilter = read.getFirst().findTargets();
 
         Assertions.assertEquals(2, read.size());
         Assertions.assertSame(BOW, read.getFirst().getWeapon());
         Assertions.assertNotNull(readFilter);
         Assertions.assertEquals(Set.of(MovementLayer.AIR), readFilter.getLayers());
         Assertions.assertSame(SPEAR, read.getLast().getWeapon());
-        Assertions.assertNull(read.getLast().getTargets());
+        Assertions.assertNull(read.getLast().findTargets());
     }
 
     @Test

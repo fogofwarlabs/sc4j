@@ -43,7 +43,7 @@ public final class SimulatedPeer implements SimulatedNetwork.Endpoint {
     /**
      * @return the NAT in front of the peer, or {@code null} for a public host
      */
-    public @Nullable NatType getNat() {
+    public @Nullable NatType findNat() {
         return this.nat;
     }
 

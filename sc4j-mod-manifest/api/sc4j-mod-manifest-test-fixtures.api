@@ -1,3 +1,9 @@
+public final class org.fogofwarlabs.sc4j.manifest.test.EverydayModScenario {
+  public static final java.lang.String MAIN_CLASS = "demo.Everyday";
+  public static final java.lang.String RESULT = "circle2,square3,zerg,hey,text,number5,other,null,0 run 3[]true0true0072472\n1 1 {a=1} 11 4950\nown text hello {a=b} ff 1 2 1 true true\n8 80ff0000\n6e340b 32 12 localhost 15.0 1180591620717411303424 1.2 a+b 3 3,2,1 2 2026-01-02 true 9\nservice world";
+  public static java.util.Map<java.lang.String, byte[]> createEntries(java.nio.file.Path) throws java.io.IOException;
+}
+
 public final class org.fogofwarlabs.sc4j.manifest.test.TestJarUtils {
   public static byte[] readClass(java.lang.Class<?>) throws java.io.IOException;
   public static final byte[] PNG_CONTENTS;
@@ -5,4 +11,8 @@ public final class org.fogofwarlabs.sc4j.manifest.test.TestJarUtils {
   public static java.lang.String getEntryName(java.lang.Class<?>);
   public static java.util.Map<java.lang.String, byte[]> createEntries(java.lang.String, java.lang.Class<?>...) throws java.io.IOException;
   public static void write(java.nio.file.Path, java.util.Map<java.lang.String, byte[]>) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.test.TestSourceUtils {
+  public static java.util.Map<java.lang.String, byte[]> compile(java.nio.file.Path, java.util.Map<java.lang.String, java.lang.String>, java.nio.file.Path...) throws java.io.IOException;
 }

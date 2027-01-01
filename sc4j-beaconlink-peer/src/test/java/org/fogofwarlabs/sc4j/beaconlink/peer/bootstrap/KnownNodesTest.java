@@ -69,7 +69,7 @@ final class KnownNodesTest {
 
         Assertions.assertEquals(List.of(seed, ConfiguredNode.of(newer), ConfiguredNode.of(older)), second.getContacts(LIMIT, List.of()));
         Assertions.assertEquals(2, second.getPeerCount());
-        Assertions.assertEquals(peersFile.toAbsolutePath().normalize(), second.getPeersFile());
+        Assertions.assertEquals(peersFile.toAbsolutePath().normalize(), second.findPeersFile());
     }
 
     @Test
@@ -85,7 +85,7 @@ final class KnownNodesTest {
         nodes.flush(NOW_MILLIS);
 
         Assertions.assertEquals(List.of(), nodes.getContacts(LIMIT, List.of()));
-        Assertions.assertNull(nodes.getPeersFile());
+        Assertions.assertNull(nodes.findPeersFile());
         Assertions.assertEquals(0, nodes.getPeerCount());
         Assertions.assertFalse(nodes.isFlushDue(Long.MAX_VALUE));
         Assertions.assertFalse(Files.exists(directory.resolve(PeerStore.FILE_NAME)));

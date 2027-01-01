@@ -93,14 +93,14 @@ public final class StatQuery<S extends ContentType> {
     /**
      * @return the unit type the value is for: a unit stat's subject, the weapon holder's type of a weapon stat, or {@code null} without one
      */
-    public @Nullable UnitType getUnitType() {
+    public @Nullable UnitType findUnitType() {
         return this.unitType;
     }
 
     /**
      * @return the unit the value is for, or {@code null} for a value of a type without a unit
      */
-    public @Nullable Unit getUnit() {
+    public @Nullable Unit findUnit() {
         return this.unit;
     }
 

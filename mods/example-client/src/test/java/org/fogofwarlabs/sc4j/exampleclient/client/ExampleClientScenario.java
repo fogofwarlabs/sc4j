@@ -40,7 +40,7 @@ final class ExampleClientScenario implements Closeable {
      */
     static final int HEIGHT = 720;
 
-    private static final long FRAME_MILLISECONDS = 16;
+    private static final long FRAME_MILLIS = 16;
     private static final float HALF = 0.5f;
 
     private final @NotNull ModHost host;
@@ -91,22 +91,22 @@ final class ExampleClientScenario implements Closeable {
 
 
     /**
-     * Runs one drawn frame {@value #FRAME_MILLISECONDS} milliseconds after the last.
+     * Runs one drawn frame {@value #FRAME_MILLIS} milliseconds after the last.
      *
      * @throws IOException if a scene cannot draw
      */
     void runFrame() throws IOException {
-        this.time += FRAME_MILLISECONDS;
+        this.time += FRAME_MILLIS;
         this.client.runFrame(this.time, WIDTH, HEIGHT);
     }
 
     /**
      * Runs a client update without drawing: applies the requested scene and updates the scenes after the given time.
      *
-     * @param milliseconds the client time since the last frame or update
+     * @param millis the client time since the last frame or update
      */
-    void runUpdate(long milliseconds) {
-        this.time += milliseconds;
+    void runUpdate(long millis) {
+        this.time += millis;
         this.client.getScenes().applyPendingScene(this.time);
         this.client.getScenes().update(this.time);
     }

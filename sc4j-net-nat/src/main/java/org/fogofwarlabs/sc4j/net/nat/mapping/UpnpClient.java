@@ -428,7 +428,7 @@ final class UpnpClient implements MappingClient {
                                             .connectTimeout(Duration.ofMillis(HTTP_TIMEOUT_MILLIS))
                                             .followRedirects(HttpClient.Redirect.NEVER)
                                             .proxy(HttpClient.Builder.NO_PROXY);
-        InetAddress searchAddress = gateway.getLocalAddress();
+        InetAddress searchAddress = gateway.findLocalAddress();
 
         if (searchAddress != null) {
             http.localAddress(searchAddress);
@@ -478,7 +478,7 @@ final class UpnpClient implements MappingClient {
      * @return the external address the device reported to {@link #find()}, or {@code null} before a device answered
      */
     @Override
-    public @Nullable InetAddress getExternalAddress() {
+    public @Nullable InetAddress findExternalAddress() {
         return this.externalAddress;
     }
 

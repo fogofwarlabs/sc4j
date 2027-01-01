@@ -78,7 +78,7 @@ public class BuildBehavior implements OrderBehavior<OrderContext> {
         int siteX = orders.getOrderTargetX(unit);
         int siteY = orders.getOrderTargetY(unit);
 
-        ActionVerdict site = this.construction.getPlacementRules().checkSite(unit, type, siteX, siteY, unit.getOwner());
+        ActionVerdict site = this.construction.getPlacementRules().checkSite(unit, type, siteX, siteY, unit.findOwner());
 
         if (!site.isAllowed()) {
             if (this.isRefusalListened(context)) {
@@ -98,7 +98,7 @@ public class BuildBehavior implements OrderBehavior<OrderContext> {
     @Override
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
         Game game = context.getGame();
-        Unit building = this.construction.getConstructedBuilding(unit);
+        Unit building = this.construction.findConstructedBuilding(unit);
 
         if (building != null) {
             if (!this.builderStays || building.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
@@ -175,7 +175,7 @@ public class BuildBehavior implements OrderBehavior<OrderContext> {
     private void refuse(@NotNull OrderContext context, @NotNull Unit unit, @NotNull UnitType type, int siteX, int siteY,
                         @NotNull ActionVerdict refusal) {
         EventChannel<OrderRefusedEvent> channel = context.getGame().getEvents().getChannel(OrderRefusedEvent.TYPE);
-        OrderType orderType = context.getOrders().getOrderType(unit);
+        OrderType orderType = context.getOrders().findOrderType(unit);
 
         if (orderType == null) {
             return;

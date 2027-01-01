@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.example.game;
 
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.save.EngineSave;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
@@ -42,7 +43,7 @@ final class ExampleSaveTest {
 
             runTicks(saved, SAVE_TICK);
 
-            byte[] contents = format.write(format.createSave(saved));
+            byte[] contents = format.write(format.createSave(GameFileStart.of(saved)));
             long[] expected = runTicks(saved, LATER_TICK_COUNT);
             EngineSave loaded = format.read(contents);
             Game resumed = scenario.getGames().createGame(loaded.getSetup());

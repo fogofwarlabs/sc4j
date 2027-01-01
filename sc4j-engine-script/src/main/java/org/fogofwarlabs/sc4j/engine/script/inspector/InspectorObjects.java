@@ -9,16 +9,15 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Mirrors script values as the remote objects of the Chrome DevTools Protocol for one DevTools session: describes a value, gives an object an
- * id in an object group, lists the properties of an object by id, and describes script errors.
+ * Creates the remote objects of the Chrome DevTools Protocol for the script values of one DevTools session: describes a value, assigns an object
+ * an id in an object group, lists the properties of an object by id, and describes script errors.
  * <p>
  * A host object ({@link ScriptInspectorTarget}) is described by its {@code toString}; its preview and its internal properties are the values
  * of its methods of the host's files. Any other object is described by the name of its constructor, and its preview holds its own
- * enumerable properties. The frames of the host's files are left out of the stacks of errors.
+ * enumerable properties. The stacks of errors do not contain the frames of the host's files.
  * <p>
  * The methods that read a script value operate the debugger: they run on the host's thread between the calls of the machine, or within a
  * pause of the debugger. The objects with ids are held until their release.
@@ -38,10 +37,6 @@ final class InspectorObjects {
     private static final @NotNull String ERROR_CLASS = "Error";
     private static final @NotNull String STACK_LINE_PREFIX = "at ";
     private static final @NotNull String STACK_LINE_INDENT = "\n    ";
-    /**
-     * A frame of a QuickJS stack: {@code at name (file:line:column)} or {@code at file:line:column}.
-     */
-    private static final @NotNull Pattern STACK_FRAME = Pattern.compile("at (?:(.*?) \\()?([^()]*?):(\\d+):(\\d+)\\)?");
 
     private static final int ALL_HOST_VALUES = Integer.MAX_VALUE;
     /**
@@ -118,20 +113,21 @@ final class InspectorObjects {
                                                                         try {
                                                                             values.push(names[index] + '()', this[names[index]]());
                                                                         } catch (error) {
-                                                                            // A value that cannot be read, as of an object that is gone, is left out.
+                                                                            // A value that cannot be read, such as of a removed object, is skipped.
                                                                         }
                                                                     }
                                                                     return [description, values, overflow];
                                                                 }
                                                                 """;
     /**
-     * The function that gives the JSON text of its {@code this} value.
+     * The function that returns the JSON text of its {@code this} value.
      */
     private static final @NotNull String JSON_FUNCTION = "function () { return JSON.stringify(this); }";
+    private static final @NotNull String NO_JSON_MESSAGE = "Object couldn't be returned by value";
 
     /**
-     * Where a mirrored object belongs: its object group, which gives it an id, and the execution context whose code reads its properties, for
-     * an inspection or not.
+     * Represents the origin of a remote object: its object group, without which it has no id, the execution context whose code reads its
+     * properties, and whether that code runs as an inspection.
      */
     static final class Origin {
         private final @Nullable String group;
@@ -141,7 +137,7 @@ final class InspectorObjects {
         /**
          * Creates an {@link Origin} instance.
          *
-         * @param group      the object group, or {@code null} to give the objects no id
+         * @param group      the object group, or {@code null} for objects without ids
          * @param context    the execution context
          * @param inspection whether the context reads the properties as an inspection
          */
@@ -207,7 +203,7 @@ final class InspectorObjects {
     }
 
     /**
-     * The description of a host object: its text and the values of its methods, which it holds until they are released or handed on.
+     * The description of a host object: its text and the values of its methods, which are released or moved to a remote object.
      */
     private static final class HostObject {
         private final @Nullable String description;
@@ -259,10 +255,10 @@ final class InspectorObjects {
             }
             case BOOLEAN -> {
                 remote.put("type", "boolean");
-                remote.put("value", value.getPrimitive());
+                remote.put("value", value.findPrimitive());
             }
             case NUMBER -> {
-                double number = value.getPrimitive() instanceof Number primitive ? primitive.doubleValue() : Double.NaN;
+                double number = value.findPrimitive() instanceof Number primitive ? primitive.doubleValue() : Double.NaN;
                 String unserializable = findUnserializableNumber(number);
 
                 remote.put("type", "number");
@@ -277,7 +273,7 @@ final class InspectorObjects {
             }
             case STRING -> {
                 remote.put("type", "string");
-                remote.put("value", value.getPrimitive());
+                remote.put("value", value.findPrimitive());
             }
             default -> {
                 return null;
@@ -285,6 +281,14 @@ final class InspectorObjects {
         }
 
         return remote;
+    }
+
+    private static void putBigInt(@NotNull Map<String, Object> remote, @NotNull ScriptDebugValue value) {
+        String text = value.getDescription() + BIG_INT_SUFFIX;
+
+        remote.put("type", "bigint");
+        remote.put("unserializableValue", text);
+        remote.put("description", text);
     }
 
     private static @Nullable String findUnserializableNumber(double value) {
@@ -304,7 +308,7 @@ final class InspectorObjects {
     }
 
     /**
-     * Leaves the frames of the host's files out of the description of an error.
+     * Returns the description of an error without the frames of the host's files.
      */
     private static @NotNull String describeError(@NotNull InspectedTarget target, @NotNull String description) {
         String[] lines = description.split("\n");
@@ -321,33 +325,29 @@ final class InspectorObjects {
         return text.toString();
     }
 
-    private static boolean isHostFrame(@NotNull InspectedTarget target, @NotNull String frame) {
-        Matcher matcher = STACK_FRAME.matcher(frame);
-
-        return matcher.matches() && target.isHostFile(matcher.group(2));
+    private static boolean isHostFrame(@NotNull InspectedTarget target, @NotNull String stackLine) {
+        return ScriptStackFrame.parse(stackLine).stream().anyMatch(frame -> target.isHostFile(frame.getFileName()));
     }
 
     /**
-     * Reads the frames of the stack of an error description, those of the host's files left out, as the call frames of a {@code StackTrace}.
+     * Reads the frames of the stack of an error description, without those of the host's files, as the call frames of a {@code StackTrace}.
      */
     private static @NotNull List<Object> readCallFrames(@NotNull InspectedTarget target, @NotNull String description) {
         List<Object> callFrames = new ArrayList<>();
 
-        for (String line : description.split("\n")) {
-            Matcher matcher = STACK_FRAME.matcher(line.strip());
-
-            if (!matcher.matches() || target.isHostFile(matcher.group(2))) {
+        for (ScriptStackFrame frame : ScriptStackFrame.parse(description)) {
+            if (target.isHostFile(frame.getFileName())) {
                 continue;
             }
 
-            Map<String, Object> frame = new LinkedHashMap<>();
+            Map<String, Object> callFrame = new LinkedHashMap<>();
 
-            frame.put("functionName", Objects.requireNonNullElse(matcher.group(1), ""));
-            frame.put("scriptId", "0");
-            frame.put("url", matcher.group(2));
-            frame.put("lineNumber", Math.max(Integer.parseInt(matcher.group(3)) - 1, 0));
-            frame.put("columnNumber", Math.max(Integer.parseInt(matcher.group(4)) - 1, 0));
-            callFrames.add(frame);
+            callFrame.put("functionName", Objects.requireNonNullElse(frame.findFunctionName(), ""));
+            callFrame.put("scriptId", "0");
+            callFrame.put("url", frame.getFileName());
+            callFrame.put("lineNumber", Math.max(frame.getLine() - 1, 0));
+            callFrame.put("columnNumber", Math.max(frame.getColumn() - 1, 0));
+            callFrames.add(callFrame);
         }
 
         return callFrames;
@@ -405,7 +405,7 @@ final class InspectorObjects {
     private static @Nullable ScriptDebugValue findValue(@NotNull List<ScriptDebugProperty> properties, @NotNull String name) {
         for (ScriptDebugProperty property : properties) {
             if (property.getName().equals(name)) {
-                return property.getValue();
+                return property.findValue();
             }
         }
 
@@ -425,7 +425,7 @@ final class InspectorObjects {
     }
 
     private static void releaseProperty(@NotNull ScriptDebugger debugger, @NotNull ScriptDebugProperty property) {
-        for (ScriptDebugValue value : new ScriptDebugValue[]{property.getValue(), property.getGetter(), property.getSetter()}) {
+        for (ScriptDebugValue value : new ScriptDebugValue[]{property.findValue(), property.findGetter(), property.findSetter()}) {
             if (value != null) {
                 debugger.release(value);
             }
@@ -500,7 +500,26 @@ final class InspectorObjects {
     }
 
     /**
-     * Forgets every object, as when the target changes: the objects stay with the machine of the previous target.
+     * Releases every object.
+     *
+     * @param target the target whose debugger holds the objects
+     */
+    void releaseAll(@NotNull InspectedTarget target) {
+        List<Entry> released;
+
+        synchronized (this) {
+            released = List.copyOf(this.entries.values());
+
+            this.entries.clear();
+        }
+
+        for (Entry entry : released) {
+            target.getDebugger().release(entry.value);
+        }
+    }
+
+    /**
+     * Removes every object without releasing it in the machine. Called when the target changes.
      */
     synchronized void clear() {
         this.entries.clear();
@@ -531,9 +550,7 @@ final class InspectorObjects {
         try {
             switch (value.getType()) {
                 case BIG_INT -> {
-                    remote.put("type", "bigint");
-                    remote.put("unserializableValue", value.getDescription() + BIG_INT_SUFFIX);
-                    remote.put("description", value.getDescription() + BIG_INT_SUFFIX);
+                    putBigInt(remote, value);
 
                     debugger.release(value);
 
@@ -634,11 +651,11 @@ final class InspectorObjects {
             for (int index = 0; index < pairs.size(); index++) {
                 ScriptDebugProperty name = pairs.get(index);
                 ScriptDebugProperty value = index + 1 < pairs.size() ? pairs.get(index + 1) : null;
-                boolean pair = index % 2 == 0 && value != null && ARRAY_INDEX.matcher(value.getName()).matches() && value.getValue() != null &&
-                               name.getValue() != null && name.getValue().getPrimitive() instanceof String;
+                boolean pair = index % 2 == 0 && value != null && ARRAY_INDEX.matcher(value.getName()).matches() && value.findValue() != null &&
+                               name.findValue() != null && name.findValue().findPrimitive() instanceof String;
 
                 if (pair) {
-                    hostValues.add(new HostValue((String) Objects.requireNonNull(name.getValue().getPrimitive()), value.getValue()));
+                    hostValues.add(new HostValue((String) Objects.requireNonNull(name.findValue().findPrimitive()), value.findValue()));
 
                     index++;
                 } else {
@@ -648,8 +665,8 @@ final class InspectorObjects {
 
             releaseProperties(debugger, parts);
 
-            return new HostObject(text != null && text.getPrimitive() instanceof String description ? description : null, hostValues,
-                                  overflow != null && Boolean.TRUE.equals(overflow.getPrimitive()));
+            return new HostObject(text != null && text.findPrimitive() instanceof String description ? description : null, hostValues,
+                                  overflow != null && Boolean.TRUE.equals(overflow.findPrimitive()));
         } finally {
             debugger.release(described);
         }
@@ -664,7 +681,7 @@ final class InspectorObjects {
         Object found;
 
         try {
-            found = result.isThrown() || !result.getValue().isObject() ? null : debugger.getPlainValue(result.getValue());
+            found = result.isThrown() || !result.getValue().isObject() ? null : debugger.findPlainValue(result.getValue());
         } finally {
             debugger.release(result.getValue());
         }
@@ -717,7 +734,7 @@ final class InspectorObjects {
                 if (property.isAccessor()) {
                     properties.add(new LinkedHashMap<>(Map.of("name", property.getName(), "type", "accessor")));
                 } else {
-                    properties.add(createPropertyPreview(property.getName(), Objects.requireNonNull(property.getValue())));
+                    properties.add(createPropertyPreview(property.getName(), Objects.requireNonNull(property.findValue())));
                 }
             }
 
@@ -747,7 +764,7 @@ final class InspectorObjects {
      * @param entry                  the object's entry
      * @param ownProperties          whether only the object's own properties are listed, with its prototype and the values of a host object as internal properties
      * @param accessorPropertiesOnly whether only the accessor properties of the object's prototypes are listed
-     * @param nonIndexedOnly         whether the properties of array indices are left out
+     * @param nonIndexedOnly         whether the properties of array indices are excluded
      * @param preview                whether the objects of the values get previews
      * @return the result of {@code Runtime.getProperties}: {@code result} and {@code internalProperties}
      * @throws ScriptException if the memory or the budget runs out or a proxy trap throws
@@ -818,10 +835,10 @@ final class InspectorObjects {
         descriptor.put("name", property.getName());
 
         if (property.isAccessor()) {
-            descriptor.put("get", this.createRemoteObject(target, Objects.requireNonNull(property.getGetter()), origin, false));
-            descriptor.put("set", this.createRemoteObject(target, Objects.requireNonNull(property.getSetter()), origin, false));
+            descriptor.put("get", this.createRemoteObject(target, Objects.requireNonNull(property.findGetter()), origin, false));
+            descriptor.put("set", this.createRemoteObject(target, Objects.requireNonNull(property.findSetter()), origin, false));
         } else {
-            descriptor.put("value", this.createRemoteObject(target, Objects.requireNonNull(property.getValue()), origin, preview));
+            descriptor.put("value", this.createRemoteObject(target, Objects.requireNonNull(property.findValue()), origin, preview));
             descriptor.put("writable", property.isWritable());
         }
 
@@ -844,12 +861,13 @@ final class InspectorObjects {
     }
 
     /**
-     * Creates the remote object of a value given by value, as JSON, as {@code returnByValue} asks; the value is released.
+     * Creates the remote object of a value with its JSON value ({@code returnByValue}) and releases the value.
      *
      * @param debugger the debugger that holds the value
      * @param value    the value
-     * @return the remote object, with the value as the JSON value of {@code JSON.stringify}, or without a value if it gives none
-     * @throws ScriptException if the memory or the budget runs out
+     * @return the remote object, with the value as the JSON value of {@code JSON.stringify}
+     * @throws ScriptException          if the memory or the budget runs out
+     * @throws IllegalArgumentException if {@code JSON.stringify} throws or returns no text for the value, such as for a cyclic object, a function or a symbol
      */
     @NotNull Map<String, Object> createValueObject(@NotNull ScriptDebugger debugger, @NotNull ScriptDebugValue value) throws ScriptException {
         Map<String, Object> primitive = createPrimitiveObject(value);
@@ -860,23 +878,34 @@ final class InspectorObjects {
 
         Map<String, Object> remote = new LinkedHashMap<>();
 
-        remote.put("type", value.getType() == ScriptDebugValue.Type.FUNCTION ? "function" : "object");
-
         try {
+            if (value.getType() == ScriptDebugValue.Type.BIG_INT) {
+                putBigInt(remote, value);
+
+                return remote;
+            }
+
+            if (value.getType() == ScriptDebugValue.Type.SYMBOL) {
+                throw Exceptions.newIllegalArgumentException(NO_JSON_MESSAGE);
+            }
+
             ScriptDebugResult json = debugger.callFunction(JSON_FUNCTION, value);
 
             debugger.release(json.getValue());
 
-            if (!json.isThrown() && json.getValue().getPrimitive() instanceof String text) {
-                remote.put("value", JsonReader.parse(text.getBytes(StandardCharsets.UTF_8)));
+            if (json.isThrown() || !(json.getValue().findPrimitive() instanceof String text)) {
+                throw Exceptions.newIllegalArgumentException(NO_JSON_MESSAGE);
             }
+
+            remote.put("type", value.getType() == ScriptDebugValue.Type.FUNCTION ? "function" : "object");
+            remote.put("value", JsonReader.parse(text.getBytes(StandardCharsets.UTF_8)));
+
+            return remote;
         } catch (IOException exception) {
             throw Exceptions.newIllegalStateException(exception, "JSON.stringify wrote no JSON: {0}", exception.getMessage());
         } finally {
             debugger.release(value);
         }
-
-        return remote;
     }
 
     /**
@@ -904,9 +933,9 @@ final class InspectorObjects {
      * @return the exception details
      */
     @NotNull Map<String, Object> createExceptionDetails(@NotNull InspectedTarget target, @NotNull ScriptException exception) {
-        String name = Objects.requireNonNullElse(exception.getErrorName(), ERROR_CLASS);
-        String message = Objects.requireNonNullElse(exception.getErrorMessage(), String.valueOf(exception.getMessage()));
-        String stack = exception.getScriptStack();
+        String name = Objects.requireNonNullElse(exception.findErrorName(), ERROR_CLASS);
+        String message = Objects.requireNonNullElse(exception.findErrorMessage(), String.valueOf(exception.getMessage()));
+        String stack = exception.findScriptStack();
 
         return this.createErrorDetails(target, name, name + ": " + message + (stack == null ? "" : "\n" + stack));
     }

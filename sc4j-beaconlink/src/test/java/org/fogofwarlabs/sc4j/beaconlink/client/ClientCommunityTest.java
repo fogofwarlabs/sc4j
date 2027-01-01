@@ -224,8 +224,8 @@ final class ClientCommunityTest {
         }
 
         CommunitySession first = members.getFirst().getClient().getCommunity();
-        PlayerPresence other = first.getPresence(otherVersion.getClient().getParticipant().getPlayer());
-        PlayerPresence second = first.getPresence(members.get(1).getClient().getParticipant().getPlayer());
+        PlayerPresence other = first.findPresence(otherVersion.getClient().getParticipant().getPlayer());
+        PlayerPresence second = first.findPresence(members.get(1).getClient().getParticipant().getPlayer());
 
         Assertions.assertNotNull(other);
         Assertions.assertNotNull(second);
@@ -345,7 +345,7 @@ final class ClientCommunityTest {
         }
 
         scenario.getNetwork().setTap((datagram, source, destination) -> {
-            Envelope envelope = Envelope.decode(datagram, datagram.length).getEnvelope();
+            Envelope envelope = Envelope.decode(datagram, datagram.length).findEnvelope();
 
             if (targetNodes.contains(destination) && envelope != null && envelope.getBody() instanceof SealedMessage sealed) {
                 relayed.add(sealed);
@@ -389,24 +389,24 @@ final class ClientCommunityTest {
             boolean[] seenOffline = {false};
 
             friendCommunity.addFriend(player);
-            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1),
+            scenario.advanceUntil(() -> isShown(friendCommunity.findPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1),
                                   SETTLE_MILLIS, "the friend sees the player in the launcher");
-            scenario.addPollAction(() -> seenOffline[0] |= friendCommunity.getPresence(player) == null);
+            scenario.addPollAction(() -> seenOffline[0] |= friendCommunity.findPresence(player) == null);
 
             BeaconLinkClient game = scenario.openConnection(launcher, GAME, listed);
 
             game.getCommunity().setStatus(PlayerStatus.IN_GAME);
-            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.IN_GAME, GAME.getId(), 2), SETTLE_MILLIS,
+            scenario.advanceUntil(() -> isShown(friendCommunity.findPresence(player), PlayerStatus.IN_GAME, GAME.getId(), 2), SETTLE_MILLIS,
                                   "the friend sees the player in a game on two devices");
             scenario.advanceUntil(() -> launcherCommunity.getSelf().getDeviceCount() == 2, SETTLE_MILLIS,
                                   "the launcher counts the game as the account's other device");
 
-            Assertions.assertTrue(isShown(launcherCommunity.getPresence(player), PlayerStatus.IN_GAME, GAME.getId(), 2),
+            Assertions.assertTrue(isShown(launcherCommunity.findPresence(player), PlayerStatus.IN_GAME, GAME.getId(), 2),
                                   "the launcher shows its own account in the game");
             Assertions.assertEquals(PlayerStatus.AVAILABLE, launcherCommunity.getSelf().getStatus(), "the launcher's own connection is available");
 
             game.close();
-            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1),
+            scenario.advanceUntil(() -> isShown(friendCommunity.findPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1),
                                   SETTLE_MILLIS, "the friend sees the player back in the launcher");
 
             Assertions.assertFalse(seenOffline[0], "the friend never sees the player offline");
@@ -507,7 +507,7 @@ final class ClientCommunityTest {
             sending.addListener(senderRecorder);
             sending.addFriend(target);
             scenario.advanceUntil(() -> {
-                PlayerPresence presence = sending.getPresence(target);
+                PlayerPresence presence = sending.findPresence(target);
 
                 return presence != null && presence.getDeviceCount() == 2;
             }, SETTLE_MILLIS, "the sender sees both connections of the target");
@@ -552,12 +552,12 @@ final class ClientCommunityTest {
             long signOutMillis = scenario.getClock().getEpochMillis();
 
             launcher.signOutOtherDevices();
-            scenario.advanceUntil(() -> game.getFailure() == LinkFailure.SIGNED_OUT, SETTLE_MILLIS, "the game connection is signed out");
+            scenario.advanceUntil(() -> game.findFailure() == LinkFailure.SIGNED_OUT, SETTLE_MILLIS, "the game connection is signed out");
 
             Assertions.assertTrue(game.isSignedOut());
             Assertions.assertTrue(game.getNodes().stream().allMatch(gameNode -> gameNode.getState() == LinkNodeState.SIGNED_OUT),
                                   "the signed-out connection registers nowhere");
-            Assertions.assertNull(launcher.getFailure(), "the connection that signed out the others stays");
+            Assertions.assertNull(launcher.findFailure(), "the connection that signed out the others stays");
             Assertions.assertTrue(isRegistered(launcher));
             Assertions.assertThrows(IllegalStateException.class, game::signOutOtherDevices);
 
@@ -565,7 +565,7 @@ final class ClientCommunityTest {
             ProtocolClock behind = () -> scenario.getClock().getEpochMillis() - behindMillis;
             BeaconLinkClient missed = scenario.openConnection(launcher, GAME, listed, behind);
 
-            scenario.advanceUntil(() -> missed.getFailure() == LinkFailure.SIGNED_OUT, SETTLE_MILLIS,
+            scenario.advanceUntil(() -> missed.findFailure() == LinkFailure.SIGNED_OUT, SETTLE_MILLIS,
                                   "a connection that started before the sign-out is refused by the node");
 
             Assertions.assertEquals(LinkNodeState.SIGNED_OUT, missed.getNodes().getFirst().getState());
@@ -575,8 +575,8 @@ final class ClientCommunityTest {
             scenario.advanceUntil(() -> isRegistered(later), SETTLE_MILLIS, "a game started after the sign-out registers");
             scenario.advance(UNREGISTER_MILLIS);
 
-            Assertions.assertNull(later.getFailure(), "a game started after the sign-out works");
-            Assertions.assertNull(launcher.getFailure());
+            Assertions.assertNull(later.findFailure(), "a game started after the sign-out works");
+            Assertions.assertNull(launcher.findFailure());
         }
     }
 
@@ -594,13 +594,13 @@ final class ClientCommunityTest {
 
             game.getCommunity();
             friendCommunity.addFriend(player);
-            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, GAME.getId(), 2) &&
+            scenario.advanceUntil(() -> isShown(friendCommunity.findPresence(player), PlayerStatus.AVAILABLE, GAME.getId(), 2) &&
                                         launcherCommunity.getSelf().getDeviceCount() == 2, SETTLE_MILLIS,
                                   "the friend and the launcher see both connections of the account");
             scenario.advance(ClientScenario.STEP_MILLIS);
 
             launcher.signOutOtherDevices();
-            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1) &&
+            scenario.advanceUntil(() -> isShown(friendCommunity.findPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1) &&
                                         launcherCommunity.getSelf().getDeviceCount() == 1, SIGN_OUT_MILLIS,
                                   "the friend and the launcher drop the signed-out game well before its presence expires");
 
@@ -608,7 +608,7 @@ final class ClientCommunityTest {
 
             scenario.advance(SIGN_OUT_MILLIS);
 
-            Assertions.assertTrue(isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1),
+            Assertions.assertTrue(isShown(friendCommunity.findPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1),
                                   "the game's leaving presence does not bring it back");
             Assertions.assertEquals(1, launcherCommunity.getSelf().getDeviceCount());
         }
@@ -621,7 +621,7 @@ final class ClientCommunityTest {
         SimulatedClient host = scenario.addClient("Host", null, scenario.getIdentity(), List.of(peers.get(1).getAddress()));
         SimulatedClient joiner = scenario.addClient("Joiner", null, scenario.getIdentity(), List.of(peers.getLast().getAddress()));
 
-        scenario.runUntil(() -> host.getClient().getObservedAddress() != null && joiner.getClient().getObservedAddress() != null, JOIN_MILLIS,
+        scenario.runUntil(() -> host.getClient().findObservedAddress() != null && joiner.getClient().findObservedAddress() != null, JOIN_MILLIS,
                           STEP_MILLIS, "both clients register");
 
         HostedRoom room = host.getClient().publishRoom(SETTINGS);
@@ -664,16 +664,16 @@ final class ClientCommunityTest {
         CommunitySession friendCommunity = friend.getClient().getCommunity();
         LinkPlayer friendPlayer = friend.getClient().getParticipant().getPlayer();
 
-        scenario.runUntil(() -> player.getClient().getObservedAddress() != null && friend.getClient().getObservedAddress() != null, JOIN_MILLIS,
+        scenario.runUntil(() -> player.getClient().findObservedAddress() != null && friend.getClient().findObservedAddress() != null, JOIN_MILLIS,
                           STEP_MILLIS, "both clients register");
         scenario.run(QUIET_MILLIS);
 
-        Assertions.assertNull(community.getPresence(friendPlayer), "a player of another mod in no shared channel is not seen");
+        Assertions.assertNull(community.findPresence(friendPlayer), "a player of another mod in no shared channel is not seen");
 
         community.addFriend(friendPlayer);
-        scenario.runUntil(() -> community.getPresence(friendPlayer) != null, JOIN_MILLIS, STEP_MILLIS, "the friend's presence comes");
+        scenario.runUntil(() -> community.findPresence(friendPlayer) != null, JOIN_MILLIS, STEP_MILLIS, "the friend's presence comes");
 
-        PlayerPresence presence = community.getPresence(friendPlayer);
+        PlayerPresence presence = community.findPresence(friendPlayer);
 
         Assertions.assertNotNull(presence);
         Assertions.assertEquals(List.of(friendPlayer), community.getFriends());
@@ -683,7 +683,7 @@ final class ClientCommunityTest {
 
         friendCommunity.setStatus(PlayerStatus.AWAY);
         scenario.runUntil(() -> {
-            PlayerPresence current = community.getPresence(friendPlayer);
+            PlayerPresence current = community.findPresence(friendPlayer);
 
             return current != null && current.getStatus() == PlayerStatus.AWAY;
         }, JOIN_MILLIS, STEP_MILLIS, "the friend's new status comes");
@@ -691,7 +691,7 @@ final class ClientCommunityTest {
         community.removeFriend(friendPlayer);
 
         Assertions.assertEquals(List.of(), community.getFriends());
-        Assertions.assertNull(community.getPresence(friendPlayer), "a removed friend is no longer followed");
+        Assertions.assertNull(community.findPresence(friendPlayer), "a removed friend is no longer followed");
     }
 
     @Test
@@ -706,7 +706,7 @@ final class ClientCommunityTest {
 
         watcher.getClient().getCommunity().addListener(recorder);
         hider.getClient().getCommunity().setAppearOffline(true);
-        scenario.runUntil(() -> channel.getMembers().size() == 1 && watcher.getClient().getCommunity().getPresence(hiderPlayer) == null, JOIN_MILLIS,
+        scenario.runUntil(() -> channel.getMembers().size() == 1 && watcher.getClient().getCommunity().findPresence(hiderPlayer) == null, JOIN_MILLIS,
                           STEP_MILLIS, "the hiding player leaves the member list");
 
         watcher.getClient().getCommunity().whisper(hiderPlayer, "are you there");
@@ -731,7 +731,7 @@ final class ClientCommunityTest {
 
         Assertions.assertEquals(hiderPlayer, found.getFirst().getHost().getPlayer());
         Assertions.assertNotNull(room);
-        Assertions.assertNull(watcher.getClient().getCommunity().getPresence(hiderPlayer), "the room shows no presence");
+        Assertions.assertNull(watcher.getClient().getCommunity().findPresence(hiderPlayer), "the room shows no presence");
 
         hider.getClient().getCommunity().setAppearOffline(false);
         scenario.runUntil(() -> channel.getMembers().size() == 2, JOIN_MILLIS, STEP_MILLIS, "the player comes back");

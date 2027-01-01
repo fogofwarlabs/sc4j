@@ -66,7 +66,7 @@ public final class TranslationInput {
     /**
      * @return the context of the request, or {@code null} for none
      */
-    public @Nullable TranslationContext getContext() {
+    public @Nullable TranslationContext findContext() {
         return this.context;
     }
 }

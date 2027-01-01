@@ -28,7 +28,7 @@ final class GatewayRoute {
     /**
      * @return the local address the requests go out from, or {@code null} for the address the system routes them from
      */
-    @Nullable InetAddress getLocalAddress() {
+    @Nullable InetAddress findLocalAddress() {
         return this.localAddress;
     }
 

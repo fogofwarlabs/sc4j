@@ -43,17 +43,17 @@ public class StandardResearchView implements ResearchView {
      */
     @Override
     public boolean isPresent() {
-        return this.unit.getType() != null && this.research.isResearching(this.unit);
+        return this.unit.findType() != null && this.research.isResearching(this.unit);
     }
 
     /**
      * @return the tech or upgrade type the unit researches, or {@code null} if it researches nothing
      */
     @Override
-    public @Nullable ContentType getResearchedType() {
-        TechType tech = this.research.getResearchedTech(this.unit);
+    public @Nullable ContentType findResearchedType() {
+        TechType tech = this.research.findResearchedTech(this.unit);
 
-        return tech != null ? tech : this.research.getResearchedUpgrade(this.unit);
+        return tech != null ? tech : this.research.findResearchedUpgrade(this.unit);
     }
 
     /**

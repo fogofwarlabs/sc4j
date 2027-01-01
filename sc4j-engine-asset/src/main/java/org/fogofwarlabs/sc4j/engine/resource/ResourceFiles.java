@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.resource;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -24,6 +25,7 @@ public interface ResourceFiles {
      * @return the file contents
      * @throws IOException if the path is invalid, there is no such file or it cannot be read
      */
+    @OpenToMods("The packs of the mod.")
     byte @NotNull [] read(@NotNull String path) throws IOException;
 
     /**
@@ -34,6 +36,7 @@ public interface ResourceFiles {
      * @return the opened file
      * @throws IOException if the path is invalid, there is no such file or it cannot be read
      */
+    @OpenToMods("The packs of the mod.")
     default @NotNull ResourceInput open(@NotNull String path) throws IOException {
         return ResourceInput.of(this.read(path));
     }

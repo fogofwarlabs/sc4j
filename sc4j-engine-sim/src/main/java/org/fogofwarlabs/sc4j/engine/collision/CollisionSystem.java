@@ -29,7 +29,7 @@ public interface CollisionSystem extends GameSystem, UnitPlacement {
     /**
      * The key of the collision system.
      */
-    @NotNull SystemKey<CollisionSystem> KEY = SystemKey.of("collision", CollisionSystem.class);
+    @NotNull SystemKey<CollisionSystem> KEY = SystemKey.of("collision", CollisionSystem.class, NoCollision::new);
 
     /**
      * Checks whether one unit blocks the movement of another.

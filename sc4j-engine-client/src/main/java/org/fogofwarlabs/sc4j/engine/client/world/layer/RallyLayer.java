@@ -72,7 +72,7 @@ public final class RallyLayer implements WorldLayer {
      */
     @Override
     public void draw(@NotNull ViewTransform viewport) {
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findLocalPlayer();
         WorldProjection projection = viewport.getProjection();
         List<Unit> units = this.selection.getUnits();
 
@@ -80,7 +80,7 @@ public final class RallyLayer implements WorldLayer {
             UnitView unitView = this.view.getUnitView(units.get(index));
             RallyPointView rallyPoint = unitView.find(UnitFacets.RALLY_POINT);
 
-            if (!unitView.isPlaced() || player != null && unitView.getOwner() != player || rallyPoint == null) {
+            if (!unitView.isPlaced() || player != null && unitView.findOwner() != player || rallyPoint == null) {
                 continue;
             }
 

@@ -173,8 +173,8 @@ public final class LauncherSettingsFile {
      */
     public void write(@NotNull LauncherSettings settings) throws IOException {
         Map<String, Object> object = new LinkedHashMap<>();
-        UiLanguage language = settings.getLanguage();
-        WindowState window = settings.getWindow();
+        UiLanguage language = settings.findLanguage();
+        WindowState window = settings.findWindow();
 
         object.put(FORMAT_FIELD, (long) FORMAT);
 
@@ -182,8 +182,8 @@ public final class LauncherSettingsFile {
             object.put(LANGUAGE_FIELD, language.getCode());
         }
 
-        if (settings.getLastMod() != null) {
-            object.put(LAST_MOD_FIELD, settings.getLastMod());
+        if (settings.findLastMod() != null) {
+            object.put(LAST_MOD_FIELD, settings.findLastMod());
         }
 
         if (window != null) {
@@ -198,20 +198,20 @@ public final class LauncherSettingsFile {
             object.put(WINDOW_FIELD, windowObject);
         }
 
-        if (settings.getSavedUpdateRepository() != null) {
-            object.put(UPDATE_REPOSITORY_FIELD, settings.getSavedUpdateRepository());
+        if (settings.findSavedUpdateRepository() != null) {
+            object.put(UPDATE_REPOSITORY_FIELD, settings.findSavedUpdateRepository());
         }
 
-        if (settings.getSkippedVersion() != null) {
-            object.put(SKIPPED_VERSION_FIELD, settings.getSkippedVersion());
+        if (settings.findSkippedVersion() != null) {
+            object.put(SKIPPED_VERSION_FIELD, settings.findSkippedVersion());
         }
 
         if (settings.isChatSoundMuted()) {
             object.put(CHAT_SOUND_MUTED_FIELD, true);
         }
 
-        if (settings.getTranslationPreset() != null) {
-            object.put(TRANSLATION_PRESET_FIELD, settings.getTranslationPreset());
+        if (settings.findTranslationPreset() != null) {
+            object.put(TRANSLATION_PRESET_FIELD, settings.findTranslationPreset());
         }
 
         if (settings.getTranslationDevice() != LauncherSettings.DEFAULT.getTranslationDevice()) {

@@ -59,7 +59,7 @@ final class NetworkTaskUtils {
         LobbyState state = lobby.getLobbyState();
 
         if (state == LobbyState.REFUSED || state == LobbyState.CLOSED) {
-            LobbyFailure failure = lobby.getFailure();
+            LobbyFailure failure = lobby.findFailure();
 
             throw ModException.create("The room of the task {0} ended before the start: {1} {2}", task, state,
                                       failure == null ? "" : failure.describe(Locale.ROOT));
@@ -74,8 +74,8 @@ final class NetworkTaskUtils {
      * @throws IOException if the request cannot be written
      */
     static void requestReady(@NotNull GameLobby<?> lobby) throws IOException {
-        RoomMember local = lobby.getLocalMember();
-        RoomState room = lobby.getRoom();
+        RoomMember local = lobby.findLocalMember();
+        RoomState room = lobby.findRoom();
 
         if (local != null && room != null && !local.isReady() && local.getMapState() == LobbyMapState.PRESENT &&
             room.getMembers().size() == MEMBER_COUNT) {

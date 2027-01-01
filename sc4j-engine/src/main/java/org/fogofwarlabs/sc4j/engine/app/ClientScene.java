@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
@@ -73,6 +74,17 @@ public interface ClientScene extends Scene<SceneClient, Canvas> {
      * @return {@code true} if the scene takes composed text, {@code false} otherwise
      */
     default boolean isTakingText() {
+        return false;
+    }
+
+    /**
+     * Called when the user closes the window or something asks it to close ({@link HostWindow#requestClose}). The default lets the client end.
+     * A scene that returns {@code true} asks the player itself and then ends the client with {@link SceneClient#requestQuit}; the client keeps
+     * running until then, and each new request comes here again.
+     *
+     * @return {@code true} to keep the client open, {@code false} to let it end
+     */
+    default boolean handleCloseRequest() {
         return false;
     }
 }

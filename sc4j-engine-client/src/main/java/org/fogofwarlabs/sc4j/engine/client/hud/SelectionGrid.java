@@ -82,12 +82,12 @@ final class SelectionGrid {
                 continue;
             }
 
-            UnitType type = view.getUnitView(unit).getType();
+            UnitType type = view.getUnitView(unit).findType();
 
             for (int other = index; other < units.size(); other++) {
                 Unit candidate = units.get(other);
 
-                if (candidate == unit || view.getUnitView(candidate).getType() == type && !arranged.contains(candidate)) {
+                if (candidate == unit || view.getUnitView(candidate).findType() == type && !arranged.contains(candidate)) {
                     arranged.add(candidate);
                 }
             }
@@ -196,7 +196,7 @@ final class SelectionGrid {
      */
     void drawTooltip(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull UnitView unitView) {
         SelectionPanel shown = this.panel;
-        UnitType type = unitView.getType();
+        UnitType type = unitView.findType();
         Tooltip tooltip = shown.getTooltip();
         StringBuilder text = shown.getLineText();
 
@@ -231,7 +231,7 @@ final class SelectionGrid {
         Font font = shown.getFont();
         StatusBar statusBar = shown.getStatusBar();
         StringBuilder text = shown.getLineText();
-        UnitType type = unitView.getType();
+        UnitType type = unitView.findType();
         int hitPoints = SelectionPanel.getHitPoints(unitView);
         int maximumHitPoints = SelectionPanel.getMaximumHitPoints(unitView);
         float lineHeight = font.getLineHeight() + SelectionPanel.LINE_GAP;

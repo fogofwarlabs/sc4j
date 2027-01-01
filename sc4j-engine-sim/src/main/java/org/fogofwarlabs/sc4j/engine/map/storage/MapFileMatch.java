@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.map.storage;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
  * Tells whether a file of the map folders holds a wanted map by its contents ({@link MapFolders#findFile}), such as the digest of a
@@ -18,5 +18,5 @@ public interface MapFileMatch {
      * @return {@code true} if the file holds the wanted map, {@code false} otherwise
      * @throws IOException if the file cannot be read; the search then skips it
      */
-    boolean matches(@NotNull Path file) throws IOException;
+    boolean matches(@NotNull LocalFile file) throws IOException;
 }

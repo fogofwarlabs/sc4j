@@ -109,7 +109,7 @@ public class HudLayer extends UiLayer {
     /**
      * @return the plate of the bottom console, or {@code null} for none
      */
-    public final @Nullable HudPart getConsolePlate() {
+    public final @Nullable HudPart findConsolePlate() {
         return this.consolePlate;
     }
 
@@ -128,7 +128,7 @@ public class HudLayer extends UiLayer {
     /**
      * @return the resource display, or {@code null} for none
      */
-    public final @Nullable ResourceDisplay getResourceDisplay() {
+    public final @Nullable ResourceDisplay findResourceDisplay() {
         return this.resourceDisplay;
     }
 
@@ -147,7 +147,7 @@ public class HudLayer extends UiLayer {
     /**
      * @return the minimap display, or {@code null} for none
      */
-    public final @Nullable MinimapDisplay getMinimapDisplay() {
+    public final @Nullable MinimapDisplay findMinimapDisplay() {
         return this.minimapDisplay;
     }
 
@@ -166,7 +166,7 @@ public class HudLayer extends UiLayer {
     /**
      * @return the selection display, or {@code null} for none
      */
-    public final @Nullable SelectionDisplay getSelectionDisplay() {
+    public final @Nullable SelectionDisplay findSelectionDisplay() {
         return this.selectionDisplay;
     }
 
@@ -194,7 +194,7 @@ public class HudLayer extends UiLayer {
     /**
      * @return the production queue display, or {@code null} for none
      */
-    public final @Nullable QueueDisplay getQueueDisplay() {
+    public final @Nullable QueueDisplay findQueueDisplay() {
         return this.queueDisplay;
     }
 
@@ -219,7 +219,7 @@ public class HudLayer extends UiLayer {
     /**
      * @return the replay controls, or {@code null} for none
      */
-    public final @Nullable ReplayControls getReplayControls() {
+    public final @Nullable ReplayControls findReplayControls() {
         return this.replayControls;
     }
 
@@ -240,7 +240,7 @@ public class HudLayer extends UiLayer {
     /**
      * @return the command display, or {@code null} for none
      */
-    public final @Nullable CommandDisplay getCommandDisplay() {
+    public final @Nullable CommandDisplay findCommandDisplay() {
         return this.commandDisplay;
     }
 
@@ -263,7 +263,7 @@ public class HudLayer extends UiLayer {
     /**
      * @return the display of the message lines and the status line, or {@code null} for none
      */
-    public final @Nullable MessageDisplay getMessageDisplay() {
+    public final @Nullable MessageDisplay findMessageDisplay() {
         return this.messageDisplay;
     }
 
@@ -415,7 +415,7 @@ public class HudLayer extends UiLayer {
         for (int earlier = 0; earlier < order; earlier++) {
             Widget widget = this.findRoleWidget(earlier);
 
-            if (widget != null && widget.getParent() == this) {
+            if (widget != null && widget.findParent() == this) {
                 index = this.getChildren().indexOf(widget) + 1;
             }
         }

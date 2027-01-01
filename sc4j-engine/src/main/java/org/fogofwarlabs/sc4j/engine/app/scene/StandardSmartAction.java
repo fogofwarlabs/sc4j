@@ -12,15 +12,16 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Orders the selected units by what a right press points at, the engine default action of the standard orders: a worker on a resource
- * container gathers, a unit on an enemy unit it can attack ({@link CombatSystem#canAttack}) attacks it, and every other press moves there. One
- * order command goes out per selected unit of the local player that is not a building; the selected producers of the player set their rally
- * point there ({@link RallyAction}).
+ * Orders the selected units by what a right press points at, the engine default action of the standard orders: a worker on a resource container
+ * gathers, a unit on an enemy unit it can attack ({@link CombatSystem#canAttack}) attacks it, and every other press moves there, as does one whose
+ * order the content does not declare. One order command goes out per selected unit of the local player that is not a building; the selected producers
+ * of the player set their rally point there ({@link RallyAction}).
  */
 public class StandardSmartAction implements CommandAction {
     private final @NotNull Game game;
@@ -77,9 +78,9 @@ public class StandardSmartAction implements CommandAction {
         boolean building = false;
 
         for (Unit unit : issuer.getSelection().getUnits()) {
-            UnitType type = unit.getType();
+            UnitType type = unit.findType();
 
-            if (unit.getOwner() != player || type == null) {
+            if (unit.findOwner() != player || type == null) {
                 continue;
             }
 
@@ -89,9 +90,9 @@ public class StandardSmartAction implements CommandAction {
                 continue;
             }
 
-            Unit targetUnit = target.getUnit();
+            Unit targetUnit = target.findUnit();
             OrderType order = this.chooseOrder(unit, type, targetUnit);
-            Unit orderUnit = order == this.orders.getMove() ? null : targetUnit;
+            Unit orderUnit = order == this.orders.getType(StandardOrder.MOVE) ? null : targetUnit;
 
             issuer.submit(this.command, this.command.create(this.game, unit, order, OrderTarget.of(target.getX(), target.getY(), orderUnit), queued));
         }
@@ -104,26 +105,30 @@ public class StandardSmartAction implements CommandAction {
     }
 
     private @NotNull OrderType chooseOrder(@NotNull Unit unit, @NotNull UnitType type, @Nullable Unit targetUnit) {
-        UnitType targetType = targetUnit != null ? targetUnit.getType() : null;
+        UnitType targetType = targetUnit != null ? targetUnit.findType() : null;
 
         if (targetUnit == null || targetType == null) {
-            return this.orders.getMove();
+            return this.orders.getType(StandardOrder.MOVE);
         }
 
         TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
+        OrderType gather = this.orders.findType(StandardOrder.GATHER);
+        OrderType attack = this.orders.findType(StandardOrder.ATTACK);
+        CombatSystem combat = this.game.findSystem(CombatSystem.KEY);
 
-        if (table.has(UnitProperties.TAGS, type, UnitTag.WORKER) && table.has(UnitProperties.TAGS, targetType, UnitTag.RESOURCE_CONTAINER)) {
-            return this.orders.getGather();
+        if (gather != null && table.has(UnitProperties.TAGS, type, UnitTag.WORKER) &&
+            table.has(UnitProperties.TAGS, targetType, UnitTag.RESOURCE_CONTAINER)) {
+            return gather;
         }
 
-        Player owner = unit.getOwner();
-        Player targetOwner = targetUnit.getOwner();
+        Player owner = unit.findOwner();
+        Player targetOwner = targetUnit.findOwner();
 
-        if (owner != null && targetOwner != null && this.game.getRelations().isEnemy(owner, targetOwner) &&
-            this.game.getSystem(CombatSystem.KEY).canAttack(unit, targetUnit)) {
-            return this.orders.getAttack();
+        if (attack != null && combat != null && owner != null && targetOwner != null && this.game.getRelations().isEnemy(owner, targetOwner) &&
+            combat.canAttack(unit, targetUnit)) {
+            return attack;
         }
 
-        return this.orders.getMove();
+        return this.orders.getType(StandardOrder.MOVE);
     }
 }

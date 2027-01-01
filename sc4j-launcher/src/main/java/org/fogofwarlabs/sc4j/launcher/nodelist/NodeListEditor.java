@@ -97,8 +97,8 @@ public final class NodeListEditor {
         if (editedIndex != NEW_ENTRY) {
             ConfiguredNode edited = this.nodes.get(this.checkIndex(editedIndex));
 
-            if (edited.getKey() != null && edited.hasSameAddress(node)) {
-                node = ConfiguredNode.of(host, port, edited.getKey());
+            if (edited.findKey() != null && edited.hasSameAddress(node)) {
+                node = ConfiguredNode.of(host, port, edited.findKey());
             }
         }
 

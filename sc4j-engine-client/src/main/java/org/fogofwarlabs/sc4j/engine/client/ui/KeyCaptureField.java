@@ -14,7 +14,7 @@ import java.util.Set;
 
 /**
  * Holds a key the user sets by pressing it: a press on the field or Enter while it has the focus makes it wait, and the next press of a key
- * that is no modifier key sets the captured key ({@link #getCapturedKey}) to that key with the held Shift, Control, Alt and Super; Escape stops
+ * that is no modifier key sets the captured key ({@link #findCapturedKey}) to that key with the held Shift, Control, Alt and Super; Escape stops
  * the wait without a change. Backspace and Delete clear the captured key while the field does not wait. While it has the focus, the field takes
  * every typed character. User changes of the captured key are reported ({@link #reportChanged}).
  * <p>
@@ -74,7 +74,7 @@ public class KeyCaptureField extends TextWidget {
     /**
      * @return the captured key, or {@code null} for none
      */
-    public final @Nullable Hotkey getCapturedKey() {
+    public final @Nullable Hotkey findCapturedKey() {
         return this.capturedKey;
     }
 

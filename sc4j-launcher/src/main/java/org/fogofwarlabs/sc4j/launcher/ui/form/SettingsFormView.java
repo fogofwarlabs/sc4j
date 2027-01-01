@@ -148,7 +148,7 @@ public final class SettingsFormView {
         FieldControl control = FACTORIES.get(definition.getType()).create(field, this.texts, this::reportChange);
         Label message = LabelUtils.createLabel("", "field-message");
         Region messageIcon = new Region();
-        LocalizedText description = definition.getDescription();
+        LocalizedText description = definition.findDescription();
         VBox fieldNode = new VBox();
 
         messageIcon.getStyleClass().add("field-message-icon");

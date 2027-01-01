@@ -569,7 +569,7 @@ final class GlCanvas implements DeviceCanvas {
     /**
      * @return the target the canvas draws into, or {@code null} when it does not draw
      */
-    @Nullable GlRenderTarget getDrawingTarget() {
+    @Nullable GlRenderTarget findDrawingTarget() {
         return this.drawing ? this.drawingTarget : null;
     }
 
@@ -665,7 +665,7 @@ final class GlCanvas implements DeviceCanvas {
      */
     @Override
     public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight) {
-        if (!(target instanceof GlRenderTarget glTarget) || !target.isWindow() && target.getColorTarget(0) == null) {
+        if (!(target instanceof GlRenderTarget glTarget) || !target.isWindow() && target.findColorTarget(0) == null) {
             throw Exceptions.newIllegalArgumentException("The target has no color target 0 of the OpenGL device: {0}", target);
         }
 

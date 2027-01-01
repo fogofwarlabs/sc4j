@@ -80,7 +80,7 @@ public final class LauncherUpdateDialog {
                                             new SquareImageView(ThemeUtils.loadImage(ThemeUtils.SC4J_LOGO, logoSize, imageScale), logoSize),
                                             LayoutUtils.createColumn(Spacing.XS, title, versions));
         MetaGrid facts = new MetaGrid();
-        Instant publishedAt = release.getPublishedAt();
+        Instant publishedAt = release.findPublishedAt();
         long size = release.getPackageFile().getSize();
         String notes = ReleaseNotesUtils.toPlainText(release.getNotes());
 

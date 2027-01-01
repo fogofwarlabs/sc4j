@@ -165,8 +165,8 @@ public class StandardEnergySystem implements EnergySystem, TickPhase {
     @Override
     public int getMaximumEnergy(@NotNull Unit unit) {
         int typeIndex = unit.getTypeIndex();
-        UnitType type = unit.getType();
-        Player owner = unit.getOwner();
+        UnitType type = unit.findType();
+        Player owner = unit.findOwner();
 
         if (type == null || typeIndex == TypeRegistry.NO_INDEX) {
             return 0;
@@ -234,7 +234,7 @@ public class StandardEnergySystem implements EnergySystem, TickPhase {
         int[] maximums = requireAttached(this.maximumEnergies);
         int[] rates = requireAttached(this.regenerations);
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             int typeIndex = unit.getTypeIndex();
             int energy = column.get(unit.getIndex());
 

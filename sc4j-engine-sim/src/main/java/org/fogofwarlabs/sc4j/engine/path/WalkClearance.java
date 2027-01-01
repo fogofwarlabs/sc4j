@@ -294,10 +294,12 @@ final class WalkClearance {
     /**
      * Recomputes the clearance and the components that the cells whose blocked state changed since the last update reach. Does nothing if no
      * cell changed.
+     *
+     * @return {@code true} if a cell changed since the last update, {@code false} otherwise
      */
-    void update() {
+    boolean update() {
         if (!this.wholeUpdate && this.changedCount == 0) {
-            return;
+            return false;
         }
 
         if (this.wholeUpdate || !this.mutualNeighbours || this.changedCount > this.cellCount / FULL_UPDATE_DIVISOR) {
@@ -305,6 +307,8 @@ final class WalkClearance {
         } else {
             this.updateChanged();
         }
+
+        return true;
     }
 
     /**

@@ -131,7 +131,7 @@ public final class RequirementAction<T extends ContentType> {
     /**
      * @return the condition every check of the action tests first, or {@code null} for none
      */
-    public @Nullable RequirementCondition getBaseCondition() {
+    public @Nullable RequirementCondition findBaseCondition() {
         return this.baseCondition;
     }
 

@@ -45,7 +45,7 @@ public final class KnownNodes {
         NodeListFile userList = new NodeListFile(nodesFile);
         NodeListFile file = seedsFile == null ? userList : userList.selectExistingOr(new NodeListFile(seedsFile));
         NodeListReading reading = file.read();
-        NodeListProblem problem = reading.getProblem();
+        NodeListProblem problem = reading.findProblem();
 
         if (problem != null) {
             throw Exceptions.newIOException("Invalid node list {0}: {1}", file.getPath(), problem);
@@ -84,7 +84,7 @@ public final class KnownNodes {
     /**
      * @return the shared peers file, or {@code null} if the learned peers are not kept
      */
-    public @Nullable Path getPeersFile() {
+    public @Nullable Path findPeersFile() {
         PeerStore store = this.peers;
 
         return store == null ? null : store.getFile();

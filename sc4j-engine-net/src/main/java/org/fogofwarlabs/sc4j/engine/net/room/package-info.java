@@ -5,6 +5,6 @@
  * ({@link org.fogofwarlabs.sc4j.engine.net.room.RoomGames}), the chat of the running game ({@link org.fogofwarlabs.sc4j.engine.net.room.GameChat}),
  * the machine's settings of its network games with the turn rates of a game's tick rate
  * ({@link org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings}) and the mod data of a room's published description
- * ({@link org.fogofwarlabs.sc4j.engine.net.room.RoomModData}). A client scene or a headless task drives the room from its loop.
+ * ({@link org.fogofwarlabs.sc4j.engine.net.room.RoomModData}). A client scene or a task drives the room from its loop.
  */
 package org.fogofwarlabs.sc4j.engine.net.room;

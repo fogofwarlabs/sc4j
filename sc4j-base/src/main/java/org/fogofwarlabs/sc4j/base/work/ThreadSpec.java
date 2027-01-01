@@ -68,7 +68,7 @@ public final class ThreadSpec {
     /**
      * @return the state the work service attaches on the thread, or {@code null} for none
      */
-    public @Nullable ThreadBinding getBinding() {
+    public @Nullable ThreadBinding findBinding() {
         return this.binding;
     }
 

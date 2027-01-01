@@ -114,8 +114,8 @@ public final class ProductionWaitStartedEvent extends PostEvent {
         int hash = Objects.hashCode(this.producer);
 
         hash = combineHash(hash, filled != null ? filled.getReason() : null);
-        hash = combineHash(hash, filled != null ? filled.getResourceKind() : null);
-        hash = combineHash(hash, filled != null ? filled.getCapacityKind() : null);
+        hash = combineHash(hash, filled != null ? filled.findResourceKind() : null);
+        hash = combineHash(hash, filled != null ? filled.findCapacityKind() : null);
 
         return hash;
     }

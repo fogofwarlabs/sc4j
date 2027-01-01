@@ -69,7 +69,7 @@ public final class TypeDefinition<T extends ContentType> {
         public <R extends ContentType> @NotNull Builder<T> add(@NotNull TypeSetProperty<R> property, @NotNull R member) {
             // The builder stores a value of the property's type under the property.
             Set<R> current = (Set<R>) this.values.get(property);
-            Set<R> members = new LinkedHashSet<>(current != null ? current : property.getDefaultValue());
+            Set<R> members = new LinkedHashSet<>(current != null ? current : property.findDefaultValue());
 
             members.add(member);
 
@@ -88,7 +88,7 @@ public final class TypeDefinition<T extends ContentType> {
         public <R extends ContentType> @NotNull Builder<T> add(@NotNull ReferenceListProperty<R> property, @NotNull R type) {
             // The builder stores a value of the property's type under the property.
             List<R> current = (List<R>) this.values.get(property);
-            List<R> types = new ArrayList<>(current != null ? current : property.getDefaultValue());
+            List<R> types = new ArrayList<>(current != null ? current : property.findDefaultValue());
 
             types.add(type);
 
@@ -138,7 +138,7 @@ public final class TypeDefinition<T extends ContentType> {
     @SuppressWarnings("unchecked")
     public <V> @Nullable V get(@NotNull TypeProperty<V> property) {
         if (!this.values.containsKey(property)) {
-            return property.getDefaultValue();
+            return property.findDefaultValue();
         }
 
         // The builder stores a value of the property's type under the property.

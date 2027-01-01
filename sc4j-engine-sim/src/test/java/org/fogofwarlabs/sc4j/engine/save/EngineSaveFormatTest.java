@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.SavedGame;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -55,7 +56,7 @@ final class EngineSaveFormatTest {
 
         runTicks(saved, SAVE_TICK);
 
-        byte[] contents = this.format.write(this.format.createSave(saved));
+        byte[] contents = this.format.write(this.format.createSave(GameFileStart.of(saved)));
         long[] expected = runTicks(saved, LATER_TICK_COUNT);
         EngineSave loaded = this.format.read(contents);
         GameFileSummary summary = this.format.readSummary(contents);
@@ -80,7 +81,7 @@ final class EngineSaveFormatTest {
 
         runTicks(saved, SAVE_TICK);
 
-        byte[] contents = hooks.writeSave(saved);
+        byte[] contents = hooks.writeSave(GameFileStart.of(saved));
 
         Assertions.assertNotNull(contents);
 
@@ -98,7 +99,7 @@ final class EngineSaveFormatTest {
     @Test
     void read_should_refuse_a_saved_game_of_another_mod_identity_with_the_differing_part() {
         Game saved = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
-        byte[] contents = this.format.write(this.format.createSave(saved));
+        byte[] contents = this.format.write(this.format.createSave(GameFileStart.of(saved)));
         EngineSaveFormat newer = new EngineSaveFormat(ReplayGameScenario.createIdentity("1.0.1", 1), this.scenario.getSetupCodec());
         SessionIdentity changedIdentity = ReplayGameScenario.createIdentity("1.0.0", 2);
         EngineSaveFormat changed = new EngineSaveFormat(changedIdentity, this.scenario.getSetupCodec());
@@ -115,7 +116,7 @@ final class EngineSaveFormatTest {
     @Test
     void read_summary_should_summarize_a_saved_game_of_another_mod_identity_with_the_differing_part() throws IOException {
         Game saved = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
-        byte[] contents = this.format.write(this.format.createSave(saved));
+        byte[] contents = this.format.write(this.format.createSave(GameFileStart.of(saved)));
         EngineSaveFormat changed = new EngineSaveFormat(ReplayGameScenario.createIdentity("1.0.0", 2), this.scenario.getSetupCodec());
 
         GameFileSummary summary = changed.readSummary(contents);
@@ -131,7 +132,7 @@ final class EngineSaveFormatTest {
 
         runTicks(saved, SAVE_TICK);
 
-        byte[] contents = this.format.write(this.format.createSave(saved));
+        byte[] contents = this.format.write(this.format.createSave(GameFileStart.of(saved)));
         byte[] damaged = contents.clone();
         byte[] newer = contents.clone();
 

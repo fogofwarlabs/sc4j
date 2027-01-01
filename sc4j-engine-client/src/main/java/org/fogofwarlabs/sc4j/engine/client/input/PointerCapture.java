@@ -28,7 +28,7 @@ public final class PointerCapture {
     /**
      * @return the running drag, or {@code null} for none
      */
-    public @Nullable PointerDrag getDrag() {
+    public @Nullable PointerDrag findDrag() {
         return this.drag;
     }
 

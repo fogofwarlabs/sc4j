@@ -43,7 +43,7 @@ final class ChatPlayers {
      * @return the tagged name
      */
     @NotNull String getTaggedName(@NotNull LinkPlayer player) {
-        PlayerPresence presence = this.community.getPresence(player);
+        PlayerPresence presence = this.community.findPresence(player);
 
         if (presence != null) {
             return presence.getTaggedName();
@@ -89,7 +89,7 @@ final class ChatPlayers {
         }
 
         for (LinkPlayer friend : this.community.getFriends()) {
-            PlayerPresence presence = this.community.getPresence(friend);
+            PlayerPresence presence = this.community.findPresence(friend);
 
             if (presence != null) {
                 known.add(presence);

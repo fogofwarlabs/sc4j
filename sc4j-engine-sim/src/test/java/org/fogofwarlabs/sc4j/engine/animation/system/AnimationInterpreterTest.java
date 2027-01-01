@@ -208,7 +208,7 @@ final class AnimationInterpreterTest {
         simulation.tick();
 
         Assertions.assertSame(ColumnReset.KEEP, state.getColumns().getReset());
-        Assertions.assertSame(scenario.getVisualType(), state.getVisualType(unit));
+        Assertions.assertSame(scenario.getVisualType(), state.findVisualType(unit));
         Assertions.assertTrue(system.play(unit, AnimationKind.IDLE));
         Assertions.assertEquals(SCRIPT_ID, state.getRawProgram(unit));
         Assertions.assertEquals(IDLE_CODE, state.getRawAnimationKind(unit));
@@ -222,7 +222,7 @@ final class AnimationInterpreterTest {
         binding.show(scenario.getOtherVisualType());
         simulation.tick();
 
-        Assertions.assertSame(scenario.getOtherVisualType(), state.getVisualType(unit), "the visual type changes");
+        Assertions.assertSame(scenario.getOtherVisualType(), state.findVisualType(unit), "the visual type changes");
         Assertions.assertEquals(IDLE_FRAME, state.getFrame(unit), "the change keeps the frame");
         Assertions.assertEquals(IDLE_PAUSE_END, state.getPosition(unit), "the change keeps the animation");
         Assertions.assertEquals(0, state.getWait(unit));

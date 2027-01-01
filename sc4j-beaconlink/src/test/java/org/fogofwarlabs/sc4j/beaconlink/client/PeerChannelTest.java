@@ -77,7 +77,7 @@ final class PeerChannelTest {
     private void awaitRegistered(@NotNull BeaconLinkClient @NotNull ... clients) throws IOException {
         this.scenario.await(() -> {
             for (BeaconLinkClient client : clients) {
-                if (client.getObservedAddress() == null) {
+                if (client.findObservedAddress() == null) {
                     return false;
                 }
             }
@@ -145,8 +145,8 @@ final class PeerChannelTest {
 
         Assertions.assertEquals(expected, firstChannel.getState());
         Assertions.assertEquals(expected, secondChannel.getState());
-        Assertions.assertEquals(failure, firstChannel.getFailure());
-        Assertions.assertEquals(failure, secondChannel.getFailure());
+        Assertions.assertEquals(failure, firstChannel.findFailure());
+        Assertions.assertEquals(failure, secondChannel.findFailure());
         Assertions.assertEquals(second.getParticipant(), firstChannel.getPeer());
     }
 
@@ -224,7 +224,7 @@ final class PeerChannelTest {
         this.scenario.advanceUntil(() -> isSettled(channel), CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "the channel fails");
 
         Assertions.assertEquals(ChannelState.CLOSED, channel.getState());
-        Assertions.assertEquals(ChannelFailure.PEER_NOT_FOUND, channel.getFailure());
+        Assertions.assertEquals(ChannelFailure.PEER_NOT_FOUND, channel.findFailure());
         Assertions.assertThrows(IllegalArgumentException.class, () -> client.openChannel(client.getParticipant()));
     }
 
@@ -238,8 +238,8 @@ final class PeerChannelTest {
 
         MessageEncoder sender = new MessageEncoder(IdentityKeyPair.generate(new SecureRandom()), this.scenario.getClock(),
                                                    new SplittableRandom(ClientScenario.RANDOM_SEED));
-        byte[] offer = new ChannelOffer(1L, 1L, EphemeralKeyPair.generate(new SecureRandom()).getPublicKey(), List.of(endpoint.getLocalAddress()))
-                .write();
+        InetSocketAddress target = endpoint.getLocalAddress().toSocketAddress();
+        byte[] offer = new ChannelOffer(1L, 1L, EphemeralKeyPair.generate(new SecureRandom()).getPublicKey(), List.of(target)).write();
         int dropped = client.getDroppedCount();
 
         try (DatagramChannel channel = DatagramChannel.open(StandardProtocolFamily.INET)) {
@@ -247,8 +247,8 @@ final class PeerChannelTest {
 
             SignalMessage signal = new SignalMessage(client.getKey(), client.getParticipant().getConnection(), offer);
 
-            channel.send(ByteBuffer.wrap(sender.encodeRequest(signal, 1L)), endpoint.getLocalAddress());
-            channel.send(ByteBuffer.wrap(new byte[]{'B', 'L', 'C', 'H', 0, 0, 0, 0, 0, 0, 0, 1, 1}), endpoint.getLocalAddress());
+            channel.send(ByteBuffer.wrap(sender.encodeRequest(signal, 1L)), target);
+            channel.send(ByteBuffer.wrap(new byte[]{'B', 'L', 'C', 'H', 0, 0, 0, 0, 0, 0, 0, 1, 1}), target);
         }
 
         this.scenario.await(() -> client.getDroppedCount() == dropped + 2, "the signal and the channel datagram are dropped");
@@ -271,7 +271,7 @@ final class PeerChannelTest {
         Assertions.assertEquals("first", receiveText(channels[1]));
         Assertions.assertEquals(largest, receiveText(channels[1]));
         Assertions.assertEquals("", receiveText(channels[1]));
-        Assertions.assertNotEquals(ParticipantChannel.UNKNOWN_DELAY, channels[0].getDelayMillis());
+        Assertions.assertTrue(channels[0].getLatencyEstimate().isKnown());
     }
 
     @Test
@@ -298,7 +298,7 @@ final class PeerChannelTest {
         this.scenario.advanceUntil(() -> channels[0].getState() == ChannelState.CLOSED, CONNECT_MILLIS + CONNECT_MILLIS, KEEPALIVE_STEP_MILLIS,
                                    "the channel fails");
 
-        Assertions.assertEquals(ChannelFailure.CONNECTION_LOST, channels[0].getFailure());
+        Assertions.assertEquals(ChannelFailure.CONNECTION_LOST, channels[0].findFailure());
         Assertions.assertFalse(sendText(channels[0], "too late"));
     }
 
@@ -311,10 +311,10 @@ final class PeerChannelTest {
         channels[0].close();
 
         Assertions.assertEquals(ChannelState.CLOSED, channels[0].getState());
-        Assertions.assertNull(channels[0].getFailure());
+        Assertions.assertNull(channels[0].findFailure());
 
         this.scenario.await(() -> channels[1].getState() == ChannelState.CLOSED, "the other side closes");
 
-        Assertions.assertEquals(ChannelFailure.CLOSED_BY_PEER, channels[1].getFailure());
+        Assertions.assertEquals(ChannelFailure.CLOSED_BY_PEER, channels[1].findFailure());
     }
 }

@@ -27,7 +27,7 @@ public final class ModInstallResult {
     /**
      * @return the file name of the installed jar in {@code mods/}, or {@code null} if the jar was refused
      */
-    public @Nullable String getJarName() {
+    public @Nullable String findJarName() {
         return this.jarName;
     }
 

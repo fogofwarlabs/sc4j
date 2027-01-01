@@ -56,10 +56,10 @@ final class LauncherNotices {
      */
     void update(@NotNull LauncherTexts texts, boolean modsShown) {
         List<Node> shown = new ArrayList<>();
-        String settingsProblem = this.controller.getSettingsProblem();
-        String updateFailure = this.controller.getUpdates().getFailure();
-        LauncherRelease available = this.controller.getUpdates().getNotified();
-        String catalogProblem = this.controller.getMods().getProblem();
+        String settingsProblem = this.controller.findSettingsProblem();
+        String updateFailure = this.controller.getUpdates().findFailure();
+        LauncherRelease available = this.controller.getUpdates().findNotified();
+        String catalogProblem = this.controller.getMods().findProblem();
 
         if (settingsProblem != null) {
             shown.add(new Notice(Tone.WARNING, texts.format("notice.settings", settingsProblem)));
@@ -96,7 +96,7 @@ final class LauncherNotices {
             shown.add(new Notice(Tone.WARNING, texts.get("notice.firewall"), allow, close));
         }
 
-        if (catalogProblem != null && this.controller.getAccount() != null && modsShown) {
+        if (catalogProblem != null && this.controller.findAccount() != null && modsShown) {
             shown.add(new Notice(Tone.DANGER, texts.format("notice.catalog", catalogProblem)));
         }
 

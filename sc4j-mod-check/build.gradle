@@ -1,0 +1,13 @@
+plugins {
+    id 'java-library'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// The check of mod jars before their classes load: the list of what the JDK opens to mods, the visible packages of the engine and the marks
+// of its members. The runtime, the launcher, the mod plugin and the engine's own build run it.
+dependencies {
+    api project(':sc4j-mod-manifest')
+
+    // Compiled test mods (TestSourceUtils, EverydayModScenario) and their jars (TestJarUtils).
+    testImplementation testFixtures(project(':sc4j-mod-manifest'))
+}

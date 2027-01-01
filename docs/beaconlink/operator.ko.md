@@ -2,9 +2,9 @@
 
 [English](operator.md) | **한국어**
 
-다른 플레이어가 네트워크에 들어올 때 거치는 노드를 실행하는 방법입니다. 계속 켜 두는 데스크톱에서는 런처의 노드를, 서버에서는 헤드리스 노드 `sc4j-beaconlink-node`를 씁니다. 모든 SC4J는 Beacon.Link 피어이며 중앙 서버는 없습니다. 와이어 세부 사항: [프로토콜 참조](protocol.ko.md).
+다른 플레이어가 네트워크에 들어올 때 거치는 노드를 실행하는 방법입니다. 계속 켜 두는 데스크톱에서는 런처의 노드를, 서버에서는 헤드리스 노드 `sc4j-beaconlink-node`를 씁니다. 중앙 서버는 없습니다.
 
-노드는 사용자가 보는, 네트워크에서 실행 중인 SC4J 프로그램입니다: 런처의 노드, 헤드리스 노드, 노드 목록의 항목. 피어는 프로토콜이 보는 참가자(노드, 또는 게임에 내장된 피어)이거나 연결의 상대편입니다: 피어 키, 전체 피어, 학습한 피어.
+와이어 세부 사항과 노드, 피어, 전체 피어, 리프, 홈 노드의 정의([역할](protocol.ko.md#역할))는 [프로토콜 참조](protocol.ko.md)에 있습니다.
 
 ## 전체 피어가 하는 일
 
@@ -21,7 +21,7 @@
 
 ## 런처로 다른 플레이어 돕기
 
-열려 있는 모든 런처는 로그인 여부와 관계없이 이 컴퓨터의 노드를 실행합니다. 노드는 자체 시험을 통과하면 전체 피어가 됩니다.
+런처는 열려 있는 동안 로그인 여부와 관계없이 이 컴퓨터의 노드를 실행합니다. 노드는 자체 시험을 통과하면 전체 피어가 됩니다.
 
 1. 런처, 설정, Beacon.Link: "다른 플레이어 연결 돕기"를 켜고, UDP 포트(기본값 7455)를 정하고, "적용"을 누릅니다.
 2. 공유기: "공유기 포트 자동 열기(UPnP)"가 켜져 있고 공유기가 포트를 열면(로그 줄 `port mapping by ...`) 할 일이 없습니다. 아니면 UDP(TCP 아님) 7455를 이 컴퓨터로 포워딩하고, 이 컴퓨터에 고정 LAN 주소를 줍니다(DHCP 예약).
@@ -46,7 +46,7 @@
 | 경로 | 내용 |
 |---|---|
 | `bin/sc4j-beaconlink-node`, `bin/sc4j-beaconlink-node.bat` | 시작 스크립트 |
-| `lib/` | 노드, 피어 라이브러리, 프로토콜, 기반. 엔진, 모드, 그래픽 없음 |
+| `lib/` | 노드, 피어 라이브러리, 프로토콜, 포트 매핑, 네트워크 계층, 기반. 엔진, 모드, 그래픽 없음 |
 | `docs/` | `operator.md`, `operator.ko.md`, `protocol.md`, `protocol.ko.md` |
 | `LICENSE`, `NOTICE`, `licenses/` | 라이선스 |
 
@@ -114,10 +114,9 @@ journalctl -u sc4j-node -f                         # or /var/lib/sc4j-node/logs/
 
 ## "외부 접속 안 됨" 해결
 
-- 포트 매핑 로그 줄, 포워딩, 방화벽 규칙을 확인합니다.
+- 포트 매핑 로그 줄, 포워딩, 방화벽 규칙을 확인합니다. 헤드리스 노드에서는 포워딩, 방화벽, 바인딩 주소를 확인합니다.
 - 외부 IP가 100.64.0.0/10 안에 있거나 공유기의 WAN 주소와 다르면 통신사 NAT 뒤입니다. 이 컴퓨터는 전체 피어가 될 수 없습니다.
 - 유동 IP라면 동적 DNS 이름을 시드 주소로 씁니다.
-- 헤드리스 노드의 `Not reachable: the probe of a dial-back to ... did not arrive.`도 같은 뜻입니다. 포워딩, 방화벽, 바인딩 주소를 확인합니다.
 
 ## 참조
 
@@ -159,15 +158,7 @@ journalctl -u sc4j-node -f                         # or /var/lib/sc4j-node/logs/
 | "노드 ... \| 알려진 노드 ..." | 노드 수 |
 | "다른 런처에서 실행 중" | 설치본의 다른 런처가 노드를 가지고 있음 |
 
-**파일**(`<install>/userdata/beaconlink/`, [형식](protocol.ko.md#파일)):
-
-| 파일 | 내용 |
-|---|---|
-| `node.json` | 역할 `automatic` 또는 `off`, 포트, 포트 매핑 |
-| `peer.key` | 노드의 키 |
-| `node.lock` | 노드를 실행하는 런처가 잡고 있음 |
-| `peers.json` | 학습한 피어 |
-| `nodes.json` | 사용자의 노드 목록(패널의 "노드" 버튼). 저장하기 전까지 `<install>/launcher/seeds.json`이 대신함 |
+**파일**은 `<install>/userdata/beaconlink/`에 있습니다([내용과 형식](protocol.ko.md#파일)): `node.json`, `peer.key`, `node.lock`, `peers.json`, 그리고 패널의 "노드" 버튼이 여는 노드 목록 `nodes.json`.
 
 ### 런처와 게임 로그 줄
 
@@ -181,7 +172,7 @@ journalctl -u sc4j-node -f                         # or /var/lib/sc4j-node/logs/
 | `port mapping at <router> skipped: mapped address <a> differs from observed <b> (another NAT outside, or not on the route)` | 매핑을 해제함 |
 | `port mapping at <router> skipped: mapped address <a> is not public (another NAT outside)` | 매핑을 해제함 |
 | `port mapping by <protocol> at <router> renewed`, `released`, `lost: ...` | 임대 갱신, 해제, 잃음 |
-| `network connectivity DIRECT (observed ...), inbound needs the firewall to allow SC4J` | 방화벽이 허용하면 직접 연결이 될 만함 |
+| `network connectivity <value> (observed ...)` | 세션의 `OPEN`, `DIRECT`, `RESTRICTED`([의미](protocol.ko.md#등록과-관찰된-주소)). `DIRECT`이면 방화벽이 허용할 때 직접 연결이 될 가능성이 높음 |
 | `firewall allows <program>`, `firewall has no inbound rule for <program>`, `firewall blocks <program>` | `<program>`의 Windows 방화벽 상태. 런처는 `SC4J.exe`, 게임은 Java 런타임 |
 
 ### 헤드리스 노드 명령줄
@@ -203,7 +194,7 @@ sc4j-beaconlink-node --state <dir> --bind <ip>:<port> [--peer <host>:<port>]...
 | `1` | 실행 실패. 바인딩할 수 없는 주소, 쓸 수 없는 상태 폴더 등 |
 | `2` | 명령줄 오류 |
 
-노드는 런처 노드와 똑같이 기본 한계로, 멈출 때까지 실행합니다. 멈출 때 학습한 피어를 `peers.json`에 병합하고 카운트를 로그에 남깁니다.
+노드는 런처 노드와 똑같이 기본 한계로, 멈출 때까지 실행합니다.
 
 | 환경 변수 | 의미 |
 |---|---|
@@ -229,7 +220,7 @@ sc4j-beaconlink-node --state <dir> --bind <ip>:<port> [--peer <host>:<port>]...
 | `Network state: CONNECTED` | 피어가 답함. 첫 시드(`0 seeds`)는 첫 피어가 올 때 남김 |
 | `Network state: NO_NODE_REACHABLE` | 30초 안에 아무 노드도 답하지 않음 |
 | `Reachable: an unrequested hello arrived from ...`, `Reachable: an unrequested probe arrived from ...` | 노드가 전체 피어임 |
-| `Not reachable: the probe of a dial-back to ... did not arrive.` | 포워딩, 방화벽, 바인딩 주소를 확인 |
+| `Not reachable: the probe of a dial-back to ... did not arrive.` | 자체 시험 실패([확인할 것](#외부-접속-안-됨-해결)) |
 | `Node counts: handled ..., dropped ...` | 한 시간마다([카운터](#카운터)) |
 | `Peer <key> stops: handled ..., dropped ...` | 멈출 때 |
 | `Graylisted the peer <key> at <address> for <time> ms.` | 피어가 벌점 한계에 이름([한계](#한계)) |
@@ -261,7 +252,7 @@ sc4j-beaconlink-node --state <dir> --bind <ip>:<port> [--peer <host>:<port>]...
 
 ### 카운터
 
-노드는 한 시간마다와 멈출 때 버린 이유별 카운트를 남기며, 버린 데이터그램에는 답하지 않습니다. 카운터: `OVERSIZE`, `ADDRESS_RATE`, `MALFORMED`, `UNEXPECTED_REPLY`, `OWN_KEY`, `OUTSIDE_WINDOW`, `KEY_RATE`, `FORGED`, `REPLAYED`, `REPLAY_SOURCE_FULL`, `REPLAY_CACHE_FULL`, `UNPADDED`, `NOT_A_PEER`, `INVALID_PROOF`, `INVALID_ENTRY`, `UNREQUESTED_PROBE`, `NOT_IN_TOPIC`, `INVALID_RECORD`, `COORDINATE_OUTLIER`, `GRAYLISTED`, `DEFECT`([의미](protocol.ko.md#피어에서)).
+노드는 한 시간마다와 멈출 때 버린 이유별 카운트를 남기며, 버린 데이터그램에는 답하지 않습니다. 각 카운터의 의미는 [프로토콜 참조](protocol.ko.md#피어에서)에 있습니다.
 
 | 카운터 | 할 일 |
 |---|---|
@@ -279,4 +270,3 @@ sc4j-beaconlink-node --state <dir> --bind <ip>:<port> [--peer <host>:<port>]...
 - 노드는 등록한 플레이어의 주소, 표시 이름, 키, 모드 지문, 자기 토픽의 서명된 공개 레코드, 중계하는 귓속말의 보낸 사람, 대상, 크기를 보며 내용은 보지 못합니다.
 - 플레이어 사이의 신호는 서명되지만 암호화되지 않으며, 채널 제안(임시 키, 주소 후보)을 담습니다.
 - 게임 트래픽은 노드를 거치지 않습니다. 함께 플레이하는 플레이어는 서로의 주소를 봅니다.
-- 런처는 이를 "다른 플레이어 연결 돕기"의 도움말과 정보 창의 "Beacon.Link 개인정보"로 플레이어에게 알립니다.

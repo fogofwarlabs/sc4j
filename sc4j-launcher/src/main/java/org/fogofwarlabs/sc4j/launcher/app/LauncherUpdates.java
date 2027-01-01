@@ -107,7 +107,7 @@ public final class LauncherUpdates {
     /**
      * @return the newer launcher version found by the last check, or {@code null} if the launcher is up to date or no check ended yet
      */
-    public @Nullable LauncherRelease getAvailable() {
+    public @Nullable LauncherRelease findAvailable() {
         return this.available;
     }
 
@@ -121,7 +121,7 @@ public final class LauncherUpdates {
     /**
      * @return the problem of the last check the user asked for, or {@code null} if it succeeded
      */
-    public @Nullable ReleaseProblem getProblem() {
+    public @Nullable ReleaseProblem findProblem() {
         return this.problem;
     }
 
@@ -135,16 +135,16 @@ public final class LauncherUpdates {
     /**
      * @return the error message of the last launcher update, or {@code null} if it did not fail
      */
-    public @Nullable String getFailure() {
+    public @Nullable String findFailure() {
         return this.failure;
     }
 
     /**
      * @return the newer launcher version for the update notice, or {@code null} if there is none, no account is logged in or it is skipped
      */
-    public @Nullable LauncherRelease getNotified() {
+    public @Nullable LauncherRelease findNotified() {
         LauncherRelease found = this.available;
-        boolean loggedIn = this.controller.getAccount() != null;
+        boolean loggedIn = this.controller.findAccount() != null;
 
         return found != null && loggedIn && !this.controller.getSettings().isSkipped(found.getVersion()) ? found : null;
     }
@@ -242,7 +242,7 @@ public final class LauncherUpdates {
      * Opens the Update dialog of the newer launcher version if it is offered ({@link #isOffered}).
      */
     public void offer() {
-        boolean loggedIn = this.controller.getAccount() != null;
+        boolean loggedIn = this.controller.findAccount() != null;
         boolean running = this.controller.getRuns().isRunning();
 
         if (isOffered(this.available, this.controller.getSettings(), loggedIn, running, this.offeredVersion)) {

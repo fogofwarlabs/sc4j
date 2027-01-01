@@ -28,6 +28,7 @@ def mod = extensions.create('sc4jMod', ModExtension)
 def mainSourceSet = sourceSets.main
 mod.sourceSets.convention([mainSourceSet])
 mod.install.convention(layout.projectDirectory.dir(providers.gradleProperty('sc4j.install')))
+mod.allowAll.convention(providers.gradleProperty('sc4j.allowAll').map { text -> Boolean.parseBoolean(text) }.orElse(true))
 mod.licenses.convention(rootProject.files('LICENSE', 'NOTICE').filter { file -> file.isFile() })
 def modVersion = provider { project.version.toString() }
 
@@ -156,8 +157,12 @@ def checkModJar = { File jar, String id, String version, List<String> licenseNam
                 problems << 'has the version ' + manifest.version + ' and the engine ' + manifest.engine + ' instead of ' + version + ' and ' +
                 engineApiVersion + ' in sc4j-mod.json'
             }
-            if (!(manifest.entry instanceof String) || archive.getEntry(manifest.entry.replace('.', '/') + '.class') == null) {
+            def lacksClass = { name -> !(name instanceof String) || archive.getEntry(name.replace('.', '/') + '.class') == null }
+            if (lacksClass(manifest.entry)) {
                 problems << 'lacks the entry class ' + manifest.entry + ' of sc4j-mod.json'
+            }
+            manifest.tools.findAll { tool -> lacksClass(tool.entry) }.each { tool ->
+                problems << 'lacks the class ' + tool.entry + ' of the tool ' + tool.id + ' of sc4j-mod.json'
             }
         }
         if (!problems.isEmpty()) {
@@ -223,6 +228,43 @@ def findNativeClassifier = { Map classifiers, ModuleComponentIdentifier componen
     }
     return classifier
 }
+
+// The jars with a mod manifest on the compile class paths of the mod's source sets in this project: the mods it requires and does not bundle.
+def requiredMods = files({
+    modSourceSets().findAll { sourceSet -> sourceSets.any { ownSourceSet -> ownSourceSet.is(sourceSet) } }.collect { sourceSet ->
+        configurations.named(sourceSet.compileClasspathConfigurationName).get().incoming.artifactView { view ->
+            view.attributes.attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements, LibraryElements.JAR))
+        }.files
+    }
+}).filter { file ->
+    file.name.endsWith('.jar') && new ZipFile(file).withCloseable { archive -> archive.getEntry('sc4j-mod.json') != null }
+}
+
+// The runtime refuses a mod that uses what is not open to mods; the same check runs here, in a process of the engine's Java version with the
+// runtime of the plugin's engine version.
+def checkMod = tasks.register('checkMod', JavaExec) {
+    description = 'Checks that the mod jar uses only what is open to mods, as the runtime does before it loads the mod.'
+    group = 'verification'
+    def engine = files(runtimeClasspath)
+    def required = requiredMods
+    def jarFile = jar.flatMap { task -> task.archiveFile }
+    def report = layout.buildDirectory.file('reports/sc4j/mod-check.txt')
+    classpath = engine
+    mainClass = 'org.fogofwarlabs.sc4j.check.ModCheckMain'
+    inputs.file(jarFile)
+    inputs.files(required)
+    outputs.file(report)
+    argumentProviders.add(
+        {
+            [engine.asPath, report.get().asFile.absolutePath, jarFile.get().asFile.absolutePath] + required.collect { file -> file.absolutePath }
+        } as CommandLineArgumentProvider
+    )
+}
+tasks.named('check') {
+    dependsOn checkMod
+}
+
+// The native libraries of the engine runtime for this platform.
 def runtimeNatives = files({
     def classifiers = nativeClassifiers()
     def natives = runtimeClasspath.get().incoming.artifacts.artifacts.collect { artifact -> artifact.id.componentIdentifier }.findAll { component ->
@@ -298,11 +340,12 @@ tasks.withType(Test).configureEach {
 tasks.register('run', JavaExec) {
     description = 'Runs the mod jar in the engine runtime (--args passes runtime options, --debug-jvm waits for a debugger).'
     group = 'sc4j'
-    dependsOn jar, prepareRun, prepareScriptNatives
+    dependsOn jar, checkMod, prepareRun, prepareScriptNatives
     classpath = files(runtimeClasspath)
     mainClass = 'org.fogofwarlabs.sc4j.runtime.RuntimeMain'
     def jarFile = jar.flatMap { task -> task.archiveFile }
     def install = mod.install.orElse(runFolder)
+    def allowAll = mod.allowAll
     def cacheFolder = runFolder.get().dir('.cache').asFile.absolutePath
     jvmArgs '--enable-native-access=ALL-UNNAMED'
     // On macOS, GLFW runs on the process's first thread and AWT (image decoding) stays headless.
@@ -319,9 +362,12 @@ tasks.register('run', JavaExec) {
     systemProperty 'org.bytedeco.javacpp.cacheLibraries', 'false'
     systemProperty 'org.fogofwarlabs.llama.librarypath', nativeFolder
     systemProperty 'org.fogofwarlabs.sc4j.wasmtime.librarypath', scriptNativeFolder
-    // The options of --args follow the mod and the install; mod arguments after "--" stay last.
+    // The options of --args follow the mod and the install; mod arguments after "--" stay last. An --allow among the options says what the run
+    // may do, in place of --allow all.
     doFirst {
-        args = ['--mod', jarFile.get().asFile.absolutePath, '--install', install.get().asFile.absolutePath] + args
+        def options = args.takeWhile { argument -> argument != '--' }
+        def allowed = allowAll.get() && !options.contains('--allow') ? ['--allow', 'all'] : []
+        args = ['--mod', jarFile.get().asFile.absolutePath, '--install', install.get().asFile.absolutePath] + allowed + args
     }
 }
 
@@ -357,6 +403,7 @@ tasks.register('runBeaconLinkNode', JavaExec) {
 tasks.register('installMod', Copy) {
     description = 'Copies the mod jar into the mods folder of the install (sc4jMod.install).'
     group = 'sc4j'
+    dependsOn checkMod
     into mod.install
     from(jar) { into 'mods' }
 }

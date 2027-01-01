@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod.task;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.file.*;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -222,7 +223,7 @@ final class PlayReplayTaskTest {
         try (ModHost host = TestModHost.open(ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)), new DrivenMod(events, provider),
                                              directory)) {
             ModRun run = host.getRun();
-            DrivenFormat format = Assertions.assertInstanceOf(DrivenFormat.class, run.getReplayFormats().getFirst());
+            DrivenFormat format = Assertions.assertInstanceOf(DrivenFormat.class, run.getReplays().getFormats().getFirst());
 
             Assertions.assertSame(run.getIdentity(), format.context.getIdentity());
             Assertions.assertSame(run.getGameDefinition(), format.context.getGameDefinition());
@@ -231,7 +232,7 @@ final class PlayReplayTaskTest {
             Assertions.assertNotNull(run.findPlaybackGames());
             Assertions.assertEquals(List.of(PlayReplayTask.NAME), host.getTaskNames(), "playback games give the playback task only");
 
-            host.launch(new LaunchRequest.Builder().setTask(PlayReplayTask.NAME).setReplay(new ReplayRequest(file, format)).build());
+            host.launch(new LaunchRequest.Builder().setTask(PlayReplayTask.NAME).setReplay(new ReplayRequest(LocalFile.of(file), format)).build());
         }
 
         Assertions.assertEquals(List.of("game", "setup", "setup", "forward-only player"), events.subList(0, SETUP_TICKS + 2),

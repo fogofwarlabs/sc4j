@@ -108,7 +108,7 @@ public final class SliderFieldView implements FieldView {
     /**
      * @return the offered values in the order of the stops, or {@code null} when the field's value is the slider's own value
      */
-    public @Nullable List<@NotNull Integer> getValues() {
+    public @Nullable List<@NotNull Integer> findValues() {
         return this.values;
     }
 
@@ -133,7 +133,7 @@ public final class SliderFieldView implements FieldView {
      */
     @Override
     public void showValue() {
-        if (!(this.field.getValue() instanceof Number number)) {
+        if (!(this.field.findValue() instanceof Number number)) {
             return;
         }
 

@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.install;
 
+import org.fogofwarlabs.sc4j.base.permission.ProtectedPlaces;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.security.CodeSource;
+import java.util.List;
 
 /**
  * Resolves the folders of an SC4J install: its programs, the mod jars and the user data. Every file lives below the install folder; SC4J
@@ -20,7 +22,7 @@ import java.security.CodeSource;
  *   userdata/                         the user data
  *   userdata/shared-settings.json     the pre-run settings the mods share
  *}
- * The files below the user data belong to their owners, each with a layout of its own: a mod ({@link #getModFiles}), the launcher
+ * The files below the user data belong to their owners, each with a layout of its own: a mod ({@link #getModLayout}), the launcher
  * ({@link #getLauncherFiles()}), Beacon.Link ({@link #getBeaconLinkFiles()}) and translation ({@link #getTranslationFiles()}).
  * <p>
  * A program finds the install from the location of its own classes ({@link #detect}); a run from the class folders of the source tree uses
@@ -189,14 +191,24 @@ public final class InstallLayout {
 
 
     /**
-     * Returns the files of a mod.
+     * Creates the places that no mod may use: the install, with the mod jars and the user data also where they are links. The storage folders of
+     * the mods are open.
+     *
+     * @return the created {@link ProtectedPlaces} instance
+     */
+    public @NotNull ProtectedPlaces createProtectedPlaces() {
+        return ProtectedPlaces.of(List.of(this.root, this.getModsDirectory(), this.userData), this.userData.resolve(MODS_FOLDER));
+    }
+
+    /**
+     * Returns the layout of a mod's files.
      *
      * @param modId the mod id
-     * @return the created {@link ModFiles} instance
+     * @return the created {@link ModLayout} instance
      * @throws IllegalArgumentException if the mod id is not one folder name
      */
-    public @NotNull ModFiles getModFiles(@NotNull String modId) {
-        return new ModFiles(this.userData, modId);
+    public @NotNull ModLayout getModLayout(@NotNull String modId) {
+        return new ModLayout(this.userData, modId);
     }
 
     /**

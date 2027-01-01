@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.net.udp;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.net.*;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 
 /**
  * Connects the machines of a local network over one UDP socket: the engine's {@link GameNetwork} of a local network. The room discovery, the
@@ -13,13 +13,21 @@ import java.net.InetSocketAddress;
  * the address of its socket. A host binds the network's well-known port {@value #DEFAULT_PORT}, so that the guests' room queries find it; a
  * guest binds any free port. Every peer is reachable directly ({@link PeerReachability#direct()}).
  * <p>
+ * Every datagram starts with the engine's mark, and a received datagram without it is dropped: the network talks only with local networks of the
+ * engine, so a mod needs no permission for it.
+ * <p>
  * The network is not thread-safe and owns its socket.
  */
-public final class LanNetwork implements GameNetwork<InetSocketAddress> {
+public final class LanNetwork implements GameNetwork<NetworkAddress> {
     /**
      * The engine's default UDP port of a local network: a host's port, where the room queries and the guests go.
      */
     public static final int DEFAULT_PORT = 6120;
+
+    /**
+     * The longest datagram of a socket the network opens: the usual length and the mark.
+     */
+    private static final int MAXIMUM_DATAGRAM_LENGTH = UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH + MarkedDatagramLink.MARK_LENGTH;
 
     /**
      * Creates a {@link LanNetwork} instance on a new UDP socket.
@@ -28,8 +36,10 @@ public final class LanNetwork implements GameNetwork<InetSocketAddress> {
      * @return the created {@link LanNetwork} instance
      * @throws IOException if the address cannot be bound
      */
-    public static @NotNull LanNetwork open(@NotNull InetSocketAddress address) throws IOException {
-        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(address);
+    @OpenToMods("Sends only marked packets of the LAN rooms.")
+    public static @NotNull LanNetwork open(@NotNull NetworkAddress address) throws IOException {
+        EndpointSettings settings = new EndpointSettings.Builder(address).setMaximumDatagramLength(MAXIMUM_DATAGRAM_LENGTH).build();
+        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(settings);
 
         try {
             return new LanNetwork(endpoint);
@@ -43,8 +53,8 @@ public final class LanNetwork implements GameNetwork<InetSocketAddress> {
     }
 
 
-    private final @NotNull InetSocketAddress localAddress;
-    private final @NotNull DatagramPorts<InetSocketAddress> ports;
+    private final @NotNull NetworkAddress localAddress;
+    private final @NotNull DatagramPorts<NetworkAddress> ports;
 
     /**
      * Creates a {@link LanNetwork} instance over an endpoint: a UDP endpoint, an in-memory endpoint of a test network or a wrapper of either.
@@ -57,37 +67,37 @@ public final class LanNetwork implements GameNetwork<InetSocketAddress> {
     }
 
     /**
-     * Creates a {@link LanNetwork} instance over a link of socket addresses, for example a {@link DelayedDatagramLink} around an endpoint.
+     * Creates a {@link LanNetwork} instance over a link of network addresses, for example a {@link DelayedDatagramLink} around an endpoint.
      *
      * @param link         the link, which the network owns and closes
      * @param localAddress the address the link receives at
      */
-    public LanNetwork(@NotNull DatagramLink<InetSocketAddress> link, @NotNull InetSocketAddress localAddress) {
+    public LanNetwork(@NotNull DatagramLink<NetworkAddress> link, @NotNull NetworkAddress localAddress) {
         this.localAddress = localAddress;
-        this.ports        = new DatagramPorts<>(link);
+        this.ports        = new DatagramPorts<>(new MarkedDatagramLink<>(link));
     }
 
     /**
      * @return this machine's address on the network: the address of its socket
      */
     @Override
-    public @NotNull InetSocketAddress getLocalAddress() {
+    public @NotNull NetworkAddress getLocalAddress() {
         return this.localAddress;
     }
 
     /**
-     * @return the wire form of socket addresses
+     * @return the wire form of network addresses
      */
     @Override
-    public @NotNull AddressCodec<InetSocketAddress> getAddressCodec() {
-        return SocketAddressCodec.INSTANCE;
+    public @NotNull AddressCodec<NetworkAddress> getAddressCodec() {
+        return NetworkAddressCodec.INSTANCE;
     }
 
     /**
      * @return the reachability of plain sockets: every peer is reachable directly
      */
     @Override
-    public @NotNull PeerReachability<InetSocketAddress> getReachability() {
+    public @NotNull PeerReachability<NetworkAddress> getReachability() {
         return PeerReachability.direct();
     }
 
@@ -96,7 +106,7 @@ public final class LanNetwork implements GameNetwork<InetSocketAddress> {
      * so a protocol may size its messages first; every port reports the same ({@link DatagramLink#getMaximumDatagramLength()}). A game port
      * that carries the room key tag carries {@value AuthenticatedDatagramLink#TAG_LENGTH} bytes less.
      *
-     * @return the longest datagram a port carries, in bytes: the socket's less the port number
+     * @return the longest datagram a port carries, in bytes: the socket's less the mark and the port number
      */
     @Override
     public int getMaximumDatagramLength() {
@@ -121,7 +131,7 @@ public final class LanNetwork implements GameNetwork<InetSocketAddress> {
      * @throws IllegalStateException    if the port is open already or the network is closed
      */
     @Override
-    public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
+    public @NotNull DatagramLink<NetworkAddress> openPort(int port) {
         return this.ports.open(port);
     }
 

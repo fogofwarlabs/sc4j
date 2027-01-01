@@ -25,12 +25,12 @@ final class ProfileWindow {
     private final long @NotNull [] worstSelf;
     private long worstTotal;
 
-    private long startNanoseconds;
+    private long startNanos;
     private int frames;
     private int framesOverBudget;
 
     private long startGarbageCollections;
-    private long startGarbageCollectionMilliseconds;
+    private long startGarbageCollectionMillis;
 
     /**
      * Creates a {@link ProfileWindow} instance with no frame.
@@ -52,19 +52,19 @@ final class ProfileWindow {
         this.worstSelf  = new long[sectionCapacity];
         this.worstTotal = 0L;
 
-        this.startNanoseconds = 0L;
+        this.startNanos       = 0L;
         this.frames           = 0;
         this.framesOverBudget = 0;
 
-        this.startGarbageCollections            = 0L;
-        this.startGarbageCollectionMilliseconds = 0L;
+        this.startGarbageCollections      = 0L;
+        this.startGarbageCollectionMillis = 0L;
     }
 
     /**
      * @return the clock time the window started at in nanoseconds
      */
-    long getStartNanoseconds() {
-        return this.startNanoseconds;
+    long getStartNanos() {
+        return this.startNanos;
     }
 
     /**
@@ -78,11 +78,11 @@ final class ProfileWindow {
     /**
      * Starts the window again with no frame.
      *
-     * @param now                           the clock time in nanoseconds
-     * @param garbageCollections            the garbage collections so far
-     * @param garbageCollectionMilliseconds the time of the garbage collections so far in milliseconds
+     * @param now                     the clock time in nanoseconds
+     * @param garbageCollections      the garbage collections so far
+     * @param garbageCollectionMillis the time of the garbage collections so far in milliseconds
      */
-    void reset(long now, long garbageCollections, long garbageCollectionMilliseconds) {
+    void reset(long now, long garbageCollections, long garbageCollectionMillis) {
         Arrays.fill(this.sums, 0L);
         Arrays.fill(this.selfSums, 0L);
         Arrays.fill(this.maximums, 0L);
@@ -97,12 +97,12 @@ final class ProfileWindow {
         Arrays.fill(this.worstSelf, 0L);
         this.worstTotal = 0L;
 
-        this.startNanoseconds = now;
+        this.startNanos       = now;
         this.frames           = 0;
         this.framesOverBudget = 0;
 
-        this.startGarbageCollections            = garbageCollections;
-        this.startGarbageCollectionMilliseconds = garbageCollectionMilliseconds;
+        this.startGarbageCollections      = garbageCollections;
+        this.startGarbageCollectionMillis = garbageCollectionMillis;
     }
 
     /**
@@ -143,28 +143,28 @@ final class ProfileWindow {
         }
     }
 
-    private void addTime(int index, long nanoseconds, long selfNanoseconds) {
-        this.sums[index] +=     nanoseconds;
-        this.selfSums[index] += selfNanoseconds;
-        this.maximums[index] = Math.max(this.maximums[index], nanoseconds);
-        this.histograms[index][ProfileHistogramUtils.toBucket(nanoseconds)]++;
+    private void addTime(int index, long nanos, long selfNanos) {
+        this.sums[index] +=     nanos;
+        this.selfSums[index] += selfNanos;
+        this.maximums[index] = Math.max(this.maximums[index], nanos);
+        this.histograms[index][ProfileHistogramUtils.toBucket(nanos)]++;
     }
 
     /**
      * Creates a {@link ProfileReport} instance of the frames folded in.
      *
-     * @param profile                       the profile whose sections and counters the window holds
-     * @param session                       whether the window covers a whole session
-     * @param now                           the clock time in nanoseconds
-     * @param budgetNanoseconds             the budget of a frame's work in nanoseconds, {@code 0} without budget
-     * @param garbageCollections            the garbage collections so far
-     * @param garbageCollectionMilliseconds the time of the garbage collections so far in milliseconds
-     * @param notes                         the descriptions of the profile's sources
+     * @param profile                 the profile whose sections and counters the window holds
+     * @param session                 whether the window covers a whole session
+     * @param now                     the clock time in nanoseconds
+     * @param budgetNanos             the budget of a frame's work in nanoseconds, {@code 0} without budget
+     * @param garbageCollections      the garbage collections so far
+     * @param garbageCollectionMillis the time of the garbage collections so far in milliseconds
+     * @param notes                   the descriptions of the profile's sources
      * @return the created {@link ProfileReport} instance
      */
     @NotNull ProfileReport createReport(@NotNull Profile profile, boolean session,
-                                        long now, long budgetNanoseconds,
-                                        long garbageCollections, long garbageCollectionMilliseconds,
+                                        long now, long budgetNanos,
+                                        long garbageCollections, long garbageCollectionMillis,
                                         @NotNull List<@NotNull ProfileNote> notes) {
         List<SectionStatistics> sections = new ArrayList<>();
         List<CounterStatistics> counters = new ArrayList<>();
@@ -191,11 +191,11 @@ final class ProfileWindow {
                                                         this.maximums[this.totalIndex], this.histograms[this.totalIndex]);
 
         return new ProfileReport(profile.getLoopName(), session,
-                                 now - this.startNanoseconds, this.frames, this.framesOverBudget, budgetNanoseconds,
+                                 now - this.startNanos, this.frames, this.framesOverBudget, budgetNanos,
                                  total, sections, counters,
                                  this.worstTotal, worstSections,
                                  garbageCollections - this.startGarbageCollections,
-                                 garbageCollectionMilliseconds - this.startGarbageCollectionMilliseconds,
+                                 garbageCollectionMillis - this.startGarbageCollectionMillis,
                                  notes);
     }
 }

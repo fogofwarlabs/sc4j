@@ -180,7 +180,7 @@ final class OwnPresence {
         List<NodeEndpoint> endpoints = new ArrayList<>(homeNodes.size());
 
         for (NodeSession node : homeNodes) {
-            NodeEndpoint endpoint = node.getEndpoint();
+            NodeEndpoint endpoint = node.findEndpoint();
 
             if (endpoint != null) {
                 endpoints.add(endpoint);
@@ -191,8 +191,8 @@ final class OwnPresence {
         PresenceContent previous = this.content;
         // Renews the coordinate only with the presence's refresh.
         NetworkCoordinate coordinate = previous == null || nowMillis >= this.refreshMillis
-                                       ? this.client.getCoordinates().getSettledCoordinate()
-                                       : previous.getCoordinate();
+                                       ? this.client.getCoordinates().findSettledCoordinate()
+                                       : previous.findCoordinate();
         PresenceContent current = new PresenceContent(this.client.getDisplayName(), identity.getId(), identity.getVersion().toString(),
                                                       this.identityDigest, this.status, this.status == PresenceStatus.AWAY ? this.awayText : "",
                                                       channels, whisperKey, endpoints, coordinate);
@@ -223,7 +223,7 @@ final class OwnPresence {
     void leave(@NotNull CommunityTopic topic) {
         PresenceContent current = this.content;
 
-        if (current == null || topic.getOwnPresence() == null) {
+        if (current == null || topic.findOwnPresence() == null) {
             return;
         }
 

@@ -89,7 +89,7 @@ final class NatPmpClient implements MappingClient {
      * @return the external address the server reported to {@link #find()}, or {@code null} before it answered
      */
     @Override
-    public @Nullable InetAddress getExternalAddress() {
+    public @Nullable InetAddress findExternalAddress() {
         return this.externalAddress;
     }
 

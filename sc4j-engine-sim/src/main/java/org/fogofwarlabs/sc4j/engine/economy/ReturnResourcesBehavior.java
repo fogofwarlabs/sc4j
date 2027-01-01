@@ -20,7 +20,7 @@ import org.jetbrains.annotations.NotNull;
  *     <li>a worker out of reach walks to the drop-off, and ends the order if it stopped out of reach;</li>
  *     <li>a worker in reach delivers ({@link HarvestSystem#deliver}) and goes back to gathering.</li>
  * </ul>
- * Going back to gathering gives the gather order on the worker's container ({@link HarvestSystem#getGatherTarget}), or without a target if
+ * Going back to gathering gives the gather order on the worker's container ({@link HarvestSystem#findGatherTarget}), or without a target if
  * the worker has none.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
@@ -77,9 +77,9 @@ public class ReturnResourcesBehavior implements OrderBehavior<OrderContext> {
             return;
         }
 
-        Unit dropOff = context.getOrders().getOrderTargetUnit(unit);
+        Unit dropOff = context.getOrders().findOrderTargetUnit(unit);
 
-        if (dropOff == null || !dropOff.isInWorld() || dropOff.getOwner() != unit.getOwner()) {
+        if (dropOff == null || !dropOff.isInWorld() || dropOff.findOwner() != unit.findOwner()) {
             dropOff = this.harvest.findDropOff(unit);
 
             context.getOrders().setOrderTargetUnit(unit, dropOff);
@@ -110,7 +110,7 @@ public class ReturnResourcesBehavior implements OrderBehavior<OrderContext> {
     }
 
     private void returnToGathering(@NotNull OrderContext context, @NotNull Unit unit) {
-        Unit container = this.harvest.getGatherTarget(unit);
+        Unit container = this.harvest.findGatherTarget(unit);
         MutableOrderTarget target = context.getScratchTarget();
 
         if (container != null) {

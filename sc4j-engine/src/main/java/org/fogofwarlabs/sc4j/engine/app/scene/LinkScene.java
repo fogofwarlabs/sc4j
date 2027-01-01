@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.file.RecentItems;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.mod.room.ModRoomRules;
@@ -22,33 +21,29 @@ import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSessionFactory;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
-import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
-import org.fogofwarlabs.sc4j.net.discovery.RoomList;
+import org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Shows the engine default scene of the Beacon.Link rooms of the mod, built in code over a session of the run's Beacon.Link
- * ({@link LinkNetwork}, {@link LinkRoomDirectory}): the local player's name ({@link StandardClient#getMemberName()}), a node line, the room
- * filter ({@link RoomFilter}: search text, latency, largest player count, closed rooms), the rooms that pass it with their maps, members, turn
- * rates ({@link NetworkGameSettings#readTurnRate(RoomDescription)}), states and latencies, and a status line. The node line shows whether the
- * session reached its nodes, or why not. The room list follows the network once a node registered the session ({@link RoomList}, a search every
- * {@value #SEARCH_INTERVAL_MILLIS} ms), and Refresh searches again at once or opens a new session after the last one failed.
+ * Shows the engine default scene of the Beacon.Link rooms of the mod, built in code over the run's Beacon.Link ({@link LinkRoomNetwork}): the local
+ * player's name ({@link StandardClient#getMemberName()}), a node line, the room filter ({@link RoomFilter}: search text, latency, largest player
+ * count, closed rooms), the rooms that pass it with their maps, members, turn rates ({@link NetworkGameSettings#readTurnRate(RoomDescription)}),
+ * states and latencies, and a status line. The node line shows whether the session reached its nodes, or why not. The room list follows the network
+ * once a node registered the session, and Refresh searches again at once or opens a new session after the last one failed.
  * <p>
  * Join, or a double press on a room, joins the selected room and asks for the password of a private room ({@link StandardPrompt#openInput}); Host
- * opens a popup of the room name, the map (the recently hosted maps first, {@link RecentMaps}), the turn rate and public or private with a password,
- * and hosts that room. Both hand the session over to the room's {@link RoomScene}, which returns to this scene when it is left; the scene opens a new
- * session then. Back returns to the main menu. The status line shows why a join or a host failed, why the room list failed, and when a launch's room
- * was not found.
+ * opens a popup of the room name, the map (the recently hosted maps first, {@link RecentItems}), the turn rate and public or private with a password,
+ * and hosts that room. The room's {@link RoomScene} returns to this scene when it is left. Back returns to the main menu. The status line shows why a
+ * join or a host failed, when a search could ask no node, and when a launch's room was not found.
  */
 public final class LinkScene implements ClientScene {
     /**
@@ -134,15 +129,9 @@ public final class LinkScene implements ClientScene {
      */
     public static final @NotNull List<@NotNull Integer> PLAYER_COUNTS = List.of(2, 4, 8);
     /**
-     * The least time between the starts of two room searches, in milliseconds.
-     */
-    public static final long SEARCH_INTERVAL_MILLIS = 5_000L;
-    /**
      * The file of the recently hosted maps in the mod's storage.
      */
     public static final @NotNull String RECENT_MAPS_FILE = "recent-maps.txt";
-
-    private static final @NotNull Logger LOGGER = Logger.of(LinkScene.class);
 
     private static final @NotNull String NO_PASSWORD = "";
     private static final @NotNull String NOTE_SEPARATOR = " ";
@@ -184,9 +173,7 @@ public final class LinkScene implements ClientScene {
     private final @NotNull Label status;
     private final @NotNull UiLayer layer;
 
-    private @Nullable LinkNetwork network;
-    private @Nullable LinkRoomDirectory directory;
-    private @Nullable RoomList<LinkParticipant> roomList;
+    private @Nullable LinkRoomNetwork roomNetwork;
     private @NotNull List<@NotNull FoundRoom<LinkParticipant>> shownRooms;
     private @Nullable JoinTarget pendingJoin;
     private @Nullable UiLayer popup;
@@ -237,9 +224,7 @@ public final class LinkScene implements ClientScene {
 
         this.layer = builder.build();
 
-        this.network     = null;
-        this.directory   = null;
-        this.roomList    = null;
+        this.roomNetwork = null;
         this.shownRooms  = List.of();
         this.pendingJoin = launchRoom;
         this.popup       = null;
@@ -275,16 +260,16 @@ public final class LinkScene implements ClientScene {
     }
 
     /**
-     * @return the network of the scene's Beacon.Link session, or {@code null} before it opened, if it cannot open or after a room took it
+     * @return the room network of the scene, or {@code null} before it opened or if the run has no Beacon.Link
      */
-    public @Nullable LinkNetwork getNetwork() {
-        return this.network;
+    public @Nullable LinkRoomNetwork findRoomNetwork() {
+        return this.roomNetwork;
     }
 
     /**
      * @return the open popup of the scene (the host popup or the password prompt), or {@code null} while none is open
      */
-    public @Nullable UiLayer getPopup() {
+    public @Nullable UiLayer findPopup() {
         UiLayer shown = this.popup;
 
         return shown != null && this.standard.getClient().getLayers().contains(shown) ? shown : null;
@@ -295,78 +280,54 @@ public final class LinkScene implements ClientScene {
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      * <p>
-     * Opens a session of the run's Beacon.Link unless one is open; the node line shows why none can be opened.
+     * Opens the rooms of the run's Beacon.Link unless they are open; the node line shows why it cannot be reached.
      *
      * @param context the client's shared services
      */
     @Override
     public void open(@NotNull SceneClient context) {
-        if (this.network == null) {
-            this.openSession();
+        BeaconLink beaconLink = this.standard.getClient().getRun().getServices().findBeaconLink();
+
+        if (beaconLink == null) {
+            this.nodes.setText(this.standard.getTexts().get(AppText.LINK_UNAVAILABLE));
+        } else if (this.roomNetwork == null) {
+            this.roomNetwork = new LinkRoomNetwork(beaconLink);
         }
     }
 
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Polls the session and shows its nodes; from the first time a node registered it, carries out the room list's searches, also while no
-     * node is registered, shows the rooms that pass the filter and joins the launch's room if the first search that reaches a node finds it.
-     * A session whose network fails is closed and shows why in the status line.
+     * Carries out the network's work and shows its nodes and the rooms that pass the filter, and joins the launch's room if the first search that
+     * reaches a node finds it.
      *
      * @param time the client time in milliseconds
      */
     @Override
     public void update(long time) {
-        LinkNetwork current = this.network;
-        LinkRoomDirectory published = this.directory;
+        LinkRoomNetwork current = this.roomNetwork;
 
-        if (current == null || published == null) {
+        if (current == null) {
             return;
         }
 
-        BeaconLinkSession session = current.getSession();
+        boolean completed = current.update();
+        boolean ready = current.getState() == RoomNetworkState.READY;
 
-        try {
-            current.poll();
-            published.poll();
-        } catch (IOException exception) {
-            LOGGER.warning("BEACON.LINK: {0}", exception.getMessage());
-
-            this.close();
-            this.status.setText(this.standard.getTexts().format(AppText.LAN_NO_ROOM_LIST, LanScene.describe(exception)));
-
-            return;
-        }
-
-        boolean registered = session.getObservedAddress() != null;
-
-        this.showNodes(session);
-        this.layer.getController().get(HOST_ID, Widget.class).setEnabled(registered && !this.standard.getGames().getMaps().isEmpty());
-        this.layer.getController().get(JOIN_ID, Widget.class).setEnabled(registered);
-
-        RoomList<LinkParticipant> list = this.roomList;
-
-        if (list == null) {
-            if (registered) {
-                this.roomList = new RoomList<>(published, NetworkClock.SYSTEM, SEARCH_INTERVAL_MILLIS);
-            }
-
-            return;
-        }
-
-        boolean completed = list.update();
-
-        this.showRooms(list.getRooms());
+        this.showNodes(current);
+        this.layer.getController().get(HOST_ID, Widget.class).setEnabled(ready && !this.standard.getGames().getMaps().isEmpty());
+        this.layer.getController().get(JOIN_ID, Widget.class).setEnabled(ready);
+        this.showRooms(current.getRooms());
 
         if (completed) {
-            this.onSearchCompleted(list);
+            this.onSearchCompleted(current);
         }
     }
 
     /**
-     * Hosts a room of the mod's games on the scene's session and publishes it at the session's nodes: the room rules of the mod's games
+     * Hosts a room of the mod's games and publishes it on Beacon.Link: the room rules of the mod's games
      * ({@link ModGames#createRoomRules}, whose room publishes its turn rate), one member per room slot, and the local player's name as the
-     * host's name. The map becomes the newest recently hosted map. The room takes the session, also when it cannot be hosted.
+     * host's name. The map becomes the newest recently hosted map.
      *
      * @param roomName the room's name in the room list
      * @param map      the room's map, one of the mod's
@@ -375,95 +336,39 @@ public final class LinkScene implements ClientScene {
      * @return the created {@link RoomScene} instance of the room, which returns to this scene when it is left
      * @throws IOException              if the map cannot be read
      * @throws IllegalArgumentException if the mod has no such map, the map has no playing slot or a name does not fit the room list
-     * @throws IllegalStateException    if the scene has no open session or the room cannot be published
+     * @throws IllegalStateException    if Beacon.Link is not connected or the room cannot be published
      */
     public @NotNull RoomScene host(@NotNull String roomName, @NotNull MapReference map, int turnRate, @NotNull String password) throws IOException {
         ModRoomRules rules = this.standard.getGames().createRoomRules(this.settings);
         RoomState room = rules.createRoom(map, this.settings.createTurnBasedRules(turnRate));
-        LinkRoomDirectory published = this.requireDirectory();
-        LinkNetwork current = this.releaseSession();
-        RoomSession<LinkParticipant> session = this.rooms.host(current, rules, room, this.standard.getMemberName(), password, published, roomName);
+        RoomSession<LinkParticipant> session = this.rooms.host(this.requireRoomNetwork(), rules, room, this.standard.getMemberName(), password,
+                                                               roomName);
 
-        RecentMaps.read(this.getRecentMapsFile()).add(map.getName());
+        this.readRecentMaps().add(map.getName());
 
         return new RoomScene(this.standard, session, this);
     }
 
     /**
-     * Joins a room of the scene's session's room list. The room takes the session, also when it cannot be joined.
+     * Joins a room of the room list.
      *
-     * @param room     the room, found by a search of the session
+     * @param room     the room, one of {@link #getShownRooms()}
      * @param password the password of a private room, ignored for a public room
      * @return the created {@link RoomScene} instance of the room, which returns to this scene when it is left
-     * @throws IllegalArgumentException if the room is the session's own
-     * @throws IllegalStateException    if the scene has no open session or the session cannot reach the host
+     * @throws IOException              if the connection cannot be opened
+     * @throws IllegalArgumentException if the room is this machine's own
+     * @throws IllegalStateException    if Beacon.Link is not connected or cannot reach the host
      */
-    public @NotNull RoomScene join(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
-        LinkRoomDirectory published = this.requireDirectory();
-        LinkNetwork current = this.releaseSession();
-        LinkRoomJoin join;
-
-        try {
-            join = published.join(room, password);
-        } catch (RuntimeException exception) {
-            current.close();
-
-            throw exception;
-        }
-
-        return new RoomScene(this.standard, this.rooms.join(current, join, this.standard.getMemberName()), this);
+    public @NotNull RoomScene join(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) throws IOException {
+        return new RoomScene(this.standard, this.rooms.join(this.requireRoomNetwork(), room, password, this.standard.getMemberName()), this);
     }
 
-    /**
-     * Opens a session of the run's Beacon.Link, its network and room directory; the node line shows why none can be opened.
-     */
-    private void openSession() {
-        BeaconLink beaconLink = this.standard.getClient().getRun().getServices().findBeaconLink();
-        AppTexts texts = this.standard.getTexts();
-
-        if (beaconLink == null) {
-            this.nodes.setText(texts.get(AppText.LINK_UNAVAILABLE));
-
-            return;
-        }
-
-        try {
-            LinkNetwork opened = new LinkNetwork(beaconLink.open());
-
-            this.network   = opened;
-            this.directory = new LinkRoomDirectory(opened);
-        } catch (IOException | IllegalArgumentException exception) {
-            this.nodes.setText(texts.format(AppText.LINK_NO_SESSION, LanScene.describe(exception)));
-        }
-    }
-
-    private @NotNull LinkRoomDirectory requireDirectory() {
-        LinkRoomDirectory current = this.directory;
+    private @NotNull LinkRoomNetwork requireRoomNetwork() {
+        LinkRoomNetwork current = this.roomNetwork;
 
         if (current == null) {
-            throw Exceptions.newIllegalStateException("The scene has no open Beacon.Link session.");
+            throw Exceptions.newIllegalStateException("The scene has no open Beacon.Link.");
         }
-
-        return current;
-    }
-
-    /**
-     * Takes the session, its network and room directory from the scene, for a room that owns them from then on.
-     *
-     * @return the network of the session
-     * @throws IllegalStateException if the scene has no open session
-     */
-    private @NotNull LinkNetwork releaseSession() {
-        LinkNetwork current = this.network;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The scene has no open Beacon.Link session.");
-        }
-
-        this.network    = null;
-        this.directory  = null;
-        this.roomList   = null;
-        this.shownRooms = List.of();
 
         return current;
     }
@@ -484,17 +389,18 @@ public final class LinkScene implements ClientScene {
     }
 
     /**
-     * Shows the session's nodes in the node line: why the session cannot reach Beacon.Link, that it connects, or how many nodes registered it,
-     * with a note when direct connections will likely fail.
+     * Shows the nodes in the node line: why Beacon.Link cannot be reached, that it connects, or how many nodes registered it, with a note when direct
+     * connections will likely fail.
      */
-    private void showNodes(@NotNull BeaconLinkSession session) {
+    private void showNodes(@NotNull LinkRoomNetwork current) {
         AppTexts texts = this.standard.getTexts();
-        LinkFailure failure = session.getFailure();
+        BeaconLinkSession session = current.findSession();
+        String failure = current.describeFailure(texts.getLocale());
         String text;
 
         if (failure != null) {
-            text = failure.get(texts.getLocale());
-        } else if (session.getObservedAddress() == null) {
+            text = session == null ? texts.format(AppText.LINK_NO_SESSION, failure) : failure;
+        } else if (session == null || !session.isRegistered()) {
             text = texts.get(AppText.LINK_CONNECTING);
         } else {
             List<LinkNode> all = session.getNodes();
@@ -550,7 +456,7 @@ public final class LinkScene implements ClientScene {
         AppTexts texts = this.standard.getTexts();
         RoomDescription description = room.getDescription();
 
-        if (room.getJoinRefusal() != null) {
+        if (room.findJoinRefusal() != null) {
             return CommunityText.OTHER_VERSION.get(texts.getLocale());
         }
 
@@ -569,24 +475,24 @@ public final class LinkScene implements ClientScene {
      * Shows in the status line when the search could ask no node, and joins the launch's room if the search found it; a search that reached a
      * node and did not find it shows so and gives it up.
      */
-    private void onSearchCompleted(@NotNull RoomList<LinkParticipant> list) {
+    private void onSearchCompleted(@NotNull LinkRoomNetwork current) {
         AppTexts texts = this.standard.getTexts();
         String searchFailed = texts.get(AppText.LAN_SEARCH_FAILED);
         JoinTarget wanted = this.pendingJoin;
 
-        if (list.isFailed()) {
+        if (current.isSearchFailed()) {
             this.status.setText(searchFailed);
         } else if (this.status.getText().equals(searchFailed)) {
             this.status.setText("");
         }
 
-        if (wanted == null || list.isFailed()) {
+        if (wanted == null || current.isSearchFailed()) {
             return;
         }
 
         this.pendingJoin = null;
 
-        for (FoundRoom<LinkParticipant> room : list.getRooms()) {
+        for (FoundRoom<LinkParticipant> room : current.getRooms()) {
             if (wanted.isBeaconLinkRoom(room)) {
                 this.joinRoom(room);
 
@@ -622,7 +528,7 @@ public final class LinkScene implements ClientScene {
     private void joinRoom(@NotNull FoundRoom<LinkParticipant> room) {
         AppTexts texts = this.standard.getTexts();
 
-        if (this.getPopup() != null) {
+        if (this.findPopup() != null) {
             return;
         }
 
@@ -645,12 +551,8 @@ public final class LinkScene implements ClientScene {
     private void joinRoom(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
         try {
             this.standard.getClient().getScenes().replace(this.join(room, password));
-        } catch (UncheckedIOException | IllegalArgumentException | IllegalStateException exception) {
+        } catch (IOException | UncheckedIOException | IllegalArgumentException | IllegalStateException exception) {
             this.status.setText(this.standard.getTexts().format(AppText.LAN_JOIN_FAILED, LanScene.describe(exception)));
-
-            if (this.network == null) {
-                this.openSession();
-            }
         }
     }
 
@@ -661,7 +563,7 @@ public final class LinkScene implements ClientScene {
     private void openHostPopup() {
         List<MapReference> maps = this.listHostMaps();
 
-        if (this.getPopup() != null || this.network == null || maps.isEmpty()) {
+        if (this.findPopup() != null || this.roomNetwork == null || maps.isEmpty()) {
             return;
         }
 
@@ -705,7 +607,7 @@ public final class LinkScene implements ClientScene {
         List<MapReference> all = this.standard.getGames().getMaps();
         List<MapReference> maps = new ArrayList<>(all.size());
 
-        for (String name : RecentMaps.read(this.getRecentMapsFile()).getMaps()) {
+        for (String name : this.readRecentMaps().getItems()) {
             for (MapReference map : all) {
                 if (map.getName().equals(name) && !maps.contains(map)) {
                     maps.add(map);
@@ -722,12 +624,12 @@ public final class LinkScene implements ClientScene {
         return maps;
     }
 
-    private @NotNull Path getRecentMapsFile() {
-        return this.standard.getClient().getRun().getContext().getFiles().resolve(RECENT_MAPS_FILE);
+    private @NotNull RecentItems readRecentMaps() {
+        return RecentItems.read(this.standard.getClient().getRun().getContext().getFiles().getFile(RECENT_MAPS_FILE));
     }
 
     /**
-     * Hosts the room of the host popup, which needs a name and, for a private room, a password; a failed host opens a new session.
+     * Hosts the room of the host popup, which needs a name and, for a private room, a password.
      */
     private void createRoom(@NotNull UiLayer created, @NotNull List<@NotNull MapReference> maps) {
         AppTexts texts = this.standard.getTexts();
@@ -757,10 +659,6 @@ public final class LinkScene implements ClientScene {
             this.standard.getClient().getScenes().replace(this.host(roomName, maps.get(map), this.settings.getTurnRates().get(turnRate), password));
         } catch (IOException | UncheckedIOException | IllegalArgumentException | IllegalStateException exception) {
             this.status.setText(texts.format(AppText.LAN_HOST_FAILED, LanScene.describe(exception)));
-
-            if (this.network == null) {
-                this.openSession();
-            }
         }
     }
 
@@ -778,12 +676,10 @@ public final class LinkScene implements ClientScene {
      * Searches the rooms again at once, or opens a new session after the last one failed or could not be opened.
      */
     private void refresh() {
-        RoomList<LinkParticipant> list = this.roomList;
+        LinkRoomNetwork current = this.roomNetwork;
 
-        if (list != null) {
-            list.refresh();
-        } else if (this.network == null) {
-            this.openSession();
+        if (current != null) {
+            current.refresh();
         }
     }
 
@@ -843,23 +739,16 @@ public final class LinkScene implements ClientScene {
      * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * Closes its popup, and the session unless a room took it; opening the scene again or Refresh opens a new one.
+     * Closes its popup and the room network, whose session goes on while a room uses it; opening the scene again opens a new one.
      */
     @Override
     public void close() {
-        LinkRoomDirectory published = this.directory;
-        LinkNetwork current = this.network;
+        LinkRoomNetwork current = this.roomNetwork;
 
         this.closePopup();
 
-        this.network    = null;
-        this.directory  = null;
-        this.roomList   = null;
-        this.shownRooms = List.of();
-
-        if (published != null) {
-            published.close();
-        }
+        this.roomNetwork = null;
+        this.shownRooms  = List.of();
 
         if (current != null) {
             current.close();

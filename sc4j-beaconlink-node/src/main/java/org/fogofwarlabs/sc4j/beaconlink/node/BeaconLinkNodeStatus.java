@@ -65,7 +65,7 @@ public final class BeaconLinkNodeStatus {
     /**
      * @return the node's address as another peer observed it, or {@code null} if not known yet
      */
-    public @Nullable InetSocketAddress getObservedAddress() {
+    public @Nullable InetSocketAddress findObservedAddress() {
         return this.observedAddress;
     }
 
@@ -100,14 +100,14 @@ public final class BeaconLinkNodeStatus {
     /**
      * @return the state of the mapping of the node's port, or {@code null} if the node maps nothing
      */
-    public @Nullable PortMappingState getPortMappingState() {
+    public @Nullable PortMappingState findPortMappingState() {
         return this.portMappingState;
     }
 
     /**
      * @return the mapping of the node's port kept for the observed address, or {@code null} while none is kept
      */
-    public @Nullable PortMapping getPortMapping() {
+    public @Nullable PortMapping findPortMapping() {
         return this.portMapping;
     }
 }

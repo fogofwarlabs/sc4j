@@ -82,8 +82,8 @@ final class CombatHealth {
      * @return the full hit points: the type's after the owner's modifiers, {@code 0} for a unit without type or owner
      */
     int getMaximumHitPoints(@NotNull Unit unit) {
-        Player owner = unit.getOwner();
-        UnitType type = unit.getType();
+        Player owner = unit.findOwner();
+        UnitType type = unit.findType();
 
         if (owner == null || type == null) {
             return 0;
@@ -117,9 +117,9 @@ final class CombatHealth {
      * @param unit the spawned unit
      */
     void fill(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
-        if (unit.getOwner() == null || type == null) {
+        if (unit.findOwner() == null || type == null) {
             return;
         }
 
@@ -147,9 +147,9 @@ final class CombatHealth {
             return;
         }
 
-        Unit attackerUnit = credit != null ? credit.getAttackerUnit() : null;
-        Player attackerPlayer = credit != null ? credit.getAttackerPlayer() : null;
-        WeaponType weapon = credit != null ? credit.getWeapon() : null;
+        Unit attackerUnit = credit != null ? credit.findAttackerUnit() : null;
+        Player attackerPlayer = credit != null ? credit.findAttackerPlayer() : null;
+        WeaponType weapon = credit != null ? credit.findWeapon() : null;
         int damage = this.askDamage(targetUnit, attackerUnit, attackerPlayer, weapon, null, amount);
 
         this.applyDamage(targetUnit, attackerUnit, attackerPlayer, weapon, null, damage, 0);
@@ -170,7 +170,7 @@ final class CombatHealth {
         }
 
         TypeTable<WeaponType> weaponTable = this.tables.getWeaponTable();
-        Player attackerOwner = attackerUnit != null ? attackerUnit.getOwner() : null;
+        Player attackerOwner = attackerUnit != null ? attackerUnit.findOwner() : null;
         int targetTypeIndex = this.tables.getTypeIndex(targetUnit);
         int damage = weaponTable.get(WeaponProperties.DAMAGE, weapon);
 
@@ -267,8 +267,8 @@ final class CombatHealth {
      * Returns the armor of a unit in whole points: its type's after its owner's {@link Stat#ARMOR} modifiers, {@code 0} without type.
      */
     private int getArmor(@NotNull Unit unit, int typeIndex) {
-        Player owner = unit.getOwner();
-        UnitType type = unit.getType();
+        Player owner = unit.findOwner();
+        UnitType type = unit.findType();
         int baseArmor = typeIndex != TypeRegistry.NO_INDEX ? this.armors.get(typeIndex) : 0;
 
         return owner != null && type != null ? this.tables.getUnitStat(Stat.ARMOR, owner, type, unit, baseArmor) : baseArmor;

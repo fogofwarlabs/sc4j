@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.animation.Animated;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationScenario;
@@ -159,7 +160,7 @@ final class StandardAnimationSystemTest {
         Game game = createGame(pack, effects);
         Simulation simulation = new Simulation(game);
         VisualState visuals = game.getSystem(AnimationSystem.KEY).findVisuals(Unit.KIND);
-        Unit unit = game.getPool(Unit.KIND).getFirstUsed();
+        Unit unit = game.getPool(Unit.KIND).findFirstUsed();
         int[] frames = new int[TICK_COUNT];
         int[] positions = new int[TICK_COUNT];
         long[] hashes = new long[TICK_COUNT];
@@ -175,7 +176,7 @@ final class StandardAnimationSystemTest {
             hashes[tick]    = game.computeStateHash();
         }
 
-        Assertions.assertSame(AnimationKind.IDLE, visuals.getAnimationKind(unit));
+        Assertions.assertSame(AnimationKind.IDLE, visuals.findAnimationKind(unit));
 
         return new Run(frames, positions, hashes, game.getRandom().saveState(), List.copyOf(effects.calls));
     }
@@ -242,7 +243,7 @@ final class StandardAnimationSystemTest {
     void standard_pack_animation_runs_with_fixed_frames_waits_and_hash(@TempDir Path packFolder) throws IOException {
         writePack(packFolder);
 
-        try (PackAssets pack = PackAssets.open(packFolder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(packFolder))) {
             SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("soldier"));
             Run first = run(pack);
             Run second = run(pack);
@@ -261,7 +262,7 @@ final class StandardAnimationSystemTest {
     void standard_pack_animation_restored_from_a_state_snapshot_continues_with_the_same_frames(@TempDir Path packFolder) throws IOException {
         writePack(packFolder);
 
-        try (PackAssets pack = PackAssets.open(packFolder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(packFolder))) {
             Game captured = createGame(pack, new RecordingWeaponEffects());
             Simulation capturedSimulation = new Simulation(captured);
             long[] expected = new long[TICK_COUNT - SNAPSHOT_TICK];
@@ -287,7 +288,7 @@ final class StandardAnimationSystemTest {
                 restoredHashes[tick] = restored.computeStateHash();
             }
 
-            Unit unit = restored.getPool(Unit.KIND).getFirstUsed();
+            Unit unit = restored.getPool(Unit.KIND).findFirstUsed();
             VisualState visuals = restored.getSystem(AnimationSystem.KEY).findVisuals(Unit.KIND);
 
             Assertions.assertNotNull(unit);

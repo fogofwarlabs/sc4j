@@ -52,7 +52,7 @@ final class GroupArrivalTest {
     private static final int TARGET_Y = 300;
 
     private static void updateOrders(@NotNull Game game) {
-        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
+        for (Unit unit = game.getPool(Unit.KIND).findFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).findNextUsed(unit)) {
             game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
@@ -87,7 +87,7 @@ final class GroupArrivalTest {
 
         int tick = 0;
 
-        while (tick < FRAME_LIMIT && group.stream().anyMatch(unit -> orders.getOrderType(unit) != this.idle)) {
+        while (tick < FRAME_LIMIT && group.stream().anyMatch(unit -> orders.findOrderType(unit) != this.idle)) {
             simulation.tick();
             tick++;
         }

@@ -8,12 +8,12 @@ import org.junit.jupiter.api.Test;
  */
 final class FramePacerTest {
     /**
-     * A frame rate whose period, {@value #PERIOD_NANOSECONDS} ns, leaves half a period for the scheduling delays of a slow machine.
+     * A frame rate whose period, {@value #PERIOD_NANOS} ns, leaves half a period for the scheduling delays of a slow machine.
      */
     private static final int FRAMES_PER_SECOND = 20;
     private static final int PACED_FRAMES = 5;
-    private static final long PERIOD_NANOSECONDS = 1_000_000_000L / FRAMES_PER_SECOND;
-    private static final long LATE_FRAME_MILLISECONDS = 3 * PERIOD_NANOSECONDS / 1_000_000L;
+    private static final long PERIOD_NANOS = 1_000_000_000L / FRAMES_PER_SECOND;
+    private static final long LATE_FRAME_MILLIS = 3 * PERIOD_NANOS / 1_000_000L;
 
     @Test
     void wait_for_next_frame_should_keep_one_period_per_frame() {
@@ -24,7 +24,7 @@ final class FramePacerTest {
             pacer.waitForNextFrame(FRAMES_PER_SECOND);
         }
 
-        Assertions.assertTrue(System.nanoTime() - started >= PACED_FRAMES * PERIOD_NANOSECONDS);
+        Assertions.assertTrue(System.nanoTime() - started >= PACED_FRAMES * PERIOD_NANOS);
     }
 
     @Test
@@ -32,13 +32,13 @@ final class FramePacerTest {
         FramePacer pacer = new FramePacer();
 
         pacer.waitForNextFrame(FRAMES_PER_SECOND);
-        Thread.sleep(LATE_FRAME_MILLISECONDS);
+        Thread.sleep(LATE_FRAME_MILLIS);
 
         long started = System.nanoTime();
 
         pacer.waitForNextFrame(FRAMES_PER_SECOND);
 
-        Assertions.assertTrue(System.nanoTime() - started < PERIOD_NANOSECONDS / 2);
+        Assertions.assertTrue(System.nanoTime() - started < PERIOD_NANOS / 2);
     }
 
     @Test

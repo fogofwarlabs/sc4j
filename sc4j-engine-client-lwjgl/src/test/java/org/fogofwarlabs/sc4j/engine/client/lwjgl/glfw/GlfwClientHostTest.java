@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -128,7 +129,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             window.setVsync(VsyncMode.OFF);
 
@@ -138,7 +139,7 @@ final class GlfwClientHostTest {
 
             Assertions.assertEquals(FRAME_LIMIT, application.frames);
             Assertions.assertEquals(FRAME_LIMIT, application.begunFrames);
-            Assertions.assertNull(window.getDisplayMode());
+            Assertions.assertNull(window.findDisplayMode());
         }
     }
 
@@ -147,7 +148,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             CountingApplication application = new CountingApplication(window, true);
 
             host.run(window, application);
@@ -158,11 +159,43 @@ final class GlfwClientHostTest {
     }
 
     @Test
+    void a_yielding_window_should_free_the_pointer_and_keep_its_pointer_mode() {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+
+            window.setPointerMode(PointerMode.HIDDEN);
+            window.setYielding(true);
+
+            Assertions.assertEquals(GLFW.GLFW_CURSOR_NORMAL, GLFW.glfwGetInputMode(window.getHandle(), GLFW.GLFW_CURSOR));
+
+            window.setYielding(false);
+
+            Assertions.assertEquals(GLFW.GLFW_CURSOR_HIDDEN, GLFW.glfwGetInputMode(window.getHandle(), GLFW.GLFW_CURSOR));
+        }
+    }
+
+    @Test
+    void cancel_close_request_should_take_the_request_back() {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+
+            window.requestClose();
+            window.cancelCloseRequest();
+
+            Assertions.assertFalse(window.isCloseRequested());
+        }
+    }
+
+    @Test
     void present_should_wait_for_the_previous_frame_without_errors() {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             window.setVsync(VsyncMode.OFF);
 
@@ -180,8 +213,8 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
-            GlfwHostWindow other = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow other = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             window.getGraphicsDevice();
             other.getGraphicsDevice();
@@ -196,7 +229,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             List<InputEvent> events = new ArrayList<>();
             WindowInput input = window.createInput(events::add);
 
@@ -216,11 +249,27 @@ final class GlfwClientHostTest {
     }
 
     @Test
+    void show_should_leave_a_window_that_stays_hidden_out_of_sight() {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).setHidden(true).build());
+
+            window.setDisplayMode(DisplayMode.FULLSCREEN, WIDTH, HEIGHT);
+            window.show();
+
+            Assertions.assertEquals(GLFW.GLFW_FALSE, GLFW.glfwGetWindowAttrib(window.getHandle(), GLFW.GLFW_VISIBLE));
+            Assertions.assertEquals(DisplayMode.WINDOWED, window.findDisplayMode());
+            Assertions.assertEquals(WIDTH, window.getWidth());
+        }
+    }
+
+    @Test
     void window_services_report_the_hidden_window_and_take_requests() {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             Assertions.assertEquals(WIDTH, window.getWidth());
             Assertions.assertEquals(HEIGHT, window.getHeight());
@@ -264,7 +313,7 @@ final class GlfwClientHostTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
-            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow window = host.createWindow(new WindowSettings.Builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             GraphicsDevice device = window.getGraphicsDevice();
             SharedGraphicsContext shared = device.createSharedContext();
             Texture[] uploaded = new Texture[1];

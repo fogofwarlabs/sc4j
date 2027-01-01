@@ -77,8 +77,8 @@ public final class PackContentReader implements PropertyReadContext {
                                             @NotNull List<@NotNull PackInstructionType> instructionTypes) throws IOException {
         Map<String, PackInstructionType> types = PackAnimationReader.collectInstructionTypes(instructionTypes);
         String location = pack.getSource().getLocation();
-        String path = pack.getManifest().getContent();
-        String namespace = pack.getManifest().getNamespace();
+        String path = pack.getManifest().findContent();
+        String namespace = pack.getManifest().findNamespace();
 
         if (path == null) {
             throw Exceptions.newIOException("The pack {0} has no content definitions file.", location);

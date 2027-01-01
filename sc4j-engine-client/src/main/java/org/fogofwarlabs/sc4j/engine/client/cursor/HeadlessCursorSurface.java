@@ -24,7 +24,7 @@ public final class HeadlessCursorSurface implements CursorSurface {
     /**
      * @return the last shown picture with its detail pictures, or {@code null} while the platform's own arrow or no pointer is shown
      */
-    public @Nullable DetailSet<Picture> getShown() {
+    public @Nullable DetailSet<Picture> findShown() {
         return this.shown;
     }
 

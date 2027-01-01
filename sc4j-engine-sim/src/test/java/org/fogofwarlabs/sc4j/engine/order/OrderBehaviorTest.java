@@ -34,7 +34,7 @@ final class OrderBehaviorTest {
     private static final int FRAME_LIMIT = 400;
 
     private static void updateOrders(@NotNull Game game) {
-        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
+        for (Unit unit = game.getPool(Unit.KIND).findFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).findNextUsed(unit)) {
             game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
@@ -60,7 +60,7 @@ final class OrderBehaviorTest {
     @Test
     void moved_units_end_their_order_within_the_arrival_distance_and_idle() {
         Game game = this.createGame();
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        MotionState motion = game.getSystem(MovementSystem.KEY).findMotionState();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
         ActionRequest request = ActionRequest.of(game.getPlayer(0));
         Unit unit = this.createUnit(game, 20, 20);
@@ -76,7 +76,7 @@ final class OrderBehaviorTest {
 
         this.runUntilIdle(game, unit);
 
-        Assertions.assertSame(this.idle, orders.getOrderType(unit));
+        Assertions.assertSame(this.idle, orders.findOrderType(unit));
         Assertions.assertEquals(List.of("idle", "idle"), this.starts);
         Assertions.assertTrue(Math.abs(unit.getPositionX() - 150) <= ARRIVAL_DISTANCE);
         Assertions.assertTrue(Math.abs(unit.getPositionY() - 140) <= ARRIVAL_DISTANCE);
@@ -86,7 +86,7 @@ final class OrderBehaviorTest {
     @Test
     void stop_orders_stop_moving_units() {
         Game game = this.createGame();
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        MotionState motion = game.getSystem(MovementSystem.KEY).findMotionState();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
         ActionRequest request = ActionRequest.of(game.getPlayer(0));
         Simulation simulation = new Simulation(game);
@@ -106,7 +106,7 @@ final class OrderBehaviorTest {
 
         this.runTicks(game, 20);
 
-        Assertions.assertSame(this.idle, orders.getOrderType(unit));
+        Assertions.assertSame(this.idle, orders.findOrderType(unit));
         Assertions.assertEquals(stoppedX, unit.getPositionX());
         Assertions.assertTrue(unit.getPositionX() < 300);
     }
@@ -115,7 +115,7 @@ final class OrderBehaviorTest {
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Simulation simulation = new Simulation(game);
 
-        for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(unit) != this.idle; tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && orders.findOrderType(unit) != this.idle; tick++) {
             simulation.tick();
         }
     }

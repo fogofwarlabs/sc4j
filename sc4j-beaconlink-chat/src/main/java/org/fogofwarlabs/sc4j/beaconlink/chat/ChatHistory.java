@@ -102,7 +102,7 @@ final class ChatHistory {
      * @param text the info
      */
     void addInfo(@NotNull String text) {
-        this.add(new ChatEntry(ChatEntryKind.INFO, "", text, this.channels.getCurrent(), null, null));
+        this.add(new ChatEntry(ChatEntryKind.INFO, "", text, this.channels.findCurrent(), null, null));
     }
 
     /**
@@ -122,7 +122,7 @@ final class ChatHistory {
      * @param playerName the player's tagged name, or {@code null} without a player
      */
     void addError(@NotNull String text, @Nullable LinkPlayer player, @Nullable String playerName) {
-        this.add(new ChatEntry(ChatEntryKind.ERROR, "", text, this.channels.getCurrent(), player, playerName));
+        this.add(new ChatEntry(ChatEntryKind.ERROR, "", text, this.channels.findCurrent(), player, playerName));
     }
 
     /**

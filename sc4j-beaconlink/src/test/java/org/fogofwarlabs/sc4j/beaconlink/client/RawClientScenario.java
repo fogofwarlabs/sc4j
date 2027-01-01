@@ -137,7 +137,7 @@ final class RawClientScenario implements AutoCloseable {
             this.buffer.clear();
 
             SocketAddress source = this.channel.receive(this.buffer);
-            Envelope envelope = source == null ? null : Envelope.decode(this.buffer.array(), this.buffer.position()).getEnvelope();
+            Envelope envelope = source == null ? null : Envelope.decode(this.buffer.array(), this.buffer.position()).findEnvelope();
 
             if (envelope != null && envelope.isReply() && envelope.getRequestNumber() == request) {
                 return envelope;

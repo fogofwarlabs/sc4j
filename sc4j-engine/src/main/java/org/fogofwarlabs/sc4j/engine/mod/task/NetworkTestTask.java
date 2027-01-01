@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
@@ -27,8 +28,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.locks.LockSupport;
@@ -50,7 +49,7 @@ import java.util.concurrent.locks.LockSupport;
  * --tick-hashes <file>   writes the host's shared state hash after every tick, one hexadecimal number per line
  *}
  */
-public final class NetworkTestTask implements HeadlessTask {
+public final class NetworkTestTask implements ModTask {
     /**
      * The name of the task.
      */
@@ -105,7 +104,6 @@ public final class NetworkTestTask implements HeadlessTask {
     private static final @NotNull String HOST_NAME = "host";
     private static final @NotNull String GUEST_NAME = "guest";
     private static final @NotNull String NO_PASSWORD = "";
-    private static final int ANY_PORT = 0;
 
     /**
      * Runs one machine of the game: its started room, reported ready on creation, with the shared state hash after each tick's latest run,
@@ -121,8 +119,8 @@ public final class NetworkTestTask implements HeadlessTask {
         private final @NotNull SessionProfile profile;
 
         private Machine(@NotNull RoomSession<A> room, @NotNull String name) {
-            NetworkSession started = room.getNetworkGame().getNetworkSession();
-            GameSession playing = room.getNetworkGame().getSession();
+            NetworkSession started = room.getNetworkGame().findNetworkSession();
+            GameSession playing = room.getNetworkGame().findSession();
 
             if (started == null || playing == null) {
                 throw Exceptions.newIllegalStateException("The network game has not started.");
@@ -274,7 +272,7 @@ public final class NetworkTestTask implements HeadlessTask {
     }
 
     private static <A> boolean isRoomFull(@NotNull RoomSession<A> room) {
-        RoomState state = room.getLobby().getRoom();
+        RoomState state = room.getLobby().findRoom();
 
         return state != null && state.getMembers().size() == NetworkTaskUtils.MEMBER_COUNT;
     }
@@ -388,26 +386,26 @@ public final class NetworkTestTask implements HeadlessTask {
      */
     @Override
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
-        TaskArguments arguments = TaskArguments.parse(NAME, run.getContext().getArguments(), VALUE_OPTIONS, Set.of(ROLLBACK_FLAG));
+        ProgramOptions options = run.getContext().getArguments().parseOptions(NAME, VALUE_OPTIONS, Set.of(ROLLBACK_FLAG));
         ModGames games = run.requireGames();
-        MapReference map = TaskOutputUtils.requireMap(NAME, games, arguments.find(MAP_OPTION));
-        long seed = arguments.readLong(SEED_OPTION, DEFAULT_SEED);
-        int ticks = arguments.readInt(TICKS_OPTION, DEFAULT_TICKS, 1, Integer.MAX_VALUE);
-        SessionRules rules = arguments.has(ROLLBACK_FLAG) ? SessionRules.TICK_STAMPED_DEFAULTS
-                                                          : SessionRules.turnBased(new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS));
+        MapReference map = TaskOutputUtils.requireMap(NAME, games, options.find(MAP_OPTION));
+        long seed = options.readLong(SEED_OPTION, DEFAULT_SEED);
+        int ticks = options.readInt(TICKS_OPTION, DEFAULT_TICKS, 1, Integer.MAX_VALUE);
+        SessionRules rules = options.has(ROLLBACK_FLAG) ? SessionRules.TICK_STAMPED_DEFAULTS
+                                                        : SessionRules.turnBased(new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS));
 
-        InetSocketAddress loopback = new InetSocketAddress(InetAddress.getLoopbackAddress(), ANY_PORT);
+        NetworkAddress loopback = NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT);
         List<Long> tickHashes;
 
         try (LanNetwork host = LanNetwork.open(loopback);
              LanNetwork guest = LanNetwork.open(loopback)) {
             tickHashes = play(run, host, guest, host.getLocalAddress(), map, seed, ticks, rules, NetworkClock.SYSTEM);
-            TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
+            TaskOutputUtils.writeTickHashes(options.findSaveFile(TICK_HASHES_OPTION), tickHashes);
         } catch (IOException exception) {
             throw ModException.create(exception, "The task {0} failed: {1}", NAME, exception.getMessage());
         }
 
         run.getContext().getLogger().info("TASK {0}: {1} with seed {2}, {3} ticks equal on both machines ({4})", NAME, map.getName(), seed,
-                                          tickHashes.size(), rules.getKind());
+                                          tickHashes.size(), rules.getInputExchange());
     }
 }

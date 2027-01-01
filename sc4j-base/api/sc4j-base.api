@@ -48,12 +48,78 @@ public final class org.fogofwarlabs.sc4j.base.exception.Exceptions {
   public static java.lang.UnsupportedOperationException newUnsupportedOperationException(java.lang.Throwable, java.lang.String, java.lang.Object...);
 }
 
+public final class org.fogofwarlabs.sc4j.base.exception.FailureTextUtils {
+  public static java.lang.String describe(java.lang.Throwable);
+}
+
 public final class org.fogofwarlabs.sc4j.base.exception.IgnoreException {
   public static void execute(org.fogofwarlabs.sc4j.base.exception.IgnoreException$Callback...);
 }
 
 public interface org.fogofwarlabs.sc4j.base.exception.IgnoreException$Callback {
   public abstract void run() throws java.lang.Exception;
+}
+
+public final class org.fogofwarlabs.sc4j.base.file.LocalFile {
+  public boolean delete() throws java.io.IOException;
+  public boolean equals(java.lang.Object);
+  public boolean exists();
+  public boolean writeNew(byte[]) throws java.io.IOException;
+  public byte[] readAllBytes() throws java.io.IOException;
+  public int hashCode();
+  public java.io.InputStream openInput() throws java.io.IOException;
+  public java.io.OutputStream openAppend() throws java.io.IOException;
+  public java.io.OutputStream openOutput() throws java.io.IOException;
+  public java.lang.String getLocation();
+  public java.lang.String getName();
+  public java.lang.String readText() throws java.io.IOException;
+  public java.lang.String toString();
+  public java.nio.channels.SeekableByteChannel openChannel() throws java.io.IOException;
+  public java.nio.file.Path resolvePath(boolean) throws java.io.IOException;
+  public java.time.Instant getModifiedTime() throws java.io.IOException;
+  public long getSize() throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.base.file.LocalFolder findFolder();
+  public static org.fogofwarlabs.sc4j.base.file.LocalFile of(java.nio.file.Path);
+  public static org.fogofwarlabs.sc4j.base.file.LocalFile of(java.nio.file.Path, org.fogofwarlabs.sc4j.base.permission.PermissionStore);
+  public void copyTo(org.fogofwarlabs.sc4j.base.file.LocalFile) throws java.io.IOException;
+  public void moveTo(org.fogofwarlabs.sc4j.base.file.LocalFile) throws java.io.IOException;
+  public void write(byte[]) throws java.io.IOException;
+  public void writeText(java.lang.String) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.base.file.LocalFolder {
+  public boolean delete() throws java.io.IOException;
+  public boolean deleteTree() throws java.io.IOException;
+  public boolean equals(java.lang.Object);
+  public boolean exists();
+  public int hashCode();
+  public java.lang.String findRelativePath(org.fogofwarlabs.sc4j.base.file.LocalFile);
+  public java.lang.String findRelativePath(org.fogofwarlabs.sc4j.base.file.LocalFolder);
+  public java.lang.String getLocation();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public java.nio.file.Path resolvePath(boolean) throws java.io.IOException;
+  public java.util.List<org.fogofwarlabs.sc4j.base.file.LocalFile> getAllFiles() throws java.io.IOException;
+  public java.util.List<org.fogofwarlabs.sc4j.base.file.LocalFile> getFiles() throws java.io.IOException;
+  public java.util.List<org.fogofwarlabs.sc4j.base.file.LocalFolder> getFolders() throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.base.file.LocalFile findFile(java.lang.String);
+  public org.fogofwarlabs.sc4j.base.file.LocalFile getFile(java.lang.String);
+  public org.fogofwarlabs.sc4j.base.file.LocalFile getFreeFile(java.lang.String) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.base.file.LocalFolder findFolder(java.lang.String);
+  public org.fogofwarlabs.sc4j.base.file.LocalFolder getFolder(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.file.LocalFolder of(java.nio.file.Path);
+  public static org.fogofwarlabs.sc4j.base.file.LocalFolder of(java.nio.file.Path, org.fogofwarlabs.sc4j.base.permission.PermissionStore);
+  public void create() throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.base.file.RecentItems {
+  public boolean remove(java.lang.String);
+  public java.util.List<java.lang.String> getItems();
+  public static final int DEFAULT_MAXIMUM_COUNT = 10;
+  public static org.fogofwarlabs.sc4j.base.file.RecentItems read(org.fogofwarlabs.sc4j.base.file.LocalFile);
+  public static org.fogofwarlabs.sc4j.base.file.RecentItems read(org.fogofwarlabs.sc4j.base.file.LocalFile, int);
+  public void add(java.lang.String);
+  public void clear();
 }
 
 public interface org.fogofwarlabs.sc4j.base.identity.SessionIdentity {
@@ -90,16 +156,34 @@ public final class org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch e
 }
 
 public final class org.fogofwarlabs.sc4j.base.io.AtomicFileUtils {
+  public static void copy(java.nio.file.Path, java.nio.file.Path) throws java.io.IOException;
   public static void write(java.nio.file.Path, byte[]) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.base.io.ChannelUtils {
+  public static void readFully(java.nio.channels.SeekableByteChannel, long, java.nio.ByteBuffer) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.base.io.DigestUtils {
   public static byte[] sha256(byte[]);
+  public static byte[] sha256(java.io.InputStream) throws java.io.IOException;
   public static byte[] sha256(java.nio.file.Path) throws java.io.IOException;
   public static final int SHA_256_LENGTH = 32;
   public static final java.lang.String SHA_256 = "SHA-256";
   public static java.lang.String sha256Hex(byte[]);
   public static java.security.MessageDigest newSha256();
+}
+
+public final class org.fogofwarlabs.sc4j.base.io.LocalPathUtils {
+  public static boolean isAbsolute(java.lang.String);
+  public static boolean isFileName(java.lang.String);
+  public static boolean isLink(java.nio.file.Path) throws java.io.IOException;
+  public static boolean isLink(java.nio.file.attribute.BasicFileAttributes);
+  public static boolean isNetworkShare(java.nio.file.Path);
+  public static java.nio.file.Path findLinkTarget(java.nio.file.Path);
+  public static java.nio.file.Path parse(java.lang.String);
+  public static java.nio.file.Path resolveInside(java.nio.file.Path, java.lang.String);
+  public static java.nio.file.Path resolveRealPath(java.nio.file.Path) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.base.json.JsonFieldException extends java.io.IOException {
@@ -224,6 +308,119 @@ public final class org.fogofwarlabs.sc4j.base.log.RollingLogFile implements org.
   public void write(org.fogofwarlabs.sc4j.base.log.LogLevel, java.lang.String) throws java.io.IOException;
 }
 
+public interface org.fogofwarlabs.sc4j.base.permission.ClosedToMods extends java.lang.annotation.Annotation {
+  public abstract java.lang.String value();
+}
+
+public interface org.fogofwarlabs.sc4j.base.permission.OpenToMods extends java.lang.annotation.Annotation {
+  public abstract java.lang.String value();
+}
+
+public final class org.fogofwarlabs.sc4j.base.permission.Permission {
+  public boolean covers(org.fogofwarlabs.sc4j.base.permission.Permission);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String findLocation();
+  public java.lang.String toString();
+  public java.nio.file.Path findPath();
+  public org.fogofwarlabs.sc4j.base.permission.PermissionKind getKind();
+  public static org.fogofwarlabs.sc4j.base.permission.Permission of(org.fogofwarlabs.sc4j.base.permission.PermissionKind, java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.permission.Permission ofNetwork();
+  public static org.fogofwarlabs.sc4j.base.permission.Permission ofReadFile(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.permission.Permission ofReadFolder(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.permission.Permission ofWriteFile(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.permission.Permission ofWriteFolder(java.lang.String);
+}
+
+public final class org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException extends java.io.IOException {
+  public org.fogofwarlabs.sc4j.base.permission.Permission getPermission();
+  public static org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException create(org.fogofwarlabs.sc4j.base.permission.Permission, java.lang.String, java.lang.Object...);
+}
+
+public final class org.fogofwarlabs.sc4j.base.permission.PermissionKind extends java.lang.Enum<org.fogofwarlabs.sc4j.base.permission.PermissionKind> {
+  public boolean isFile();
+  public boolean isFolder();
+  public boolean isWriting();
+  public static final org.fogofwarlabs.sc4j.base.permission.PermissionKind NETWORK;
+  public static final org.fogofwarlabs.sc4j.base.permission.PermissionKind READ_FILE;
+  public static final org.fogofwarlabs.sc4j.base.permission.PermissionKind READ_FOLDER;
+  public static final org.fogofwarlabs.sc4j.base.permission.PermissionKind WRITE_FILE;
+  public static final org.fogofwarlabs.sc4j.base.permission.PermissionKind WRITE_FOLDER;
+  public static org.fogofwarlabs.sc4j.base.permission.PermissionKind valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.permission.PermissionKind[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.base.permission.PermissionPrompt {
+  public abstract java.util.concurrent.CompletableFuture<java.util.List<org.fogofwarlabs.sc4j.base.permission.Permission>> ask(java.util.List<org.fogofwarlabs.sc4j.base.permission.Permission>);
+  public static org.fogofwarlabs.sc4j.base.permission.PermissionPrompt unavailable();
+}
+
+public final class org.fogofwarlabs.sc4j.base.permission.PermissionStatus extends java.lang.Enum<org.fogofwarlabs.sc4j.base.permission.PermissionStatus> {
+  public static final org.fogofwarlabs.sc4j.base.permission.PermissionStatus DENIED;
+  public static final org.fogofwarlabs.sc4j.base.permission.PermissionStatus GRANTED;
+  public static final org.fogofwarlabs.sc4j.base.permission.PermissionStatus UNDECIDED;
+  public static org.fogofwarlabs.sc4j.base.permission.PermissionStatus valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.permission.PermissionStatus[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.base.permission.PermissionStore {
+  public boolean grant(org.fogofwarlabs.sc4j.base.permission.Permission);
+  public boolean isRealGranted(org.fogofwarlabs.sc4j.base.permission.Permission);
+  public java.nio.file.Path getOwnFolder();
+  public java.util.List<org.fogofwarlabs.sc4j.base.permission.Permission> getGrants();
+  public org.fogofwarlabs.sc4j.base.permission.PermissionStatus getStatus(org.fogofwarlabs.sc4j.base.permission.Permission);
+  public org.fogofwarlabs.sc4j.base.permission.PermissionStore(java.nio.file.Path, org.fogofwarlabs.sc4j.base.permission.PermissionPrompt, java.util.concurrent.Executor);
+  public org.fogofwarlabs.sc4j.base.permission.PermissionStore(java.nio.file.Path, org.fogofwarlabs.sc4j.base.permission.ProtectedPlaces, org.fogofwarlabs.sc4j.base.permission.PermissionPrompt, java.util.concurrent.Executor);
+  public org.fogofwarlabs.sc4j.base.permission.Permissions getPermissions();
+  public org.fogofwarlabs.sc4j.base.permission.ProtectedPlaces getProtectedPlaces();
+  public void check(org.fogofwarlabs.sc4j.base.permission.Permission...) throws org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
+  public void checkReal(org.fogofwarlabs.sc4j.base.permission.Permission, org.fogofwarlabs.sc4j.base.permission.Permission) throws org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
+}
+
+public interface org.fogofwarlabs.sc4j.base.permission.Permissions {
+  public abstract java.util.concurrent.CompletableFuture<org.fogofwarlabs.sc4j.base.permission.PermissionStatus> request(org.fogofwarlabs.sc4j.base.permission.Permission...);
+  public abstract org.fogofwarlabs.sc4j.base.permission.PermissionStatus getStatus(org.fogofwarlabs.sc4j.base.permission.Permission);
+}
+
+public final class org.fogofwarlabs.sc4j.base.permission.ProtectedPlaces {
+  public boolean isProtected(java.nio.file.Path);
+  public boolean isRealProtected(java.nio.file.Path);
+  public static org.fogofwarlabs.sc4j.base.permission.ProtectedPlaces of(java.util.List<java.nio.file.Path>, java.nio.file.Path);
+  public static org.fogofwarlabs.sc4j.base.permission.ProtectedPlaces ofNone();
+}
+
+public final class org.fogofwarlabs.sc4j.base.prompt.FileChoice {
+  public boolean accepts(java.lang.String);
+  public java.lang.String findFileName();
+  public java.lang.String findStartFolder();
+  public java.util.List<java.lang.String> getExtensions();
+  public static final int MAXIMUM_FILE_NAME_LENGTH = 120;
+}
+
+public final class org.fogofwarlabs.sc4j.base.prompt.FileChoice$Builder {
+  public org.fogofwarlabs.sc4j.base.prompt.FileChoice build();
+  public org.fogofwarlabs.sc4j.base.prompt.FileChoice$Builder addExtension(java.lang.String);
+  public org.fogofwarlabs.sc4j.base.prompt.FileChoice$Builder setFileName(java.lang.String);
+  public org.fogofwarlabs.sc4j.base.prompt.FileChoice$Builder setStartFolder(java.lang.String);
+  public org.fogofwarlabs.sc4j.base.prompt.FileChoice$Builder();
+}
+
+public final class org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind extends java.lang.Enum<org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind> {
+  public org.fogofwarlabs.sc4j.base.permission.PermissionKind getPermissionKind();
+  public static final org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind FILE;
+  public static final org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind FILES;
+  public static final org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind FOLDER;
+  public static final org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind SAVE_FILE;
+  public static org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.base.prompt.UserPrompt extends org.fogofwarlabs.sc4j.base.permission.PermissionPrompt {
+  public abstract java.util.concurrent.CompletableFuture<java.lang.Boolean> openWebsite(java.lang.String);
+  public abstract java.util.concurrent.CompletableFuture<java.util.List<org.fogofwarlabs.sc4j.base.permission.Permission>> choose(org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind, org.fogofwarlabs.sc4j.base.prompt.FileChoice);
+  public static org.fogofwarlabs.sc4j.base.prompt.UserPrompt unavailable();
+}
+
 public final class org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils {
   public static boolean isCurrentSystemLinux();
   public static boolean isCurrentSystemMac();
@@ -235,13 +432,13 @@ public final class org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils {
 }
 
 public final class org.fogofwarlabs.sc4j.base.system.PlatformFonts {
-  public java.util.List<java.nio.file.Path> getFolders();
-  public org.fogofwarlabs.sc4j.base.system.PlatformFonts(java.util.List<java.nio.file.Path>);
+  public boolean hasFont(java.util.List<java.lang.String>);
+  public byte[] findFont(java.util.List<java.lang.String>) throws java.io.IOException;
   public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofLinux(java.nio.file.Path, java.nio.file.Path);
   public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofMacOs(java.nio.file.Path);
+  public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofNone();
   public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofSystem();
   public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofWindows(java.nio.file.Path, java.nio.file.Path);
-  public synchronized java.nio.file.Path findFont(java.util.List<java.lang.String>);
 }
 
 public final class org.fogofwarlabs.sc4j.base.text.LogSelectionModel {
@@ -267,6 +464,7 @@ public final class org.fogofwarlabs.sc4j.base.text.TextBoundaryUtils {
 }
 
 public final class org.fogofwarlabs.sc4j.base.text.TextCatalog {
+  public java.lang.String find(java.lang.String, java.util.Locale);
   public java.lang.String format(java.lang.String, java.util.Locale, java.lang.Object...);
   public java.lang.String format(org.fogofwarlabs.sc4j.base.text.TranslatedText, java.util.Locale, java.lang.Object...);
   public java.lang.String get(java.lang.String, java.util.Locale);
@@ -274,8 +472,22 @@ public final class org.fogofwarlabs.sc4j.base.text.TextCatalog {
   public org.fogofwarlabs.sc4j.base.text.TextCatalog(java.lang.String, java.lang.ClassLoader);
 }
 
+public final class org.fogofwarlabs.sc4j.base.text.TextTable<T extends java.lang.Enum<T> & org.fogofwarlabs.sc4j.base.text.TranslatedText> {
+  public java.lang.String format(T, java.lang.Object...);
+  public java.lang.String get(T);
+  public java.util.List<java.lang.String> getAll(java.util.List<T>);
+  public java.util.Locale getLocale();
+  public org.fogofwarlabs.sc4j.base.text.TextCatalog getCatalog();
+  public org.fogofwarlabs.sc4j.base.text.TextTable(org.fogofwarlabs.sc4j.base.text.TextCatalog, java.lang.Class<T>, java.util.Locale);
+  public org.fogofwarlabs.sc4j.base.text.TextTable(org.fogofwarlabs.sc4j.base.text.TextCatalog, java.lang.Class<T>, java.util.function.Supplier<java.util.Locale>);
+}
+
 public interface org.fogofwarlabs.sc4j.base.text.TranslatedText {
   public abstract java.lang.String getTranslationKey();
+}
+
+public final class org.fogofwarlabs.sc4j.base.text.WebAddressUtils {
+  public static java.net.URI parse(java.lang.String);
 }
 
 public final class org.fogofwarlabs.sc4j.base.version.Sc4jVersion {
@@ -326,6 +538,12 @@ public interface org.fogofwarlabs.sc4j.base.work.DedicatedExecutor$Task<T, E ext
   public abstract T run() throws E;
 }
 
+public final class org.fogofwarlabs.sc4j.base.work.NoWaitSection implements java.lang.AutoCloseable {
+  public static boolean isActive();
+  public static org.fogofwarlabs.sc4j.base.work.NoWaitSection enter();
+  public void close();
+}
+
 public final class org.fogofwarlabs.sc4j.base.work.ScheduledWork {
   public boolean isCancelled();
   public java.lang.String getLabel();
@@ -362,7 +580,7 @@ public final class org.fogofwarlabs.sc4j.base.work.ThreadSpec {
   public boolean isNumbered();
   public java.lang.String getName();
   public long getStackSize();
-  public org.fogofwarlabs.sc4j.base.work.ThreadBinding getBinding();
+  public org.fogofwarlabs.sc4j.base.work.ThreadBinding findBinding();
   public org.fogofwarlabs.sc4j.base.work.ThreadSpec withBinding(org.fogofwarlabs.sc4j.base.work.ThreadBinding);
   public org.fogofwarlabs.sc4j.base.work.ThreadSpec withNumbering();
   public org.fogofwarlabs.sc4j.base.work.ThreadSpec withPriority(org.fogofwarlabs.sc4j.base.work.WorkPriority);
@@ -398,6 +616,12 @@ public final class org.fogofwarlabs.sc4j.base.work.WorkPriority extends java.lan
   public static org.fogofwarlabs.sc4j.base.work.WorkPriority[] values();
 }
 
+public final class org.fogofwarlabs.sc4j.base.work.WorkQueue {
+  public boolean run(java.time.Duration);
+  public org.fogofwarlabs.sc4j.base.work.WorkLane getLane(org.fogofwarlabs.sc4j.base.work.WorkScope);
+  public org.fogofwarlabs.sc4j.base.work.WorkQueue();
+}
+
 public final class org.fogofwarlabs.sc4j.base.work.WorkScope implements java.lang.AutoCloseable {
   public boolean isClosed();
   public java.lang.String getName();
@@ -425,7 +649,6 @@ public final class org.fogofwarlabs.sc4j.base.work.WorkSettings {
   public java.time.Duration getStopTimeout();
   public static final java.time.Duration DEFAULT_STOP_TIMEOUT;
   public static org.fogofwarlabs.sc4j.base.work.WorkSettings createDefault();
-  public static org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder builder();
 }
 
 public final class org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder {
@@ -433,4 +656,5 @@ public final class org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder {
   public org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder setBackgroundThreads(int);
   public org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder setComputeThreads(int);
   public org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder setStopTimeout(java.time.Duration);
+  public org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder();
 }

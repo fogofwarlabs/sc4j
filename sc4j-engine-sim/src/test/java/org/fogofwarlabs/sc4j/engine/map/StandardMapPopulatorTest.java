@@ -29,7 +29,7 @@ final class StandardMapPopulatorTest {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
         int count = 0;
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
             count++;
         }
 
@@ -39,8 +39,8 @@ final class StandardMapPopulatorTest {
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull UnitType type) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getType() == type) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findType() == type) {
                 return unit;
             }
         }
@@ -62,9 +62,9 @@ final class StandardMapPopulatorTest {
         Unit mine = findUnit(game, this.scenario.getGoldMine());
 
         Assertions.assertNotNull(mine);
-        Assertions.assertSame(game.getPlayer(NEUTRAL_SLOT), mine.getOwner());
+        Assertions.assertSame(game.getPlayer(NEUTRAL_SLOT), mine.findOwner());
         Assertions.assertTrue(mine.isComplete());
-        Assertions.assertSame(this.scenario.getGold(), harvest.getResourceKind(mine));
+        Assertions.assertSame(this.scenario.getGold(), harvest.findResourceKind(mine));
         Assertions.assertEquals(MINE_AMOUNT, harvest.getResourceAmount(mine));
         Assertions.assertEquals(1 + START_UNIT_COUNT, countUnits(game));
         Assertions.assertNotNull(findUnit(game, this.scenario.getKeep()));
@@ -79,7 +79,7 @@ final class StandardMapPopulatorTest {
         Unit mine = findUnit(game, this.scenario.getGoldMine());
 
         Assertions.assertNotNull(mine);
-        Assertions.assertSame(this.scenario.getGold(), harvest.getResourceKind(mine));
+        Assertions.assertSame(this.scenario.getGold(), harvest.findResourceKind(mine));
         Assertions.assertEquals(0, harvest.getResourceAmount(mine));
     }
 

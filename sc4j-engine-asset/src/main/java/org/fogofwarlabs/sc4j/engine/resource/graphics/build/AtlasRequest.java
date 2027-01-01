@@ -47,7 +47,7 @@ public final class AtlasRequest {
     /**
      * @return the key of the rectangle's pixels, or {@code null} if no other request shares them
      */
-    public @Nullable Object getContentKey() {
+    public @Nullable Object findContentKey() {
         return this.contentKey;
     }
 }

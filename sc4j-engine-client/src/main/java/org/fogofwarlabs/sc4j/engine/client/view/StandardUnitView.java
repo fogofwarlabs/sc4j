@@ -65,7 +65,7 @@ final class StandardUnitView implements UnitView {
         this.unitTypes = game.getContent().getTable(UnitType.KIND);
         this.bounds    = game.getUnitBounds();
         this.orders    = game.getSystem(OrderSystem.KEY);
-        this.motion    = movement != null ? movement.getMotionState() : null;
+        this.motion    = movement != null ? movement.findMotionState() : null;
         this.visuals   = animation != null ? animation.findVisuals(Unit.KIND) : null;
 
         this.facets    = facets;
@@ -87,16 +87,16 @@ final class StandardUnitView implements UnitView {
      * @return the unit's type, or {@code null} for a free pool slot
      */
     @Override
-    public @Nullable UnitType getType() {
-        return this.unit.getType();
+    public @Nullable UnitType findType() {
+        return this.unit.findType();
     }
 
     /**
      * @return the owner, or {@code null} for a free pool slot
      */
     @Override
-    public @Nullable Player getOwner() {
-        return this.unit.getOwner();
+    public @Nullable Player findOwner() {
+        return this.unit.findOwner();
     }
 
     /**
@@ -107,7 +107,7 @@ final class StandardUnitView implements UnitView {
      */
     @Override
     public boolean hasTag(@NotNull UnitTag tag) {
-        UnitType type = this.unit.getType();
+        UnitType type = this.unit.findType();
 
         return type != null && this.unitTypes.has(UnitProperties.TAGS, type, tag);
     }
@@ -119,7 +119,7 @@ final class StandardUnitView implements UnitView {
      */
     @Override
     public @Nullable MovementLayer findMovementLayer() {
-        UnitType type = this.unit.getType();
+        UnitType type = this.unit.findType();
 
         return type != null ? this.unitTypes.get(UnitProperties.MOVEMENT_LAYER, type) : null;
     }
@@ -184,16 +184,16 @@ final class StandardUnitView implements UnitView {
      * @return the current order type, or {@code null} if the unit has no order
      */
     @Override
-    public @Nullable OrderType getOrderType() {
-        return this.orders.getOrderType(this.unit);
+    public @Nullable OrderType findOrderType() {
+        return this.orders.findOrderType(this.unit);
     }
 
     /**
      * @return the unit the current order aims at, or {@code null} if the order has no target unit
      */
     @Override
-    public @Nullable Unit getOrderTarget() {
-        return this.orders.getOrderTargetUnit(this.unit);
+    public @Nullable Unit findOrderTarget() {
+        return this.orders.findOrderTargetUnit(this.unit);
     }
 
     /**
@@ -230,10 +230,10 @@ final class StandardUnitView implements UnitView {
      * @return the visual type the unit shows, or {@code null} for none (a unit drawn as its shape)
      */
     @Override
-    public @Nullable VisualType getVisualType() {
+    public @Nullable VisualType findVisualType() {
         VisualState attachedVisuals = this.visuals;
 
-        return attachedVisuals != null ? attachedVisuals.getVisualType(this.unit) : null;
+        return attachedVisuals != null ? attachedVisuals.findVisualType(this.unit) : null;
     }
 
     /**
@@ -252,10 +252,10 @@ final class StandardUnitView implements UnitView {
      * @return the kind of the running or last animation, or {@code null} for none or a kind the view does not know
      */
     @Override
-    public @Nullable AnimationKind getAnimationKind() {
+    public @Nullable AnimationKind findAnimationKind() {
         VisualState attachedVisuals = this.visuals;
 
-        return attachedVisuals != null ? attachedVisuals.getAnimationKind(this.unit) : null;
+        return attachedVisuals != null ? attachedVisuals.findAnimationKind(this.unit) : null;
     }
 
     /**

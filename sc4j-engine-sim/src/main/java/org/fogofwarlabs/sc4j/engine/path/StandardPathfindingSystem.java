@@ -45,8 +45,9 @@ import java.util.List;
  * Works on any walk {@link GridTopology}. Every movement layer with pathing ({@link UnitLayerRules#hasPathing}) has its own clearance, and a unit
  * paths over the clearance of its type's layer. A cell is blocked by terrain the layer does not pass ({@link GameTerrain#isPassable}) and by the
  * bounds of placed obstacles ({@link UnitLayerRules#isObstacle}). Terrain changes are read as they are heard ({@link TerrainChangeListener});
- * obstacles are read at the first path query of each tick; a unit in the game off the map ({@link Unit#isInWorld()}) is no obstacle. A unit on a
- * layer without pathing has no path, reaches every point, has room everywhere and walks straight anywhere.
+ * obstacles are read at the first path query of each tick and of each pause between two ticks; a unit in the game off the map
+ * ({@link Unit#isInWorld()}) is no obstacle. A unit on a layer without pathing has no path, reaches every point, has room everywhere and walks
+ * straight anywhere.
  * <p>
  * A path is an A* search from the unit's cell to the destination's cell, where a cell narrower than the unit costs more, string pulled into
  * at most {@value #WAYPOINT_CAPACITY} waypoints. A unit on a blocked cell starts from the nearest free cell. A destination on a structure stays
@@ -54,8 +55,8 @@ import java.util.List;
  * ends when the unit arrives there. A destination whose nearest free cell lies in another component is not reachable. A path update that leaves
  * the unit without a path publishes {@link PathFailedEvent}.
  * <p>
- * Within one tick, a unit whose search matches an earlier search (same destination, layer, component and size) reuses that path: straight to
- * its first waypoint if the unit can walk there, else after a search to that waypoint.
+ * Within one tick, a unit whose search matches the last one (same destination, layer, component and size) reuses that path: straight to its
+ * first waypoint if the unit can walk there, else after a search to that waypoint. A change of the terrain or the obstacles ends the reuse.
  * <p>
  * A unit keeps its path while the destination stays and it can walk straight to its current waypoint. It moves on to the next waypoint within
  * half a cell of the current one, or within {@value #LOOKAHEAD_CELLS} cells of it if it can walk straight to the next one. A destination that
@@ -104,9 +105,9 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
      */
     private static final int LOOKAHEAD_CELLS = 3;
     /**
-     * The tick of no structure update yet.
+     * The tick boundary count of no structure update and no shared path yet ({@link GameClock#getBoundaryCount()}).
      */
-    private static final int NO_TICK = -1;
+    private static final long NO_BOUNDARY = -1L;
     /**
      * The path flag of a last waypoint on a structure, which a straight walk need not reach.
      */
@@ -143,7 +144,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
 
     private int searchCount;
 
-    private int sharedTick;
+    private long sharedBoundary;
     private int sharedLayer;
     private int sharedGoal;
     private int sharedRequirement;
@@ -155,7 +156,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
     private final int @NotNull [] sharedX;
     private final int @NotNull [] sharedY;
 
-    private int structureTick;
+    private long structureBoundary;
     private boolean @NotNull [] structurePlaced;
     private int @NotNull [] structureLeft;
     private int @NotNull [] structureTop;
@@ -195,7 +196,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
 
         this.searchCount = 0;
 
-        this.sharedTick        = NO_TICK;
+        this.sharedBoundary    = NO_BOUNDARY;
         this.sharedLayer       = TypeRegistry.NO_INDEX;
         this.sharedGoal        = WalkClearance.OUTSIDE;
         this.sharedRequirement = 0;
@@ -207,12 +208,12 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
         this.sharedX     = new int[WAYPOINT_CAPACITY];
         this.sharedY     = new int[WAYPOINT_CAPACITY];
 
-        this.structureTick   = NO_TICK;
-        this.structurePlaced = new boolean[0];
-        this.structureLeft   = new int[0];
-        this.structureTop    = new int[0];
-        this.structureRight  = new int[0];
-        this.structureBottom = new int[0];
+        this.structureBoundary = NO_BOUNDARY;
+        this.structurePlaced   = new boolean[0];
+        this.structureLeft     = new int[0];
+        this.structureTop      = new int[0];
+        this.structureRight    = new int[0];
+        this.structureBottom   = new int[0];
 
         this.pathX   = new int[WAYPOINT_CAPACITY];
         this.pathY   = new int[WAYPOINT_CAPACITY];
@@ -286,14 +287,14 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
             }
         }
 
-        this.sharedTick = NO_TICK;
+        this.sharedBoundary = NO_BOUNDARY;
 
-        this.structureTick   = NO_TICK;
-        this.structurePlaced = new boolean[slotCount];
-        this.structureLeft   = new int[slotCount];
-        this.structureTop    = new int[slotCount];
-        this.structureRight  = new int[slotCount];
-        this.structureBottom = new int[slotCount];
+        this.structureBoundary = NO_BOUNDARY;
+        this.structurePlaced   = new boolean[slotCount];
+        this.structureLeft     = new int[slotCount];
+        this.structureTop      = new int[slotCount];
+        this.structureRight    = new int[slotCount];
+        this.structureBottom   = new int[slotCount];
 
         this.hasPath         = pool.getColumn(HAS_PATH);
         this.pathFlags       = pool.getColumn(PATH_FLAGS);
@@ -409,13 +410,13 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
     public boolean hasRoom(@NotNull Unit unit, int x, int y) {
         requireAttached(this.units);
 
-        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.getType())];
+        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.findType())];
 
         if (attachedClearance == null) {
             return true;
         }
 
-        this.updateStructures();
+        this.updateClearances();
 
         return attachedClearance.getClearance(attachedClearance.findCell(x, y)) >= this.findRequirement(attachedClearance, unit);
     }
@@ -439,13 +440,13 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
     public boolean isClear(@NotNull Unit unit, int fromX, int fromY, int toX, int toY) {
         requireAttached(this.units);
 
-        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.getType())];
+        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.findType())];
 
         if (attachedClearance == null) {
             return true;
         }
 
-        this.updateStructures();
+        this.updateClearances();
 
         return attachedClearance.isSegmentClear(fromX, fromY, toX, toY, this.findRequirement(attachedClearance, unit), false);
     }
@@ -466,13 +467,13 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
     public boolean isReachable(@NotNull Unit unit, int targetX, int targetY) {
         requireAttached(this.units);
 
-        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.getType())];
+        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.findType())];
 
         if (attachedClearance == null) {
             return true;
         }
 
-        this.updateStructures();
+        this.updateClearances();
 
         int start = attachedClearance.findNearestFree(unit.getPositionX(), unit.getPositionY(), NEAREST_FREE_LIMIT);
         int goal = attachedClearance.findNearestFree(targetX, targetY, NEAREST_FREE_LIMIT);
@@ -554,8 +555,8 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.sharedTick    = NO_TICK;
-        this.structureTick = NO_TICK;
+        this.sharedBoundary    = NO_BOUNDARY;
+        this.structureBoundary = NO_BOUNDARY;
     }
 
     /**
@@ -567,7 +568,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
         requireAttached(this.units);
 
         int slot = unit.getIndex();
-        int layer = requireAttached(this.layerRules).getLayerIndex(unit.getType());
+        int layer = requireAttached(this.layerRules).getLayerIndex(unit.findType());
         WalkClearance attachedClearance = this.clearances[layer];
 
         if (attachedClearance == null) {
@@ -576,7 +577,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
             return false;
         }
 
-        this.updateStructures();
+        this.updateClearances();
 
         if (this.hasPath.get(slot) && (this.destinationX.get(slot) != targetX || this.destinationY.get(slot) != targetY)) {
             this.retarget(attachedClearance, unit, slot, targetX, targetY);
@@ -644,9 +645,9 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
         int endX = targetFree ? targetX : attachedClearance.getCenterX(goal);
         int endY = targetFree ? targetY : attachedClearance.getCenterY(goal);
         int requirement = this.findRequirement(attachedClearance, unit);
-        int tick = requireAttached(this.clock).getTick();
+        long boundary = requireAttached(this.clock).getBoundaryCount();
 
-        if (this.sharedTick == tick && this.sharedLayer == layer && this.sharedGoal == goal && this.sharedRequirement == requirement &&
+        if (this.sharedBoundary == boundary && this.sharedLayer == layer && this.sharedGoal == goal && this.sharedRequirement == requirement &&
             this.sharedTargetX == targetX && this.sharedTargetY == targetY) {
             if (attachedClearance.isSegmentClear(positionX, positionY, this.sharedX[0], this.sharedY[0], 1, false)) {
                 this.storePath(slot, targetX, targetY, this.sharedFlags, this.sharedCount, this.sharedX, this.sharedY);
@@ -689,7 +690,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
             this.sharedY[index] = destination ? targetY : attachedSearch.getWaypointY(index);
         }
 
-        this.sharedTick        = tick;
+        this.sharedBoundary    = boundary;
         this.sharedLayer       = layer;
         this.sharedGoal        = goal;
         this.sharedRequirement = requirement;
@@ -712,7 +713,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
      */
     private boolean join(@NotNull WalkClearance attachedClearance, @NotNull Unit unit, int slot, int targetX, int targetY, int flags,
                          int @NotNull [] pathX, int @NotNull [] pathY, int from, int end) {
-        GridPathSearch attachedSearch = requireAttached(this.searches[requireAttached(this.layerRules).getLayerIndex(unit.getType())]);
+        GridPathSearch attachedSearch = requireAttached(this.searches[requireAttached(this.layerRules).getLayerIndex(unit.findType())]);
         int positionX = unit.getPositionX();
         int positionY = unit.getPositionY();
         int joinX = pathX[from];
@@ -836,12 +837,26 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
     }
 
     /**
-     * Reads the structures of the unit pool once per tick into the clearance of every layer and recomputes the clearances.
+     * Brings the clearance of every layer up to date before a query reads it: the structures as of the first query of the tick or pause, the
+     * terrain as of now. A change drops the shared path, which was searched on the earlier clearance.
+     */
+    private void updateClearances() {
+        this.updateStructures();
+
+        for (WalkClearance layerClearance : this.clearances) {
+            if (layerClearance != null && layerClearance.update()) {
+                this.sharedBoundary = NO_BOUNDARY;
+            }
+        }
+    }
+
+    /**
+     * Reads the structures of the unit pool into the clearance of every layer, once per tick and once per pause between two ticks.
      */
     private void updateStructures() {
         GameClock attachedClock = requireAttached(this.clock);
 
-        if (this.structureTick == attachedClock.getTick()) {
+        if (this.structureBoundary == attachedClock.getBoundaryCount()) {
             return;
         }
 
@@ -849,7 +864,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
         UnitBounds attachedBounds = requireAttached(this.bounds);
         int indexBase = pool.getIndexBase();
 
-        this.structureTick = attachedClock.getTick();
+        this.structureBoundary = attachedClock.getBoundaryCount();
 
         for (int slot = 1; slot < this.structurePlaced.length; slot++) {
             int index = slot - 1 + indexBase;
@@ -882,12 +897,6 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
             this.structureRight[slot]  = right;
             this.structureBottom[slot] = bottom;
         }
-
-        for (WalkClearance layerClearance : this.clearances) {
-            if (layerClearance != null) {
-                layerClearance.update();
-            }
-        }
     }
 
     /**
@@ -905,16 +914,16 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
             }
         }
 
-        this.structureTick   = NO_TICK;
-        this.structurePlaced = Arrays.copyOf(this.structurePlaced, slotCount);
-        this.structureLeft   = Arrays.copyOf(this.structureLeft, slotCount);
-        this.structureTop    = Arrays.copyOf(this.structureTop, slotCount);
-        this.structureRight  = Arrays.copyOf(this.structureRight, slotCount);
-        this.structureBottom = Arrays.copyOf(this.structureBottom, slotCount);
+        this.structureBoundary = NO_BOUNDARY;
+        this.structurePlaced   = Arrays.copyOf(this.structurePlaced, slotCount);
+        this.structureLeft     = Arrays.copyOf(this.structureLeft, slotCount);
+        this.structureTop      = Arrays.copyOf(this.structureTop, slotCount);
+        this.structureRight    = Arrays.copyOf(this.structureRight, slotCount);
+        this.structureBottom   = Arrays.copyOf(this.structureBottom, slotCount);
     }
 
     private boolean isStructure(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         boolean offMap = unit.isInGame() && !unit.isInWorld();
 

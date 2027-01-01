@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -136,6 +137,18 @@ final class GameContentTest {
         this.registry.register(new UnitType(ContentId.of("test", "archer")), archer);
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> GameContent.create(this.registry.build(), PLAYER_COUNT));
+    }
+
+    @Test
+    void the_table_lookups_should_refuse_a_kind_the_content_does_not_have() {
+        ContentDefinition definition = this.registry.build();
+        GameContent content = GameContent.create(definition, PLAYER_COUNT);
+        ContentKind<UnitType> later = new ContentKind<>("later", UnitType::new);
+        String message = "The content has no kind " + later + ".";
+
+        Assertions.assertEquals(message, Assertions.assertThrows(IllegalArgumentException.class, () -> content.getTable(later)).getMessage());
+        Assertions.assertEquals(message, Assertions.assertThrows(IllegalArgumentException.class, () -> content.getPlayerTable(later)).getMessage());
+        Assertions.assertEquals(message, Assertions.assertThrows(IllegalArgumentException.class, () -> definition.getTypes(later)).getMessage());
     }
 
     @Test

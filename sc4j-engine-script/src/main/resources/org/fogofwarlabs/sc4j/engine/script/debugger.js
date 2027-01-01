@@ -6,7 +6,7 @@
 // error, regexp, map, set, weakmap, weakset, typedarray, arraybuffer, dataview, promise, generator, or none) and its length or size (-1 for
 // none). Describing a value reads only own data properties and the intrinsic getters of the built-in kinds; it calls no getter of the value,
 // apart from the traps of a proxy. The helpers use the built-in functions as they were when the helper object was created, so that later
-// changes of the prototypes by a script do not reach them.
+// changes of the prototypes by a script do not affect them.
 //
 // Calls that run code (evaluateGlobal, evaluateConsole, evaluateFrame, callFunction) return [true, result] or [false, thrown value]; an error
 // that no catch stops passes through. The code runs in functions compiled as global code, so that only its scopes and the global object
@@ -389,7 +389,8 @@
                                         '})');
 
     // Creates the catch-all object of a console: it has every string name that the global object has not; reading one reads it from the scope
-    // or throws a ReferenceError, and assigning one defines it on the scope.
+    // or throws a ReferenceError, and assigning one defines it on the scope. The traps of typeof and of a read are the same, so that typeof of a
+    // name that does not exist throws a ReferenceError too.
     function createCatchAll(scope) {
         var handler = createObject(null);
 
@@ -422,8 +423,12 @@
         var console = reflectApply(weakMapGet, consoles, [scope]);
 
         if (console === undefined || console.done) {
+            // For the global object the catch-all object is empty. A name that does not exist is then unresolvable: reading it throws a
+            // ReferenceError, typeof returns 'undefined', and assigning it in sloppy code defines it on the global object.
+            var catchAll = scope === globalObject ? createObject(null) : createCatchAll(scope);
+
             console = createObject(null);
-            console.generator = reflectApply(createConsoleFunction(createCatchAll(scope)), thisValue, [directEval, scope]);
+            console.generator = reflectApply(createConsoleFunction(catchAll), thisValue, [directEval, scope]);
             console.done = false;
             reflectApply(generatorNext, console.generator, []);
             reflectApply(weakMapSet, consoles, [scope, console]);
@@ -447,7 +452,12 @@
             return evaluateConsole(scope, thisValue, source);
         }
 
-        return step.value;
+        // The generator references the yielded array until the next source. Clearing the element removes that reference to the value.
+        var result = [step.value[0], step.value[1]];
+
+        step.value[1] = undefined;
+
+        return result;
     }
 
     // Copies the own data properties of a scope object of a frame into an object without prototype.

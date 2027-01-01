@@ -130,7 +130,7 @@ final class StandardComputerControllerTest {
             Assertions.assertNotNull(SkirmishScenario.spawnUnit(game, player, this.scenario.getKeeper(), 300, 300));
         }
 
-        StandardComputerController controller = (StandardComputerController) game.getSystem(ComputerPlayerSystem.KEY).getController(player);
+        StandardComputerController controller = (StandardComputerController) game.getSystem(ComputerPlayerSystem.KEY).findController(player);
 
         Assertions.assertNotNull(controller);
 
@@ -188,7 +188,7 @@ final class StandardComputerControllerTest {
             simulation.tick();
         }
 
-        StandardComputerController controller = (StandardComputerController) game.getSystem(ComputerPlayerSystem.KEY).getController(game.getPlayer(0));
+        StandardComputerController controller = (StandardComputerController) game.getSystem(ComputerPlayerSystem.KEY).findController(game.getPlayer(0));
 
         Assertions.assertNotNull(controller);
         Assertions.assertFalse(controller.getArmy() instanceof StandardArmyStrategy);
@@ -257,10 +257,10 @@ final class StandardComputerControllerTest {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
         int count = 0;
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            UnitType type = unit.getType();
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            UnitType type = unit.findType();
 
-            if (unit.getOwner() == player && type != null && table.has(UnitProperties.TAGS, type, tag)) {
+            if (unit.findOwner() == player && type != null && table.has(UnitProperties.TAGS, type, tag)) {
                 count++;
             }
         }

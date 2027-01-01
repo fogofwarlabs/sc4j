@@ -85,7 +85,7 @@ public class StandardComputerPlayerSystem implements ComputerPlayerSystem, State
      * @return the controller that plays the player, or {@code null} if no computer plays it
      */
     @Override
-    public @Nullable ComputerController getController(@NotNull Player player) {
+    public @Nullable ComputerController findController(@NotNull Player player) {
         int index = player.getIndex();
 
         return index < this.controllersByPlayer.length ? this.controllersByPlayer[index] : null;

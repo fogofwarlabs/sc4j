@@ -26,7 +26,7 @@ public interface GameStartSource<A> extends Closeable {
     /**
      * @return the started game, the same on every machine, or {@code null} before the start
      */
-    @Nullable NetworkGameStart<A> getStart();
+    @Nullable NetworkGameStart<A> findStart();
 
 
     /**

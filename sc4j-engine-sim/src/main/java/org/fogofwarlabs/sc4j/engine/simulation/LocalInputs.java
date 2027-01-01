@@ -11,9 +11,9 @@ import java.util.List;
 
 /**
  * Queues the commands submitted on this machine: commands submitted between ticks ({@link CommandSink}) are handed to the next tick in submission
- * order ({@link TickInputs}).
+ * order ({@link TickInputs}). A saved state of the game includes the queued commands ({@link StatePart}).
  */
-public final class LocalInputs implements CommandSink, TickInputs {
+public final class LocalInputs implements CommandSink, TickInputs, StatePart {
     /**
      * Holds one queued command with its type.
      *
@@ -83,5 +83,22 @@ public final class LocalInputs implements CommandSink, TickInputs {
         }
 
         this.commands.clear();
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the queued commands.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        List<QueuedCommand<?>> saved = List.copyOf(this.commands);
+
+        return () -> {
+            this.commands.clear();
+            this.commands.addAll(saved);
+        };
     }
 }

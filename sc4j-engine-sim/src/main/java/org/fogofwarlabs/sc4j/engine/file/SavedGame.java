@@ -27,7 +27,8 @@ public interface SavedGame {
     void restore(@NotNull Game game) throws IOException;
 
     /**
-     * Creates the game of the saved game: a game of {@link #getSetup()} with the saved state ({@link #restore}), ready for its next tick.
+     * Creates the game of the saved game: a game of {@link #getSetup()} with the saved state ({@link #restore}), ready for its next tick. The caller
+     * closes the game ({@link Game#close()}); a failed restore closes it.
      *
      * @param games creates the game from its setup
      * @return the created {@link Game} instance
@@ -37,7 +38,17 @@ public interface SavedGame {
     default @NotNull Game createGame(@NotNull GameFactory games) throws IOException {
         Game game = games.createGame(this.getSetup());
 
-        this.restore(game);
+        try {
+            this.restore(game);
+        } catch (IOException | RuntimeException | Error failure) {
+            try {
+                game.close();
+            } catch (RuntimeException closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+
+            throw failure;
+        }
 
         return game;
     }

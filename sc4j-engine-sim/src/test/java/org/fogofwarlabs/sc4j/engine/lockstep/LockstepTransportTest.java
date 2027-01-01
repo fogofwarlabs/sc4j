@@ -30,7 +30,7 @@ final class LockstepTransportTest {
              * @return the waiting state, or {@code null} if the transport never drops a participant
              */
             @Override
-            public @Nullable WaitingPeers getWaitingState() {
+            public @Nullable WaitingPeers findWaitingState() {
                 return waiting;
             }
 

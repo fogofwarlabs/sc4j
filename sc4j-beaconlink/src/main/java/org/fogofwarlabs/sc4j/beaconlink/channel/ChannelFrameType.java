@@ -33,12 +33,12 @@ public enum ChannelFrameType {
      */
     CLOSE(6),
     /**
-     * Asks a participant whether it can relay to another one. Body: the other participant's key.
+     * Asks a participant whether it can relay to another one. Body: the other participant, its key and connection number ({@code 40} bytes).
      */
     RELAY_QUERY(7),
     /**
-     * Answers a relay query. Body: the other participant's key, whether the sender has a direct open channel to it (one byte) and that
-     * channel's measured delay in milliseconds (unsigned 32-bit).
+     * Answers a relay query. Body: the other participant ({@link #RELAY_QUERY}), whether the sender has a direct open channel to it (one byte)
+     * and that channel's measured delay in milliseconds (unsigned 32-bit).
      */
     RELAY_STATUS(8),
     /**

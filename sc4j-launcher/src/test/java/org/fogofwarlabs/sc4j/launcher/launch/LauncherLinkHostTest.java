@@ -68,7 +68,7 @@ final class LauncherLinkHostTest {
         InstallLayout install = InstallLayout.of(directory.resolve("x".repeat(LauncherLinkAddress.MAXIMUM_SOCKET_PATH_LENGTH)));
 
         try (LauncherLinkHost host = LauncherLinkHost.open(install, VERSION, this.service.getRoot())) {
-            Assertions.assertNull(host.getAddress());
+            Assertions.assertNull(host.findAddress());
             Assertions.assertTrue(host.isSocketPathTooLong());
             Assertions.assertDoesNotThrow(() -> host.publish("news", new byte[0]));
         }

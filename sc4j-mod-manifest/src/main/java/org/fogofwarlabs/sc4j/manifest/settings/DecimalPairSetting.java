@@ -80,14 +80,14 @@ public final class DecimalPairSetting extends SettingDefinition<DecimalPair> {
     /**
      * @return the smallest allowed first and second number, or {@code null} for no lower bound
      */
-    public @Nullable DecimalPair getMinimum() {
+    public @Nullable DecimalPair findMinimum() {
         return this.minimum;
     }
 
     /**
      * @return the largest allowed first and second number, or {@code null} for no upper bound
      */
-    public @Nullable DecimalPair getMaximum() {
+    public @Nullable DecimalPair findMaximum() {
         return this.maximum;
     }
 
@@ -100,7 +100,7 @@ public final class DecimalPairSetting extends SettingDefinition<DecimalPair> {
      */
     @Override
     @NotNull DecimalPairSetting withDefaultValue(@Nullable DecimalPair defaultValue) {
-        return new DecimalPairSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+        return new DecimalPairSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage(),
                                       this.separator, this.minimum, this.maximum);
     }
 
@@ -174,7 +174,7 @@ public final class DecimalPairSetting extends SettingDefinition<DecimalPair> {
      * Runs the type's declarative checks on a value.
      *
      * @param value    the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @Override
     public void check(@NotNull DecimalPair value, @NotNull ValidationResult.Builder problems) {
@@ -182,12 +182,12 @@ public final class DecimalPairSetting extends SettingDefinition<DecimalPair> {
         DecimalPair highest = this.maximum;
 
         if (!isFinite(value)) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(), "{0} is not a pair of finite numbers.", value);
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.findMessage(), "{0} is not a pair of finite numbers.", value);
         } else if (lowest != null && (value.getFirst() < lowest.getFirst() || value.getSecond() < lowest.getSecond())) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.findMessage(),
                                      "{0} is below the minimum {1}.", this.format(value), this.format(lowest));
         } else if (highest != null && (value.getFirst() > highest.getFirst() || value.getSecond() > highest.getSecond())) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.findMessage(),
                                      "{0} is above the maximum {1}.", this.format(value), this.format(highest));
         }
     }

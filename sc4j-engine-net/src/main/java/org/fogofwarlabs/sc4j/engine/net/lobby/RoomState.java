@@ -43,8 +43,8 @@ public final class RoomState {
      * Compares the values of two session rules.
      */
     private static boolean isSameRules(@NotNull SessionRules first, @NotNull SessionRules second) {
-        TurnSchedule firstSchedule = first.getTurnSchedule();
-        TurnSchedule secondSchedule = second.getTurnSchedule();
+        TurnSchedule firstSchedule = first.findTurnSchedule();
+        TurnSchedule secondSchedule = second.findTurnSchedule();
 
         if (firstSchedule != null || secondSchedule != null) {
             return firstSchedule != null && secondSchedule != null && firstSchedule.getTicksPerTurn() == secondSchedule.getTicksPerTurn() &&
@@ -85,7 +85,7 @@ public final class RoomState {
 
     private static @Nullable RoomSlot findSlot(@NotNull List<@NotNull RoomSlot> slots, @NotNull LockstepPeer peer) {
         for (RoomSlot slot : slots) {
-            if (slot.getMember() == peer) {
+            if (slot.findMember() == peer) {
                 return slot;
             }
         }
@@ -131,7 +131,7 @@ public final class RoomState {
 
         for (int index = 0; index < slots.size(); index++) {
             RoomSlot slot = slots.get(index);
-            LockstepPeer holder = slot.getMember();
+            LockstepPeer holder = slot.findMember();
 
             if (index > 0 && slot.getIndex() <= slots.get(index - 1).getIndex()) {
                 throw Exceptions.newIllegalArgumentException("The room's slots are not in ascending order: {0}", slots);
@@ -203,7 +203,7 @@ public final class RoomState {
     /**
      * @return the host, or {@code null} while the room has no member
      */
-    public @Nullable RoomMember getHost() {
+    public @Nullable RoomMember findHost() {
         return this.members.isEmpty() ? null : this.members.getFirst();
     }
 
@@ -317,7 +317,7 @@ public final class RoomState {
         List<RoomSlot> freed = new ArrayList<>(this.slots);
 
         remaining.remove(member);
-        freed.replaceAll(slot -> slot.getMember() == peer ? slot.withState(SlotState.OPEN) : slot);
+        freed.replaceAll(slot -> slot.findMember() == peer ? slot.withState(SlotState.OPEN) : slot);
 
         return new RoomState(this.map, freed, remaining, this.capacity, this.options, this.rules);
     }
@@ -483,7 +483,7 @@ public final class RoomState {
             }
 
             if (slot.isPlayed()) {
-                builder.addPlayer(slot.createPlayerSlot(basePlayer == null ? null : basePlayer.getFaction(), memberKind));
+                builder.addPlayer(slot.createPlayerSlot(basePlayer == null ? null : basePlayer.findFaction(), memberKind));
                 playerCount = Math.max(playerCount, slot.getIndex() + 1);
             }
         }

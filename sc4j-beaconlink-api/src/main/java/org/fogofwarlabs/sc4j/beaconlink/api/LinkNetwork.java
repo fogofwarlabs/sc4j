@@ -1,22 +1,30 @@
 package org.fogofwarlabs.sc4j.beaconlink.api;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.net.*;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Connects the machines of a game over Beacon.Link: the engine's {@link GameNetwork} on the {@link LinkOverlay} of a
  * {@link BeaconLinkSession}. A machine's network address is its session's {@link LinkParticipant}; the ports are the overlay's, shared by the
  * participants' channels; a peer is reachable while its channel is open and unreachable while it is lost ({@link LinkOverlay#isLost}), its
- * round trip time is the one last measured on its open channel ({@link ParticipantChannel#getDelayMillis()}), and connecting, keeping,
+ * round trip time is the one last measured on its open channel ({@link ParticipantChannel#getLatencyEstimate()}), and connecting, keeping,
  * releasing and disconnecting a peer adds, keeps, releases and removes its participant in the overlay. The network's poll polls the session.
  * The network reads the session's overlay ({@link BeaconLinkSession#getOverlay}) only when it opens a port or reaches a peer, so a session
  * that carries no datagrams, for example one that only lists rooms, backs a network and its room directory too.
  * <p>
- * The network owns the session: closing the network closes the session. It is used by the session's thread.
+ * The network owns the session: closing the network closes the session. A network of a {@link LinkRoomNetwork}, which shares its session, closes
+ * only the ports it opened and disconnects the peers it connected. It is used by the session's thread.
  */
 public final class LinkNetwork implements GameNetwork<LinkParticipant> {
     /**
@@ -77,7 +85,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
         @Override
         public @NotNull Reachability getReachability(@NotNull LinkParticipant peer) {
             LinkOverlay overlay = LinkNetwork.this.session.getOverlay();
-            ParticipantChannel channel = overlay.getChannel(peer);
+            ParticipantChannel channel = overlay.findChannel(peer);
 
             if (channel == null || overlay.isLost(peer)) {
                 return Reachability.UNREACHABLE;
@@ -96,30 +104,28 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
          */
         @Override
         public boolean isRelayed(@NotNull LinkParticipant peer) {
-            ParticipantChannel channel = LinkNetwork.this.session.getOverlay().getChannel(peer);
+            ParticipantChannel channel = LinkNetwork.this.session.getOverlay().findChannel(peer);
 
             return channel != null && channel.isRelayed();
         }
 
         /**
-         * Returns the round trip time last measured on the connection to a peer: the delay last measured on the peer's open channel
-         * ({@link ParticipantChannel#getDelayMillis()}).
+         * Returns the round trip time last measured on the connection to a peer: the one last measured on the peer's open channel
+         * ({@link ParticipantChannel#getLatencyEstimate()}).
          *
          * @param peer the peer's address
-         * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} while the peer is lost or has no measured open channel
+         * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} while the peer is lost or has no measured open channel
          */
         @Override
-        public long getRoundTripMillis(@NotNull LinkParticipant peer) {
+        public @NotNull LatencyEstimate getLatencyEstimate(@NotNull LinkParticipant peer) {
             LinkOverlay overlay = LinkNetwork.this.session.getOverlay();
-            ParticipantChannel channel = overlay.getChannel(peer);
+            ParticipantChannel channel = overlay.findChannel(peer);
 
             if (channel == null || channel.getState() != ChannelState.OPEN || overlay.isLost(peer)) {
-                return UNKNOWN_ROUND_TRIP;
+                return LatencyEstimate.UNKNOWN;
             }
 
-            long delay = channel.getDelayMillis();
-
-            return delay == ParticipantChannel.UNKNOWN_DELAY ? UNKNOWN_ROUND_TRIP : delay;
+            return channel.getLatencyEstimate();
         }
 
 
@@ -134,6 +140,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
         @Override
         public void connect(@NotNull LinkParticipant peer) {
             LinkNetwork.this.session.getOverlay().addParticipant(peer);
+            LinkNetwork.this.peers.add(peer);
         }
 
         /**
@@ -145,6 +152,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
         @Override
         public void keep(@NotNull LinkParticipant peer) {
             LinkNetwork.this.session.getOverlay().keepParticipant(peer);
+            LinkNetwork.this.peers.add(peer);
         }
 
         /**
@@ -165,12 +173,19 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
         @Override
         public void disconnect(@NotNull LinkParticipant peer) {
             LinkNetwork.this.session.getOverlay().removeParticipant(peer);
+            LinkNetwork.this.peers.remove(peer);
         }
     }
 
 
     private final @NotNull BeaconLinkSession session;
+    private final @Nullable Runnable release;
+
     private final @NotNull ChannelReachability reachability;
+
+    private final @NotNull Set<@NotNull LinkParticipant> peers;
+    private final @NotNull List<@NotNull DatagramLink<LinkParticipant>> ports;
+    private boolean closed;
 
     /**
      * Creates a {@link LinkNetwork} instance over a session; the session's overlay is read at the first port or peer.
@@ -178,8 +193,24 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
      * @param session the Beacon.Link session, which the network owns and closes
      */
     public LinkNetwork(@NotNull BeaconLinkSession session) {
-        this.session      = session;
+        this(session, null);
+    }
+
+    /**
+     * Creates a {@link LinkNetwork} instance over a session it owns or shares.
+     *
+     * @param session the Beacon.Link session
+     * @param release called once when the network closed its part of a shared session, or {@code null} for a network that owns the session
+     */
+    LinkNetwork(@NotNull BeaconLinkSession session, @Nullable Runnable release) {
+        this.session = session;
+        this.release = release;
+
         this.reachability = new ChannelReachability();
+
+        this.peers  = new LinkedHashSet<>();
+        this.ports  = new ArrayList<>();
+        this.closed = false;
     }
 
     /**
@@ -244,7 +275,15 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
      */
     @Override
     public @NotNull DatagramLink<LinkParticipant> openPort(int port) {
-        return this.session.getOverlay().openPort(port);
+        if (this.closed) {
+            throw Exceptions.newIllegalStateException("The network of {0} is closed.", this.getLocalAddress());
+        }
+
+        DatagramLink<LinkParticipant> opened = this.session.getOverlay().openPort(port);
+
+        this.ports.add(opened);
+
+        return opened;
     }
 
     /**
@@ -258,10 +297,36 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
     }
 
     /**
-     * Closes the network with its session, which withdraws its published rooms and closes its channels. Calling it again does nothing.
+     * Closes the network. A network that owns its session closes the session, which withdraws its published rooms and closes its channels; one that
+     * shares it closes the ports it opened and disconnects the peers it connected. Calling it again does nothing.
      */
     @Override
     public void close() {
-        this.session.close();
+        if (this.closed) {
+            return;
+        }
+
+        this.closed = true;
+
+        if (this.release == null) {
+            this.session.close();
+
+            return;
+        }
+
+        for (DatagramLink<LinkParticipant> port : this.ports) {
+            IgnoreException.execute(
+                    port::close
+            );
+        }
+
+        if (!this.session.isClosed()) {
+            for (LinkParticipant peer : List.copyOf(this.peers)) {
+                this.session.getOverlay().removeParticipant(peer);
+            }
+        }
+
+        this.peers.clear();
+        this.release.run();
     }
 }

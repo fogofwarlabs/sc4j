@@ -48,11 +48,11 @@ final class CommandDisplayTest {
     }
 
     private static @NotNull CommandButton createPlacedButton(int column, int row) {
-        return CommandButton.builder("Placed", new IdleAction()).setCell(column, row).build();
+        return new CommandButton.Builder("Placed", new IdleAction()).setCell(column, row).build();
     }
 
     private static @NotNull CommandButton createFreeButton() {
-        return CommandButton.builder("Free", new IdleAction()).build();
+        return new CommandButton.Builder("Free", new IdleAction()).build();
     }
 
     private static @NotNull List<@NotNull CommandButton> createFreeButtons(int count) {

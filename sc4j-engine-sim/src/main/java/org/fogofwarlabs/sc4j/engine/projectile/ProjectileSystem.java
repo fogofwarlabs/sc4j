@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
  * The engine default ({@link StandardProjectileSystem}) is also a {@link TickPhase} that the mod lists by the system's key; an implementation
  * without a tick phase moves its projectiles where its own sequence calls it.
  * <p>
- * An implementation with a motion model of its own gives no engine motion state ({@link #getMotionState()} is {@code null}); the engine parts
+ * An implementation with a motion model of its own gives no engine motion state ({@link #findMotionState()} is {@code null}); the engine parts
  * that read the motion state then give its projectiles no visual and move none of them.
  * <p>
  * A source unit in the game off the map ({@link Unit#isInWorld()}) launches nothing, and a target unit off the map is no target.
@@ -37,7 +37,7 @@ public interface ProjectileSystem extends GameSystem {
     /**
      * The key of the projectile system.
      */
-    @NotNull SystemKey<ProjectileSystem> KEY = SystemKey.of("projectiles", ProjectileSystem.class);
+    @NotNull SystemKey<ProjectileSystem> KEY = SystemKey.of("projectiles", ProjectileSystem.class, InstantHitProjectiles::new);
 
     /**
      * @return the number of projectiles in flight
@@ -52,7 +52,7 @@ public interface ProjectileSystem extends GameSystem {
      * @return the motion state of the projectiles, or {@code null} for a system with its own motion model or without projectiles
      */
     @ApiStatus.Internal
-    default @Nullable MotionState getMotionState() {
+    default @Nullable MotionState findMotionState() {
         return null;
     }
 

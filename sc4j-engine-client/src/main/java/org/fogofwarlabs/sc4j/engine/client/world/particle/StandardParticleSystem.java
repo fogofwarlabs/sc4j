@@ -17,9 +17,9 @@ import java.util.*;
  * frames while the shown game runs and draws them with the canvas's state, each emitter in its style's blend mode.
  * <p>
  * The system holds every particle while the game is paused, and from its hold time on in which the game ran no tick, by default
- * {@value #DEFAULT_HOLD_MILLISECONDS} milliseconds, such as while a network game waits; a jump of the game's time clears the particles. A
- * frame time longer than {@value #LONGEST_FRAME_MILLISECONDS} milliseconds counts as that long, and the system moves its emitters in steps of
- * at most {@value #LONGEST_STEP_MILLISECONDS} milliseconds, so that the motion is the same at every frame rate.
+ * {@value #DEFAULT_HOLD_MILLIS} milliseconds, such as while a network game waits; a jump of the game's time clears the particles. A
+ * frame time longer than {@value #LONGEST_FRAME_MILLIS} milliseconds counts as that long, and the system moves its emitters in steps of
+ * at most {@value #LONGEST_STEP_MILLIS} milliseconds, so that the motion is the same at every frame rate.
  * <p>
  * The death bursts of a style come from one emitter per burst style that the system creates with the first emitter of the style, and again
  * once that emitter was removed; it runs whatever its style's duration. The system uploads the picture of each sheet on the first drawing of
@@ -29,17 +29,17 @@ public class StandardParticleSystem implements ParticleSystem {
     /**
      * The longest frame time the system moves its particles by, in milliseconds.
      */
-    public static final long LONGEST_FRAME_MILLISECONDS = 250;
+    public static final long LONGEST_FRAME_MILLIS = 250;
     /**
      * The longest step the system moves its particles by at once, in milliseconds.
      */
-    public static final long LONGEST_STEP_MILLISECONDS = 50;
+    public static final long LONGEST_STEP_MILLIS = 50;
     /**
      * The default time without a game tick from which the system holds its particles, in milliseconds.
      */
-    public static final long DEFAULT_HOLD_MILLISECONDS = 150;
+    public static final long DEFAULT_HOLD_MILLIS = 150;
 
-    private static final float MILLISECONDS_PER_SECOND = 1000;
+    private static final float MILLIS_PER_SECOND = 1000;
 
 
     private final int budget;
@@ -52,8 +52,8 @@ public class StandardParticleSystem implements ParticleSystem {
 
     private float windX;
     private float windY;
-    private long holdMilliseconds;
-    private long stillMilliseconds;
+    private long holdMillis;
+    private long stillMillis;
 
     /**
      * Creates a {@link StandardParticleSystem} instance without emitters and wind.
@@ -70,10 +70,10 @@ public class StandardParticleSystem implements ParticleSystem {
         this.textures      = new HashMap<>();
         this.particleCount = 0;
 
-        this.windX             = 0;
-        this.windY             = 0;
-        this.holdMilliseconds  = DEFAULT_HOLD_MILLISECONDS;
-        this.stillMilliseconds = 0;
+        this.windX       = 0;
+        this.windY       = 0;
+        this.holdMillis  = DEFAULT_HOLD_MILLIS;
+        this.stillMillis = 0;
     }
 
     /**
@@ -131,23 +131,23 @@ public class StandardParticleSystem implements ParticleSystem {
     /**
      * @return the time without a game tick from which the system holds its particles, in milliseconds
      */
-    public long getHoldMilliseconds() {
-        return this.holdMilliseconds;
+    public long getHoldMillis() {
+        return this.holdMillis;
     }
 
     /**
      * Sets the time without a game tick from which the system holds its particles, for example longer than the time between two ticks at the
      * slowest game speed.
      *
-     * @param holdMilliseconds the time in milliseconds
+     * @param holdMillis the time in milliseconds
      * @throws IllegalArgumentException if the time is negative
      */
-    public void setHoldMilliseconds(long holdMilliseconds) {
-        if (holdMilliseconds < 0) {
-            throw Exceptions.newIllegalArgumentException("The hold time of {0} milliseconds is negative.", holdMilliseconds);
+    public void setHoldMillis(long holdMillis) {
+        if (holdMillis < 0) {
+            throw Exceptions.newIllegalArgumentException("The hold time of {0} milliseconds is negative.", holdMillis);
         }
 
-        this.holdMilliseconds = holdMilliseconds;
+        this.holdMillis = holdMillis;
     }
 
 
@@ -225,14 +225,14 @@ public class StandardParticleSystem implements ParticleSystem {
      * particles ({@link #clear}).
      * <p>
      * Moves the emitters by the frame's real time ({@link #advance}) unless the game is paused or ran no tick for the hold time
-     * ({@link #getHoldMilliseconds}).
+     * ({@link #getHoldMillis}).
      *
      * @param time the time of the frame
      */
     @Override
     public void update(@NotNull FrameTime time) {
         if (time.hasJumped()) {
-            this.stillMilliseconds = 0;
+            this.stillMillis = 0;
 
             this.clear();
 
@@ -243,25 +243,25 @@ public class StandardParticleSystem implements ParticleSystem {
             return;
         }
 
-        this.stillMilliseconds = time.getGameTicks() > 0 ? 0 : this.stillMilliseconds + time.getMilliseconds();
+        this.stillMillis = time.getGameTicks() > 0 ? 0 : this.stillMillis + time.getMillis();
 
-        if (this.stillMilliseconds < this.holdMilliseconds) {
-            this.advance(time.getMilliseconds());
+        if (this.stillMillis < this.holdMillis) {
+            this.advance(time.getMillis());
         }
     }
 
     /**
-     * Moves every emitter by a time, at most {@value #LONGEST_FRAME_MILLISECONDS} milliseconds, in steps of at most
-     * {@value #LONGEST_STEP_MILLISECONDS} milliseconds, then drops the stopped emitters without particles.
+     * Moves every emitter by a time, at most {@value #LONGEST_FRAME_MILLIS} milliseconds, in steps of at most
+     * {@value #LONGEST_STEP_MILLIS} milliseconds, then drops the stopped emitters without particles.
      *
-     * @param milliseconds the time in milliseconds
+     * @param millis the time in milliseconds
      */
-    public void advance(long milliseconds) {
-        long remaining = Math.min(Math.max(0, milliseconds), LONGEST_FRAME_MILLISECONDS);
+    public void advance(long millis) {
+        long remaining = Math.min(Math.max(0, millis), LONGEST_FRAME_MILLIS);
 
         while (remaining > 0) {
-            long step = Math.min(remaining, LONGEST_STEP_MILLISECONDS);
-            float seconds = step / MILLISECONDS_PER_SECOND;
+            long step = Math.min(remaining, LONGEST_STEP_MILLIS);
+            float seconds = step / MILLIS_PER_SECOND;
 
             for (int index = 0; index < this.emitters.size(); index++) {
                 this.emitters.get(index).update(seconds);

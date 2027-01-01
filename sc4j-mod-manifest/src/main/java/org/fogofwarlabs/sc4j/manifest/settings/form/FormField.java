@@ -50,7 +50,7 @@ public final class FormField {
     /**
      * @return the current value in the settings value file's form, or {@code null} when the field is empty
      */
-    public @Nullable Object getValue() {
+    public @Nullable Object findValue() {
         return this.value;
     }
 
@@ -67,7 +67,7 @@ public final class FormField {
      * @return {@code true} if the setting has a default value and the field holds it, {@code false} otherwise
      */
     public boolean isDefault() {
-        Object defaultValue = this.definition.getDefaultValue();
+        Object defaultValue = this.definition.findDefaultValue();
         Object current = this.value;
 
         return defaultValue != null && current != null && defaultValue.equals(this.definition.convert(current));

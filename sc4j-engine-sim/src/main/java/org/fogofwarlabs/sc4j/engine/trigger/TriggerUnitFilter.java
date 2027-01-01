@@ -47,21 +47,21 @@ public final class TriggerUnitFilter {
     /**
      * @return the unit type, or {@code null} for any
      */
-    public @Nullable UnitType getUnitType() {
+    public @Nullable UnitType findUnitType() {
         return this.unitType;
     }
 
     /**
      * @return the tag the unit type has, or {@code null} for any
      */
-    public @Nullable UnitTag getUnitTag() {
+    public @Nullable UnitTag findUnitTag() {
         return this.unitTag;
     }
 
     /**
      * @return the region the unit position lies in, or {@code null} for the whole map
      */
-    public @Nullable WorldRegion getRegion() {
+    public @Nullable WorldRegion findRegion() {
         return this.region;
     }
 
@@ -94,7 +94,7 @@ public final class TriggerUnitFilter {
         WorldRegion area = this.findCurrentRegion(context);
         int count = 0;
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
             if (this.matches(context, table, area, unit)) {
                 count++;
             }
@@ -114,7 +114,7 @@ public final class TriggerUnitFilter {
         TypeTable<UnitType> table = context.getGame().getContent().getTable(UnitType.KIND);
         WorldRegion area = this.findCurrentRegion(context);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
             if (this.matches(context, table, area, unit)) {
                 return unit;
             }
@@ -133,8 +133,8 @@ public final class TriggerUnitFilter {
      * @return {@code true} if the unit has a type, is owned by a selected player and matches the type, tag and region, {@code false} otherwise
      */
     public boolean matches(@NotNull TriggerContext context, @NotNull TypeTable<UnitType> table, @Nullable WorldRegion area, @NotNull Unit unit) {
-        UnitType type = unit.getType();
-        Player owner = unit.getOwner();
+        UnitType type = unit.findType();
+        Player owner = unit.findOwner();
 
         if (type == null || owner == null || this.unitType != null && type != this.unitType ||
             this.unitTag != null && !table.has(UnitProperties.TAGS, type, this.unitTag) || !this.player.selects(context, owner)) {

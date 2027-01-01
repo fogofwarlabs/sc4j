@@ -51,7 +51,7 @@ final class SessionChat {
     /**
      * @return the open chat, or {@code null} until it opened and while the session runs no connection
      */
-    @Nullable ChannelChat getChat() {
+    @Nullable ChannelChat findChat() {
         return this.chat;
     }
 
@@ -198,8 +198,8 @@ final class SessionChat {
     }
 
     private void addEntry(@NotNull ChatEntry entry) {
-        ChatChannel channel = entry.getChannel();
-        LinkPlayer player = entry.getPlayer();
+        ChatChannel channel = entry.findChannel();
+        LinkPlayer player = entry.findPlayer();
 
         if (entry.getKind() == ChatEntryKind.WHISPER) {
             return;
@@ -210,7 +210,7 @@ final class SessionChat {
         }
 
         this.entries.add(new ChatEntryView(entry.getKind(), entry.getPrefix(), entry.getText(), channel == null ? null : channel.getName(),
-                                           player == null ? null : FriendCode.of(player.getKey()), entry.getPlayerName(), entry.isBacklog()));
+                                           player == null ? null : FriendCode.of(player.getKey()), entry.findPlayerName(), entry.isBacklog()));
     }
 
 

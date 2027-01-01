@@ -154,6 +154,15 @@ final class LauncherShellTest {
         }
 
         /**
+         * Called when the user opens what the mod is allowed for always.
+         *
+         * @param entry the mod
+         */
+        @Override
+        public void onOpenPermissions(@NotNull ModEntry entry) {
+        }
+
+        /**
          * Called when the user updates the mod to its newer release.
          *
          * @param entry the mod
@@ -191,6 +200,11 @@ final class LauncherShellTest {
     @BeforeAll
     static void startToolkit() {
         LauncherFxScenario.startToolkit();
+    }
+
+    private static @NotNull ModsScreen createModsScreen(@NotNull InstallLayout install, @NotNull ModCatalog catalog, @NotNull LauncherTexts texts,
+                                                        double scale) {
+        return new ModsScreen(install, catalog, texts, scale, new SimpleBooleanProperty(false), new NoActions());
     }
 
     /**
@@ -335,7 +349,7 @@ final class LauncherShellTest {
                 }, () -> {
                 }, () -> {
                 });
-                ModsScreen screen = new ModsScreen(install, catalog, texts, scale, new SimpleBooleanProperty(false), new NoActions());
+                ModsScreen screen = createModsScreen(install, catalog, texts, scale);
                 Scene scene = new Scene(shell.getRoot(), SCENE_WIDTH, SCENE_HEIGHT);
                 ModEntry entry = catalog.findByJarName(JAR_NAME);
 
@@ -427,7 +441,7 @@ final class LauncherShellTest {
             }, () -> {
             }, () -> {
             });
-            ModsScreen screen = new ModsScreen(install, catalog, texts, 1, new SimpleBooleanProperty(false), new NoActions());
+            ModsScreen screen = createModsScreen(install, catalog, texts, 1);
             Scene scene = new Scene(shell.getRoot(), SCENE_WIDTH, SCENE_HEIGHT);
             ModEntry entry = catalog.findByJarName(JAR_NAME);
 
@@ -464,7 +478,7 @@ final class LauncherShellTest {
             }, () -> {
             }, () -> {
             });
-            ModsScreen screen = new ModsScreen(install, catalog, texts, 1, new SimpleBooleanProperty(false), new NoActions());
+            ModsScreen screen = createModsScreen(install, catalog, texts, 1);
             Scene scene = new Scene(shell.getRoot(), SCENE_WIDTH, SCENE_HEIGHT);
 
             shell.show(LauncherShell.Section.MODS, screen.getRoot());

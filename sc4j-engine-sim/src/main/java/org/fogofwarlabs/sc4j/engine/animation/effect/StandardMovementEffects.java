@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * scaled by the distance ({@link MotionModel#getVectorX}); speed and destination stay.
  * <p>
  * Moves nothing for an entity of another kind, a unit that is not in the game or of a game without movement system, or a projectile whose
- * projectile system has no motion state ({@link ProjectileSystem#getMotionState()}).
+ * projectile system has no motion state ({@link ProjectileSystem#findMotionState()}).
  */
 public class StandardMovementEffects implements MovementEffects {
     private final @NotNull MotionModel motionModel;
@@ -74,7 +74,7 @@ public class StandardMovementEffects implements MovementEffects {
             attachedMovement.place(unit, unit.getPositionX() + this.motionModel.getVectorX(direction, distance),
                                    unit.getPositionY() + this.motionModel.getVectorY(direction, distance));
         } else if (entity instanceof Projectile projectile && attachedProjectiles != null) {
-            MotionState motion = attachedProjectiles.getMotionState();
+            MotionState motion = attachedProjectiles.findMotionState();
 
             if (motion == null) {
                 return;

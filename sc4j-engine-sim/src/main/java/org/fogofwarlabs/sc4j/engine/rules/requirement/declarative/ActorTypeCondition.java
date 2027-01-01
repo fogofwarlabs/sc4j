@@ -30,7 +30,7 @@ public final class ActorTypeCondition implements RequirementCondition {
      */
     @Override
     public @NotNull RequirementResult test(@NotNull RequirementContext context) {
-        UnitType actorType = context.getActorType();
+        UnitType actorType = context.findActorType();
 
         for (UnitType allowed : this.actorTypes) {
             if (allowed == actorType) {

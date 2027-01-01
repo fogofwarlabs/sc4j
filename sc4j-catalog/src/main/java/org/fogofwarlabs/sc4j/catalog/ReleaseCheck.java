@@ -4,8 +4,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.*;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseReader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.net.URI;
+import java.util.concurrent.Executor;
 
 /**
  * Holds the outcome of a check for a newer release: the latest release of a repository, its version and whether it is newer than the running
@@ -35,6 +39,28 @@ public final class ReleaseCheck {
         }
 
         return new ReleaseCheck(release, latest, running == null || latest.isNewerThan(running));
+    }
+
+    /**
+     * Creates a {@link ReleaseReader} instance that reads the latest SC4J release on GitHub ({@link #DEFAULT_REPOSITORY}).
+     *
+     * @param executor the executor of the HTTP client's tasks, such as a blocking {@link org.fogofwarlabs.sc4j.base.work.WorkLane}
+     * @return the created {@link ReleaseReader} instance
+     */
+    public static @NotNull ReleaseReader createReader(@NotNull Executor executor) {
+        return createReader(ReleaseClient.GITHUB_API, DEFAULT_REPOSITORY, executor);
+    }
+
+    /**
+     * Creates a {@link ReleaseReader} instance that reads the latest release of a repository: the version of its tag.
+     *
+     * @param api        the address of the GitHub REST API ({@link ReleaseClient#GITHUB_API})
+     * @param repository the repository whose latest release is read
+     * @param executor   the executor of the HTTP client's tasks, such as a blocking {@link org.fogofwarlabs.sc4j.base.work.WorkLane}
+     * @return the created {@link ReleaseReader} instance
+     */
+    public static @NotNull ReleaseReader createReader(@NotNull URI api, @NotNull ReleaseRepository repository, @NotNull Executor executor) {
+        return () -> read(new ReleaseClient(api, executor), repository, null).getLatestVersion();
     }
 
 

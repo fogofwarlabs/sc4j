@@ -349,18 +349,18 @@ final class ClientBeaconLinkTest {
 
         try (BeaconLinkClient first = link.open();
              BeaconLinkClient second = link.open()) {
-            firstPeer = first.getPeer();
+            firstPeer = first.findPeer();
 
             Assertions.assertNotNull(firstPeer);
-            Assertions.assertNull(second.getPeer());
+            Assertions.assertNull(second.findPeer());
             Assertions.assertNotEquals(first.getKey(), firstPeer.getKey());
             Assertions.assertEquals(Reachability.NOT_REACHABLE, firstPeer.getReachability(), "the runtime's peer is a leaf");
         }
 
         try (BeaconLinkClient third = link.open();
              BeaconLinkClient other = otherRun.open()) {
-            MeshPeer thirdPeer = third.getPeer();
-            MeshPeer otherPeer = other.getPeer();
+            MeshPeer thirdPeer = third.findPeer();
+            MeshPeer otherPeer = other.findPeer();
 
             Assertions.assertNotNull(thirdPeer);
             Assertions.assertNotNull(otherPeer);
@@ -423,7 +423,7 @@ final class ClientBeaconLinkTest {
             second.getCommunity().addFriend(found.getPlayer());
 
             Assertions.assertEquals(List.of(first.getParticipant().getPlayer()), second.getCommunity().getFriends());
-            Assertions.assertNotNull(second.getCommunity().getPresence(found.getPlayer()));
+            Assertions.assertNotNull(second.getCommunity().findPresence(found.getPlayer()));
 
             LineRecorder firstLines = new LineRecorder();
             LineRecorder secondLines = new LineRecorder();
@@ -444,8 +444,8 @@ final class ClientBeaconLinkTest {
                 return member != null && member.getStatus() == PlayerStatus.AWAY && member.getAwayText().equals("back soon");
             }, "the second run sees the first run away with its away text");
 
-            MeshPeer firstPeer = first.getPeer();
-            MeshPeer secondPeer = second.getPeer();
+            MeshPeer firstPeer = first.findPeer();
+            MeshPeer secondPeer = second.findPeer();
 
             Assertions.assertNotNull(firstPeer);
             Assertions.assertNotNull(secondPeer);
@@ -536,8 +536,8 @@ final class ClientBeaconLinkTest {
             this.scenario.advance(LOST_REGISTRATION_MILLIS);
 
             Assertions.assertTrue(isEveryNodeRegistered(first) && isEveryNodeRegistered(second), "both stay registered through their refreshes");
-            Assertions.assertNull(first.getFailure());
-            Assertions.assertNull(second.getFailure());
+            Assertions.assertNull(first.findFailure());
+            Assertions.assertNull(second.findFailure());
         }
     }
 
@@ -643,7 +643,7 @@ final class ClientBeaconLinkTest {
         LinkAccount described;
 
         try (ClientBeaconLink link = this.createLink(folder, account, List.of())) {
-            described = link.getAccount();
+            described = link.findAccount();
         }
 
         Assertions.assertNotNull(described);
@@ -653,7 +653,7 @@ final class ClientBeaconLinkTest {
         Assertions.assertEquals(LinkPlayer.of(account.getKey().getBytes()), described.getPlayer());
 
         try (ClientBeaconLink guest = this.createLink(folder, null, List.of())) {
-            Assertions.assertNull(guest.getAccount());
+            Assertions.assertNull(guest.findAccount());
         }
     }
 

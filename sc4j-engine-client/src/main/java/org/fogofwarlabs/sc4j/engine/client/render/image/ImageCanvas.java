@@ -247,7 +247,7 @@ public final class ImageCanvas implements DeviceCanvas {
             return;
         }
 
-        if (!(target.getColorTarget(0) instanceof ImageTexture texture) || texture.getDevice() != this.device) {
+        if (!(target.findColorTarget(0) instanceof ImageTexture texture) || texture.getDevice() != this.device) {
             throw Exceptions.newIllegalArgumentException("The target has no color target 0 of this device: {0}", target);
         }
 

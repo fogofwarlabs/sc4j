@@ -106,21 +106,21 @@ public final class ChatEntry {
     /**
      * @return the channel the entry belongs to, or {@code null} for a whisper or an entry made outside any channel
      */
-    public @Nullable ChatChannel getChannel() {
+    public @Nullable ChatChannel findChannel() {
         return this.channel;
     }
 
     /**
      * @return the player the entry names: the author of a line, a player who came into or left the channel, or the other player of a whisper; {@code null} for none
      */
-    public @Nullable LinkPlayer getPlayer() {
+    public @Nullable LinkPlayer findPlayer() {
         return this.player;
     }
 
     /**
      * @return the tagged name ({@code Name#abcd12}) of the player the entry names, or {@code null} without a player
      */
-    public @Nullable String getPlayerName() {
+    public @Nullable String findPlayerName() {
         return this.playerName;
     }
 

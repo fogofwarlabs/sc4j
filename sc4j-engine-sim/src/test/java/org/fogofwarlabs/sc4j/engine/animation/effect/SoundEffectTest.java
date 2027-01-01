@@ -23,7 +23,7 @@ final class SoundEffectTest {
         SoundEffect effect = new SoundEffect(source, CLICK, SOUND_X, SOUND_Y, VOICE);
         SoundEffect silent = new SoundEffect(source, CLICK, SOUND_X, SOUND_Y, null);
 
-        Assertions.assertSame(source, effect.getSource());
+        Assertions.assertSame(source, effect.findSource());
         Assertions.assertSame(CLICK, effect.getSound());
         Assertions.assertEquals(SOUND_X, effect.getX());
         Assertions.assertEquals(SOUND_Y, effect.getY());

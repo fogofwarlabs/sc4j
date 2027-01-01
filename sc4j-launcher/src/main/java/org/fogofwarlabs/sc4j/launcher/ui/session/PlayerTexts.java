@@ -71,7 +71,7 @@ final class PlayerTexts {
      * @return the state line
      */
     @NotNull String describe(@NotNull SelfView self) {
-        SessionFailure failure = self.getFailure();
+        SessionFailure failure = self.findFailure();
 
         return switch (self.getState()) {
             case OFFLINE -> failure == null ? this.texts.get("session.state.offline")
@@ -89,7 +89,7 @@ final class PlayerTexts {
      */
     @NotNull String describe(@NotNull FriendView player) {
         FriendState state = player.getState();
-        String modId = player.getModId();
+        String modId = player.findModId();
         List<String> parts = new ArrayList<>();
 
         parts.add(state == FriendState.AWAY ? this.describeAway(player.getAwayText())

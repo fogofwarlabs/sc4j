@@ -50,15 +50,15 @@ final class StandardResearchSystemTest {
         Assertions.assertSame(ActionVerdict.ALLOWED, research.startResearch(producer, tech));
         Assertions.assertSame(ActionVerdict.BUSY, research.startUpgrade(producer, upgrade));
         Assertions.assertTrue(research.isResearching(producer));
-        Assertions.assertSame(tech, research.getResearchedTech(producer));
+        Assertions.assertSame(tech, research.findResearchedTech(producer));
         Assertions.assertEquals(ResearchScenario.TECH_TIME, research.getResearchTotalTime(producer));
 
         this.scenario.runTicks(game, ResearchScenario.TECH_TIME);
 
         Assertions.assertTrue(game.getContent().getPlayerTable(TechType.KIND).get(PlayerProperties.TECH_RESEARCHED, player, tech));
-        Assertions.assertSame(StandardRequirementResult.ALREADY_RESEARCHED, research.startResearch(producer, tech).getRequirement());
+        Assertions.assertSame(StandardRequirementResult.ALREADY_RESEARCHED, research.startResearch(producer, tech).findRequirement());
         Assertions.assertSame(ActionVerdict.ALLOWED, research.startUpgrade(producer, upgrade));
-        Assertions.assertSame(upgrade, research.getResearchedUpgrade(producer));
+        Assertions.assertSame(upgrade, research.findResearchedUpgrade(producer));
 
         this.scenario.runTicks(game, ResearchScenario.UPGRADE_TIME);
 
@@ -266,7 +266,7 @@ final class StandardResearchSystemTest {
         ResearchSystem research = game.getSystem(ResearchSystem.KEY);
         Unit producer = this.scenario.createAcademy(game, player);
 
-        Assertions.assertSame(this.scenario.getOre(), research.checkResearch(producer, this.scenario.getShieldWall()).getResourceKind());
+        Assertions.assertSame(this.scenario.getOre(), research.checkResearch(producer, this.scenario.getShieldWall()).findResourceKind());
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.scenario.getOre(), ResearchScenario.TECH_COST);
 

@@ -21,7 +21,7 @@ final class WorldViewTest {
     private static final float CAMERA_Y = 64;
     private static final float ZOOM = 2;
 
-    private static final long FRAME_MILLISECONDS = 16;
+    private static final long FRAME_MILLIS = 16;
     private static final int INTERFACE_TICKS = 2;
 
     /**
@@ -38,7 +38,7 @@ final class WorldViewTest {
 
         @Override
         public void update(@NotNull FrameTime time) {
-            this.updates.add(this.name + " " + time.getMilliseconds() + " " + time.getInterfaceTicks());
+            this.updates.add(this.name + " " + time.getMillis() + " " + time.getInterfaceTicks());
         }
 
         @Override
@@ -92,7 +92,7 @@ final class WorldViewTest {
 
         FrameTime time = new FrameTime();
 
-        time.setMilliseconds(FRAME_MILLISECONDS);
+        time.setMillis(FRAME_MILLIS);
         time.setInterfaceTicks(INTERFACE_TICKS);
         view.update(time);
 

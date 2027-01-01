@@ -10,6 +10,8 @@ dependencies {
     api project(':sc4j-base')
     api project(':sc4j-install')
 
+    // The direct work service of the tests (org.fogofwarlabs.sc4j.base.work.DirectWorkService).
+    testImplementation testFixtures(project(':sc4j-base'))
     // Fake installation records (FakeInstallationRecords).
     testImplementation testFixtures(project(':sc4j-install'))
 }

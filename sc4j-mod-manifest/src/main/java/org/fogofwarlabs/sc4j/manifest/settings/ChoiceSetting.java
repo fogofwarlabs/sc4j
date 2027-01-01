@@ -97,11 +97,11 @@ public final class ChoiceSetting extends SettingDefinition<String> {
      * @return the locale's option, otherwise the declared default or {@code null}
      */
     @Override
-    public @Nullable String getDefaultValue() {
+    public @Nullable String findDefaultValue() {
         Locale resolved = this.locale;
         String localeOption = this.localeDefault && resolved != null ? this.findOption(resolved) : null;
 
-        return localeOption != null ? localeOption : super.getDefaultValue();
+        return localeOption != null ? localeOption : super.findDefaultValue();
     }
 
     /**
@@ -133,7 +133,7 @@ public final class ChoiceSetting extends SettingDefinition<String> {
     /**
      * @return the user's locale the setting is resolved for, or {@code null} if it is not resolved for a locale
      */
-    public @Nullable Locale getLocale() {
+    public @Nullable Locale findLocale() {
         return this.locale;
     }
 
@@ -175,8 +175,8 @@ public final class ChoiceSetting extends SettingDefinition<String> {
      * @return the created setting
      */
     public @NotNull ChoiceSetting withLocale(@NotNull Locale locale) {
-        return new ChoiceSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), super.getDefaultValue(),
-                                 this.getMessage(), this.options, this.optionLabels, this.localeDefault, locale);
+        return new ChoiceSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), super.findDefaultValue(),
+                                 this.findMessage(), this.options, this.optionLabels, this.localeDefault, locale);
     }
 
     /**
@@ -187,8 +187,8 @@ public final class ChoiceSetting extends SettingDefinition<String> {
      * @throws IllegalArgumentException if a label belongs to no option
      */
     public @NotNull ChoiceSetting withOptionLabels(@NotNull Map<@NotNull String, @NotNull LocalizedText> optionLabels) {
-        return new ChoiceSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), super.getDefaultValue(),
-                                 this.getMessage(), this.options, optionLabels, this.localeDefault, this.locale);
+        return new ChoiceSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), super.findDefaultValue(),
+                                 this.findMessage(), this.options, optionLabels, this.localeDefault, this.locale);
     }
 
     /**
@@ -200,7 +200,7 @@ public final class ChoiceSetting extends SettingDefinition<String> {
      */
     @Override
     @NotNull ChoiceSetting withDefaultValue(@Nullable String defaultValue) {
-        return new ChoiceSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+        return new ChoiceSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage(),
                                  this.options, this.optionLabels, this.localeDefault, this.locale);
     }
 
@@ -248,12 +248,12 @@ public final class ChoiceSetting extends SettingDefinition<String> {
      * Runs the type's declarative checks on a value.
      *
      * @param value    the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @Override
     public void check(@NotNull String value, @NotNull ValidationResult.Builder problems) {
         if (!this.options.contains(value)) {
-            problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(), "{0} is not one of {1}.", value, this.options);
+            problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.findMessage(), "{0} is not one of {1}.", value, this.options);
         }
     }
 }

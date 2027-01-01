@@ -69,7 +69,7 @@ public final class BooleanControlFactory implements FieldControlFactory {
          */
         @Override
         public void showValue() {
-            this.checkBox.setSelected(Boolean.TRUE.equals(this.field.getValue()));
+            this.checkBox.setSelected(Boolean.TRUE.equals(this.field.findValue()));
         }
     }
 

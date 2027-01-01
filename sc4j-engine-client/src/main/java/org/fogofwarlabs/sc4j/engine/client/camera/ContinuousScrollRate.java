@@ -16,7 +16,7 @@ public final class ContinuousScrollRate implements ScrollRate {
      */
     public static final float DEFAULT_EDGE_SPEED = 900;
 
-    private static final float MILLISECONDS_PER_SECOND = 1000;
+    private static final float MILLIS_PER_SECOND = 1000;
     /**
      * The number of acceleration steps.
      */
@@ -95,26 +95,26 @@ public final class ContinuousScrollRate implements ScrollRate {
     /**
      * Reads the distance of an update of key scrolling: the key speed for the time of the update, divided by the zoom.
      *
-     * @param step         the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
-     * @param milliseconds the time of the update in milliseconds
-     * @param zoom         the camera's screen pixels per projected pixel
+     * @param step   the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
+     * @param millis the time of the update in milliseconds
+     * @param zoom   the camera's screen pixels per projected pixel
      * @return the distance on each moving axis in projected pixels
      */
     @Override
-    public float getKeyDistance(int step, long milliseconds, float zoom) {
-        return this.keySpeed * milliseconds / MILLISECONDS_PER_SECOND / zoom;
+    public float getKeyDistance(int step, long millis, float zoom) {
+        return this.keySpeed * millis / MILLIS_PER_SECOND / zoom;
     }
 
     /**
      * Reads the distance of an update of edge scrolling: the edge speed for the time of the update, divided by the zoom.
      *
-     * @param step         the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
-     * @param milliseconds the time of the update in milliseconds
-     * @param zoom         the camera's screen pixels per projected pixel
+     * @param step   the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
+     * @param millis the time of the update in milliseconds
+     * @param zoom   the camera's screen pixels per projected pixel
      * @return the distance on each moving axis in projected pixels
      */
     @Override
-    public float getEdgeDistance(int step, long milliseconds, float zoom) {
-        return this.edgeSpeed * milliseconds / MILLISECONDS_PER_SECOND / zoom;
+    public float getEdgeDistance(int step, long millis, float zoom) {
+        return this.edgeSpeed * millis / MILLIS_PER_SECOND / zoom;
     }
 }

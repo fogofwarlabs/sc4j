@@ -99,14 +99,14 @@ public final class TransferDownload<A> {
     /**
      * @return why the download failed, or {@code null} unless its state is {@link TransferState#FAILED}
      */
-    public @Nullable TransferFailure getFailure() {
+    public @Nullable TransferFailure findFailure() {
         return this.failure;
     }
 
     /**
      * @return the payload the peer announced, also of a download that failed as too large, or {@code null} before the peer accepted the request
      */
-    public @Nullable TransferPayload getPayload() {
+    public @Nullable TransferPayload findPayload() {
         return this.payload;
     }
 
@@ -127,7 +127,7 @@ public final class TransferDownload<A> {
      * @return {@code true} if the download ended: complete, failed or cancelled; {@code false} otherwise
      */
     public boolean isDone() {
-        return this.state == TransferState.COMPLETE || this.state == TransferState.FAILED || this.state == TransferState.CANCELED;
+        return this.state == TransferState.COMPLETE || this.state == TransferState.FAILED || this.state == TransferState.CANCELLED;
     }
 
     int getRequest() {
@@ -155,7 +155,7 @@ public final class TransferDownload<A> {
             return;
         }
 
-        this.state        = TransferState.CANCELED;
+        this.state        = TransferState.CANCELLED;
         this.cancelUnsent = true;
     }
 

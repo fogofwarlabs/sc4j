@@ -17,9 +17,9 @@ import java.io.IOException;
 
 /**
  * Cancels the transformation of a player's unit. A game with a transformation system ({@link TransformationSystem}) registers it in its
- * {@link CommandRegistry} under the id of its command stream, such as a mod command of the standard commands.
+ * {@link CommandRegistry} under the id of its command stream, as the standard commands do.
  * {@snippet :
- * CancelTransformationCommandType cancelTransformation = new CancelTransformationCommandType(StandardCommands.FIRST_MOD_ID + 1);
+ * CancelTransformationCommandType cancelTransformation = commands.getCancelTransformationCommand();
  * sink.submit(player, cancelTransformation, cancelTransformation.create(game, unit));
  *}
  * <p>

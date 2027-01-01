@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
+import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
@@ -22,6 +25,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 /**
  * Runs a mod's client on a window of a {@link ClientPlatform}: the engine's main loop of every mod with a client.
@@ -29,10 +33,11 @@ import java.util.concurrent.TimeUnit;
  * It opens the platform's host and a window titled with the manifest's name in the user's locale, at the size and in the display mode of the
  * run's engine settings ({@link EngineSettings}), the window's {@link ClientDisplay}, the {@link DeviceCanvas} of the window's
  * {@link GraphicsDevice}, the platform's audio (or silence without a usable output), the window's cursor surface and the window input (with the
- * client's double-press detector and input clock, {@link SceneClient#getDoublePresses}, {@link SceneClient#readInputTime}). It starts the mod's
- * first scene on a {@link SceneClient}, which also runs the input script of the launch request ({@link LaunchRequest#getInputScript()}), and
- * runs the frames on the {@link ClientHost} until the window is closed or a scene asks the client to end. Then it closes the scenes, the cursor
- * surface, the audio, the canvas, the display and the host in reverse order.
+ * client's double-press detector and input clock, {@link SceneClient#getDoublePresses}, {@link SceneClient#readInputTime}). A hidden client
+ * ({@link LaunchRequest#isHidden()}) keeps its window hidden and is silent. It starts the mod's first scene on a {@link SceneClient}, which
+ * also runs the input script of the launch request ({@link LaunchRequest#findInputScript()}), and runs the frames on the {@link ClientHost}
+ * until the window is closed or a scene asks the client to end. Then it closes the scenes, the cursor surface, the audio, the canvas, the
+ * display and the host in reverse order.
  * <p>
  * Each frame hands the polled input to the scenes, runs the client's frame on the framebuffer and presents it, at the vertical sync and under
  * the frame limit in effect ({@link ClientDisplay#getAppliedVsync}, {@link ClientDisplay#getAppliedFrameLimit}). A frame the scene skipped
@@ -43,7 +48,10 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * The host measures each pass in the client's profile ({@link SceneClient#getProfile()}); the shell times the present in its
  * {@value #PRESENT_SECTION} section and sets the profile's budget to the frame time of the frame limit in effect, none without a limit. A pass
- * that only waited for window events (minimized) is not counted.
+ * that draws no frame (minimized) is not counted; it updates the scenes and waits a short time for window events.
+ * <p>
+ * If the client has a control ({@link SceneClient#findControl()}), the shell prints the WebSocket address of the control to the standard output
+ * after the client started. The {@link FrameDriver} of the client determines how the shell waits between two frames ({@link FrameDriver#getWait}).
  */
 public final class ClientShell implements HostApplication {
     /**
@@ -53,11 +61,17 @@ public final class ClientShell implements HostApplication {
 
     private static final @NotNull Logger LOGGER = Logger.of(ClientShell.class);
 
-    private static final double MILLISECONDS_PER_SECOND = 1000.0;
+    private static final double MILLIS_PER_SECOND = 1000.0;
     /**
-     * The longest wait for a window event in seconds while the window has no framebuffer (minimized).
+     * The longest wait for a window event in seconds between two frames ({@link FrameDriver.Wait#EVENTS}).
      */
-    private static final double MINIMIZED_WAIT_SECONDS = 0.1;
+    private static final double EVENT_WAIT_SECONDS = 0.01;
+    /**
+     * The time between two frames for {@link FrameDriver.Wait#SHORT}.
+     */
+    private static final long SHORT_WAIT_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
+
+    private static final @NotNull String CONTROL_LINE_PREFIX = "SC4J control: ";
 
     /**
      * Runs the client until the window is closed or a scene asks it to end.
@@ -66,18 +80,24 @@ public final class ClientShell implements HostApplication {
      * @param run      the mod's run
      * @param request  the launch request of the run
      * @param factory  the mod's factory of the first scene
+     * @param prompt   the prompt of the run, over which the window steps aside
      * @throws ModException             if the mod refuses the launch request
-     * @throws IOException              if a scene cannot read a resource it opens or draws, or the input script cannot be read
+     * @throws IOException              if a scene resource or the input script cannot be read, or the control port cannot be opened
      * @throws IllegalArgumentException if a step of the input script is malformed
      * @throws IllegalStateException    if the window cannot be opened
      */
-    public static void run(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request, @NotNull ClientFactory factory) throws ModException, IOException {
+    @ClosedToMods("It takes the prompt that asks the user.")
+    public static void run(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request, @NotNull ClientFactory factory,
+                           @NotNull ClientUserPrompt prompt) throws ModException, IOException {
         ModContext context = run.getContext();
         SettingValues settings = context.getSettings();
         String title = context.getManifest().getName().get(context.getLocale().toLanguageTag());
         int width = settings.get(EngineSettings.WINDOW_WIDTH);
         int height = settings.get(EngineSettings.WINDOW_HEIGHT);
-        WindowSettings windowSettings = WindowSettings.builder(title, width, height).setScaledToMonitor(true).build();
+        WindowSettings windowSettings = new WindowSettings.Builder(title, width, height)
+                .setScaledToMonitor(true)
+                .setHidden(request.isHidden())
+                .build();
 
         try (ClientHost host = platform.createHost()) {
             HostWindow window = host.createWindow(windowSettings);
@@ -87,16 +107,17 @@ public final class ClientShell implements HostApplication {
 
             try (ClientDisplay display = new ClientDisplay(window, settings);
                  DeviceCanvas canvas = device.createCanvas();
-                 AudioMixer audio = new AudioMixer(openAudio(platform));
+                 AudioMixer audio = new AudioMixer(openAudio(platform, request));
                  CursorSurface cursor = window.createCursorSurface();
                  SceneClient client = new SceneClient(platform, run, request, display, canvas, audio, cursor)) {
-                WindowInput input = window.createInput(client::handleInput, client.getDoublePresses(), client::readInputTime);
-                ClientShell shell = new ClientShell(host, display, input, client);
+                WindowInput input = window.createInput(client::handleWindowInput, client.getDoublePresses(), client::readInputTime);
+                ClientShell shell = new ClientShell(host, display, input, client, prompt);
 
                 client.setDisplayScale(DisplayScale.of(window.getContentScale(), client.getDisplayScale().getUserScale()));
                 client.start(factory);
+                printControlAddress(client);
 
-                if (display.getDisplayMode() == DisplayMode.WINDOWED) {
+                if (display.getAppliedDisplayMode() == DisplayMode.WINDOWED) {
                     window.center();
                 }
 
@@ -106,7 +127,23 @@ public final class ClientShell implements HostApplication {
         }
     }
 
-    private static @NotNull AudioDevice openAudio(@NotNull ClientPlatform platform) {
+    /**
+     * Prints the WebSocket address of the client's control as one line on the standard output. Does nothing without a control.
+     */
+    private static void printControlAddress(@NotNull SceneClient client) {
+        ClientControl control = client.findControl();
+
+        if (control != null) {
+            System.out.println(CONTROL_LINE_PREFIX + control.getSocketUrl());
+            System.out.flush();
+        }
+    }
+
+    private static @NotNull AudioDevice openAudio(@NotNull ClientPlatform platform, @NotNull LaunchRequest request) {
+        if (request.isHidden()) {
+            return new SilentAudioDevice(System::nanoTime);
+        }
+
         try {
             return platform.openAudio();
         } catch (RuntimeException | LinkageError exception) {
@@ -124,23 +161,31 @@ public final class ClientShell implements HostApplication {
     private final @NotNull SceneClient client;
     private final @NotNull ProfileSection presentSection;
 
-    private ClientShell(@NotNull ClientHost host, @NotNull ClientDisplay display, @NotNull WindowInput input, @NotNull SceneClient client) {
+    private final @NotNull ClientUserPrompt prompt;
+
+    private ClientShell(@NotNull ClientHost host, @NotNull ClientDisplay display, @NotNull WindowInput input, @NotNull SceneClient client,
+                        @NotNull ClientUserPrompt prompt) {
         this.host    = host;
         this.display = display;
         this.input   = input;
 
         this.client         = client;
         this.presentSection = client.getPresentSection();
+
+        this.prompt = prompt;
     }
 
     /**
      * Returns the frame rate limit of the frame just run; the host reads it after a presented frame.
      *
-     * @return the frame limit in effect ({@link ClientDisplay#getAppliedFrameLimit}), {@code 0} while only the vertical sync paces the frames
+     * @return the frame limit in effect ({@link ClientDisplay#getAppliedFrameLimit}), {@code 0} for {@link FrameDriver.Wait#NONE} and {@link FrameDriver.Wait#SHORT} or without a limit
      */
     @Override
     public int getFrameRateLimit() {
-        return this.display.getAppliedFrameLimit();
+        return switch (this.client.getDriver().getWait(false)) {
+            case NONE, SHORT -> 0;
+            case EVENTS, FRAME_LIMIT -> this.display.getAppliedFrameLimit();
+        };
     }
 
     /**
@@ -157,26 +202,42 @@ public final class ClientShell implements HostApplication {
 
 
     /**
+     * Called when the window was asked to close, before the next frame. The current scene decides ({@link ClientScene#handleCloseRequest}).
+     *
+     * @return {@code true} to keep the window open, for example to ask the player first, {@code false} to end the loop
+     */
+    @Override
+    public boolean handleCloseRequest() {
+        return this.client.handleCloseRequest();
+    }
+
+    /**
      * Runs one frame: input, simulation, drawing and presenting.
      * <p>
-     * The window events were polled before; the client runs its frame on the framebuffer, which the window presents unless the scene skipped
-     * the frame ({@link SceneClient#skipFrame}). While the window has no framebuffer (minimized) the frame waits for window events and draws
-     * nothing.
+     * The window first steps aside for a waiting question of the mod or comes back after its answer ({@link ClientUserPrompt#update}). The window
+     * events were polled before; the client runs its frame on the framebuffer, which the window presents unless the scene skipped the frame
+     * ({@link SceneClient#skipFrame}). While the window has no framebuffer (minimized) the client runs its frame without drawing. After the
+     * frame the shell waits shortly, for window events or a fixed time, if the driver of the frames requires it ({@link FrameDriver.Wait}).
      *
      * @return what the frame did
      * @throws IOException if the frame cannot read or write a file it needs
      */
+    @OpenToMods("The window of the game itself.")
     @Override
     public @NotNull FrameResult runFrame() throws IOException {
         HostWindow window = this.display.getWindow();
         int width = window.getFramebufferWidth();
         int height = window.getFramebufferHeight();
 
+        this.prompt.update(window);
+
         if (width <= 0 || height <= 0) {
-            this.host.waitEvents(MINIMIZED_WAIT_SECONDS);
+            FrameResult result = this.client.runFrame(this.readTime(), width, height);
+
+            this.waitForNextFrame(true);
             this.client.getProfile().cancelFrame();
 
-            return this.client.isQuitRequested() ? FrameResult.LAST : FrameResult.SKIPPED;
+            return result;
         }
 
         int limit = this.display.getAppliedFrameLimit();
@@ -186,7 +247,7 @@ public final class ClientShell implements HostApplication {
         this.input.refreshSurfaceSize();
         this.updateDisplayScale();
 
-        FrameResult result = this.client.runFrame(Math.round(this.host.getTime() * MILLISECONDS_PER_SECOND), width, height);
+        FrameResult result = this.client.runFrame(this.readTime(), width, height);
 
         if (result.isPresented()) {
             this.presentSection.begin();
@@ -200,9 +261,24 @@ public final class ClientShell implements HostApplication {
 
         if (result == FrameResult.LAST) {
             window.requestClose();
+        } else {
+            this.waitForNextFrame(false);
         }
 
         return result;
+    }
+
+    private void waitForNextFrame(boolean minimized) {
+        switch (this.client.getDriver().getWait(minimized)) {
+            case EVENTS -> this.host.waitEvents(EVENT_WAIT_SECONDS);
+            case SHORT -> LockSupport.parkNanos(SHORT_WAIT_NANOS);
+            case NONE, FRAME_LIMIT -> {
+            }
+        }
+    }
+
+    private long readTime() {
+        return Math.round(this.host.getTime() * MILLIS_PER_SECOND);
     }
 
     private void updateDisplayScale() {

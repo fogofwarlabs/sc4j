@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicLong;
 final class ResidencyPoolTest {
     private static final int DEVICE_SIZE = 4;
     private static final long LARGE_BUDGET = 1L << 20;
-    private static final long SECOND_NANOSECONDS = Duration.ofSeconds(1).toNanos();
+    private static final long SECOND_NANOS = Duration.ofSeconds(1).toNanos();
     private static final long WAIT_SECONDS = 10;
     private static final int MAXIMUM_ARRAY_LAYERS = 2048;
 
@@ -118,9 +118,9 @@ final class ResidencyPoolTest {
     }
 
     private static @NotNull SpriteSheet createBlockSheet() {
-        SpriteLayout layout = SpriteLayout.builder(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE)
-                                          .addFrame(new SpriteFrame(0, 0, BLOCK_SIZE, BLOCK_SIZE, 0, 0))
-                                          .build();
+        SpriteLayout layout = new SpriteLayout.Builder(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE)
+                .addFrame(new SpriteFrame(0, 0, BLOCK_SIZE, BLOCK_SIZE, 0, 0))
+                .build();
         BlockStorage blocks = BlockStorage.of(TexelFormat.BC3, BLOCK_SIZE, BLOCK_SIZE, List.of(ByteContent.copyOf(new byte[BC3_BLOCK_BYTES])));
 
         return new SpriteSheet(layout, List.of(SheetLayer.of(LayerRoles.COLOR, blocks)));
@@ -189,7 +189,7 @@ final class ResidencyPoolTest {
         Assertions.assertEquals(0, pool.getProgress());
 
         this.residency.endFrame();
-        this.uploads.commitOnRenderThread(SECOND_NANOSECONDS);
+        this.uploads.commitOnRenderThread(SECOND_NANOS);
         this.residency.beginFrame();
 
         Assertions.assertNotNull(entry.acquire(COLOR));
@@ -232,7 +232,7 @@ final class ResidencyPoolTest {
 
             pool.setBeforeCommit(flushes::incrementAndGet);
             threadUploads.submit(blocker, UploadPriority.NEEDED);
-            threadUploads.commitOnRenderThread(SECOND_NANOSECONDS);
+            threadUploads.commitOnRenderThread(SECOND_NANOS);
 
             Assertions.assertTrue(blocker.entered.await(WAIT_SECONDS, TimeUnit.SECONDS), "the commit thread holds the first upload");
             Assertions.assertTrue(threadUploads.hasCommitThread());
@@ -285,7 +285,7 @@ final class ResidencyPoolTest {
 
             Assertions.assertEquals(0, pool.getProgress());
 
-            threadUploads.commitOnRenderThread(SECOND_NANOSECONDS);
+            threadUploads.commitOnRenderThread(SECOND_NANOS);
 
             Assertions.assertTrue(blocker.entered.await(WAIT_SECONDS, TimeUnit.SECONDS), "the commit thread holds the second upload");
 

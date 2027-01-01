@@ -28,7 +28,7 @@ public abstract class LoadingScene implements ClientScene {
     /**
      * The time the tasks of the scene that loads get each frame in nanoseconds.
      */
-    protected static final long LOADING_BUDGET_NANOSECONDS = 12_000_000L;
+    protected static final long LOADING_BUDGET_NANOS = 12_000_000L;
 
     private final @NotNull LoadingService loading;
 
@@ -84,7 +84,7 @@ public abstract class LoadingScene implements ClientScene {
     }
 
     /**
-     * Finds the scene that loads. The default finds the scene this scene covers ({@link SceneSwitcher#getCoveredScene}).
+     * Finds the scene that loads. The default finds the scene this scene covers ({@link SceneSwitcher#findCoveredScene}).
      *
      * @return the scene, or {@code null} if none loads now, so the loading scene only shows
      */
@@ -95,11 +95,11 @@ public abstract class LoadingScene implements ClientScene {
     private @Nullable ClientScene findCoveredScene() {
         SceneClient current = this.client;
 
-        if (current == null || current.getScenes().getScene() != this) {
+        if (current == null || current.getScenes().findScene() != this) {
             return null;
         }
 
-        return current.getScenes().getCoveredScene();
+        return current.getScenes().findCoveredScene();
     }
 
 
@@ -154,7 +154,7 @@ public abstract class LoadingScene implements ClientScene {
      * Advances the tasks of the scene that loads by one frame. Called at each update while a scene loads.
      * <p>
      * The default prepares the scene ({@link Scene#prepare}) when no task runs, and ends the loading when the scene queues none. Otherwise it
-     * advances the tasks within {@link #LOADING_BUDGET_NANOSECONDS}; the frame of the last step still shows the loading scene.
+     * advances the tasks within {@link #LOADING_BUDGET_NANOS}; the frame of the last step still shows the loading scene.
      *
      * @param scene the scene that loads
      * @param time  the client time in milliseconds
@@ -169,7 +169,7 @@ public abstract class LoadingScene implements ClientScene {
             return false;
         }
 
-        this.loading.advance(LOADING_BUDGET_NANOSECONDS);
+        this.loading.advance(LOADING_BUDGET_NANOS);
 
         return true;
     }

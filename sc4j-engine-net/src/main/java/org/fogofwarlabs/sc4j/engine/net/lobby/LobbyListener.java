@@ -54,7 +54,7 @@ public interface LobbyListener<A> {
      *
      * @param line the chat line
      */
-    default void onChatLine(@NotNull LobbyChatLine line) {
+    default void onChatLine(@NotNull RoomChatLine line) {
     }
 
     /**

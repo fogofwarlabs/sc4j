@@ -85,7 +85,7 @@ final class RuntimeCommandTest {
                                 command.toArguments());
         Assertions.assertEquals(directory.resolve("tmp"), command.findTemporaryDirectory());
         Assertions.assertEquals(Map.of(VARIABLE_NAME, "secret"), command.getEnvironment());
-        Assertions.assertEquals(directory, command.getWorkingDirectory());
+        Assertions.assertEquals(directory, command.findWorkingDirectory());
         Assertions.assertTrue(command.describe().endsWith(" main.Main --mod \"my mod.jar\""), command.describe());
         Assertions.assertFalse(command.describe().contains("secret"), "the environment stays off the description");
     }

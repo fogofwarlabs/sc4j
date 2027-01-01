@@ -146,7 +146,7 @@ public final class CommandTurn {
     /**
      * @return the player the sending participant plays, or {@code null} for an observer, whose turn carries no command
      */
-    public @Nullable Player getPlayer() {
+    public @Nullable Player findPlayer() {
         return this.player;
     }
 

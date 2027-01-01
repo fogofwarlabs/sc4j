@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.resource.text;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,7 +13,29 @@ import org.jetbrains.annotations.Nullable;
  * pixels is the scale times the {@linkplain OutlineMetrics#getUnitsPerEm() units per em}. The platform gives the reader of font files
  * ({@code ClientPlatform.getOutlineFontReader()}).
  */
+@OpenToMods("Draws text into memory.")
 public interface OutlineFont extends AutoCloseable {
+    /**
+     * The longest side of a glyph image in pixels.
+     */
+    int MAXIMUM_IMAGE_EXTENT = 4096;
+
+    /**
+     * Checks the size of a glyph image before its memory is allocated.
+     *
+     * @param width  the width in pixels
+     * @param height the height in pixels
+     * @throws IllegalArgumentException if a side is negative, longer than {@link #MAXIMUM_IMAGE_EXTENT} or not a number
+     */
+    static void checkImageSize(double width, double height) {
+        // Every comparison with a value that is not a number is false.
+        if (!(width >= 0 && width <= MAXIMUM_IMAGE_EXTENT && height >= 0 && height <= MAXIMUM_IMAGE_EXTENT)) {
+            throw Exceptions.newIllegalArgumentException("A glyph image of {0} by {1} pixels is not within {2} by {2} pixels.", width, height,
+                                                         MAXIMUM_IMAGE_EXTENT);
+        }
+    }
+
+
     /**
      * @return the line metrics in font units
      */
@@ -66,6 +90,7 @@ public interface OutlineFont extends AutoCloseable {
      * @param codePoint the Unicode code point
      * @param scale     the pixels per font unit, greater than {@code 0}
      * @return the coverage image, {@link GlyphImage#EMPTY} if the glyph has no outline
+     * @throws IllegalArgumentException if a side of the image would be longer than {@link #MAXIMUM_IMAGE_EXTENT} pixels
      */
     @NotNull GlyphImage renderCoverage(int codePoint, float scale);
 
@@ -80,6 +105,7 @@ public interface OutlineFont extends AutoCloseable {
      * @param edgeValue     the value on the outline, {@code 0} to {@code 255}
      * @param distanceScale the value added per pixel of distance
      * @return the distance field image, {@link GlyphImage#EMPTY} if the glyph has no outline
+     * @throws IllegalArgumentException if a side of the image would be longer than {@link #MAXIMUM_IMAGE_EXTENT} pixels
      */
     @NotNull GlyphImage renderDistanceField(int codePoint, float scale, int padding, int edgeValue, float distanceScale);
 

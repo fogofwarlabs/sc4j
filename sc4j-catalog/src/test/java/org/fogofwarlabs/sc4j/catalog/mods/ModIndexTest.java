@@ -41,7 +41,7 @@ final class ModIndexTest {
     @Test
     void parse_should_keep_the_valid_entries_in_file_order() throws IOException {
         List<ModIndexEntry> entries = ModIndex.parse(CATALOG.getBytes(StandardCharsets.UTF_8));
-        LocalizedText firstDescription = entries.get(0).getDescription();
+        LocalizedText firstDescription = entries.get(0).findDescription();
 
         Assertions.assertEquals(2, entries.size());
         Assertions.assertEquals("First Mod", entries.get(0).getName().get("en"));
@@ -51,7 +51,7 @@ final class ModIndexTest {
         Assertions.assertEquals("첫째.", firstDescription.get("ko-KR"));
         Assertions.assertEquals("Second Mod", entries.get(1).getName().get("ko"));
         Assertions.assertEquals("owner/second", entries.get(1).getRepository().toString());
-        Assertions.assertNull(entries.get(1).getDescription());
+        Assertions.assertNull(entries.get(1).findDescription());
     }
 
     @Test

@@ -127,7 +127,7 @@ public class PlacementLayer implements WorldLayer {
     /**
      * @return the building type whose footprint is shown, or {@code null} while none is shown
      */
-    public @Nullable UnitType getType() {
+    public @Nullable UnitType findType() {
         return this.type;
     }
 
@@ -155,7 +155,7 @@ public class PlacementLayer implements WorldLayer {
     /**
      * @return the drawer of the building's picture over the footprint, or {@code null} for the footprint alone
      */
-    public @Nullable PlacementGhost getGhost() {
+    public @Nullable PlacementGhost findGhost() {
         return this.ghost;
     }
 
@@ -260,7 +260,7 @@ public class PlacementLayer implements WorldLayer {
             return ActionVerdict.NOT_BUILDABLE;
         }
 
-        return rules.checkSite(this.builder, shown, this.getCenterX(), this.getCenterY(), this.view.getLocalPlayer());
+        return rules.checkSite(this.builder, shown, this.getCenterX(), this.getCenterY(), this.view.findLocalPlayer());
     }
 
     /**
@@ -303,14 +303,14 @@ public class PlacementLayer implements WorldLayer {
             return;
         }
 
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findLocalPlayer();
         List<Unit> units = shownSelection.getUnits();
 
         for (int index = 0; index < units.size(); index++) {
             Unit unit = units.get(index);
             UnitView unitView = this.view.getUnitView(unit);
 
-            if (!unitView.isPlaced() || player != null && unitView.getOwner() != player) {
+            if (!unitView.isPlaced() || player != null && unitView.findOwner() != player) {
                 continue;
             }
 
@@ -357,7 +357,7 @@ public class PlacementLayer implements WorldLayer {
                         continue;
                     }
 
-                    ActionVerdict verdict = rules.checkCell(siteBuilder, shown, centerX, centerY, column, row, this.view.getLocalPlayer());
+                    ActionVerdict verdict = rules.checkCell(siteBuilder, shown, centerX, centerY, column, row, this.view.findLocalPlayer());
 
                     this.cellOutlines.outlineCell(viewport, grid, column, row, this.corners);
                     this.canvas.fillQuadrilateral(this.corners, verdict.isAllowed() ? this.placeableColor : this.blockedColor);

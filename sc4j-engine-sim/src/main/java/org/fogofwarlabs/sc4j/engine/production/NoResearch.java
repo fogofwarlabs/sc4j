@@ -39,7 +39,7 @@ public final class NoResearch implements ResearchSystem, TickPhase {
      * @return {@code null}: no producer researches
      */
     @Override
-    public @Nullable TechType getResearchedTech(@NotNull Unit producer) {
+    public @Nullable TechType findResearchedTech(@NotNull Unit producer) {
         return null;
     }
 
@@ -50,7 +50,7 @@ public final class NoResearch implements ResearchSystem, TickPhase {
      * @return {@code null}: no producer researches
      */
     @Override
-    public @Nullable UpgradeType getResearchedUpgrade(@NotNull Unit producer) {
+    public @Nullable UpgradeType findResearchedUpgrade(@NotNull Unit producer) {
         return null;
     }
 

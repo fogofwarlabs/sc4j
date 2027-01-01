@@ -273,7 +273,7 @@ public final class PresenceContent {
     /**
      * @return the player's settled network coordinate, or {@code null} if it had none
      */
-    public @Nullable NetworkCoordinate getCoordinate() {
+    public @Nullable NetworkCoordinate findCoordinate() {
         return this.coordinate;
     }
 

@@ -524,6 +524,6 @@ final class AnimationRunnerTest {
         Assertions.assertFalse(runner.start(scenario.getState(), unit, empty, AnimationKind.IDLE));
         Assertions.assertFalse(runner.start(scenario.getState(), unit, scenario.getSet(), AnimationKind.WALK));
         Assertions.assertTrue(scenario.getState().isRunning(unit));
-        Assertions.assertSame(AnimationKind.IDLE, scenario.getState().getAnimationKind(unit));
+        Assertions.assertSame(AnimationKind.IDLE, scenario.getState().findAnimationKind(unit));
     }
 }

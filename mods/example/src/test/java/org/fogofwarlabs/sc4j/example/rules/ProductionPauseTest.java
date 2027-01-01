@@ -39,7 +39,7 @@ final class ProductionPauseTest {
             Assertions.assertNotNull(hall);
             Assertions.assertNotNull(worker);
 
-            UnitType workerType = worker.getType();
+            UnitType workerType = worker.findType();
 
             Assertions.assertNotNull(workerType);
 

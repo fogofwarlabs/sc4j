@@ -1,0 +1,8 @@
+# The layers of this module from the lowest up: a package imports only its own and lower layers (layerCheck).
+values: math random player state state.snapshot column entity entity.pool content.type pool script
+content: content.value content.economy content.property map.grid
+core: game game.system game.tick content.definition content.registry content.table rules.combat rules.modifier event command lifecycle map terrain animation animation.instruction simulation
+systems: action spatial path movement collision visibility economy rules.requirement rules.requirement.declarative combat projectile order production cargo ability status animation.system animation.effect trigger trigger.condition trigger.action
+rules: rules computer pack map.format.json
+sessions: session lockstep rollback timeline file replay save map.storage
+measurement: profile

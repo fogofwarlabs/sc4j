@@ -85,8 +85,8 @@ final class StandardPromptTest {
             scenario.start(scene);
             check.run(client, scenario.getStandard());
 
-            Assertions.assertSame(scene, client.getScenes().getScene());
-            Assertions.assertNull(client.getScenes().getPendingScene());
+            Assertions.assertSame(scene, client.getScenes().findScene());
+            Assertions.assertNull(client.getScenes().findPendingScene());
             Assertions.assertFalse(client.isQuitRequested());
         }
     }

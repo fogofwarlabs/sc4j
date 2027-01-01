@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.platform;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
@@ -44,6 +45,7 @@ public interface ClientPlatform {
      * @return the created {@link ClientHost} instance, closed by the caller
      * @throws IllegalStateException if the window system cannot be initialized
      */
+    @OpenToMods("The window of the game itself.")
     @NotNull ClientHost createHost();
 
     /**
@@ -52,5 +54,6 @@ public interface ClientPlatform {
      * @return the opened device, closed by the caller
      * @throws IllegalStateException if no output can be opened
      */
+    @OpenToMods("Plays sound only.")
     @NotNull AudioDevice openAudio();
 }

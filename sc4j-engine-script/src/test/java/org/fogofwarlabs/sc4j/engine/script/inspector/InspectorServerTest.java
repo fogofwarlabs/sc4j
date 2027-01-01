@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.script.inspector;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.engine.script.WasmtimeTestResources;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -22,7 +23,7 @@ import java.util.Map;
  * loopback address it listens on and the close of its parent scope.
  */
 final class InspectorServerTest {
-    private static final int CONNECT_TIMEOUT_MILLISECONDS = 2_000;
+    private static final int CONNECT_TIMEOUT_MILLIS = 2_000;
     private static final @NotNull String CLIENT_KEY = "dGhlIHNhbXBsZSBub25jZQ==";
     private static final @NotNull String INSPECTOR_NAME = "Test inspector";
 
@@ -37,7 +38,7 @@ final class InspectorServerTest {
      */
     private static @NotNull String request(int port, @NotNull String request, boolean headerOnly) throws IOException {
         try (Socket socket = new Socket(ScriptInspector.HOST, port)) {
-            socket.setSoTimeout(CONNECT_TIMEOUT_MILLISECONDS * 5);
+            socket.setSoTimeout(CONNECT_TIMEOUT_MILLIS * 5);
             socket.getOutputStream().write(request.getBytes(StandardCharsets.ISO_8859_1));
             socket.getOutputStream().flush();
 
@@ -100,7 +101,7 @@ final class InspectorServerTest {
 
     @Test
     void discovery_answers_the_version_and_the_target_list() throws IOException {
-        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, InspectorTestResources.getWork());
+        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, WasmtimeTestResources.getWork());
         int port = inspector.start(0);
 
         try {
@@ -122,18 +123,21 @@ final class InspectorServerTest {
                 Assertions.assertEquals("ws://127.0.0.1:" + port + "/" + id, target.get("webSocketDebuggerUrl"));
                 Assertions.assertEquals("devtools://devtools/bundled/js_app.html?experiments=true&v8only=true&ws=127.0.0.1:" + port + "/" + id,
                                         target.get("devtoolsFrontendUrl"));
-                Assertions.assertEquals(target.get("devtoolsFrontendUrl"), inspector.getFrontendUrl());
+                Assertions.assertEquals(target.get("devtoolsFrontendUrl"), inspector.findFrontendUrl());
+                Assertions.assertEquals(target.get("webSocketDebuggerUrl"), inspector.findSocketUrl());
+                Assertions.assertEquals(target.get("webSocketDebuggerUrl"), versionBody.get("webSocketDebuggerUrl"));
             }
         } finally {
             inspector.stop();
         }
 
         Assertions.assertFalse(inspector.isRunning());
+        Assertions.assertNull(inspector.findSocketUrl());
     }
 
     @Test
     void requests_of_other_hosts_and_origins_are_refused() throws IOException, InterruptedException {
-        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, InspectorTestResources.getWork());
+        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, WasmtimeTestResources.getWork());
         int port = inspector.start(0);
 
         try {
@@ -155,7 +159,7 @@ final class InspectorServerTest {
 
     @Test
     void the_web_socket_handshake_needs_the_target_id_and_a_key() throws IOException, InterruptedException {
-        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, InspectorTestResources.getWork());
+        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, WasmtimeTestResources.getWork());
         int port = inspector.start(0);
 
         try {
@@ -179,7 +183,7 @@ final class InspectorServerTest {
 
     @Test
     void the_server_listens_on_the_loopback_address_only() throws IOException {
-        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, InspectorTestResources.getWork());
+        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, WasmtimeTestResources.getWork());
         int port = inspector.start(0);
 
         try {
@@ -191,14 +195,14 @@ final class InspectorServerTest {
 
                     try (Socket socket = new Socket()) {
                         Assertions.assertThrows(IOException.class,
-                                                () -> socket.connect(new InetSocketAddress(address, port), CONNECT_TIMEOUT_MILLISECONDS),
+                                                () -> socket.connect(new InetSocketAddress(address, port), CONNECT_TIMEOUT_MILLIS),
                                                 address::toString);
                     }
                 }
             }
 
             try (Socket socket = new Socket()) {
-                socket.connect(new InetSocketAddress(ScriptInspector.HOST, port), CONNECT_TIMEOUT_MILLISECONDS);
+                socket.connect(new InetSocketAddress(ScriptInspector.HOST, port), CONNECT_TIMEOUT_MILLIS);
             }
         } finally {
             inspector.stop();
@@ -207,7 +211,7 @@ final class InspectorServerTest {
 
     @Test
     void closing_the_parent_scope_closes_the_server() throws IOException {
-        WorkScope parent = InspectorTestResources.getWork().openChild("inspector");
+        WorkScope parent = WasmtimeTestResources.getWork().openChild("inspector");
         ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, parent);
         InspectorServer server = InspectorServer.start(inspector, 0, "target", parent);
         InetSocketAddress address = new InetSocketAddress(ScriptInspector.HOST, server.getPort());
@@ -215,7 +219,7 @@ final class InspectorServerTest {
         parent.close();
 
         try (Socket socket = new Socket()) {
-            Assertions.assertThrows(IOException.class, () -> socket.connect(address, CONNECT_TIMEOUT_MILLISECONDS));
+            Assertions.assertThrows(IOException.class, () -> socket.connect(address, CONNECT_TIMEOUT_MILLIS));
         }
     }
 }

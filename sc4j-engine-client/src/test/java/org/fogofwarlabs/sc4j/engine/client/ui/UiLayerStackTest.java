@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -164,8 +166,8 @@ final class UiLayerStackTest {
         }
 
         @Override
-        protected void onPressCanceled() {
-            this.events.add("canceled");
+        protected void onPressCancelled() {
+            this.events.add("cancelled");
         }
     }
 
@@ -210,13 +212,15 @@ final class UiLayerStackTest {
     }
 
     /**
-     * Keeps the files dropped onto it and takes every press on it.
+     * Keeps the files and folders dropped onto it and takes every press on it.
      */
     private static final class DropTarget extends Widget {
-        private final @NotNull List<Path> dropped;
+        private final @NotNull List<LocalFile> droppedFiles;
+        private final @NotNull List<LocalFolder> droppedFolders;
 
         private DropTarget() {
-            this.dropped = new ArrayList<>();
+            this.droppedFiles   = new ArrayList<>();
+            this.droppedFolders = new ArrayList<>();
         }
 
         @Override
@@ -225,8 +229,9 @@ final class UiLayerStackTest {
         }
 
         @Override
-        public boolean handleFilesDropped(@NotNull List<Path> files) {
-            this.dropped.addAll(files);
+        public boolean handleFilesDropped(@NotNull List<@NotNull LocalFile> files, @NotNull List<@NotNull LocalFolder> folders) {
+            this.droppedFiles.addAll(files);
+            this.droppedFolders.addAll(folders);
 
             return true;
         }
@@ -281,20 +286,20 @@ final class UiLayerStackTest {
         click(stack, 5, 5);
 
         Assertions.assertEquals(List.of("panel", "screen"), activated, "the modal popup blocks the layers under it");
-        Assertions.assertSame(popup, stack.getModal());
+        Assertions.assertSame(popup, stack.findModal());
         Assertions.assertTrue(stack.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.A, 0)), "a modal layer takes every key");
 
         click(stack, 205, 205);
         stack.handleInput(InputEvent.createPointerMoved(205, 205));
 
         Assertions.assertEquals(List.of("panel", "screen", "popup"), activated);
-        Assertions.assertSame(popup.getChildren().getFirst(), popup.getHovered());
-        Assertions.assertNull(screen.getHovered());
+        Assertions.assertSame(popup.getChildren().getFirst(), popup.findHovered());
+        Assertions.assertNull(screen.findHovered());
 
         stack.remove(popup);
 
-        Assertions.assertSame(panel, stack.getTop());
-        Assertions.assertNull(stack.getModal());
+        Assertions.assertSame(panel, stack.findTop());
+        Assertions.assertNull(stack.findModal());
     }
 
     @Test
@@ -360,7 +365,7 @@ final class UiLayerStackTest {
 
         stack.handleInput(InputEvent.createPointerMoved(disabledX, y));
 
-        Assertions.assertSame(disabled, layer.getHovered(), "the disabled widget shows hover");
+        Assertions.assertSame(disabled, layer.findHovered(), "the disabled widget shows hover");
         Assertions.assertFalse(stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, disabledX, y, false)),
                                "a press there belongs to the scene");
 
@@ -368,7 +373,7 @@ final class UiLayerStackTest {
         stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, firstX, y, false));
         stack.handleInput(InputEvent.createPointerMoved(disabledX, y));
 
-        Assertions.assertSame(first, layer.getHovered(), "by default the hover stays during the press");
+        Assertions.assertSame(first, layer.findHovered(), "by default the hover stays during the press");
 
         stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, disabledX, y));
 
@@ -378,12 +383,12 @@ final class UiLayerStackTest {
         stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, firstX, y, false));
         stack.handleInput(InputEvent.createPointerMoved(disabledX, y));
 
-        Assertions.assertSame(disabled, layer.getHovered(), "the hover follows the pointer during the press");
-        Assertions.assertSame(first, layer.getPressed(), "the press stays on its widget");
+        Assertions.assertSame(disabled, layer.findHovered(), "the hover follows the pointer during the press");
+        Assertions.assertSame(first, layer.findPressed(), "the press stays on its widget");
 
         stack.handleInput(InputEvent.createPointerMoved(firstX, y));
 
-        Assertions.assertSame(first, layer.getHovered(), "the hover follows the pointer back to the pressed widget");
+        Assertions.assertSame(first, layer.findHovered(), "the hover follows the pointer back to the pressed widget");
 
         stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, firstX, y));
 
@@ -416,7 +421,7 @@ final class UiLayerStackTest {
         Assertions.assertSame(UiLayer.MoveRouting.PRESS_HOLDER, upper.getMoveRouting(), "the engine rule is the default");
         Assertions.assertEquals(1, pressed.drags);
         Assertions.assertEquals(0, upper.heldMoves, "the press holder takes the move through its input handling");
-        Assertions.assertNull(lower.getHovered(), "the press holder takes the move");
+        Assertions.assertNull(lower.findHovered(), "the press holder takes the move");
 
         stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, upperX, y));
 
@@ -428,20 +433,20 @@ final class UiLayerStackTest {
         Assertions.assertTrue(stack.handleInput(InputEvent.createPointerMoved(lowerX, y)));
         Assertions.assertEquals(2, pressed.drags, "the press holder still drags its widget");
         Assertions.assertEquals(1, upper.heldMoves, "the press holder's own handling of a held move drags it");
-        Assertions.assertSame(pressed, upper.getPressed());
-        Assertions.assertSame(lowerButton, lower.getHovered(), "the hover goes on to the layer under the pointer");
-        Assertions.assertNull(upper.getHovered());
+        Assertions.assertSame(pressed, upper.findPressed());
+        Assertions.assertSame(lowerButton, lower.findHovered(), "the hover goes on to the layer under the pointer");
+        Assertions.assertNull(upper.findHovered());
 
         stack.handleInput(InputEvent.createPointerMoved(upperX, y));
 
-        Assertions.assertSame(pressed, upper.getHovered(), "back over the holder, its hover follows the pointer");
-        Assertions.assertNull(lower.getHovered());
+        Assertions.assertSame(pressed, upper.findHovered(), "back over the holder, its hover follows the pointer");
+        Assertions.assertNull(lower.findHovered());
 
         stack.handleInput(InputEvent.createPointerMoved(lowerX, y));
         stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, lowerX, y));
 
         Assertions.assertEquals(List.of("upper"), activated, "the release goes to the press holder and away from its widget activates nothing");
-        Assertions.assertNull(upper.getPressed());
+        Assertions.assertNull(upper.findPressed());
     }
 
     @Test
@@ -495,21 +500,21 @@ final class UiLayerStackTest {
         stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, upperX, y, false));
         stack.handleInput(InputEvent.createButtonPressed(PointerButton.RIGHT, 0, lowerX, y, false));
 
-        Assertions.assertSame(upperButton, upper.getPressed(), "a press of another button keeps the held press");
+        Assertions.assertSame(upperButton, upper.findPressed(), "a press of another button keeps the held press");
 
         click(stack, lowerX, y);
 
-        Assertions.assertEquals(List.of("canceled"), upperButton.events, "the press whose release was lost ends as a cancel");
+        Assertions.assertEquals(List.of("cancelled"), upperButton.events, "the press whose release was lost ends as a cancel");
         Assertions.assertEquals(List.of("released on"), lowerButton.events, "the release goes to the widget the new press went to");
         Assertions.assertEquals(List.of("lower"), activated);
-        Assertions.assertNull(upper.getPressed());
+        Assertions.assertNull(upper.findPressed());
 
         stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, upperX, y, false));
 
         Assertions.assertFalse(stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, outside, outside, false)));
         Assertions.assertFalse(stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, outside, outside)),
                                "a press under the layers ends the held press, so its release goes on to the scene");
-        Assertions.assertEquals(List.of("canceled", "canceled"), upperButton.events);
+        Assertions.assertEquals(List.of("cancelled", "cancelled"), upperButton.events);
     }
 
     @Test
@@ -562,7 +567,7 @@ final class UiLayerStackTest {
 
         stack.handleInput(InputEvent.createPointerMoved(SPACE_LEFT + buttonX * SPACE_SCALE, SPACE_TOP + buttonY * SPACE_SCALE));
 
-        Assertions.assertSame(button, dialog.getHovered(), "the hover is found in the layer's space");
+        Assertions.assertSame(button, dialog.findHovered(), "the hover is found in the layer's space");
 
         click(stack, SPACE_LEFT + buttonX * SPACE_SCALE, SPACE_TOP + buttonY * SPACE_SCALE);
 
@@ -599,7 +604,7 @@ final class UiLayerStackTest {
 
         Assertions.assertTrue(stack.isTakingText());
         Assertions.assertTrue(stack.handleInput(composed));
-        Assertions.assertEquals(COMPOSED, input.getComposition().getText());
+        Assertions.assertEquals(COMPOSED, input.findComposition().getText());
         Assertions.assertTrue(stack.handleInput(InputEvent.createCompositionCommitted(COMPOSED)));
         Assertions.assertEquals(COMPOSED, input.getText());
 
@@ -617,7 +622,7 @@ final class UiLayerStackTest {
 
         form.setFocused(null);
 
-        Assertions.assertNull(input.getComposition(), "losing the focus forgets the composition");
+        Assertions.assertNull(input.findComposition(), "losing the focus forgets the composition");
         Assertions.assertFalse(stack.isTakingText());
     }
 
@@ -627,17 +632,19 @@ final class UiLayerStackTest {
         UiLayerStack stack = new UiLayerStack();
         UiLayer screen = createLayer("screen", 0, 0, false, activated);
         DropTarget target = new DropTarget();
-        List<Path> files = List.of(Path.of("game.rep"));
+        List<LocalFile> files = List.of(LocalFile.of(Path.of("game.rep")));
+        List<LocalFolder> folders = List.of(LocalFolder.of(Path.of("maps")));
 
         target.setBounds(BUTTON_SIZE, BUTTON_SIZE, BUTTON_SIZE, BUTTON_SIZE);
         screen.add(target);
 
         stack.push(screen);
 
-        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(files, BUTTON_SIZE + 1, BUTTON_SIZE + 1)));
-        Assertions.assertEquals(files, target.dropped);
-        Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, 1, 1)), "a button takes no drop and is not solid");
-        Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, SURFACE_SIZE - 1, SURFACE_SIZE - 1)));
+        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(files, folders, BUTTON_SIZE + 1, BUTTON_SIZE + 1)));
+        Assertions.assertEquals(files, target.droppedFiles);
+        Assertions.assertEquals(folders, target.droppedFolders);
+        Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, List.of(), 1, 1)), "a button takes no drop and is not solid");
+        Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, List.of(), SURFACE_SIZE - 1, SURFACE_SIZE - 1)));
         Assertions.assertTrue(activated.isEmpty());
     }
 }

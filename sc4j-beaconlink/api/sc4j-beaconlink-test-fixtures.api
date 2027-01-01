@@ -21,6 +21,7 @@ public final class org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario i
   public static org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration createNodeConfiguration();
   public static org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration$Builder createNodeBuilder();
   public static org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode listed(org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint openEndpoint() throws java.io.IOException;
   public void addPollAction(org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario$PollAction);
   public void advance(long) throws java.io.IOException;
   public void advanceUntil(java.util.function.BooleanSupplier, long, java.lang.String) throws java.io.IOException;
@@ -62,12 +63,12 @@ public final class org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat impleme
 public final class org.fogofwarlabs.sc4j.beaconlink.test.nat.NatEndpoint implements org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint {
   public int getMaximumDatagramLength();
   public java.lang.Object receive(java.nio.ByteBuffer) throws java.io.IOException;
-  public java.net.InetSocketAddress getLocalAddress();
-  public java.net.InetSocketAddress receive(java.nio.ByteBuffer) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat getNat();
+  public org.fogofwarlabs.sc4j.net.NetworkAddress getLocalAddress();
+  public org.fogofwarlabs.sc4j.net.NetworkAddress receive(java.nio.ByteBuffer) throws java.io.IOException;
   public void close() throws java.io.IOException;
   public void send(java.nio.ByteBuffer, java.lang.Object) throws java.io.IOException;
-  public void send(java.nio.ByteBuffer, java.net.InetSocketAddress) throws java.io.IOException;
+  public void send(java.nio.ByteBuffer, org.fogofwarlabs.sc4j.net.NetworkAddress) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType> {

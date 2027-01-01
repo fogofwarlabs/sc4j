@@ -64,7 +64,7 @@ public class CastBehavior implements OrderBehavior<OrderContext> {
     public void start(@NotNull OrderContext context, @NotNull Unit unit) {
         Game game = context.getGame();
         OrderSystem orders = context.getOrders();
-        OrderType ability = orders.getOrderType(unit);
+        OrderType ability = orders.findOrderType(unit);
 
         if (ability == null || !unit.isInWorld() || isAimedAtCaster(game, ability)) {
             return;
@@ -72,7 +72,7 @@ public class CastBehavior implements OrderBehavior<OrderContext> {
 
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
         OrderTarget target = this.readTarget(context, unit);
-        Unit targetUnit = target.getUnit();
+        Unit targetUnit = target.findUnit();
 
         if (this.abilities.isInRange(unit, ability, target)) {
             movement.stop(unit);
@@ -93,7 +93,7 @@ public class CastBehavior implements OrderBehavior<OrderContext> {
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
         Game game = context.getGame();
         OrderSystem orders = context.getOrders();
-        OrderType ability = orders.getOrderType(unit);
+        OrderType ability = orders.findOrderType(unit);
 
         if (ability == null) {
             orders.finishOrder(unit);
@@ -108,7 +108,7 @@ public class CastBehavior implements OrderBehavior<OrderContext> {
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
         boolean aimedAtCaster = isAimedAtCaster(game, ability);
         OrderTarget target = aimedAtCaster ? OrderTarget.NONE : this.readTarget(context, unit);
-        Unit targetUnit = target.getUnit();
+        Unit targetUnit = target.findUnit();
 
         if (!this.abilities.check(unit, ability, target).isAllowed()) {
             movement.stop(unit);
@@ -135,7 +135,7 @@ public class CastBehavior implements OrderBehavior<OrderContext> {
     private @NotNull OrderTarget readTarget(@NotNull OrderContext context, @NotNull Unit unit) {
         OrderSystem orders = context.getOrders();
         MutableOrderTarget target = context.getScratchTarget();
-        Unit targetUnit = orders.getOrderTargetUnit(unit);
+        Unit targetUnit = orders.findOrderTargetUnit(unit);
 
         if (targetUnit != null) {
             return target.setUnit(targetUnit).setOperand(orders.findOrderOperand(unit));

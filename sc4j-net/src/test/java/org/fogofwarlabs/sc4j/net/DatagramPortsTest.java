@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
@@ -20,11 +19,11 @@ final class DatagramPortsTest {
     private static final int GAME_PORT = 2;
     private static final int UNOPENED_PORT = 0x20;
 
-    private static void send(@NotNull DatagramLink<InetSocketAddress> port, @NotNull String text, @NotNull InetSocketAddress target) throws IOException {
+    private static void send(@NotNull DatagramLink<NetworkAddress> port, @NotNull String text, @NotNull NetworkAddress target) throws IOException {
         port.send(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)), target);
     }
 
-    private static @NotNull String receive(@NotNull DatagramLink<InetSocketAddress> port) throws IOException {
+    private static @NotNull String receive(@NotNull DatagramLink<NetworkAddress> port) throws IOException {
         ByteBuffer buffer = ByteBuffer.allocate(port.getMaximumDatagramLength());
 
         return port.receive(buffer) == null ? "" : new String(buffer.array(), 0, buffer.position(), StandardCharsets.UTF_8);
@@ -35,14 +34,14 @@ final class DatagramPortsTest {
         InMemoryDatagramNetwork network = new InMemoryDatagramNetwork();
         DatagramEndpoint leftEndpoint = network.open();
         DatagramEndpoint rightEndpoint = network.open();
-        InetSocketAddress left = leftEndpoint.getLocalAddress();
+        NetworkAddress left = leftEndpoint.getLocalAddress();
 
-        try (DatagramPorts<InetSocketAddress> leftPorts = new DatagramPorts<>(leftEndpoint);
-             DatagramPorts<InetSocketAddress> rightPorts = new DatagramPorts<>(rightEndpoint)) {
-            DatagramLink<InetSocketAddress> leftLobby = leftPorts.open(LOBBY_PORT);
-            DatagramLink<InetSocketAddress> leftGame = leftPorts.open(GAME_PORT);
-            DatagramLink<InetSocketAddress> rightLobby = rightPorts.open(LOBBY_PORT);
-            DatagramLink<InetSocketAddress> rightGame = rightPorts.open(GAME_PORT);
+        try (DatagramPorts<NetworkAddress> leftPorts = new DatagramPorts<>(leftEndpoint);
+             DatagramPorts<NetworkAddress> rightPorts = new DatagramPorts<>(rightEndpoint)) {
+            DatagramLink<NetworkAddress> leftLobby = leftPorts.open(LOBBY_PORT);
+            DatagramLink<NetworkAddress> leftGame = leftPorts.open(GAME_PORT);
+            DatagramLink<NetworkAddress> rightLobby = rightPorts.open(LOBBY_PORT);
+            DatagramLink<NetworkAddress> rightGame = rightPorts.open(GAME_PORT);
 
             send(rightPorts.open(UNOPENED_PORT), "nobody", left);
             send(rightLobby, "first lobby", left);
@@ -67,7 +66,7 @@ final class DatagramPortsTest {
             Assertions.assertEquals("", receive(leftLobby), "the closed port's datagram is dropped");
             Assertions.assertThrows(IOException.class, () -> receive(leftGame));
 
-            DatagramLink<InetSocketAddress> reopened = leftPorts.open(GAME_PORT);
+            DatagramLink<NetworkAddress> reopened = leftPorts.open(GAME_PORT);
 
             send(rightGame, "again", left);
 

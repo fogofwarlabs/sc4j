@@ -372,6 +372,31 @@ public final class MachineInputRecord {
     }
 
     /**
+     * Copies the live values of every source, for {@link #setValues}.
+     *
+     * @return the values
+     */
+    @ApiStatus.Internal
+    public byte @NotNull [] copyValues() {
+        this.captureValues();
+
+        return Arrays.copyOf(this.writer.getBuffer(), this.writer.getLength());
+    }
+
+    /**
+     * Sets the live values of every source and drops live values a restore kept.
+     *
+     * @param values the values ({@link #copyValues()})
+     */
+    @ApiStatus.Internal
+    public void setValues(byte @NotNull [] values) {
+        this.liveKept    = false;
+        this.liveApplied = false;
+
+        this.applyValues(values, values.length);
+    }
+
+    /**
      * Drops the frames from a tick on.
      *
      * @param tick the game's tick, the first tick of the new course

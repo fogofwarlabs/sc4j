@@ -68,7 +68,7 @@ public final class SessionProfile {
 
 
     /**
-     * Measures a game session: the pacer's ticks, the state of the session's network session ({@link GameSession#getNetworkStatus()}) and
+     * Measures a game session: the pacer's ticks, the state of the session's network session ({@link GameSession#findNetworkStatus()}) and
      * the costs of its timeline ({@link SessionStatus#findTimelineCosts()}). The pacer and the sources measured before are detached first.
      * Starts a session of the profile unless one runs, so a game session measured again, such as the new game of a replay restarted for a seek
      * back, goes on in the same session of the profile.
@@ -77,7 +77,7 @@ public final class SessionProfile {
      * @param pacer   the pacer of the session's ticks, or {@code null} for a loop that runs its ticks through {@link #getPacerProfile()}
      */
     public void start(@NotNull GameSession session, @Nullable SimulationPacer pacer) {
-        SessionStatus status = session.getNetworkStatus();
+        SessionStatus status = session.findNetworkStatus();
 
         this.detach();
 
@@ -132,7 +132,7 @@ public final class SessionProfile {
     public void detach() {
         SimulationPacer current = this.pacer;
 
-        if (current != null && current.getObserver() == this.pacerProfile) {
+        if (current != null && current.findObserver() == this.pacerProfile) {
             current.setObserver(null);
         }
 

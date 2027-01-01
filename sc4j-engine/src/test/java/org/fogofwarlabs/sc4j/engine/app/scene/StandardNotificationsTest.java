@@ -197,12 +197,12 @@ final class StandardNotificationsTest {
             GameSceneScenario.RecordingLook look = scenario.getLook();
             AppTexts texts = scenario.getStandard().getTexts();
             int interval = (int) driver.game.getDefinition().getTickRate()
-                                            .toTicks(StandardNotifications.ATTACK_INTERVAL_MILLISECONDS * MICROSECONDS_PER_MILLISECOND);
+                                            .toTicks(StandardNotifications.ATTACK_INTERVAL_MILLIS * MICROSECONDS_PER_MILLISECOND);
 
             driver.runTick();
 
             UnitView keep = driver.findKeep(scenario);
-            MinimapPings pings = Assertions.assertInstanceOf(Minimap.class, driver.scene.getScreen().getHud().getMinimapDisplay()).getPings();
+            MinimapPings pings = Assertions.assertInstanceOf(Minimap.class, driver.scene.getScreen().getHud().findMinimapDisplay()).getPings();
             int attackTick = driver.getTick();
 
             driver.damage(keep.getUnit());

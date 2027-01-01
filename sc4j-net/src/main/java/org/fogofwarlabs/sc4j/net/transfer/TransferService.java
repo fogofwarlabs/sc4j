@@ -30,7 +30,7 @@ import java.util.*;
  * refuses more requests.
  * <p>
  * The datagrams are big-endian and start with the magic {@code 0x5354} and the protocol version. The service is not thread-safe and never
- * blocks: its owner calls {@link #update()} from its loop, as often as it runs the other protocols of the link. The service owns the link
+ * blocks: its owner calls {@link #poll()} from its loop, as often as it runs the other protocols of the link. The service owns the link
  * and closes it.
  *
  * @param <A> the type of the peers' addresses on the link
@@ -291,7 +291,7 @@ public final class TransferService<A> implements Closeable {
      * @throws IOException           if the link fails
      * @throws IllegalStateException if the service is closed
      */
-    public void update() throws IOException {
+    public void poll() throws IOException {
         this.checkOpen();
 
         long nowMillis = this.clock.getMillis();
@@ -367,7 +367,7 @@ public final class TransferService<A> implements Closeable {
                 }
 
                 if (download != null) {
-                    download.fail(TransferFailure.CANCELED_BY_PEER, nowMillis);
+                    download.fail(TransferFailure.CANCELLED_BY_PEER, nowMillis);
                 }
             }
             default -> {

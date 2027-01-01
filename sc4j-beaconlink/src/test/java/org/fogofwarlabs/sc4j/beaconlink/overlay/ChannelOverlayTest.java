@@ -127,13 +127,13 @@ final class ChannelOverlayTest {
     }
 
     private static boolean isOpen(@NotNull BeaconLinkClient client, @NotNull BeaconLinkClient other) {
-        ParticipantChannel channel = client.getOverlay().getChannel(other.getParticipant());
+        ParticipantChannel channel = client.getOverlay().findChannel(other.getParticipant());
 
         return channel != null && channel.getState() == ChannelState.OPEN;
     }
 
     private static @NotNull ParticipantChannel requireChannel(@NotNull BeaconLinkClient client, @NotNull BeaconLinkClient other) {
-        ParticipantChannel channel = client.getOverlay().getChannel(other.getParticipant());
+        ParticipantChannel channel = client.getOverlay().findChannel(other.getParticipant());
 
         Assertions.assertNotNull(channel, "the overlay holds a channel to the participant");
 
@@ -166,7 +166,7 @@ final class ChannelOverlayTest {
     private @NotNull BeaconLinkClient openClient(@NotNull PeerSocket node, @NotNull LoopbackNat nat) throws IOException {
         BeaconLinkClient client = this.scenario.openClient(IDENTITY, List.of(ClientScenario.listed(node)), nat.openEndpoint());
 
-        this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
+        this.scenario.await(() -> client.findObservedAddress() != null, "the client registers");
 
         return client;
     }
@@ -208,7 +208,7 @@ final class ChannelOverlayTest {
                                    "the channel through the cut NAT is lost");
         nat.setLossRate(NONE_LOST);
 
-        Assertions.assertEquals(ChannelFailure.CONNECTION_LOST, channel.getFailure());
+        Assertions.assertEquals(ChannelFailure.CONNECTION_LOST, channel.findFailure());
     }
 
     @Test
@@ -250,7 +250,7 @@ final class ChannelOverlayTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> first.getOverlay().openPort(DatagramPorts.MAXIMUM_PORT + 1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> first.getOverlay().addParticipant(first.getParticipant()));
 
-        ParticipantChannel secondChannel = second.getOverlay().getChannel(first.getParticipant());
+        ParticipantChannel secondChannel = second.getOverlay().findChannel(first.getParticipant());
 
         Assertions.assertNotNull(secondChannel);
 
@@ -258,8 +258,8 @@ final class ChannelOverlayTest {
         this.scenario.advanceUntil(() -> secondChannel.getState() == ChannelState.CLOSED, CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
                                    "the removed participant's channel closes");
 
-        Assertions.assertEquals(ChannelFailure.CLOSED_BY_PEER, secondChannel.getFailure());
-        Assertions.assertNull(first.getOverlay().getChannel(second.getParticipant()));
+        Assertions.assertEquals(ChannelFailure.CLOSED_BY_PEER, secondChannel.findFailure());
+        Assertions.assertNull(first.getOverlay().findChannel(second.getParticipant()));
 
         firstPort.close();
 
@@ -295,7 +295,7 @@ final class ChannelOverlayTest {
                                    "the removed participant's channel closes");
         this.scenario.advance(REOPEN_WAIT_MILLIS);
 
-        Assertions.assertNull(cut.getOverlay().getChannel(other.getParticipant()), "a removed participant gets no new channel");
+        Assertions.assertNull(cut.getOverlay().findChannel(other.getParticipant()), "a removed participant gets no new channel");
         Assertions.assertNotSame(closedByPeer, requireChannel(other, cut), "the side that still keeps the participant opens a new channel");
 
         ParticipantChannel released = requireChannel(other, cut);
@@ -305,7 +305,7 @@ final class ChannelOverlayTest {
                                    "the channel nobody answers fails");
         this.scenario.advance(REOPEN_WAIT_MILLIS);
 
-        Assertions.assertSame(released, other.getOverlay().getChannel(cut.getParticipant()), "a released participant gets no new channel");
+        Assertions.assertSame(released, other.getOverlay().findChannel(cut.getParticipant()), "a released participant gets no new channel");
     }
 
     @Test
@@ -367,7 +367,7 @@ final class ChannelOverlayTest {
 
         this.scenario.advance(REOPEN_WAIT_MILLIS);
 
-        Assertions.assertNotNull(overlay.getChannel(participant), "the overlay keeps reopening the channel");
+        Assertions.assertNotNull(overlay.findChannel(participant), "the overlay keeps reopening the channel");
         Assertions.assertTrue(overlay.isLost(participant), "the participant stays lost");
         Assertions.assertEquals(Reachability.UNREACHABLE, reachability.getReachability(participant));
 
@@ -419,7 +419,7 @@ final class ChannelOverlayTest {
 
         for (Machine machine : machines) {
             Assertions.assertEquals(List.of(), machine.departures, "nobody departed");
-            Assertions.assertNull(machine.transport.getLocalDeparture(), "every machine takes part");
+            Assertions.assertNull(machine.transport.findLocalDeparture(), "every machine takes part");
         }
 
         otherMachine.leave();
@@ -432,7 +432,7 @@ final class ChannelOverlayTest {
                                    "the departed participant's channel closes");
         this.scenario.advance(REOPEN_WAIT_MILLIS);
 
-        Assertions.assertSame(departed, cut.getOverlay().getChannel(other.getParticipant()), "a departed participant gets no new channel");
-        Assertions.assertNotNull(otherMachine.transport.getLocalDeparture(), "the machine that left reports its leave");
+        Assertions.assertSame(departed, cut.getOverlay().findChannel(other.getParticipant()), "a departed participant gets no new channel");
+        Assertions.assertNotNull(otherMachine.transport.findLocalDeparture(), "the machine that left reports its leave");
     }
 }

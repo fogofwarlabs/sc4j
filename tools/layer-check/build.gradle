@@ -1,0 +1,9 @@
+plugins {
+    id 'java-library'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// Checks that the packages of a module import only their own and lower layers. The root build runs it as a JavaExec task.
+dependencies {
+    implementation project(':sc4j-base')
+}

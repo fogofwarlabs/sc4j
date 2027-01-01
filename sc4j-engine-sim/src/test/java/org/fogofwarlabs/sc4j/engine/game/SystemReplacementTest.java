@@ -34,6 +34,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.QueueEntry;
 import org.fogofwarlabs.sc4j.engine.production.UnitProducedEvent;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
@@ -109,7 +110,7 @@ final class SystemReplacementTest {
 
         @Override
         public int getMaximumHitPoints(@NotNull Unit unit) {
-            UnitType type = unit.getType();
+            UnitType type = unit.findType();
 
             return type != null ? requireValue(this.game).getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, type) : 0;
         }
@@ -126,8 +127,8 @@ final class SystemReplacementTest {
 
         @Override
         public boolean canAttack(@NotNull Unit unit, @Nullable Unit targetUnit) {
-            Player owner = unit.getOwner();
-            Player targetOwner = targetUnit != null ? targetUnit.getOwner() : null;
+            Player owner = unit.findOwner();
+            Player targetOwner = targetUnit != null ? targetUnit.findOwner() : null;
 
             return owner != null && targetOwner != null && requireValue(this.game).getRelations().isEnemy(owner, targetOwner);
         }
@@ -180,7 +181,7 @@ final class SystemReplacementTest {
 
         @Override
         public void dealWeaponDamage(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @NotNull Unit targetUnit) {
-            this.credit.set(attackerUnit, attackerUnit != null ? attackerUnit.getOwner() : null, weapon);
+            this.credit.set(attackerUnit, attackerUnit != null ? attackerUnit.findOwner() : null, weapon);
             this.dealDamage(targetUnit, 1, this.credit);
         }
     }
@@ -259,12 +260,12 @@ final class SystemReplacementTest {
 
         @Override
         public boolean isOffered(@NotNull Unit producer, @NotNull UnitType type) {
-            return producer.getOwner() != null;
+            return producer.findOwner() != null;
         }
 
         @Override
         public @NotNull ActionVerdict checkTraining(@NotNull Unit producer, @NotNull UnitType type) {
-            return producer.getOwner() != null && producer.isComplete() ? ActionVerdict.ALLOWED : ActionVerdict.NOT_OWNED;
+            return producer.findOwner() != null && producer.isComplete() ? ActionVerdict.ALLOWED : ActionVerdict.NOT_OWNED;
         }
 
         @Override
@@ -275,7 +276,7 @@ final class SystemReplacementTest {
         @Override
         public @NotNull ActionVerdict enqueue(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type,
                                               @NotNull OrderTarget target) {
-            Player owner = producer.getOwner();
+            Player owner = producer.findOwner();
             ActionVerdict verdict = this.checkTraining(producer, type);
 
             if (request.isPreview() || !verdict.isAllowed() || owner == null) {
@@ -347,7 +348,7 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public @Nullable ResourceKind getResourceKind(@NotNull Unit container) {
+        public @Nullable ResourceKind findResourceKind(@NotNull Unit container) {
             int value = requireValue(this.kinds).get(container.getIndex());
 
             return value != NO_RESOURCE_KIND ? requireValue(this.game).getContent().getDefinition().getTypes(ResourceKind.KIND).get(value - 1) : null;
@@ -364,7 +365,7 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public @Nullable ResourceKind getCarriedKind(@NotNull Unit worker) {
+        public @Nullable ResourceKind findCarriedKind(@NotNull Unit worker) {
             return null;
         }
 
@@ -377,7 +378,7 @@ final class SystemReplacementTest {
         public @Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range, @NotNull UnitFilter filter) {
             EntityPool<Unit> pool = requireValue(this.game).getPool(Unit.KIND);
 
-            for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
                 if (this.getResourceAmount(unit) > 0 && filter.accepts(unit)) {
                     return unit;
                 }
@@ -392,7 +393,7 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public @Nullable Unit getGatherTarget(@NotNull Unit worker) {
+        public @Nullable Unit findGatherTarget(@NotNull Unit worker) {
             return null;
         }
 
@@ -447,7 +448,7 @@ final class SystemReplacementTest {
 
         Unit trained = this.findLastUnit(game, wardens, this.scenario.getKeeper());
 
-        Assertions.assertSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(trained),
+        Assertions.assertSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).findOrderType(trained),
                               "the made unit goes to the rally point");
         Assertions.assertEquals(RALLY_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(trained));
 
@@ -460,12 +461,12 @@ final class SystemReplacementTest {
         Assertions.assertTrue(production.madeCount > made, "the computer players train through the mod's production");
 
         EntityPool<Unit> units = game.getPool(Unit.KIND);
-        Unit unit = units.getFirstUsed();
+        Unit unit = units.findFirstUsed();
 
         while (unit != null) {
-            Unit next = units.getNextUsed(unit);
+            Unit next = units.findNextUsed(unit);
 
-            if (unit.getOwner() == raiders) {
+            if (unit.findOwner() == raiders) {
                 game.getSystem(CombatSystem.KEY).dealDamage(unit, LETHAL_DAMAGE, null);
             }
 
@@ -507,8 +508,8 @@ final class SystemReplacementTest {
                                                         .addTriggers(StandardTriggerUtils.createAnnihilation())
                                                         .setMapTriggers(mapModel -> List.of())
                                                         .addBehaviors((game, behaviors) -> {
-                                                            behaviors.register(orders.getGather(), new StopBehavior());
-                                                            behaviors.register(orders.getReturnResources(), new StopBehavior());
+                                                            behaviors.register(orders.getType(StandardOrder.GATHER), new StopBehavior());
+                                                            behaviors.register(orders.getType(StandardOrder.RETURN_RESOURCES), new StopBehavior());
                                                         })
                                                         .build();
         GameDefinition definition = this.scenario.createDefinition(map, settings)
@@ -523,8 +524,8 @@ final class SystemReplacementTest {
     private @NotNull Unit findUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() == owner && unit.getType() == type) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findOwner() == owner && unit.findType() == type) {
                 return unit;
             }
         }
@@ -536,8 +537,8 @@ final class SystemReplacementTest {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
         Unit last = null;
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() == owner && unit.getType() == type && (last == null || unit.getIndex() > last.getIndex())) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findOwner() == owner && unit.findType() == type && (last == null || unit.getIndex() > last.getIndex())) {
                 last = unit;
             }
         }

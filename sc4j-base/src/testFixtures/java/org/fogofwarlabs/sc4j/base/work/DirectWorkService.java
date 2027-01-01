@@ -45,7 +45,7 @@ public final class DirectWorkService extends WorkService {
      * Creates a {@link DirectWorkService} instance with the default stop timeout.
      */
     public DirectWorkService() {
-        super(WorkSettings.builder().setBackgroundThreads(1).setComputeThreads(1).build());
+        super(new WorkSettings.Builder().setBackgroundThreads(1).setComputeThreads(1).build());
 
         this.lock  = new Object();
         this.due   = new ArrayList<>();

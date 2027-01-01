@@ -110,7 +110,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
          */
         @Override
         public boolean release(@NotNull InputEvent event) {
-            return event.getButton() == PointerButton.LEFT;
+            return event.findButton() == PointerButton.LEFT;
         }
 
         /**
@@ -321,7 +321,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
      * @return {@code true} if the minimap's drag holds the pointer capture, {@code false} otherwise
      */
     public boolean isDragging() {
-        return this.capture.getDrag() == this.drag;
+        return this.capture.findDrag() == this.drag;
     }
 
     /**
@@ -401,17 +401,17 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     /**
      * Lets time pass for what the minimap animates: moves the pings one frame on per ping frame interval.
      *
-     * @param milliseconds the time since the last frame
+     * @param millis the time since the last frame
      */
     @Override
-    public void update(long milliseconds) {
+    public void update(long millis) {
         if (!this.pings.isAnyActive()) {
             this.pingTime = 0;
 
             return;
         }
 
-        this.pingTime += Math.max(0, milliseconds);
+        this.pingTime += Math.max(0, millis);
 
         while (this.pingTime >= this.pingFrameInterval) {
             this.pingTime -= this.pingFrameInterval;
@@ -733,7 +733,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         for (int index = 0; index < units.size(); index++) {
             Unit unit = units.get(index);
             UnitView unitView = this.view.getUnitView(unit);
-            Player owner = unitView.getOwner();
+            Player owner = unitView.findOwner();
 
             if (owner == null || !unitView.isPlaced() || player != null && !this.view.isUnitVisible(player, unit)) {
                 continue;
@@ -781,7 +781,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
      */
     @Override
     protected boolean onPressed(float x, float y) {
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
 
         this.centerCamera(x + this.getLeft(), y + this.getTop());
 

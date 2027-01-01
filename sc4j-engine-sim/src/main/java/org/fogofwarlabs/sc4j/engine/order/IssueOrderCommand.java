@@ -94,7 +94,7 @@ public final class IssueOrderCommand {
     /**
      * @return the reference to the target unit, or {@code null} for none
      */
-    public @Nullable EntityRef<Unit> getTargetUnit() {
+    public @Nullable EntityRef<Unit> findTargetUnit() {
         return this.targetUnit;
     }
 

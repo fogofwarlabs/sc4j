@@ -21,10 +21,10 @@ import org.jetbrains.annotations.Nullable;
  * The values are pool columns ({@link VisualColumns}), hashed and snapshotted with the pool and reset on allocation unless the kind keeps them
  * ({@link VisualBinding#getColumnReset()}).
  * <p>
- * A client draws an entity from {@link #getVisualType} and {@link #getFrame}; an {@link AnimationInterpreter} reads and writes the animation
+ * A client draws an entity from {@link #findVisualType} and {@link #getFrame}; an {@link AnimationInterpreter} reads and writes the animation
  * values. The {@link AnimationRunner} stores set, kind and program as registry indices of the {@link AnimationLibrary}; another interpreter may
- * store its own values raw ({@link #getRawProgram}, {@link #setRawProgram}, {@link #startRaw}), which {@link #getAnimationSet},
- * {@link #getAnimationKind} and {@link #getProgram} do not resolve. Reads and writes allocate nothing.
+ * store its own values raw ({@link #getRawProgram}, {@link #setRawProgram}, {@link #startRaw}), which {@link #findAnimationSet},
+ * {@link #findAnimationKind} and {@link #findProgram} do not resolve. Reads and writes allocate nothing.
  * <p>
  * A pool outside a game is created with {@link VisualColumns#getKeys()}; its state uses the registry and library of a content definition
  * ({@link #VisualState(EntityPool, ContentDefinition, VisualColumns)}) or its own, such as {@link TypeRegistry#of} and
@@ -138,7 +138,7 @@ public final class VisualState {
      * @param entity the entity of the pool
      * @return the visual type, or {@code null} for none
      */
-    public @Nullable VisualType getVisualType(@NotNull Entity entity) {
+    public @Nullable VisualType findVisualType(@NotNull Entity entity) {
         return this.visualTypes.resolve(this.visualType.get(entity.getIndex()));
     }
 
@@ -203,7 +203,7 @@ public final class VisualState {
      * @return the set, or {@code null} if no animation was started since the entity got its visual
      * @throws IndexOutOfBoundsException if the column holds a value of a game's own interpreter that is no registry index of the library
      */
-    public @Nullable AnimationSet getAnimationSet(@NotNull Entity entity) {
+    public @Nullable AnimationSet findAnimationSet(@NotNull Entity entity) {
         return this.library.getSets().resolve(this.animationSet.get(entity.getIndex()));
     }
 
@@ -234,7 +234,7 @@ public final class VisualState {
      * @return the kind, or {@code null} if no animation was started since the entity got its visual
      * @throws IndexOutOfBoundsException if the column holds a value of a game's own interpreter that is no registry index of the library
      */
-    public @Nullable AnimationKind getAnimationKind(@NotNull Entity entity) {
+    public @Nullable AnimationKind findAnimationKind(@NotNull Entity entity) {
         return this.library.getKinds().resolve(this.animationKind.get(entity.getIndex()));
     }
 
@@ -265,8 +265,8 @@ public final class VisualState {
      * @return the program, or {@code null} if no animation was started since the entity got its visual
      * @throws IndexOutOfBoundsException if the column holds a value of a game's own interpreter that is no registry index of the library
      */
-    public @Nullable AnimationProgram getProgram(@NotNull Entity entity) {
-        return this.getProgram(entity.getIndex());
+    public @Nullable AnimationProgram findProgram(@NotNull Entity entity) {
+        return this.findProgram(entity.getIndex());
     }
 
     /**
@@ -491,11 +491,11 @@ public final class VisualState {
         this.frame.set(index, frame);
     }
 
-    @Nullable VisualType getVisualType(int index) {
+    @Nullable VisualType findVisualType(int index) {
         return this.visualTypes.resolve(this.visualType.get(index));
     }
 
-    @Nullable AnimationProgram getProgram(int index) {
+    @Nullable AnimationProgram findProgram(int index) {
         return this.library.getPrograms().resolve(this.program.get(index));
     }
 

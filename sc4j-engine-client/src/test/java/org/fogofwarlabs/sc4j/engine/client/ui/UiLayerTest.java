@@ -5,8 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -58,32 +57,7 @@ final class UiLayerTest {
     private static final float INSIDE_RECORDER = 10;
     private static final float OFF_RECORDER = 150;
 
-    private static final @NotNull Theme THEME = Theme.builder().set(Widget.FONT, new EmptyFont()).build();
-
-    /**
-     * Measures and draws nothing.
-     */
-    private static final class EmptyFont implements Font {
-        @Override
-        public int getLineHeight() {
-            return ROW_HEIGHT;
-        }
-
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return 0;
-        }
-
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x;
-        }
-    }
+    private static final @NotNull Theme THEME = new Theme.Builder().set(Widget.FONT, new FixedFontFixture(0, ROW_HEIGHT)).build();
 
     /**
      * Records the ids of the activated, changed and hovered widgets and the cancels of a layer, bound to every widget of its controller.
@@ -223,8 +197,8 @@ final class UiLayerTest {
         }
 
         @Override
-        protected void onPressCanceled() {
-            this.events.add(this.isPressed() ? "canceled while held" : "canceled");
+        protected void onPressCancelled() {
+            this.events.add(this.isPressed() ? "cancelled while held" : "cancelled");
         }
 
         @Override
@@ -380,9 +354,9 @@ final class UiLayerTest {
         Recorder listener = new Recorder(dialog);
 
         Assertions.assertTrue(dialog.handleKey(UiKey.TAB));
-        Assertions.assertSame(requireControl(dialog, OK), dialog.getFocused());
+        Assertions.assertSame(requireControl(dialog, OK), dialog.findFocused());
         Assertions.assertTrue(dialog.handleKey(UiKey.TAB));
-        Assertions.assertSame(requireControl(dialog, CANCEL), dialog.getFocused());
+        Assertions.assertSame(requireControl(dialog, CANCEL), dialog.findFocused());
 
         dialog.handleKey(UiKey.ENTER);
         dialog.setFocused(requireControl(dialog, INPUT));
@@ -445,7 +419,7 @@ final class UiLayerTest {
 
         // The dialog lies at 10, 20: surface positions are relative to the window.
         Assertions.assertTrue(dialog.handleInput(InputEvent.createPointerMoved(15, 25)));
-        Assertions.assertSame(requireControl(dialog, OK), dialog.getHovered());
+        Assertions.assertSame(requireControl(dialog, OK), dialog.findHovered());
         Assertions.assertTrue(dialog.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, 15, 25, false)));
         Assertions.assertTrue(dialog.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, 15, 25)));
         Assertions.assertFalse(dialog.handleInput(InputEvent.createButtonPressed(PointerButton.RIGHT, 0, 15, 25, false)), "right presses no control");
@@ -643,7 +617,7 @@ final class UiLayerTest {
 
         Assertions.assertSame(label, dialog.findWidget(LABEL));
         Assertions.assertSame(label, dialog.findWidget(LABEL_NAME));
-        Assertions.assertSame(dialog, label.getLayer());
+        Assertions.assertSame(dialog, label.findLayer());
         Assertions.assertNull(dialog.findWidget(LABEL + PANEL));
         Assertions.assertNull(dialog.findWidget("missing"));
     }
@@ -713,7 +687,7 @@ final class UiLayerTest {
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         layer.pressAt(OFF_RECORDER, OFF_RECORDER);
 
-        Assertions.assertEquals(List.of("pressed", "canceled", "pressed", "canceled", "pressed", "canceled"), recorder.events,
+        Assertions.assertEquals(List.of("pressed", "cancelled", "pressed", "cancelled", "pressed", "cancelled"), recorder.events,
                                 "a cancel and each new press after a lost release");
 
         recorder.events.clear();
@@ -729,7 +703,7 @@ final class UiLayerTest {
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         layer.remove(recorder);
 
-        Assertions.assertEquals(List.of("pressed", "canceled", "pressed", "canceled", "pressed", "canceled"), recorder.events,
+        Assertions.assertEquals(List.of("pressed", "cancelled", "pressed", "cancelled", "pressed", "cancelled"), recorder.events,
                                 "hiding the widget, the layer leaving its stack and removing the widget");
         Assertions.assertFalse(recorder.isPressed());
         Assertions.assertEquals(List.of(), listener.activated);
@@ -779,7 +753,7 @@ final class UiLayerTest {
 
         Assertions.assertEquals(UPPER_MARKER, click(dialog, OVERLAP, OVERLAP));
         Assertions.assertEquals(1, upper.presses);
-        Assertions.assertSame(upper, dialog.getFocused());
+        Assertions.assertSame(upper, dialog.findFocused());
         Assertions.assertEquals(List.of(UPPER_MARKER), listener.activated);
     }
 
@@ -794,7 +768,7 @@ final class UiLayerTest {
 
         Assertions.assertEquals(LOWER_MARKER, click(dialog, OVERLAP, OVERLAP));
         Assertions.assertEquals(1, lower.presses);
-        Assertions.assertNull(dialog.getFocused());
+        Assertions.assertNull(dialog.findFocused());
 
         dialog.cancelPress();
         dialog.pressAt(OVERLAP, OVERLAP);
@@ -819,11 +793,11 @@ final class UiLayerTest {
         Assertions.assertSame(marker, dialog.findWidget(CANCEL));
         Assertions.assertSame(marker, dialog.getChildren().get(1));
         Assertions.assertFalse(dialog.getAllWidgets().contains(cancel));
-        Assertions.assertSame(dialog, marker.getLayer());
-        Assertions.assertNull(cancel.getLayer());
+        Assertions.assertSame(dialog, marker.findLayer());
+        Assertions.assertNull(cancel.findLayer());
         Assertions.assertSame(cancel, marker.replaced);
         Assertions.assertEquals("Back", marker.getText());
-        Assertions.assertSame(marker, dialog.getHovered());
+        Assertions.assertSame(marker, dialog.findHovered());
         Assertions.assertTrue(marker.isHovered());
         Assertions.assertFalse(cancel.isHovered());
 
@@ -842,9 +816,9 @@ final class UiLayerTest {
         label.setVisible(false);
         dialog.replaceWidget(label, marker);
 
-        Assertions.assertSame(panel, marker.getParent());
+        Assertions.assertSame(panel, marker.findParent());
         Assertions.assertEquals(List.of(marker), panel.getChildren());
-        Assertions.assertNull(label.getParent());
+        Assertions.assertNull(label.findParent());
         Assertions.assertFalse(marker.isVisible());
         Assertions.assertThrows(IllegalArgumentException.class, () -> dialog.replaceWidget(label, new MarkerControl()));
         Assertions.assertThrows(IllegalArgumentException.class, () -> dialog.replaceWidget(requireControl(dialog, OK), marker));

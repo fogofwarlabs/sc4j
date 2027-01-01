@@ -578,7 +578,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
      */
     @Override
     public boolean isWaitingForCapacity(@NotNull Unit producer) {
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
         int index = producer.getIndex();
 
         if (owner == null || this.capacityHeldWhenQueued || requireAttached(this.lengths).get(index) == 0 ||
@@ -696,8 +696,8 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
      */
     @Override
     public boolean isOffered(@NotNull Unit producer, @NotNull UnitType type) {
-        Player owner = producer.getOwner();
-        UnitType producerType = producer.getType();
+        Player owner = producer.findOwner();
+        UnitType producerType = producer.findType();
 
         if (owner == null || producerType == null || this.getQueueCapacity(producer) <= 0) {
             return false;
@@ -723,7 +723,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     @Override
     public @NotNull ActionVerdict checkTraining(@NotNull Unit producer, @NotNull UnitType type) {
         ProductionRules attachedRules = requireAttached(this.rules);
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
 
         if (owner == null) {
             return ActionVerdict.NOT_OWNED;
@@ -762,7 +762,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
      */
     @Override
     public @NotNull ActionVerdict checkWaiting(@NotNull Unit producer, @NotNull UnitType type) {
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
 
         if (owner == null || this.capacityHeldWhenQueued) {
             return ActionVerdict.ALLOWED;
@@ -790,13 +790,13 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     public @NotNull ActionVerdict enqueue(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type,
                                           @NotNull OrderTarget target) {
         ActionVerdict verdict = this.checkTraining(producer, type);
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
 
         if (request.isPreview() || !verdict.isAllowed() || owner == null) {
             return verdict;
         }
 
-        ContentType operand = target.getOperand();
+        ContentType operand = target.findOperand();
         int operandKindIndex = requireAttached(this.content).requireKindIndex(operand);
         int operandIndex = requireAttached(this.content).requireIndex(operand);
 
@@ -817,7 +817,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
         columns.targetPoints.set(index, target.hasPoint());
         columns.targetsX.set(index, target.hasPoint() ? target.getX() : 0);
         columns.targetsY.set(index, target.hasPoint() ? target.getY() : 0);
-        columns.targetUnits.set(index, target.getUnit());
+        columns.targetUnits.set(index, target.findUnit());
         columns.operandKinds.set(index, operandKindIndex);
         columns.operands.set(index, operandIndex);
         queueLengths.set(index, length + 1);
@@ -860,7 +860,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
         Unit producer = entry.getProducer();
         int slot = entry.getSlot();
         UnitType type = this.getQueuedType(producer, slot);
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
         int index = producer.getIndex();
 
         if (owner != null) {
@@ -947,7 +947,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     protected void onUnitRemoved(@NotNull UnitRemovedEvent event) {
         Unit unit = event.getUnit();
         IntColumn queueLengths = requireAttached(this.lengths);
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
         int index = unit.getIndex();
         int length = queueLengths.get(index);
 
@@ -972,8 +972,8 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
      */
     protected void onUnitOwnerChanged(@NotNull UnitOwnerChangedEvent event) {
         Unit unit = event.getUnit();
-        Player previousOwner = event.getPreviousOwner();
-        Player owner = unit.getOwner();
+        Player previousOwner = event.findPreviousOwner();
+        Player owner = unit.findOwner();
 
         if (previousOwner != null) {
             this.addHeldCapacity(unit, previousOwner, -1);
@@ -995,10 +995,10 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     @Override
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
-        Unit producer = pool.getFirstUsed();
+        Unit producer = pool.findFirstUsed();
 
         while (producer != null) {
-            Unit next = pool.getNextUsed(producer);
+            Unit next = pool.findNextUsed(producer);
 
             if (producer.isInWorld() && producer.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
                 this.updateQueue(producer);
@@ -1031,7 +1031,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
 
     private void updateQueue(@NotNull Unit producer) {
         int index = producer.getIndex();
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
         BooleanColumn waitingEntries = requireAttached(this.waiting);
 
         if (owner == null || requireAttached(this.lengths).get(index) == 0) {
@@ -1220,7 +1220,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     private void stopFront(@NotNull Unit producer) {
         int index = producer.getIndex();
         BooleanColumn startedEntries = requireAttached(this.started);
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
 
         requireAttached(this.waiting).set(index, false);
 

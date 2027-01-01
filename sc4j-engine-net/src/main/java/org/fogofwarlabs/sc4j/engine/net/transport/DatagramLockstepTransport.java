@@ -33,7 +33,7 @@ import java.util.List;
  * {@link #poll()} until every remaining participant acknowledged its turns and its notice ({@link #isDepartureComplete()}). A participant that
  * takes a departure notice answers with a departure acknowledgement and the acknowledgement of the sender's turns it holds. The transport
  * keeps every other participant reachable ({@link PeerReachability#keep}) until it reports that participant's departure, and releases all of
- * them once it reports the local participant's drop. Its waiting state ({@link #getWaitingState()}) takes the connection state of an awaited
+ * them once it reports the local participant's drop. Its waiting state ({@link #findWaitingState()}) takes the connection state of an awaited
  * participant from the network's reachability of its address. Its waiting times are the timing's ({@link TransportTimeouts#getWaitingTimes()}).
  * <p>
  * Wire format, big-endian. Every datagram starts with the header: {@link #MAGIC} (two bytes), {@link #PROTOCOL_VERSION} (one byte), the
@@ -288,15 +288,15 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
      * @return the timing the delivery measures with its inputs datagrams ({@link RedundantDelivery}), or {@code null} for a delivery that measures none
      */
     @Override
-    public @Nullable PeerTiming getPeerTiming() {
-        return this.delivery.getPeerTiming();
+    public @Nullable PeerTiming findPeerTiming() {
+        return this.delivery.findPeerTiming();
     }
 
     /**
      * @return the waiting state of the all-turns barrier (the awaited and overdue participants, their connection states and the countdown)
      */
     @Override
-    public @NotNull WaitingPeers getWaitingState() {
+    public @NotNull WaitingPeers findWaitingState() {
         return this.barrier.getWaitingState();
     }
 
@@ -311,8 +311,8 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
      * @return the local participant's departure once the session ended for it ({@link DepartureKind#LEFT} after its own leave, {@link DepartureKind#DROPPED} once the others dropped it), or {@code null} while it takes part
      */
     @Override
-    public @Nullable PeerDeparture getLocalDeparture() {
-        return this.barrier.getLocalDeparture();
+    public @Nullable PeerDeparture findLocalDeparture() {
+        return this.barrier.findLocalDeparture();
     }
 
     /**

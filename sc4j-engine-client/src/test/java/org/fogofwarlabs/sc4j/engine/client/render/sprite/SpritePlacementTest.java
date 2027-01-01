@@ -16,10 +16,10 @@ final class SpritePlacementTest {
      * A box of {@code 4x2} with the anchor at {@code (2, 1)}, and a frame of {@code 2x2} at {@code (1, 0)} of the box, stored at {@code (2, 0)}
      * of a {@code 4x2} atlas.
      */
-    private static final @NotNull SpriteLayout LAYOUT = SpriteLayout.builder(4, 2, 4, 2)
-                                                                    .setAnchor(2, 1)
-                                                                    .addFrame(new SpriteFrame(1, 0, 2, 2, 2, 0))
-                                                                    .build();
+    private static final @NotNull SpriteLayout LAYOUT = new SpriteLayout.Builder(4, 2, 4, 2)
+            .setAnchor(2, 1)
+            .addFrame(new SpriteFrame(1, 0, 2, 2, 2, 0))
+            .build();
     private static final float POSITION_X = 10;
     private static final float POSITION_Y = 20;
     private static final float PIXELS_PER_UNIT = 2;

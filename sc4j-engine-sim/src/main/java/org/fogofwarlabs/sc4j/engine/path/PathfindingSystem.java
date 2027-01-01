@@ -22,7 +22,7 @@ public interface PathfindingSystem extends GameSystem {
     /**
      * The key of the path finding system.
      */
-    @NotNull SystemKey<PathfindingSystem> KEY = SystemKey.of("pathfinding", PathfindingSystem.class);
+    @NotNull SystemKey<PathfindingSystem> KEY = SystemKey.of("pathfinding", PathfindingSystem.class, StraightLinePathfinding::new);
 
     /**
      * Updates the path of a unit to a destination: the unit keeps its current waypoint until it reaches it, then advances to the next one; a

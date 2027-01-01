@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.map.format.json;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
@@ -156,7 +157,7 @@ final class JsonMapWriterTest {
      * The data of the test's mod section: named markers of the map.
      */
     private static final class Markers {
-        private static final @NotNull MapDataKey<Markers> KEY = MapDataKey.of("test:markers", Markers.class);
+        private static final @NotNull DataKey<Markers> KEY = DataKey.of("test:markers", Markers.class);
 
         private final @NotNull List<@NotNull String> names;
 
@@ -173,7 +174,7 @@ final class JsonMapWriterTest {
      * The data of the test's section that changes the terrain: rocks, each a tile that units do not pass and buildings do not take.
      */
     private static final class Rocks {
-        private static final @NotNull MapDataKey<Rocks> KEY = MapDataKey.of("test:rocks", Rocks.class);
+        private static final @NotNull DataKey<Rocks> KEY = DataKey.of("test:rocks", Rocks.class);
 
         private final @NotNull List<?> cells;
 
@@ -279,9 +280,9 @@ final class JsonMapWriterTest {
         MapModel original = this.loader.read(ISOMETRIC_MAP.getBytes(StandardCharsets.UTF_8), "atoll.json");
         Path file = folder.resolve("atoll.json");
 
-        this.writer.write(original, file);
+        this.writer.write(original, LocalFile.of(file));
 
-        MapModel reread = this.loader.load(file);
+        MapModel reread = this.loader.load(LocalFile.of(file));
 
         assertEqualMaps(original, reread);
         Assertions.assertEquals(List.of("harbor", "lighthouse"), reread.get(Markers.KEY).getNames());
@@ -468,7 +469,7 @@ final class JsonMapWriterTest {
             Assertions.assertEquals(expectedUnit.getOwnerSlotIndex(), actualUnit.getOwnerSlotIndex());
             Assertions.assertEquals(expectedUnit.getX(), actualUnit.getX());
             Assertions.assertEquals(expectedUnit.getY(), actualUnit.getY());
-            Assertions.assertSame(expectedUnit.getResourceKind(), actualUnit.getResourceKind());
+            Assertions.assertSame(expectedUnit.findResourceKind(), actualUnit.findResourceKind());
             Assertions.assertEquals(expectedUnit.getResourceAmount(), actualUnit.getResourceAmount());
         }
 

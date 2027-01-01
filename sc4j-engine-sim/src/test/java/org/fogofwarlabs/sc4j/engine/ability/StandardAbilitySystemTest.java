@@ -44,10 +44,10 @@ final class StandardAbilitySystemTest {
     private static final int FRAME_LIMIT = 1000;
 
     private static void updateOrders(@NotNull Game game) {
-        Unit unit = game.getPool(Unit.KIND).getFirstUsed();
+        Unit unit = game.getPool(Unit.KIND).findFirstUsed();
 
         while (unit != null) {
-            Unit next = game.getPool(Unit.KIND).getNextUsed(unit);
+            Unit next = game.getPool(Unit.KIND).findNextUsed(unit);
 
             game.getSystem(OrderSystem.KEY).update(unit);
 
@@ -187,18 +187,18 @@ final class StandardAbilitySystemTest {
 
         orders.assignOrder(caster, this.heal, OrderTarget.ofUnit(friend));
 
-        for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(caster) != this.idle; tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && orders.findOrderType(caster) != this.idle; tick++) {
             simulation.tick();
         }
 
-        Assertions.assertSame(this.idle, orders.getOrderType(caster));
+        Assertions.assertSame(this.idle, orders.findOrderType(caster));
         Assertions.assertTrue(abilities.isInRange(caster, this.heal, OrderTarget.ofUnit(friend)));
         Assertions.assertEquals(List.of("heal " + friend.getIndex()), this.heard);
 
         orders.assignOrder(caster, this.shout, OrderTarget.NONE);
         simulation.tick();
 
-        Assertions.assertSame(this.idle, orders.getOrderType(caster));
+        Assertions.assertSame(this.idle, orders.findOrderType(caster));
         Assertions.assertEquals(List.of("heal " + friend.getIndex(), "shout"), this.heard);
     }
 
@@ -213,7 +213,7 @@ final class StandardAbilitySystemTest {
         orders.assignOrder(caster, this.heal, OrderTarget.ofUnit(enemy));
         simulation.tick();
 
-        Assertions.assertSame(this.idle, orders.getOrderType(caster));
+        Assertions.assertSame(this.idle, orders.findOrderType(caster));
         Assertions.assertTrue(this.heard.isEmpty());
     }
 
@@ -228,7 +228,7 @@ final class StandardAbilitySystemTest {
     }
 
     private @NotNull Game createGame() {
-        AbilityEffect healEffect = cast -> this.heard.add("heal " + cast.getTarget().getUnit().getIndex());
+        AbilityEffect healEffect = cast -> this.heard.add("heal " + cast.getTarget().findUnit().getIndex());
         AbilityEffect blastEffect = new AbilityEffect() {
             @Override
             public @NotNull ActionVerdict check(@NotNull AbilityCast cast) {

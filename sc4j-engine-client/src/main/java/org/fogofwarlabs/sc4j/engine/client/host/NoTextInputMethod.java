@@ -51,7 +51,7 @@ public final class NoTextInputMethod implements TextInputMethod {
      * @return {@code null}: no input method composes text
      */
     @Override
-    public @Nullable Locale getCompositionLocale() {
+    public @Nullable Locale findCompositionLocale() {
         return null;
     }
 

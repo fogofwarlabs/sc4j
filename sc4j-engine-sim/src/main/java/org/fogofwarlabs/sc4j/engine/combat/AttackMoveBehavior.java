@@ -118,7 +118,7 @@ public class AttackMoveBehavior implements OrderBehavior<OrderContext> {
      */
     boolean engage(@NotNull OrderContext context, @NotNull Unit unit) {
         MovementSystem movement = context.getGame().getSystem(MovementSystem.KEY);
-        Unit target = context.getOrders().getOrderTargetUnit(unit);
+        Unit target = context.getOrders().findOrderTargetUnit(unit);
 
         if (target != null && !this.combat.canAttack(unit, target)) {
             target = null;

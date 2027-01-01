@@ -1,6 +1,6 @@
 /**
  * Reads the resources of the engine standard data pack, format {@code 1}: a folder, a zip archive or class loader resources (a mod's own jar) of JSON
- * definitions, PNG pictures and WAV or Ogg Vorbis sounds that a mod without its own data format ships.
+ * definitions, PNG and JPEG pictures and WAV or Ogg Vorbis sounds that a mod without its own data format ships.
  * {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackSource} reads the files, {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest} the
  * manifest and {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets} is the typed resource provider over them. The content definitions file
  * of a pack and its animations are read by the simulation's {@code engine.pack}.
@@ -43,33 +43,33 @@
  * }
  *}
  * Each layer names its role ({@code color}, {@code team_mask}, {@code shadow} or a role the mod adds,
- * {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets#addLayerRole}) and its PNG picture of the whole grid, relative to the
+ * {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets#addLayerRole}) and its picture of the whole grid, relative to the
  * definition's folder; each role once. A colour or data role keeps the picture's colours; a scalar role, such as a team mask or a shadow,
- * keeps one channel, {@code "channel"} {@code red} (grey for a greyscale PNG), {@code green}, {@code blue} or {@code alpha}. Without
- * {@code "channel"} every scalar role reads {@code red}, a shadow and a role the mod adds too. A palette PNG reads through its palette
+ * keeps one channel, {@code "channel"} {@code red} (grey for a greyscale picture), {@code green}, {@code blue} or {@code alpha}. Without
+ * {@code "channel"} every scalar role reads {@code red}, a shadow and a role the mod adds too. A palette picture reads through its palette
  * colours and transparency. Frame {@code row * columns + column} is the grid cell at that row and column; with {@code "trimmed": true} every
  * frame is cut to its visible pixels, equal frames are stored once and every stored frame has a transparent border of its edge colours.
  * Linear sampling blends the pixels at a cell's edge with the neighbouring cell: a sheet that is not trimmed leaves one transparent pixel at
  * the edges of its cells, or is drawn with a sampling that keeps the pixels of an enlarged picture sharp.
  * <p>
  * A tileset definition ({@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#TILE_GRAPHICS},
- * {@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#TILESET_LEGEND}) gives its PNG picture of tiles in a grid, tile
+ * {@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#TILESET_LEGEND}) gives its picture of tiles in a grid, tile
  * {@code row * columns + column}, the tile size, the tile footprint ({@code "square"} or {@code "diamond"},
  * {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape}) and per one-character tile code of the engine map format the tile
  * indices of its variants:
  * {@snippet lang = "json":
  * {"image": "meadow.png", "tileWidth": 32, "tileHeight": 32, "shape": "square", "tiles": {".": [0, 1, 2], "#": [3]}}
  *}
- * A font definition ({@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#FONT}) gives its PNG glyph sheet of equal cells and the
+ * A font definition ({@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#FONT}) gives its glyph sheet of equal cells and the
  * characters of the cells in row-major order; the alpha channel is the coverage. Each glyph is the box of the cell's pixels that are not
  * fully transparent; the pen advances by its width plus {@code spacing} (default {@code 1}), an empty cell by {@code spaceAdvance}
  * (default half the cell width); {@code lineHeight} defaults to the cell height:
  * {@snippet lang = "json":
  * {"image": "body.png", "cellWidth": 8, "cellHeight": 12, "characters": " !0123456789ABC", "lineHeight": 13, "spaceAdvance": 4}
  *}
- * A picture ({@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#PICTURE}) is a PNG file, a plain picture, or a JSON picture
- * definition that gives its PNG pictures relative to its own folder, an optional team colour mask (the red channel of its picture, grey for a
- * greyscale PNG), an optional anchor (for a cursor its hot spot) and optional nine-slice borders, each border {@code 0} by default:
+ * A picture ({@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#PICTURE}) is a PNG or JPEG file, a plain picture, or a JSON picture
+ * definition that gives its pictures relative to its own folder, an optional team colour mask (the red channel of its picture, grey for a
+ * greyscale picture), an optional anchor (for a cursor its hot spot) and optional nine-slice borders, each border {@code 0} by default:
  * {@snippet lang = "json":
  * {"image": "panel.png", "teamMask": "panel_team.png", "anchor": {"x": 2, "y": 2},
  *  "borders": {"left": 12, "top": 12, "right": 12, "bottom": 12}}
@@ -83,8 +83,8 @@
  * tile codes are the tileset's). The client lays a resource out at its own size and draws it from the detail that matches the display's pixels
  * per unit; a resource without details is scaled.
  * <p>
- * Every picture a definition names is a PNG file; a picture of another format is refused. Every failure is an {@link java.io.IOException}
- * that names the file and the field; a resource id the pack does not list, or a type the pack does not offer, is a
+ * Every picture a definition names is a PNG or JPEG file, told by its contents; a picture of another format is refused. Every failure is an
+ * {@link java.io.IOException} that names the file and the field; a resource id the pack does not list, or a type the pack does not offer, is a
  * {@link org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException}.
  */
 package org.fogofwarlabs.sc4j.engine.resource.pack;

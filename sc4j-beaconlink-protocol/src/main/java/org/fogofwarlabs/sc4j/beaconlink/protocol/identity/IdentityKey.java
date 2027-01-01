@@ -117,7 +117,7 @@ public final class IdentityKey implements Comparable<IdentityKey> {
      * @return {@code true} if the signature is valid for the bytes, {@code false} otherwise (also for an invalid key)
      */
     public boolean verify(byte @NotNull [] data, int offset, int length, byte @NotNull [] signature, int signatureOffset) {
-        PublicKey key = this.getPublicKey();
+        PublicKey key = this.findPublicKey();
 
         if (key == null) {
             return false;
@@ -135,7 +135,7 @@ public final class IdentityKey implements Comparable<IdentityKey> {
         }
     }
 
-    private @Nullable PublicKey getPublicKey() {
+    private @Nullable PublicKey findPublicKey() {
         if (this.publicKey == null && !this.invalid) {
             byte[] encoded = Arrays.copyOf(X509_PREFIX, X509_PREFIX.length + LENGTH);
 

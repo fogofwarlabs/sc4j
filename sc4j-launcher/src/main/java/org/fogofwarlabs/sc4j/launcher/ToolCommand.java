@@ -16,23 +16,26 @@ import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
+import org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Runs the launcher command {@code tool [<mod id> [<tool id> [<arguments>...]]]}: the mod tools that installed mods declare in their manifests
- * ({@code tools}).
+ * Runs the launcher command {@code tool [<options>] [<mod id> [<tool id> [<arguments>...]]]}: the mod tools that installed mods declare in
+ * their manifests ({@code tools}).
  * <p>
  * Without a mod id it lists the tools of every installed mod with their descriptions; with a mod id only the tools of that mod. With a tool
- * id it runs the tool inside the mod's run in a runtime process of its own ({@link #createCommand}) that shares the standard input, output
- * and error of the launcher and works in the caller's current folder, and returns the tool's exit status. A mod that is not installed, a mod
- * with an error and an unknown tool are refused with a short message.
+ * id it runs the tool without the mod in a runtime process of its own ({@link #createCommand}) that shares the standard input, output
+ * and error of the launcher and works in the caller's current folder, and returns the tool's exit status. The options say what the tool may
+ * do besides using what its arguments name ({@link RuntimeArguments#ALLOW_OPTION}). A mod that is not installed, a mod with an error and an
+ * unknown tool are refused with a short message.
  */
 final class ToolCommand {
     /**
@@ -43,8 +46,9 @@ final class ToolCommand {
     /**
      * The usage of the command.
      */
-    static final @NotNull String USAGE = "tool [<mod id> [<tool id> [<arguments>...]]]";
+    static final @NotNull String USAGE = "tool [--allow <permission>]... [<mod id> [<tool id> [<arguments>...]]]";
 
+    private static final int OPTION_WORDS = 2;
     private static final int MOD_ID_ARGUMENT = 0;
     private static final int TOOL_ID_ARGUMENT = 1;
     private static final int FIRST_TOOL_ARGUMENT = 2;
@@ -74,26 +78,30 @@ final class ToolCommand {
 
     /**
      * Lists or runs mod tools. The status is {@code 1} if the mods cannot be listed, the mod has an error, or the tool cannot be started or is
-     * interrupted, and {@code 2} for an unknown mod or tool.
+     * interrupted, and {@code 2} for an unknown mod or tool or a wrong option.
      *
-     * @param install   the install
-     * @param arguments the arguments after {@value #COMMAND}
-     * @param output    the stream that receives the lists
-     * @param errors    the stream that receives the messages of a refused command
-     * @param starter   the starter that runs a tool, normally {@link #startProcess}
+     * @param install the install
+     * @param words   the words after {@value #COMMAND}: the options, then the arguments
+     * @param output  the stream that receives the lists
+     * @param errors  the stream that receives the messages of a refused command
+     * @param starter the starter that runs a tool, normally {@link #startProcess}
      * @return the tool's exit status if a tool ran, {@code 0} after a list, else {@code 1} or {@code 2}
      */
-    static int run(@NotNull InstallLayout install, @NotNull List<@NotNull String> arguments, @NotNull PrintStream output,
+    static int run(@NotNull InstallLayout install, @NotNull List<@NotNull String> words, @NotNull PrintStream output,
                    @NotNull PrintStream errors, @NotNull ToolStarter starter) {
         ModCatalog catalog;
 
         try {
-            catalog = ModCatalog.scan(install, InstallationRecords.NONE, LauncherMain.findDisplayLocale(install));
+            catalog = LauncherMain.readCatalog(install, InstallationRecords.NONE);
         } catch (IOException exception) {
             errors.println(Exceptions.format("The mods folder cannot be listed: {0}", exception.getMessage()));
 
             return FAILURE_STATUS;
         }
+
+        int optionWords = countOptionWords(words);
+        List<String> options = words.subList(0, optionWords);
+        List<String> arguments = words.subList(optionWords, words.size());
 
         if (arguments.isEmpty()) {
             printTools(catalog, null, output);
@@ -103,12 +111,22 @@ final class ToolCommand {
 
         String modId = arguments.get(MOD_ID_ARGUMENT);
         ModEntry entry = findMod(catalog, modId);
-        ModManifest manifest = entry == null ? null : entry.getManifest();
+        ModManifest manifest = entry == null ? null : entry.findManifest();
 
         if (entry == null || manifest == null) {
             errors.println(Exceptions.format("No mod {0} is installed in {1}.", modId, catalog.getModsDirectory()));
 
             return USAGE_STATUS;
+        }
+
+        if (entry.getStatus() == ModStatus.ERROR) {
+            errors.println(Exceptions.format("The mod {0} cannot run:", modId));
+
+            for (ModIssue issue : entry.getIssues()) {
+                errors.println(issue.describeDetail());
+            }
+
+            return FAILURE_STATUS;
         }
 
         if (arguments.size() <= TOOL_ID_ARGUMENT) {
@@ -127,18 +145,17 @@ final class ToolCommand {
             return USAGE_STATUS;
         }
 
-        if (entry.getStatus() == ModStatus.ERROR) {
-            errors.println(Exceptions.format("The mod {0} cannot run:", modId));
+        RuntimeCommand command;
 
-            for (ModIssue issue : entry.getIssues()) {
-                errors.println(issue.describeDetail());
-            }
+        try {
+            command = createCommand(install, modId, entry.getJar(), tool, options, arguments.subList(FIRST_TOOL_ARGUMENT, arguments.size()),
+                                    RuntimeProgram.getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows());
+        } catch (IllegalArgumentException exception) {
+            errors.println(exception.getMessage());
 
-            return FAILURE_STATUS;
+            return USAGE_STATUS;
         }
 
-        RuntimeCommand command = createCommand(install, modId, entry.getJar(), tool, arguments.subList(FIRST_TOOL_ARGUMENT, arguments.size()),
-                                               RuntimeProgram.getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows());
         Path missingProgram = command.getProgram().findMissingFile();
 
         if (missingProgram != null) {
@@ -162,34 +179,55 @@ final class ToolCommand {
     }
 
     /**
-     * Creates the command that runs a mod tool: the install's runtime program with the mod's files and the tool's id and arguments. The tool runs
-     * inside the mod's run:
+     * Creates the command that runs a mod tool: the install's runtime program with the mod's files and the tool's id and arguments. The runtime
+     * runs the tool without the mod:
      * {@snippet lang = "text":
      * <java home>/bin/java <the lines of <install>/runtime/bin/sc4j-runtime.launch, ${APP_HOME} being <install>/runtime>
      *     --install <install> --mod <mod jar>
      *     --settings <install>/userdata/mods/<modId>/settings.json --storage <install>/userdata/mods/<modId> --log <install>/userdata/logs/<modId>
-     *     --tool <tool id> -- <tool arguments>
+     *     <options> --tool <tool id> -- <tool arguments>
      *}
      *
      * @param install       the install
      * @param modId         the id of the mod that declares the tool, which names its settings file, storage and log folders
      * @param modJar        the jar of the mod
      * @param tool          the tool
+     * @param options       the options of the command, each with its value
      * @param toolArguments the arguments passed to the tool
      * @param javaHome      the Java runtime that runs the runtime
      * @param windows       whether the runtime runs on Windows (Java program {@code java.exe})
      * @return the created {@link RuntimeCommand} instance, without a working folder
+     * @throws IllegalArgumentException if an option has no value or a wrong one
      */
     static @NotNull RuntimeCommand createCommand(@NotNull InstallLayout install, @NotNull String modId, @NotNull Path modJar,
-                                                 @NotNull ModToolEntry tool, @NotNull List<@NotNull String> toolArguments,
+                                                 @NotNull ModToolEntry tool, @NotNull List<@NotNull String> options,
+                                                 @NotNull List<@NotNull String> toolArguments,
                                                  @NotNull Path javaHome, boolean windows) {
-        List<String> runtimeArguments = RuntimeCommandLine.createModArguments(install, install.getModFiles(modId), modJar)
-                                                          .setTool(tool.getId())
-                                                          .addModArguments(toolArguments)
-                                                          .build()
-                                                          .toArguments();
+        List<String> runtimeArguments = new ArrayList<>(options);
 
-        return new RuntimeCommand.Builder(InstalledRuntimeProgram.create(install, javaHome, windows)).addArguments(runtimeArguments).build();
+        runtimeArguments.addAll(RuntimeCommandLine.createModArguments(install, install.getModLayout(modId), modJar)
+                                                  .setTool(tool.getId())
+                                                  .addModArguments(toolArguments)
+                                                  .build()
+                                                  .toArguments());
+
+        // The runtime's own parser checks the options and writes the paths in them in full.
+        RuntimeArguments checked = RuntimeArguments.parse(runtimeArguments.toArray(String[]::new));
+
+        return new RuntimeCommand.Builder(InstalledRuntimeProgram.create(install, javaHome, windows)).addArguments(checked.toArguments()).build();
+    }
+
+    /**
+     * Counts the words of the options before the mod id, each option with its value.
+     */
+    private static int countOptionWords(@NotNull List<@NotNull String> words) {
+        int count = 0;
+
+        while (count < words.size() && words.get(count).equals(RuntimeArguments.ALLOW_OPTION)) {
+            count += OPTION_WORDS;
+        }
+
+        return Math.min(count, words.size());
     }
 
     /**
@@ -222,7 +260,7 @@ final class ToolCommand {
      */
     private static @Nullable ModEntry findMod(@NotNull ModCatalog catalog, @NotNull String modId) {
         for (ModEntry entry : catalog.getEntries()) {
-            ModManifest manifest = entry.getManifest();
+            ModManifest manifest = entry.findManifest();
 
             if (manifest != null && manifest.getId().equals(modId)) {
                 return entry;
@@ -243,14 +281,14 @@ final class ToolCommand {
         boolean found = false;
 
         for (ModEntry entry : catalog.getEntries()) {
-            ModManifest manifest = entry.getManifest();
+            ModManifest manifest = entry.findManifest();
 
             if (manifest == null || modId != null && !manifest.getId().equals(modId)) {
                 continue;
             }
 
             for (ModToolEntry tool : manifest.getTools()) {
-                LocalizedText description = tool.getDescription();
+                LocalizedText description = tool.findDescription();
 
                 output.println(String.format(Locale.ROOT, LIST_FORMAT, manifest.getId(), tool.getId(),
                                              description == null ? "" : description.get(DESCRIPTION_LANGUAGE)).stripTrailing());

@@ -44,10 +44,10 @@ final class StandardHarvestSystemTest {
     private static final int FRAME_LIMIT = 3000;
 
     private static void updateOrders(@NotNull Game game) {
-        Unit unit = game.getPool(Unit.KIND).getFirstUsed();
+        Unit unit = game.getPool(Unit.KIND).findFirstUsed();
 
         while (unit != null) {
-            Unit next = game.getPool(Unit.KIND).getNextUsed(unit);
+            Unit next = game.getPool(Unit.KIND).findNextUsed(unit);
 
             game.getSystem(OrderSystem.KEY).update(unit);
 
@@ -96,7 +96,7 @@ final class StandardHarvestSystemTest {
         harvest.setResources(first, this.gold, 20);
         harvest.setResources(second, this.gold, GATHER_AMOUNT);
 
-        Assertions.assertSame(this.gold, harvest.getResourceKind(first));
+        Assertions.assertSame(this.gold, harvest.findResourceKind(first));
         Assertions.assertSame(first, harvest.findResourceContainer(this.gold, 200, 100, SEARCH_RANGE, UnitFilter.ANY));
         Assertions.assertSame(hallUnit, harvest.findDropOff(worker));
 
@@ -104,7 +104,7 @@ final class StandardHarvestSystemTest {
 
         int carriedMaximum = 0;
 
-        for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(worker) != this.idle; tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && orders.findOrderType(worker) != this.idle; tick++) {
             simulation.tick();
 
             carriedMaximum = Math.max(carriedMaximum, harvest.getCarriedAmount(worker));
@@ -114,7 +114,7 @@ final class StandardHarvestSystemTest {
         Assertions.assertEquals(20 + GATHER_AMOUNT, game.getSystem(EconomySystem.KEY).getAmount(player, this.gold));
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(first.getIndex()));
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(second.getIndex()));
-        Assertions.assertSame(this.idle, orders.getOrderType(worker));
+        Assertions.assertSame(this.idle, orders.findOrderType(worker));
         Assertions.assertEquals(0, harvest.getCarriedAmount(worker));
         Assertions.assertNull(harvest.findResourceContainer(null, 100, 100, SEARCH_RANGE, UnitFilter.ANY));
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(1), this.mine));
@@ -191,16 +191,16 @@ final class StandardHarvestSystemTest {
 
         harvest.setGatherTarget(worker, near);
 
-        Assertions.assertNull(harvest.getGatherTarget(worker), "a container off the map is no gather target");
+        Assertions.assertNull(harvest.findGatherTarget(worker), "a container off the map is no gather target");
 
         game.getUnitLifecycle().exitContainer(near, 220, 100);
 
-        Assertions.assertSame(near, harvest.getGatherTarget(worker));
+        Assertions.assertSame(near, harvest.findGatherTarget(worker));
         Assertions.assertSame(near, harvest.findResourceContainer(null, 200, 100, SEARCH_RANGE, UnitFilter.ANY));
 
         harvest.setCarried(worker, null, GATHER_AMOUNT);
 
-        Assertions.assertNull(harvest.getCarriedKind(worker));
+        Assertions.assertNull(harvest.findCarriedKind(worker));
         Assertions.assertEquals(0, harvest.getCarriedAmount(worker));
     }
 

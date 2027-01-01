@@ -20,7 +20,7 @@ dependencies {
     // Translator: the launcher's translation service over the link, else a local one of the preset the command line names.
     implementation project(':sc4j-translate-service')
     implementation project(':sc4j-translate-link')
-    // Catalog reader for the run's release status (ModHostOptions.setReleaseStatus); mods use it from the runtime class path.
+    // Catalog reader for the run's release status (ModHostOptions.setReleaseStatus).
     implementation project(':sc4j-catalog')
 
     // Native libraries for lib/natives: LWJGL, FFmpeg through JavaCPP, and CTranslate2.

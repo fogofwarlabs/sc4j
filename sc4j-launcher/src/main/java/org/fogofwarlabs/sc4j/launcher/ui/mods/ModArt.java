@@ -29,7 +29,7 @@ public final class ModArt {
      * @return the display name
      */
     public static @NotNull String getName(@NotNull ModEntry entry, @NotNull LauncherTexts texts) {
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
 
         return manifest == null ? entry.getJarName() : texts.localize(manifest.getName());
     }
@@ -57,10 +57,10 @@ public final class ModArt {
      * @param size  the width and height in logical units
      * @return the icon, or {@code null} when the mod has none
      */
-    public @Nullable Image getIcon(@NotNull ModEntry entry, double size) {
-        ModManifest manifest = entry.getManifest();
+    public @Nullable Image findIcon(@NotNull ModEntry entry, double size) {
+        ModManifest manifest = entry.findManifest();
 
-        return manifest == null ? null : this.getImage(entry, manifest.getImages().getIcon(), size, size);
+        return manifest == null ? null : this.findImage(entry, manifest.getImages().findIcon(), size, size);
     }
 
     /**
@@ -69,10 +69,10 @@ public final class ModArt {
      * @param entry the mod
      * @return the banner, or {@code null} when the mod has none
      */
-    public @Nullable Image getBanner(@NotNull ModEntry entry) {
-        ModManifest manifest = entry.getManifest();
+    public @Nullable Image findBanner(@NotNull ModEntry entry) {
+        ModManifest manifest = entry.findManifest();
 
-        return manifest == null ? null : this.getImage(entry, manifest.getImages().getBanner(), 0, 0);
+        return manifest == null ? null : this.findImage(entry, manifest.getImages().findBanner(), 0, 0);
     }
 
     /**
@@ -84,8 +84,8 @@ public final class ModArt {
      * @param height   the height of the box the image fits in, in logical units, or {@code 0} for the height of the image file
      * @return the decoded image, or {@code null} when there is no such image or it cannot be decoded
      */
-    public @Nullable Image getImage(@NotNull ModEntry entry, @Nullable String jarEntry, double width, double height) {
-        ModArchive archive = entry.getArchive();
+    public @Nullable Image findImage(@NotNull ModEntry entry, @Nullable String jarEntry, double width, double height) {
+        ModArchive archive = entry.findArchive();
 
         if (archive == null || jarEntry == null) {
             return null;
@@ -95,7 +95,7 @@ public final class ModArt {
         Image image = this.images.get(key);
 
         if (image == null) {
-            byte[] contents = archive.getImage(jarEntry);
+            byte[] contents = archive.findImage(jarEntry);
 
             if (contents == null) {
                 return null;

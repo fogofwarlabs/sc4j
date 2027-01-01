@@ -298,14 +298,14 @@ public final class TickPhaseList {
         }
 
         /**
-         * Checks that every system phase is registered.
+         * Checks that every system phase is registered or has a default.
          *
          * @param systems the system registrations
-         * @throws IllegalStateException if a system phase is not registered
+         * @throws IllegalStateException if a system phase is not registered and its key has no default
          */
         public void checkSystems(@NotNull SystemRegistry systems) {
             for (SystemPhase<?> systemPhase : this.systemPhases) {
-                if (systemPhase != null && !systems.contains(systemPhase.key)) {
+                if (systemPhase != null && !systemPhase.key.hasDefault() && !systems.contains(systemPhase.key)) {
                     throw Exceptions.newIllegalStateException("The tick phase system {0} is not registered.", systemPhase.key);
                 }
             }

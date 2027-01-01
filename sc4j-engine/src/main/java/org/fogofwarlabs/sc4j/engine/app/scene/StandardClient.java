@@ -1,20 +1,20 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
-import org.fogofwarlabs.sc4j.engine.app.*;
+import org.fogofwarlabs.sc4j.engine.app.AppText;
+import org.fogofwarlabs.sc4j.engine.app.AppTexts;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
-import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
-import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
-import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
-import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.file.*;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
@@ -34,7 +34,7 @@ import java.util.List;
  * Holds the shared services of the engine's default scenes on one client: the client, the mod's games, the look ({@link ClientLook}), the
  * engine texts in the run's current locale and the main menu the scenes return to. It names players by their faction ({@link #getPlayerName}),
  * describes a game's setup ({@link #describe}), records a game's replay in the run's first replay format ({@link GameFileFormat#createRecording})
- * and stores it in the mod's replay library ({@link #getReplays()}), saves a game in the run's first save format to the mod's save folder
+ * and stores it in the mod's replay library ({@link ModRun#getReplays()}), saves a game in the run's first save format to the mod's save folder
  * ({@link #storeSave}), creates the client's network rooms ({@link #createRoomSessionFactory}) and binds the button sounds of the menus and popups
  * ({@link #bindSounds}). The main menu owns it and closes it when the client ends.
  */
@@ -46,15 +46,11 @@ public class StandardClient implements AutoCloseable {
 
     private static final @NotNull Logger LOGGER = Logger.of(StandardClient.class);
 
-    private static final @NotNull String SAVE_PREFIX = "save-";
-    private static final @NotNull String TICK_SEPARATOR = "-";
-
     private final @NotNull SceneClient client;
     private final @NotNull ModGames games;
     private final @NotNull ClientLook look;
 
     private final @NotNull AppTexts texts;
-    private final @NotNull ReplayLibrary replays;
 
     private @Nullable ClientScene menu;
 
@@ -70,8 +66,7 @@ public class StandardClient implements AutoCloseable {
         this.games  = games;
         this.look   = look;
 
-        this.texts   = new AppTexts(client.getRun().getContext());
-        this.replays = new ReplayLibrary(client.getRun());
+        this.texts = new AppTexts(client.getRun().getContext());
 
         this.menu = null;
     }
@@ -105,13 +100,6 @@ public class StandardClient implements AutoCloseable {
     }
 
     /**
-     * @return the replays of the mod's replay folder, which the scenes store their games' replays in
-     */
-    public @NotNull ReplayLibrary getReplays() {
-        return this.replays;
-    }
-
-    /**
      * Sets the main menu the scenes return to, the {@link StandardMenuScene} or a mod's own menu scene; the client keeps it open as its
      * retained scene.
      *
@@ -132,7 +120,7 @@ public class StandardClient implements AutoCloseable {
      * @return the shown name
      */
     public @NotNull String getPlayerName(@NotNull PlayerSlot slot) {
-        Faction faction = slot.getFaction();
+        Faction faction = slot.findFaction();
 
         return faction != null ? this.look.getNames().getName(faction) : this.texts.format(AppText.PLAYER, slot.getSlotIndex() + 1);
     }
@@ -145,7 +133,7 @@ public class StandardClient implements AutoCloseable {
      */
     public @NotNull String getMemberName() {
         BeaconLink beaconLink = this.client.getRun().getServices().findBeaconLink();
-        LinkAccount account = beaconLink == null ? null : beaconLink.getAccount();
+        LinkAccount account = beaconLink == null ? null : beaconLink.findAccount();
 
         return account == null ? BeaconLink.GUEST_NAME : account.getTaggedName();
     }
@@ -236,8 +224,8 @@ public class StandardClient implements AutoCloseable {
      * @param start the start of the game, before its first tick
      * @return the created {@link GameRecording} instance, or {@code null} if the run has no replay format or its first one records no games
      */
-    public @Nullable GameRecording createRecording(@NotNull RecordingStart start) {
-        GameFileFormat<?> format = this.client.getRun().findRecordingFormat();
+    public @Nullable GameRecording createRecording(@NotNull GameFileStart start) {
+        GameFileFormat<?> format = this.client.getRun().getReplays().findWritingFormat();
 
         return format != null ? format.createRecording(start, CHECKPOINT_INTERVAL) : null;
     }
@@ -252,41 +240,25 @@ public class StandardClient implements AutoCloseable {
     public @NotNull RoomSessionFactory createRoomSessionFactory(@NotNull NetworkGameSettings settings) {
         ModRun run = this.client.getRun();
 
-        return new RoomSessionFactory(this.client.getWork(), NetworkClock.SYSTEM, run.getIdentity(), this.games, settings, run.findRecordingFormat());
+        return new RoomSessionFactory(this.client.getWork(), NetworkClock.SYSTEM, run.getIdentity(), this.games, settings,
+                                      run.getReplays().findWritingFormat());
     }
 
     /**
-     * Stores a recorded replay in the mod's replay library ({@link ReplayLibrary#store}), named by its recording time.
+     * Saves a game between two ticks in the mod's save folder ({@link ModRun#getSaves()}), named by the time it is saved. A failure is logged.
      *
-     * @param recording the recording of the replay, created by {@link #createRecording}
-     * @return the replay's file name, or an empty text if it cannot be stored
+     * @param start the game, with the members of its session and the time it is saved
+     * @return the saved game, or {@code null} if it cannot be saved
      */
-    public @NotNull String storeReplay(@NotNull GameRecording recording) {
-        try {
-            return this.replays.store(recording);
-        } catch (IOException | IllegalStateException exception) {
-            LOGGER.warning("REPLAY NOT STORED: {0}", exception.getMessage());
-
-            return "";
-        }
-    }
-
-    /**
-     * Saves a game between two ticks in the mod's save folder, in the run's first save format ({@link ModRun#writeSave}), named by the game's
-     * seed and tick.
-     *
-     * @param game the game
-     * @return the saved game's file name, or an empty text if it cannot be saved
-     */
-    public @NotNull String storeSave(@NotNull Game game) {
-        String baseName = SAVE_PREFIX + game.getSetup().getSeed() + TICK_SEPARATOR + game.getClock().getTick();
+    public @Nullable LocalFile storeSave(@NotNull GameFileStart start) {
+        GameFileLibrary saves = this.client.getRun().getSaves();
 
         try {
-            return this.client.getRun().writeSave(game, baseName);
+            return saves.store(saves.writeSave(start));
         } catch (IOException | IllegalStateException | IllegalArgumentException exception) {
-            LOGGER.warning("GAME NOT SAVED: {0} ({1})", baseName, exception.getMessage());
+            LOGGER.warning("GAME NOT SAVED: {0}", exception.getMessage());
 
-            return "";
+            return null;
         }
     }
 

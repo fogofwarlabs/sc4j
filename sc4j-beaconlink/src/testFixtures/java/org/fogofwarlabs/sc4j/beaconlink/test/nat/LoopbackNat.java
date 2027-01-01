@@ -190,7 +190,7 @@ public final class LoopbackNat implements Closeable {
         NatEndpoint endpoint = new NatEndpoint(this, channel, (InetSocketAddress) channel.getLocalAddress());
 
         this.endpoints.add(endpoint);
-        this.hosts.assignPrivate(endpoint.getLocalAddress(), this.name);
+        this.hosts.assignPrivate(endpoint.getLocalAddress().toSocketAddress(), this.name);
 
         return endpoint;
     }
@@ -292,7 +292,7 @@ public final class LoopbackNat implements Closeable {
             }
         }
 
-        this.hosts.release(inside.getLocalAddress());
+        this.hosts.release(inside.getLocalAddress().toSocketAddress());
         this.endpoints.remove(inside);
     }
 

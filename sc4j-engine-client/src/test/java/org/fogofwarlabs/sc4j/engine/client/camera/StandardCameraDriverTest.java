@@ -17,9 +17,9 @@ final class StandardCameraDriverTest {
     private static final int MAP_SIZE = 4000;
     private static final int SCREEN_WIDTH = 800;
     private static final int SCREEN_HEIGHT = 600;
-    private static final long MILLISECONDS = 100;
-    private static final float MILLISECONDS_PER_SECOND = 1000;
-    private static final float CONTINUOUS_DISTANCE = ContinuousScrollRate.DEFAULT_KEY_SPEED * MILLISECONDS / MILLISECONDS_PER_SECOND;
+    private static final long MILLIS = 100;
+    private static final float MILLIS_PER_SECOND = 1000;
+    private static final float CONTINUOUS_DISTANCE = ContinuousScrollRate.DEFAULT_KEY_SPEED * MILLIS / MILLIS_PER_SECOND;
     private static final int STEP_UNIT = 5;
     private static final float DELTA = 0.001f;
     /**
@@ -43,8 +43,8 @@ final class StandardCameraDriverTest {
         return driver.handleKey(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, key, 0));
     }
 
-    private static void update(@NotNull StandardCameraDriver driver, long milliseconds) {
-        driver.update(milliseconds, NO_POINTER, NO_POINTER, false);
+    private static void update(@NotNull StandardCameraDriver driver, long millis) {
+        driver.update(millis, NO_POINTER, NO_POINTER, false);
     }
 
     private static void updateTick(@NotNull StandardCameraDriver driver) {
@@ -63,7 +63,7 @@ final class StandardCameraDriverTest {
 
         Assertions.assertEquals(0, camera.getX(), DELTA, "a continuous rate does not scroll at an interface tick");
 
-        update(driver, MILLISECONDS);
+        update(driver, MILLIS);
 
         Assertions.assertEquals(CONTINUOUS_DISTANCE, camera.getX(), DELTA);
         Assertions.assertEquals(CONTINUOUS_DISTANCE, camera.getY(), DELTA);
@@ -72,7 +72,7 @@ final class StandardCameraDriverTest {
         Assertions.assertFalse(release(driver, Key.LEFT), "a key that holds nothing");
         Assertions.assertFalse(press(driver, Key.A, 0), "an unbound key");
 
-        update(driver, MILLISECONDS);
+        update(driver, MILLIS);
 
         Assertions.assertEquals(CONTINUOUS_DISTANCE, camera.getX(), DELTA, "released keys scroll no more");
     }
@@ -90,12 +90,12 @@ final class StandardCameraDriverTest {
         Assertions.assertTrue(press(driver, Key.D, 0));
         Assertions.assertSame(driver.getScrollRate(), driver.getScroll().getRate());
 
-        update(driver, MILLISECONDS);
+        update(driver, MILLIS);
 
         Assertions.assertEquals(0, camera.getX(), DELTA, "a stepped rate does not scroll at a frame");
 
         updateTick(driver);
-        update(driver, MILLISECONDS * 2);
+        update(driver, MILLIS * 2);
         updateTick(driver);
 
         Assertions.assertEquals(2 * STEP_UNIT, camera.getX(), DELTA, "one step per interface tick, whatever the time");

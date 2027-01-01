@@ -76,9 +76,9 @@ final class RoomSetupTest {
 
         Assertions.assertEquals(2, players.size(), "the open slot nobody plays is left out");
         Assertions.assertEquals(ControllerKind.HUMAN, players.get(0).getControllerKind());
-        Assertions.assertNull(players.get(0).getFaction());
+        Assertions.assertNull(players.get(0).findFaction());
         Assertions.assertEquals(ControllerKind.COMPUTER, players.get(1).getControllerKind());
-        Assertions.assertSame(this.scenario.getRaiders(), players.get(1).getFaction());
+        Assertions.assertSame(this.scenario.getRaiders(), players.get(1).findFaction());
         Assertions.assertEquals(SEED, setup.getSeed());
     }
 
@@ -90,8 +90,8 @@ final class RoomSetupTest {
         Assertions.assertEquals(List.of(FIRST_SLOT, SECOND_SLOT, NEUTRAL_SLOT, LATE_NEUTRAL_SLOT),
                                 players.stream().map(PlayerSlot::getSlotIndex).toList(), "the base player of the open slot is left out");
         Assertions.assertEquals(ControllerKind.COMPUTER, players.get(0).getControllerKind(), "a member's slot takes the member kind");
-        Assertions.assertSame(this.scenario.getWardens(), players.get(0).getFaction(), "a slot without a choice takes the base faction");
-        Assertions.assertSame(this.scenario.getRaiders(), players.get(1).getFaction(), "the slot's choice wins over the base faction");
+        Assertions.assertSame(this.scenario.getWardens(), players.get(0).findFaction(), "a slot without a choice takes the base faction");
+        Assertions.assertSame(this.scenario.getRaiders(), players.get(1).findFaction(), "the slot's choice wins over the base faction");
         Assertions.assertEquals(ControllerKind.NEUTRAL, players.get(2).getControllerKind());
         Assertions.assertEquals(ControllerKind.NEUTRAL, players.get(3).getControllerKind());
         Assertions.assertEquals(LATE_NEUTRAL_SLOT + 1, setup.getPlayerCount());

@@ -137,15 +137,15 @@ public class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCloseabl
         for (int index = 0; index < units.size(); index++) {
             Unit unit = units.get(index);
             UnitView unitView = this.view.getUnitView(unit);
-            Player owner = unitView.getOwner();
-            UnitType type = unitView.getType();
+            Player owner = unitView.findOwner();
+            UnitType type = unitView.findType();
 
             if (owner == null || type == null || !unitView.isPlaced() || player != null && !this.view.isUnitVisible(player, unit)) {
                 continue;
             }
 
-            VisualType visual = unitView.getVisualType();
-            VisualSprite sprite = visual != null ? this.sprites.findSprite(visual, unitView.getAnimationKind()) : this.sprites.findUnitSprite(type);
+            VisualType visual = unitView.findVisualType();
+            VisualSprite sprite = visual != null ? this.sprites.findSprite(visual, unitView.findAnimationKind()) : this.sprites.findUnitSprite(type);
             int playerColor = this.view.getPlayerView(owner).getColor();
 
             if (sprite == null) {
@@ -211,7 +211,7 @@ public class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCloseabl
             return;
         }
 
-        Player owner = this.view.getLocalPlayer();
+        Player owner = this.view.findLocalPlayer();
         List<Player> players = this.view.getPlayers();
 
         if (owner == null && !players.isEmpty()) {
@@ -237,14 +237,14 @@ public class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCloseabl
 
         for (int index = 0; index < sightings.size(); index++) {
             Sighting sighting = sightings.get(index);
-            Player owner = sighting.getOwner();
+            Player owner = sighting.findOwner();
 
             if (owner == null || !UnitLayer.isSightingDrawn(this.view, player, sighting)) {
                 continue;
             }
 
-            VisualType visual = sighting.getVisualType();
-            VisualSprite sprite = visual != null ? this.sprites.findSprite(visual, sighting.getAnimationKind())
+            VisualType visual = sighting.findVisualType();
+            VisualSprite sprite = visual != null ? this.sprites.findSprite(visual, sighting.findAnimationKind())
                                                  : this.sprites.findUnitSprite(sighting.getType());
             int playerColor = this.view.getPlayerView(owner).getColor();
 

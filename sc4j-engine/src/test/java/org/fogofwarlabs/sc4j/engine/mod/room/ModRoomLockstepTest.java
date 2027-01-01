@@ -14,8 +14,8 @@ import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -33,10 +33,8 @@ import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommand;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.session.GameSession;
-import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
-import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
-import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
+import org.fogofwarlabs.sc4j.engine.session.*;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
@@ -46,7 +44,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -89,9 +86,9 @@ final class ModRoomLockstepTest {
          * Creates the machine of a room's started network game.
          */
         private static @NotNull Machine of(@NotNull RoomSession<?> room) {
-            Game game = room.getNetworkGame().getGame();
-            GameSession session = room.getNetworkGame().getSession();
-            GameRecording recording = room.getRecording();
+            Game game = room.getNetworkGame().findGame();
+            GameSession session = room.getNetworkGame().findSession();
+            GameRecording recording = room.findRecording();
 
             Assertions.assertNotNull(game, "the room's game started");
             Assertions.assertNotNull(session, "the room's game started");
@@ -164,8 +161,8 @@ final class ModRoomLockstepTest {
          * Creates the scout order of the person of each slot at the order tick, the same on every machine, and submits the local person's.
          */
         private void order(@NotNull RoomGameScenario scenario) {
-            Player person = this.session.getLocalPlayer();
-            CommandSink sink = this.session.getCommandSink();
+            Player person = this.session.findLocalPlayer();
+            CommandSink sink = this.session.findCommandSink();
 
             if (this.ordered || person == null || sink == null || this.game.getClock().getGameTime() != ORDER_TICK) {
                 return;
@@ -195,7 +192,7 @@ final class ModRoomLockstepTest {
                 IssueOrderCommand command = this.scoutOrders[slot];
                 Unit scout = command == null ? null : this.game.getPool(Unit.KIND).resolve(command.getUnit());
 
-                if (this.scoutTicks[slot] == NOT_RUN && scout != null && orders.getOrderType(scout) == scenario.getScenario().getMove() &&
+                if (this.scoutTicks[slot] == NOT_RUN && scout != null && orders.findOrderType(scout) == scenario.getScenario().getMove() &&
                     orders.getOrderTargetX(scout) == command.getTargetX() && orders.getOrderTargetY(scout) == command.getTargetY()) {
                     this.scoutTicks[slot] = this.game.getClock().getGameTime();
                 }
@@ -211,8 +208,8 @@ final class ModRoomLockstepTest {
          * tick and cancels the front queue entry at the cancel tick.
          */
         private void stepQueue(@NotNull RoomGameScenario scenario) {
-            Player person = this.session.getLocalPlayer();
-            CommandSink sink = this.session.getCommandSink();
+            Player person = this.session.findLocalPlayer();
+            CommandSink sink = this.session.findCommandSink();
             int tick = this.game.getClock().getGameTime();
 
             if (tick >= QUEUE_GAME_TICKS || person == null || sink == null) {
@@ -305,10 +302,10 @@ final class ModRoomLockstepTest {
             Game game = scenario.createGame(setup);
             List<Player> peerPlayers = List.of(game.getPlayer(RoomGameScenario.FIRST_SLOT), game.getPlayer(RoomGameScenario.SECOND_SLOT));
             LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), scenario.getCommands(),
-                                                           SessionRoster.of(peers, peerPlayers, peer), schedule, null, null);
+                                                           SessionRoster.of(peers, peerPlayers, peer), schedule, new NetworkEvents());
             GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, scenario.getCommands(),
                                                                peerPlayers.get(peer.getNumber()));
-            GameRecording recording = scenario.getReplayFormat().createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
+            GameRecording recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
 
             session.getSimulation().setRecorder(recording);
             machines.add(new Machine(game, session, recording));
@@ -358,7 +355,7 @@ final class ModRoomLockstepTest {
                     rooms.add(joiner);
 
                     link.advanceUntil(() -> {
-                        RoomMember local = joiner.getLobby().getLocalMember();
+                        RoomMember local = joiner.getLobby().findLocalMember();
 
                         return local != null && local.getMapState() == LobbyMapState.PRESENT;
                     }, RoomGameScenario.LINK_MILLIS, RoomGameScenario.LINK_STEP_MILLIS, "the joiner has the map");
@@ -386,7 +383,7 @@ final class ModRoomLockstepTest {
                 link.removePollAction(pollRooms);
 
                 for (RoomSession<LinkParticipant> joiner : rooms.subList(1, rooms.size())) {
-                    NetworkGameStart<LinkParticipant> start = joiner.getLobby().getStart();
+                    NetworkGameStart<LinkParticipant> start = joiner.getLobby().findStart();
 
                     Assertions.assertNotNull(start);
                     Assertions.assertEquals(rooms.size(), start.getRoutes().size());
@@ -395,7 +392,7 @@ final class ModRoomLockstepTest {
                 }
 
                 Assertions.assertSame(content.getWardens(),
-                                      starts.getFirst().getSetup().getPlayers().get(RoomGameScenario.SECOND_SLOT).getFaction(),
+                                      starts.getFirst().getSetup().getPlayers().get(RoomGameScenario.SECOND_SLOT).findFaction(),
                                       "the joiner's faction choice");
 
                 List<Machine> machines = new ArrayList<>();
@@ -436,13 +433,13 @@ final class ModRoomLockstepTest {
                 });
 
                 for (RoomSession<LinkParticipant> room : rooms) {
-                    Assertions.assertEquals(0, getMismatchCount(room));
+                    Assertions.assertEquals(0, getDesyncCount(room));
                 }
 
                 assertSameGame(scenario, starts.getFirst().getSetup(), machines.get(0), machines.get(1));
 
                 for (Machine observer : machines.subList(PERSON_COUNT, machines.size())) {
-                    Assertions.assertNull(observer.session.getLocalPlayer(), "a later joiner observes");
+                    Assertions.assertNull(observer.session.findLocalPlayer(), "a later joiner observes");
                     Assertions.assertEquals(machines.getFirst().tickHashes, observer.tickHashes, "the observer runs the same game");
                     Assertions.assertArrayEquals(machines.getFirst().recording.write(), observer.recording.write(),
                                                  "the observer records the same replay");
@@ -469,7 +466,7 @@ final class ModRoomLockstepTest {
     }
 
     private static @NotNull RoomSlot requireSlot(@NotNull RoomSession<?> room, int index) {
-        RoomState state = room.getLobby().getRoom();
+        RoomState state = room.getLobby().findRoom();
         RoomSlot slot = state == null ? null : state.findSlot(index);
 
         Assertions.assertNotNull(slot, "the room has the slot");
@@ -477,12 +474,12 @@ final class ModRoomLockstepTest {
         return slot;
     }
 
-    private static int getMismatchCount(@NotNull RoomSession<?> room) {
-        NetworkSession session = room.getNetworkGame().getNetworkSession();
+    private static int getDesyncCount(@NotNull RoomSession<?> room) {
+        NetworkSession session = room.getNetworkGame().findNetworkSession();
 
         Assertions.assertNotNull(session, "the room's game started");
 
-        return session.getHashExchange().getDesyncMonitor().getMismatchCount();
+        return session.getHashExchange().getDesyncMonitor().getDesyncCount();
     }
 
 
@@ -550,18 +547,18 @@ final class ModRoomLockstepTest {
 
         scenario.getRoomRules().setMemberKind(ControllerKind.COMPUTER);
 
-        try (RoomSession<InetSocketAddress> host = scenario.host(LanNetwork.open(new InetSocketAddress(LOOPBACK, ANY_PORT)), null,
-                                                                 RoomGameScenario.PLAYER_COUNT, "host", scenario.getSettings(), NetworkClock.SYSTEM);
-             RoomSession<InetSocketAddress> joiner = scenario.join(LanNetwork.open(new InetSocketAddress(LOOPBACK, ANY_PORT)),
-                                                                   RoomJoin.direct(host.getNetwork().getLocalAddress(), RoomGameScenario.NO_PASSWORD),
-                                                                   "joiner", scenario.getSettings(), NetworkClock.SYSTEM)) {
+        try (RoomSession<NetworkAddress> host = scenario.host(LanNetwork.open(NetworkAddress.parse(LOOPBACK, ANY_PORT)), null,
+                                                              RoomGameScenario.PLAYER_COUNT, "host", scenario.getSettings(), NetworkClock.SYSTEM);
+             RoomSession<NetworkAddress> joiner = scenario.join(LanNetwork.open(NetworkAddress.parse(LOOPBACK, ANY_PORT)),
+                                                                RoomJoin.direct(host.getNetwork().getLocalAddress(), RoomGameScenario.NO_PASSWORD),
+                                                                "joiner", scenario.getSettings(), NetworkClock.SYSTEM)) {
             Runnable poll = () -> {
                 RoomGameScenario.pollRoom(host);
                 RoomGameScenario.pollRoom(joiner);
             };
 
             RoomGameScenario.waitUntil(() -> {
-                RoomMember local = joiner.getLobby().getLocalMember();
+                RoomMember local = joiner.getLobby().findLocalMember();
 
                 return local != null && local.getMapState() == LobbyMapState.PRESENT;
             }, poll);
@@ -572,14 +569,14 @@ final class ModRoomLockstepTest {
             host.getLobby().request(RoomChange.ready(true));
             RoomGameScenario.waitUntil(host::isReadyToStart, poll);
 
-            NetworkGameStart<InetSocketAddress> hostStart = host.start(SEED);
+            NetworkGameStart<NetworkAddress> hostStart = host.start(SEED);
 
             RoomGameScenario.waitUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, poll);
 
-            NetworkGameStart<InetSocketAddress> joinerStart = joiner.getLobby().getStart();
+            NetworkGameStart<NetworkAddress> joinerStart = joiner.getLobby().findStart();
 
             Assertions.assertNotNull(joinerStart);
-            Assertions.assertSame(content.getWardens(), joinerStart.getSetup().getPlayers().get(RoomGameScenario.SECOND_SLOT).getFaction(),
+            Assertions.assertSame(content.getWardens(), joinerStart.getSetup().getPlayers().get(RoomGameScenario.SECOND_SLOT).findFaction(),
                                   "the joiner's faction choice");
 
             Machine first = Machine.of(host);
@@ -597,8 +594,8 @@ final class ModRoomLockstepTest {
                 pollGame(joiner);
             });
 
-            Assertions.assertEquals(0, getMismatchCount(host));
-            Assertions.assertEquals(0, getMismatchCount(joiner));
+            Assertions.assertEquals(0, getDesyncCount(host));
+            Assertions.assertEquals(0, getDesyncCount(joiner));
             assertSameGame(scenario, hostStart.getSetup(), first, second);
         }
     }

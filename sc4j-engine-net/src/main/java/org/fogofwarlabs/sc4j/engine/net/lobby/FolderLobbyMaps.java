@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
@@ -8,10 +9,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.FileTime;
+import java.io.InputStream;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HexFormat;
@@ -56,10 +55,10 @@ public final class FolderLobbyMaps implements LobbyMaps {
      */
     private static final class FileDigest {
         private final long size;
-        private final @NotNull FileTime modified;
+        private final @NotNull Instant modified;
         private final byte @NotNull [] digest;
 
-        private FileDigest(long size, @NotNull FileTime modified, byte @NotNull [] digest) {
+        private FileDigest(long size, @NotNull Instant modified, byte @NotNull [] digest) {
             this.size     = size;
             this.modified = modified;
             this.digest   = digest;
@@ -87,7 +86,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
     private final long maximumMapLength;
     private final @NotNull MapFileCheck check;
 
-    private final @NotNull Map<@NotNull Path, @NotNull FileDigest> digests;
+    private final @NotNull Map<@NotNull LocalFile, @NotNull FileDigest> digests;
 
     /**
      * Creates a {@link FolderLobbyMaps} instance that receives maps of up to {@value #DEFAULT_MAXIMUM_MAP_LENGTH} bytes and saves them
@@ -151,7 +150,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
      */
     @Override
     public @Nullable FileTransferSource openMap(@NotNull MapReference map) throws IOException {
-        Path file = this.findFile(map);
+        LocalFile file = this.findFile(map);
 
         return file == null ? null : FileTransferSource.open(file);
     }
@@ -175,7 +174,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
 
         for (int number = 1; ; number++) {
             try {
-                Path partial = this.folders.getPartialFile(number == 1 ? key : key + "-" + number);
+                LocalFile partial = this.folders.getPartialFile(number == 1 ? key : key + "-" + number);
 
                 return FileMapReceiver.open(partial, this.maximumMapLength, file -> this.saveMap(map, file));
             } catch (IOException exception) {
@@ -194,13 +193,13 @@ public final class FolderLobbyMaps implements LobbyMaps {
      * @throws IOException if the map cannot be read
      */
     public byte @Nullable [] readMap(@NotNull MapReference map) throws IOException {
-        Path file = this.findFile(map);
+        LocalFile file = this.findFile(map);
 
         if (file == null) {
             return null;
         }
 
-        byte[] contents = Files.readAllBytes(file);
+        byte[] contents = file.readAllBytes();
 
         return MapReference.create(map.getName(), contents).isSameMap(map) ? contents : null;
     }
@@ -212,17 +211,17 @@ public final class FolderLobbyMaps implements LobbyMaps {
      * @param map the map reference
      * @return the first file of the read folders with the reference's size and digest, or {@code null} if no folder holds one
      */
-    public @Nullable Path findFile(@NotNull MapReference map) {
+    public @Nullable LocalFile findFile(@NotNull MapReference map) {
         long size = map.getSize();
         byte[] wanted = map.getDigest();
 
-        return this.folders.findFile(file -> Files.size(file) == size && Arrays.equals(wanted, this.readDigest(file)));
+        return this.folders.findFile(file -> file.getSize() == size && Arrays.equals(wanted, this.readDigest(file)));
     }
 
     /**
      * Checks a received map file and saves it in the save folder under the reference's name and the file extension.
      */
-    private void saveMap(@NotNull MapReference map, @NotNull Path file) throws IOException {
+    private void saveMap(@NotNull MapReference map, @NotNull LocalFile file) throws IOException {
         this.check.check(map, file);
         this.folders.moveFile(createFileName(map.getName(), this.fileExtension), file);
     }
@@ -230,17 +229,22 @@ public final class FolderLobbyMaps implements LobbyMaps {
     /**
      * Returns the digest of a file's contents, read again only when the file's size or modification time changed.
      */
-    private byte @NotNull [] readDigest(@NotNull Path file) throws IOException {
-        BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class);
+    private byte @NotNull [] readDigest(@NotNull LocalFile file) throws IOException {
+        long size = file.getSize();
+        Instant modified = file.getModifiedTime();
         FileDigest known = this.digests.get(file);
 
-        if (known != null && known.size == attributes.size() && known.modified.equals(attributes.lastModifiedTime())) {
+        if (known != null && known.size == size && known.modified.equals(modified)) {
             return known.digest;
         }
 
-        byte[] digest = DigestUtils.sha256(file);
+        byte[] digest;
 
-        this.digests.put(file, new FileDigest(attributes.size(), attributes.lastModifiedTime(), digest));
+        try (InputStream input = file.openInput()) {
+            digest = DigestUtils.sha256(input);
+        }
+
+        this.digests.put(file, new FileDigest(size, modified, digest));
 
         return digest;
     }

@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -79,7 +79,7 @@ public final class SelfView {
     /**
      * @return why the session has no connection, or {@code null} while it is connected or connecting
      */
-    public @Nullable SessionFailure getFailure() {
+    public @Nullable SessionFailure findFailure() {
         return this.failure;
     }
 

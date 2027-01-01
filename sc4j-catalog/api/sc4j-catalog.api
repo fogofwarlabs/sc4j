@@ -4,6 +4,8 @@ public final class org.fogofwarlabs.sc4j.catalog.ReleaseCheck {
   public org.fogofwarlabs.sc4j.catalog.github.Release getRelease();
   public static final org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository DEFAULT_REPOSITORY;
   public static org.fogofwarlabs.sc4j.catalog.ReleaseCheck read(org.fogofwarlabs.sc4j.catalog.github.ReleaseClient, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository, org.fogofwarlabs.sc4j.base.version.SemanticVersion) throws org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
+  public static org.fogofwarlabs.sc4j.manifest.version.ReleaseReader createReader(java.net.URI, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository, java.util.concurrent.Executor);
+  public static org.fogofwarlabs.sc4j.manifest.version.ReleaseReader createReader(java.util.concurrent.Executor);
 }
 
 public final class org.fogofwarlabs.sc4j.catalog.ReleaseCodecUtils {
@@ -13,36 +15,10 @@ public final class org.fogofwarlabs.sc4j.catalog.ReleaseCodecUtils {
   public static org.fogofwarlabs.sc4j.base.version.SemanticVersion decodeLatestVersion(byte[]) throws org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 }
 
-public interface org.fogofwarlabs.sc4j.catalog.ReleaseReader {
-  public abstract org.fogofwarlabs.sc4j.base.version.SemanticVersion readLatestVersion() throws org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseReader ofRepository(java.net.URI, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository, java.util.concurrent.Executor);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseReader ofSc4jReleases(java.util.concurrent.Executor);
-}
-
-public final class org.fogofwarlabs.sc4j.catalog.ReleaseState extends java.lang.Enum<org.fogofwarlabs.sc4j.catalog.ReleaseState> {
-  public boolean isLatestKnown();
-  public static final org.fogofwarlabs.sc4j.catalog.ReleaseState CHECKING;
-  public static final org.fogofwarlabs.sc4j.catalog.ReleaseState UNKNOWN;
-  public static final org.fogofwarlabs.sc4j.catalog.ReleaseState UPDATE_AVAILABLE;
-  public static final org.fogofwarlabs.sc4j.catalog.ReleaseState UP_TO_DATE;
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseState valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseState[] values();
-}
-
-public final class org.fogofwarlabs.sc4j.catalog.ReleaseStatus {
-  public org.fogofwarlabs.sc4j.base.version.SemanticVersion getLatestVersion();
-  public org.fogofwarlabs.sc4j.base.version.SemanticVersion getRunningVersion();
-  public org.fogofwarlabs.sc4j.catalog.ReleaseState getState();
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus of(org.fogofwarlabs.sc4j.base.version.SemanticVersion, org.fogofwarlabs.sc4j.catalog.ReleaseState, org.fogofwarlabs.sc4j.base.version.SemanticVersion);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofReader(org.fogofwarlabs.sc4j.base.version.SemanticVersion, org.fogofwarlabs.sc4j.catalog.ReleaseReader, org.fogofwarlabs.sc4j.base.work.WorkLane);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofRepository(org.fogofwarlabs.sc4j.base.version.SemanticVersion, java.net.URI, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository, org.fogofwarlabs.sc4j.base.work.WorkLane);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofRunningVersion(org.fogofwarlabs.sc4j.base.work.WorkLane);
-}
-
 public final class org.fogofwarlabs.sc4j.catalog.github.Release {
   public java.lang.String getNotes();
   public java.lang.String getTag();
-  public java.time.Instant getPublishedAt();
+  public java.time.Instant findPublishedAt();
   public java.util.List<org.fogofwarlabs.sc4j.catalog.github.ReleaseAsset> getAssets();
   public org.fogofwarlabs.sc4j.catalog.github.Release(org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository, java.lang.String, java.time.Instant, java.lang.String, java.util.List<org.fogofwarlabs.sc4j.catalog.github.ReleaseAsset>);
   public org.fogofwarlabs.sc4j.catalog.github.ReleaseAsset findAsset(java.lang.String);
@@ -103,7 +79,7 @@ public final class org.fogofwarlabs.sc4j.catalog.mods.ModIndex {
 public final class org.fogofwarlabs.sc4j.catalog.mods.ModIndexEntry {
   public org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository getRepository();
   public org.fogofwarlabs.sc4j.catalog.mods.ModIndexEntry(org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository, org.fogofwarlabs.sc4j.manifest.text.LocalizedText);
-  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getDescription();
+  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText findDescription();
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getName();
 }
 

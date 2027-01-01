@@ -87,21 +87,21 @@ public final class ChatEntryView {
     /**
      * @return the name of the channel the entry belongs to, as the chat joined it, or {@code null} for none
      */
-    public @Nullable String getChannel() {
+    public @Nullable String findChannel() {
         return this.channel;
     }
 
     /**
      * @return the friend code of the player the entry names, or {@code null} for none
      */
-    public @Nullable FriendCode getPlayer() {
+    public @Nullable FriendCode findPlayer() {
         return this.player;
     }
 
     /**
      * @return the tagged name of the player the entry names, or {@code null} for none
      */
-    public @Nullable String getPlayerName() {
+    public @Nullable String findPlayerName() {
         return this.playerName;
     }
 

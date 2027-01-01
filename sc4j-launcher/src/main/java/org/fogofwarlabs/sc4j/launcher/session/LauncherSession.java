@@ -21,7 +21,7 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.install.BeaconLinkFiles;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -470,7 +470,7 @@ public final class LauncherSession implements LauncherSessionView {
         this.commands.add(() -> {
             BeaconLinkSession opened = this.connection;
 
-            if (opened != null && opened.getFailure() == null && opened.getObservedAddress() != null) {
+            if (opened != null && opened.findFailure() == null && opened.findObservedAddress() != null) {
                 opened.signOutOtherDevices();
             }
         });
@@ -612,7 +612,7 @@ public final class LauncherSession implements LauncherSessionView {
         BeaconLinkSession opened = this.connection;
         CommunitySession openedCommunity = this.community;
 
-        if (opened != null && openedCommunity != null && opened.getFailure() == null && opened.getObservedAddress() != null) {
+        if (opened != null && openedCommunity != null && opened.findFailure() == null && opened.findObservedAddress() != null) {
             this.chat.openWhenConnected(openedCommunity);
         }
     }
@@ -706,13 +706,13 @@ public final class LauncherSession implements LauncherSessionView {
             return new SelfView(SessionState.OFFLINE, this.status, this.awayText, 0, SessionFailure.NOT_STARTED, LinkConnectivity.UNKNOWN, firewall);
         }
 
-        LinkFailure failure = opened.getFailure();
+        LinkFailure failure = opened.findFailure();
 
         if (failure != null) {
             return new SelfView(SessionState.OFFLINE, this.status, this.awayText, 0, toSessionFailure(failure), LinkConnectivity.UNKNOWN, firewall);
         }
 
-        if (opened.getObservedAddress() == null) {
+        if (opened.findObservedAddress() == null) {
             return new SelfView(SessionState.CONNECTING, this.status, this.awayText, 0, null, opened.getConnectivity(), firewall);
         }
 
@@ -731,7 +731,7 @@ public final class LauncherSession implements LauncherSessionView {
 
         for (LinkPlayer player : openedCommunity.getFriends()) {
             FriendCode code = FriendCode.of(player.getKey());
-            PlayerPresence presence = openedCommunity.getPresence(player);
+            PlayerPresence presence = openedCommunity.findPresence(player);
 
             if (presence == null) {
                 String name = this.names.getOrDefault(code, player.getTagText());
@@ -752,7 +752,7 @@ public final class LauncherSession implements LauncherSessionView {
 
     private @NotNull List<@NotNull ChannelView> createChannels() {
         CommunitySession openedCommunity = this.community;
-        ChannelChat openedChat = this.chat.getChat();
+        ChannelChat openedChat = this.chat.findChat();
 
         if (openedCommunity == null || openedChat == null) {
             return List.of();
@@ -764,7 +764,7 @@ public final class LauncherSession implements LauncherSessionView {
             List<FriendView> members = new ArrayList<>();
 
             for (PlayerPresence member : openedChat.getMembers(joined)) {
-                PlayerPresence merged = openedCommunity.getPresence(member.getPlayer());
+                PlayerPresence merged = openedCommunity.findPresence(member.getPlayer());
 
                 members.add(this.createPlayerView(openedCommunity, merged != null ? merged : member));
             }

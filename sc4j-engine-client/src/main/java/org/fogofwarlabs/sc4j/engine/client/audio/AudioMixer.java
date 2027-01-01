@@ -26,10 +26,10 @@ public final class AudioMixer implements AutoCloseable {
         /**
          * Updates the part at a time of the frame clock.
          *
-         * @param nowMilliseconds the frame clock in milliseconds
+         * @param nowMillis the frame clock in milliseconds
          * @return {@code true} if the part needs the next update, {@code false} otherwise
          */
-        boolean update(long nowMilliseconds);
+        boolean update(long nowMillis);
     }
 
     private final @NotNull AudioDevice device;
@@ -127,14 +127,15 @@ public final class AudioMixer implements AutoCloseable {
     /**
      * Creates a music channel on a bus.
      *
-     * @param bus the bus of the tracks
+     * @param bus     the bus of the tracks
+     * @param decoder runs the decoding of the streamed tracks, for example the background lane of the client's work
      * @return the created channel
      * @throws IllegalStateException if the mixer is closed
      */
-    public @NotNull MusicChannel createMusicChannel(@NotNull AudioBus bus) {
+    public @NotNull MusicChannel createMusicChannel(@NotNull AudioBus bus, @NotNull Executor decoder) {
         this.requireOpen();
 
-        MusicChannel channel = new MusicChannel(this, bus);
+        MusicChannel channel = new MusicChannel(this, bus, decoder);
 
         this.addMember(bus, channel);
 
@@ -182,14 +183,14 @@ public final class AudioMixer implements AutoCloseable {
     /**
      * Advances the gain fades of the buses and sounds and feeds the streamed sounds. A client calls it once per frame; a closed mixer ignores it.
      *
-     * @param nowMilliseconds the frame clock in milliseconds
+     * @param nowMillis the frame clock in milliseconds
      * @throws IllegalStateException if a device operation fails
      */
-    public void update(long nowMilliseconds) {
+    public void update(long nowMillis) {
         int index = 0;
 
         while (!this.closed && index < this.updated.size()) {
-            if (this.updated.get(index).update(nowMilliseconds)) {
+            if (this.updated.get(index).update(nowMillis)) {
                 index++;
             } else {
                 this.updated.remove(index);

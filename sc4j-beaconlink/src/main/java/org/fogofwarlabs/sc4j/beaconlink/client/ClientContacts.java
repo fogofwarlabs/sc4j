@@ -83,7 +83,7 @@ final class ClientContacts {
      */
     void ignore(@NotNull LinkPlayer player) {
         IdentityKey ignoredPlayer = IdentityKey.of(player.getKey());
-        ClientSetup setup = this.client.getSetup();
+        ClientSetup setup = this.client.findSetup();
 
         this.ignored.add(ignoredPlayer);
 
@@ -99,7 +99,7 @@ final class ClientContacts {
      */
     void unignore(@NotNull LinkPlayer player) {
         IdentityKey ignoredPlayer = IdentityKey.of(player.getKey());
-        ClientSetup setup = this.client.getSetup();
+        ClientSetup setup = this.client.findSetup();
 
         this.ignored.remove(ignoredPlayer);
 
@@ -163,7 +163,7 @@ final class ClientContacts {
     }
 
     private void store(@NotNull IdentityKey friend, boolean added) {
-        ClientSetup setup = this.client.getSetup();
+        ClientSetup setup = this.client.findSetup();
         long nowMillis = this.client.getClock().getEpochMillis();
 
         if (setup == null) {
@@ -184,7 +184,7 @@ final class ClientContacts {
      * @param nowMillis the protocol clock time
      */
     void followStored(long nowMillis) {
-        ClientSetup setup = this.client.getSetup();
+        ClientSetup setup = this.client.findSetup();
 
         if (setup == null) {
             return;

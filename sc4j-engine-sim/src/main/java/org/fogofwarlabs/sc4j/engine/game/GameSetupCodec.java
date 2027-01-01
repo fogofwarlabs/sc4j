@@ -180,7 +180,7 @@ public final class GameSetupCodec {
         }
 
         for (PlayerSlot player : players) {
-            Faction faction = player.getFaction();
+            Faction faction = player.findFaction();
 
             if (faction != null && !this.factions.contains(faction)) {
                 throw Exceptions.newIllegalArgumentException("The setup codec does not know the faction {0}.", faction);
@@ -203,7 +203,7 @@ public final class GameSetupCodec {
             output.writeByte(player.getControllerKind().ordinal());
             output.writeInt(player.getTeam().getNumber());
             output.writeInt(player.getColorIndex());
-            this.writeFaction(player.getFaction(), output);
+            this.writeFaction(player.findFaction(), output);
         }
 
         output.writeInt(setup.getPlayerCount());

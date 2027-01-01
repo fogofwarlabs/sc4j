@@ -15,7 +15,7 @@ public enum SlotState {
      */
     CLOSED(1),
     /**
-     * A member of the room plays the slot ({@link RoomSlot#getMember()}).
+     * A member of the room plays the slot ({@link RoomSlot#findMember()}).
      */
     HUMAN(2),
     /**

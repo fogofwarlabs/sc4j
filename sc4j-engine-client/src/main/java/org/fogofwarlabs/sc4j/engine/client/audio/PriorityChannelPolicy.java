@@ -33,7 +33,7 @@ public final class PriorityChannelPolicy implements ChannelPolicy {
                 continue;
             }
 
-            SoundCue playing = channels.getCue(channel);
+            SoundCue playing = channels.findCue(channel);
 
             if (playing == null) {
                 continue;

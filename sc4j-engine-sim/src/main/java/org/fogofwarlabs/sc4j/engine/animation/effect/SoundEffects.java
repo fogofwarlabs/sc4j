@@ -39,7 +39,7 @@ public interface SoundEffects extends AnimationService, GameSystem {
      * @return the entity, or {@code null} for a sound without a source
      * @throws IndexOutOfBoundsException if no sound has the index
      */
-    @Nullable Entity getSource(int index);
+    @Nullable Entity findSource(int index);
 
     /**
      * Returns the sound type of a held sound.
@@ -76,7 +76,7 @@ public interface SoundEffects extends AnimationService, GameSystem {
      * @throws IndexOutOfBoundsException if no sound has the index
      * @implSpec Checks the index and returns {@code null}.
      */
-    default @Nullable Object getValues(int index) {
+    default @Nullable Object findValues(int index) {
         Objects.checkIndex(index, this.getCount());
 
         return null;

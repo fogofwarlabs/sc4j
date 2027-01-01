@@ -27,7 +27,7 @@ final class TranslationCodecUtils {
      */
     static byte @NotNull [] encodeRequest(@NotNull TranslationRequest request) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        TranslationContext context = request.getContext();
+        TranslationContext context = request.findContext();
 
         try (DataOutputStream output = new DataOutputStream(bytes)) {
             writeText(output, request.getText());
@@ -103,7 +103,7 @@ final class TranslationCodecUtils {
      */
     static byte @NotNull [] encodeTranslation(@NotNull Translation translation) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        Locale source = translation.getSource();
+        Locale source = translation.findSource();
 
         try (DataOutputStream output = new DataOutputStream(bytes)) {
             writeText(output, translation.getOriginalText());

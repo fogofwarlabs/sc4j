@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.net.transfer.TransferSource;
@@ -43,7 +45,11 @@ final class FolderLobbyMapsTest {
         return contents;
     }
 
-    private static @NotNull Path findPartialFile(@NotNull MapFolders folders, @NotNull MapReference map) throws IOException {
+    private static @NotNull MapFolders createFolders(@NotNull Path folder) {
+        return MapFolders.of(List.of(LocalFolder.of(folder)), SAVE_FOLDER);
+    }
+
+    private static @NotNull LocalFile findPartialFile(@NotNull MapFolders folders, @NotNull MapReference map) throws IOException {
         return folders.getPartialFile(HexFormat.of().formatHex(map.getDigest()));
     }
 
@@ -64,7 +70,7 @@ final class FolderLobbyMapsTest {
     @Test
     void has_map_should_find_the_contents_under_any_file_name(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION);
+        FolderLobbyMaps maps = new FolderLobbyMaps(createFolders(folder), EXTENSION);
         MapReference duel = MapReference.create("Duel", contents);
 
         Assertions.assertFalse(maps.hasMap(duel));
@@ -89,11 +95,11 @@ final class FolderLobbyMapsTest {
     @Test
     void find_file_should_take_only_a_file_of_the_reference_size(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION);
+        FolderLobbyMaps maps = new FolderLobbyMaps(createFolders(folder), EXTENSION);
         MapReference duel = MapReference.create("Duel", contents);
         Path file = Files.write(folder.resolve("duel.map"), contents);
 
-        Assertions.assertEquals(file, maps.findFile(duel));
+        Assertions.assertEquals(LocalFile.of(file), maps.findFile(duel));
         Assertions.assertNull(maps.findFile(new MapReference("Duel", MAP_SIZE + 1L, duel.getDigest())), "a file of another size is passed over");
     }
 
@@ -101,7 +107,7 @@ final class FolderLobbyMapsTest {
     void has_map_should_see_a_file_that_changed_since_the_last_check(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
         byte[] other = createMap(OTHER_MAP_SEED);
-        FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION);
+        FolderLobbyMaps maps = new FolderLobbyMaps(createFolders(folder), EXTENSION);
         Path file = Files.write(folder.resolve("duel.map"), contents);
 
         Assertions.assertTrue(maps.hasMap(MapReference.create("Duel", contents)));
@@ -118,7 +124,7 @@ final class FolderLobbyMapsTest {
     @Test
     void create_receiver_should_save_a_complete_map_under_its_name_in_the_save_folder(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION);
+        FolderLobbyMaps maps = new FolderLobbyMaps(createFolders(folder), EXTENSION);
         MapReference duel = MapReference.create("Duel: Two/Three", contents);
 
         receive(maps, duel, contents);
@@ -137,11 +143,11 @@ final class FolderLobbyMapsTest {
     @Test
     void create_receiver_should_resume_after_the_bytes_of_a_partial_file_left_behind(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+        MapFolders folders = createFolders(folder);
         FolderLobbyMaps maps = new FolderLobbyMaps(folders, EXTENSION, MAP_SIZE, MapFileCheck.NONE);
         MapReference duel = MapReference.create("Duel", contents);
 
-        Files.write(findPartialFile(folders, duel), Arrays.copyOf(contents, HELD_BYTES));
+        findPartialFile(folders, duel).write(Arrays.copyOf(contents, HELD_BYTES));
 
         try (FileMapReceiver resumed = maps.createReceiver(duel)) {
             Assertions.assertEquals(HELD_BYTES, resumed.getLength());
@@ -159,10 +165,10 @@ final class FolderLobbyMapsTest {
     @Test
     void close_should_leave_the_partial_file_of_a_map_that_was_not_kept_to_resume_after(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+        MapFolders folders = createFolders(folder);
         FolderLobbyMaps maps = new FolderLobbyMaps(folders, EXTENSION, MAP_SIZE, MapFileCheck.NONE);
         MapReference duel = MapReference.create("Duel", contents);
-        Path partial = findPartialFile(folders, duel);
+        LocalFile partial = findPartialFile(folders, duel);
 
         try (FileMapReceiver first = maps.createReceiver(duel);
              FileMapReceiver second = maps.createReceiver(duel)) {
@@ -171,10 +177,10 @@ final class FolderLobbyMapsTest {
             Assertions.assertEquals(partial, first.getFile());
             Assertions.assertNotEquals(first.getFile(), second.getFile(), "a receiver of another run takes another partial file");
             Assertions.assertEquals(0L, second.getLength());
-            Assertions.assertTrue(Files.exists(first.getFile()) && Files.exists(second.getFile()));
+            Assertions.assertTrue(first.getFile().exists() && second.getFile().exists());
         }
 
-        Assertions.assertEquals(List.of(partial.getFileName().toString()), listNames(folder.resolve(SAVE_FOLDER)), "the empty file is deleted");
+        Assertions.assertEquals(List.of(partial.getName()), listNames(folder.resolve(SAVE_FOLDER)), "the empty file is deleted");
 
         try (FileMapReceiver again = maps.createReceiver(duel)) {
             Assertions.assertEquals(HELD_BYTES, again.getLength(), "a later download resumes after the received bytes");
@@ -189,7 +195,7 @@ final class FolderLobbyMapsTest {
     @Test
     void close_should_delete_the_partial_file_of_a_map_whose_bytes_are_bad(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION, MAP_SIZE, MapFileCheck.NONE);
+        FolderLobbyMaps maps = new FolderLobbyMaps(createFolders(folder), EXTENSION, MAP_SIZE, MapFileCheck.NONE);
         MapReference duel = MapReference.create("Duel", contents);
 
         try (FileMapReceiver emptied = maps.createReceiver(duel)) {
@@ -211,16 +217,18 @@ final class FolderLobbyMapsTest {
     @Test
     void create_receiver_should_delete_the_stale_partial_files_first(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+        MapFolders folders = createFolders(folder);
         FolderLobbyMaps maps = new FolderLobbyMaps(folders, EXTENSION);
         MapReference other = MapReference.create("Other", createMap(OTHER_MAP_SEED));
-        Path stale = Files.write(findPartialFile(folders, other), contents);
+        LocalFile stale = findPartialFile(folders, other);
+        long staleMillis = System.currentTimeMillis() - 2L * MapFolders.STALE_PARTIAL_FILE_MILLIS;
 
-        Files.setLastModifiedTime(stale, FileTime.fromMillis(System.currentTimeMillis() - 2L * MapFolders.STALE_PARTIAL_FILE_MILLIS));
+        stale.write(contents);
+        Files.setLastModifiedTime(stale.resolvePath(true), FileTime.fromMillis(staleMillis));
 
         try (FileMapReceiver receiver = maps.createReceiver(MapReference.create("Duel", contents))) {
-            Assertions.assertFalse(Files.exists(stale), "the stale partial file is deleted");
-            Assertions.assertEquals(List.of(receiver.getFile().getFileName().toString()), listNames(folder.resolve(SAVE_FOLDER)));
+            Assertions.assertFalse(stale.exists(), "the stale partial file is deleted");
+            Assertions.assertEquals(List.of(receiver.getFile().getName()), listNames(folder.resolve(SAVE_FOLDER)));
         }
     }
 
@@ -230,7 +238,7 @@ final class FolderLobbyMapsTest {
         MapFileCheck refusing = (map, file) -> {
             throw Exceptions.newIOException("The file {0} is no map.", file);
         };
-        FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION, MAP_SIZE, refusing);
+        FolderLobbyMaps maps = new FolderLobbyMaps(createFolders(folder), EXTENSION, MAP_SIZE, refusing);
         MapReference duel = MapReference.create("Duel", contents);
 
         Assertions.assertThrows(IOException.class, () -> receive(maps, duel, contents));

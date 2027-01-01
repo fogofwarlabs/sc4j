@@ -192,14 +192,14 @@ public final class ChannelOffer extends ChannelSignal {
     /**
      * @return the initiator's session identity in its wire form when it joins a room, otherwise {@code null}
      */
-    public @Nullable ModFingerprint getIdentity() {
+    public @Nullable ModFingerprint findIdentity() {
         return this.identity;
     }
 
     /**
      * @return a copy of the proof of a private room's password, or {@code null} if the offer carries none
      */
-    public byte @Nullable [] getProof() {
+    public byte @Nullable [] findProof() {
         return this.proof == null ? null : this.proof.clone();
     }
 

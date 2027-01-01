@@ -22,12 +22,12 @@ final class ScriptPlainValueTest {
     private static final @NotNull String OTHER_OBJECT = "an object that is no array or plain object";
 
     private static @NotNull ScriptMachine createMachine(@NotNull List<@Nullable Object> kept) throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
         ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
 
         try {
             machine.defineFunction("hostKeep", 1, call -> {
-                kept.add(call.getPlainValue(0));
+                kept.add(call.findPlainValue(0));
 
                 return null;
             });
@@ -199,8 +199,8 @@ final class ScriptPlainValueTest {
             ScriptException evaluated = Assertions.assertThrows(ScriptException.class, () -> machine.evaluate("<test>", "(function () {})"));
             ScriptException called = Assertions.assertThrows(ScriptException.class, () -> machine.call("makeMap"));
 
-            Assertions.assertEquals("TypeError", evaluated.getErrorName());
-            Assertions.assertEquals("TypeError", called.getErrorName());
+            Assertions.assertEquals("TypeError", evaluated.findErrorName());
+            Assertions.assertEquals("TypeError", called.findErrorName());
             Assertions.assertTrue(machine.isUsable());
         }
     }
@@ -214,7 +214,7 @@ final class ScriptPlainValueTest {
 
             ScriptException thrown = Assertions.assertThrows(ScriptException.class, () -> machine.run("<test>", "null.x"));
 
-            Assertions.assertEquals("TypeError", thrown.getErrorName());
+            Assertions.assertEquals("TypeError", thrown.findErrorName());
             Assertions.assertTrue(machine.isUsable());
         }
     }

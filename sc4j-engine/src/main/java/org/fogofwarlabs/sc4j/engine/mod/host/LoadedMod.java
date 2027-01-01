@@ -1,17 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
 /**
- * Holds a mod created from its source, the class loader of its classes, the identity data of the mods it requires and what releases its
- * class loaders. Closing it runs the releases in reverse order; the mod's own {@link Mod#close()} is the mod host's part of the shutdown sequence.
+ * Holds the class loader of a mod's classes, the identity data of the mods it requires and what releases the class loaders. Closing it runs the
+ * releases in reverse order.
  */
 final class LoadedMod implements AutoCloseable {
-    private final @NotNull Mod mod;
     private final @NotNull ClassLoader classLoader;
     private final @NotNull List<byte @NotNull []> requirementData;
 
@@ -20,25 +18,16 @@ final class LoadedMod implements AutoCloseable {
     /**
      * Creates a {@link LoadedMod} instance.
      *
-     * @param mod             the created mod
      * @param classLoader     the class loader of the mod's classes
      * @param requirementData the identity data of the required mods, in resolution order, copied
      * @param releases        what releases the class loaders, in acquisition order, copied
      */
-    LoadedMod(@NotNull Mod mod, @NotNull ClassLoader classLoader, @NotNull List<byte @NotNull []> requirementData,
+    LoadedMod(@NotNull ClassLoader classLoader, @NotNull List<byte @NotNull []> requirementData,
               @NotNull List<IgnoreException.@NotNull Callback> releases) {
-        this.mod             = mod;
         this.classLoader     = classLoader;
         this.requirementData = List.copyOf(requirementData);
 
         this.releases = List.copyOf(releases);
-    }
-
-    /**
-     * @return the created mod
-     */
-    @NotNull Mod getMod() {
-        return this.mod;
     }
 
     /**

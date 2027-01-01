@@ -115,7 +115,7 @@ final class ClientRooms {
      * @return the first differing part as a refusal, or {@code null} if the identities are equal
      */
     @Nullable JoinRefusal findJoinRefusal(@NotNull ModFingerprint other) {
-        SessionIdentity session = this.client.getIdentity().getSession();
+        SessionIdentity session = this.client.getIdentity().findSession();
         SessionIdentity otherIdentity = readIdentity(other);
 
         if (otherIdentity == null) {
@@ -166,7 +166,8 @@ final class ClientRooms {
     }
 
     /**
-     * Starts a search for the rooms of the run's session identity at every registered node, and at the nodes that register while it runs.
+     * Starts a search for the rooms of the run's mod at every registered node, and at the nodes that register while it runs. Rooms with another
+     * session identity are found apart from the rooms that the run can join.
      *
      * @return the search
      */

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.net.room;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.game.PeerMessage;
 import org.fogofwarlabs.sc4j.engine.net.game.PeerMessages;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChatLine;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.jetbrains.annotations.NotNull;
@@ -13,7 +14,7 @@ import java.util.List;
 
 /**
  * Carries the chat of a running network game over the game's messages ({@link PeerMessages}) on the channel {@value #CHANNEL}: a line goes to
- * every other machine or to the member of a name, and a received line reads as its writer's name in the room and its text. A line is cut to
+ * every other machine or to the member of a name, and arrives with its writer and its text ({@link RoomChatLine}). A line is cut to
  * {@value #MAXIMUM_TEXT_LENGTH} code points; after this machine left the game a line goes nowhere.
  */
 public final class GameChat {
@@ -25,12 +26,6 @@ public final class GameChat {
      * The longest text of a chat line, in code points.
      */
     public static final int MAXIMUM_TEXT_LENGTH = 120;
-
-    private static final @NotNull String SEPARATOR = ": ";
-
-    private static byte @NotNull [] encode(@NotNull String text) {
-        return cut(text).getBytes(StandardCharsets.UTF_8);
-    }
 
     private static @NotNull String cut(@NotNull String text) {
         if (text.codePointCount(0, text.length()) <= MAXIMUM_TEXT_LENGTH) {
@@ -91,11 +86,16 @@ public final class GameChat {
      * Sends a line to every other machine.
      *
      * @param text the text
+     * @return the line of this machine as the others read it
      */
-    public void send(@NotNull String text) {
+    public @NotNull RoomChatLine send(@NotNull String text) {
+        RoomChatLine line = this.createLine(this.messages.getLocalPeer(), cut(text));
+
         if (!this.messages.isLeft()) {
-            this.messages.sendToAll(CHANNEL, encode(text));
+            this.messages.sendToAll(CHANNEL, line.getText().getBytes(StandardCharsets.UTF_8));
         }
+
+        return line;
     }
 
     /**
@@ -103,44 +103,40 @@ public final class GameChat {
      *
      * @param name the member's name, in any case
      * @param text the text
-     * @return {@code true} if another member has the name, {@code false} otherwise
+     * @return the line of this machine as the member reads it, or {@code null} if no other member has the name
      */
-    public boolean sendTo(@NotNull String name, @NotNull String text) {
+    public @Nullable RoomChatLine sendTo(@NotNull String name, @NotNull String text) {
         LockstepPeer recipient = this.findPeer(name);
 
         if (recipient == null) {
-            return false;
+            return null;
         }
+
+        RoomChatLine line = this.createLine(this.messages.getLocalPeer(), cut(text));
 
         if (!this.messages.isLeft()) {
-            this.messages.send(CHANNEL, encode(text), List.of(recipient));
+            this.messages.send(CHANNEL, line.getText().getBytes(StandardCharsets.UTF_8), List.of(recipient));
         }
 
-        return true;
+        return line;
     }
 
     /**
      * Takes the next received line.
      *
-     * @return the line as its writer's name and its text, or {@code null} if none arrived
+     * @return the line with its writer and its text, or {@code null} if none arrived
      */
-    public @Nullable String receive() {
+    public @Nullable RoomChatLine receive() {
         PeerMessage message = this.messages.receive(CHANNEL);
 
         if (message == null) {
             return null;
         }
 
-        return this.findName(message.getSender()) + SEPARATOR + new String(message.getBytes(), StandardCharsets.UTF_8);
+        return this.createLine(message.getSender(), new String(message.getBytes(), StandardCharsets.UTF_8));
     }
 
-    /**
-     * Creates the line of this machine as the others read it.
-     *
-     * @param text the text
-     * @return the line as this member's name and its cut text
-     */
-    public @NotNull String createLocalLine(@NotNull String text) {
-        return this.findName(this.messages.getLocalPeer()) + SEPARATOR + cut(text);
+    private @NotNull RoomChatLine createLine(@NotNull LockstepPeer writer, @NotNull String text) {
+        return new RoomChatLine(writer, this.findName(writer), text);
     }
 }

@@ -198,7 +198,7 @@ final class LocalInputStamper {
         CommandTurn decoded = this.sentInputs[slot];
 
         if (decoded == null) {
-            decoded = new CommandTurn(this.local.getPeer(), this.local.getPlayer());
+            decoded = new CommandTurn(this.local.getPeer(), this.local.findPlayer());
 
             this.sentInputs[slot] = decoded;
         }

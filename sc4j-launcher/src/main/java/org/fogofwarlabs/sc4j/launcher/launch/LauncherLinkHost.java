@@ -132,7 +132,7 @@ public final class LauncherLinkHost implements Closeable {
     /**
      * @return the address passed to the started runtimes, or {@code null} if the launcher has no link
      */
-    public @Nullable LauncherLinkAddress getAddress() {
+    public @Nullable LauncherLinkAddress findAddress() {
         return this.server == null ? null : this.server.getAddress();
     }
 

@@ -175,7 +175,7 @@ public final class ConfiguredNode {
     /**
      * @return the key the node must answer with, or {@code null} if any key is accepted at the first answer
      */
-    public @Nullable IdentityKey getKey() {
+    public @Nullable IdentityKey findKey() {
         return this.key;
     }
 

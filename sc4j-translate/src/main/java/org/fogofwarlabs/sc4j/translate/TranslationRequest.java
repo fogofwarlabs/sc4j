@@ -155,7 +155,7 @@ public final class TranslationRequest {
     /**
      * @return the context of the text, or {@code null} for none
      */
-    public @Nullable TranslationContext getContext() {
+    public @Nullable TranslationContext findContext() {
         return this.context;
     }
 }

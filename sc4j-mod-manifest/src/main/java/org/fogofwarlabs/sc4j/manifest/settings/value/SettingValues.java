@@ -61,38 +61,51 @@ public final class SettingValues {
     }
 
     /**
-     * Creates a {@link SettingValues} instance from saved values, each checked on its own: a value that has the wrong type or fails its checks
-     * is reported and its setting takes the default.
+     * Creates a {@link SettingValues} instance from the saved values that can be used, each checked on its own: a value that has the wrong type or
+     * fails its checks is reported. A setting without a usable saved value takes its default. A setting whose default is missing or fails its checks
+     * has no value then ({@link #hasValue}), also when it is required.
      *
      * @param schema      the settings schema
      * @param savedValues the parsed values by name, as the settings value file holds them
-     * @param problems    receives the problems of the values that were not used
+     * @param problems    receives the problems of the saved values that were not used
      * @return the created {@link SettingValues} instance
-     * @throws SettingValuesException if a required setting has neither a valid saved value nor a default, or a default fails its checks
      */
     public static @NotNull SettingValues resolve(@NotNull SettingsSchema schema, @NotNull Map<@NotNull String, ?> savedValues,
-                                                 @NotNull ValidationResult.Builder problems) throws SettingValuesException {
-        Map<String, Object> validValues = new LinkedHashMap<>();
+                                                 @NotNull ValidationResult.Builder problems) {
+        Map<String, Object> values = new LinkedHashMap<>();
 
         for (SettingDefinition<?> definition : schema.getDefinitions()) {
             Object savedValue = savedValues.get(definition.getName());
+            Object value = savedValue == null ? null : resolveUsable(definition, savedValue, problems);
 
-            if (savedValue == null) {
-                continue;
+            if (value == null) {
+                value = resolveUsable(definition, null, new ValidationResult.Builder());
             }
 
-            ValidationResult.Builder valueProblems = new ValidationResult.Builder();
-
-            definition.validate(savedValue, valueProblems);
-
-            if (valueProblems.isValid()) {
-                validValues.put(definition.getName(), savedValue);
-            } else {
-                problems.addAll(valueProblems.build());
+            if (value != null) {
+                values.put(definition.getName(), value);
             }
         }
 
-        return resolve(schema, validValues);
+        return new SettingValues(schema, values);
+    }
+
+    /**
+     * Resolves a saved value, or the default if nothing is saved, that passes the setting's checks.
+     *
+     * @param definition the setting
+     * @param savedValue the parsed value, or {@code null} for the default
+     * @param problems   receives the problems of the value
+     * @return the typed value, or {@code null} if there is none or it fails the checks
+     */
+    private static @Nullable Object resolveUsable(@NotNull SettingDefinition<?> definition, @Nullable Object savedValue,
+                                                  @NotNull ValidationResult.Builder problems) {
+        ValidationResult.Builder valueProblems = new ValidationResult.Builder();
+
+        definition.validate(savedValue, valueProblems);
+        problems.addAll(valueProblems.build());
+
+        return valueProblems.isValid() ? definition.resolve(savedValue) : null;
     }
 
     /**
@@ -262,7 +275,7 @@ public final class SettingValues {
 
     /**
      * Returns the values in the settings value file's form ({@link SettingValuesFile#write}). A value equal to its setting's default is left
-     * out, except for a shared setting ({@link SettingDefinition#getSharedName}).
+     * out, except for a shared setting ({@link SettingDefinition#findSharedName}).
      *
      * @return the JSON values by name, in schema order
      */
@@ -272,7 +285,7 @@ public final class SettingValues {
         for (SettingDefinition<?> definition : this.schema.getDefinitions()) {
             Object value = this.values.get(definition.getName());
 
-            if (value != null && (definition.getSharedName() != null || !value.equals(definition.getDefaultValue()))) {
+            if (value != null && (definition.findSharedName() != null || !value.equals(definition.findDefaultValue()))) {
                 savedValues.put(definition.getName(), toJson(definition, value));
             }
         }

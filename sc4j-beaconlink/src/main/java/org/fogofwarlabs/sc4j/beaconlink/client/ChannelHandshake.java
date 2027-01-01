@@ -225,7 +225,7 @@ final class ChannelHandshake implements RequestOwner {
     private @NotNull List<@NotNull InetSocketAddress> listCandidates() {
         ClientReachability reachability = this.client.getReachability();
         List<InetSocketAddress> candidates = reachability.getCandidates();
-        InetSocketAddress mapped = reachability.getMappedAddress();
+        InetSocketAddress mapped = reachability.findMappedAddress();
 
         this.mappedCandidateSent |= mapped != null && candidates.contains(mapped);
 

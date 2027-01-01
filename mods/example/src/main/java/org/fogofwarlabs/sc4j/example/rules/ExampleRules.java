@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.example.content.ExampleContent;
@@ -35,17 +36,17 @@ import org.jetbrains.annotations.NotNull;
  * Motion: {@value #DIRECTION_COUNT} directions per turn; a unit within {@value #BRAKING_CHECK_DISTANCE} world units of its waypoint brakes for a
  * turn that takes longer than {@value #BRAKING_MARGIN_PERCENT} percent of the way left.
  * <p>
- * The example's games run {@value #TICK_MILLISECONDS} milliseconds per tick at normal speed ({@link #TICK_RATE}).
+ * The example's games run {@value #TICK_MILLIS} milliseconds per tick at normal speed ({@link #TICK_RATE}).
  */
 public final class ExampleRules {
     /**
      * The nominal duration of one tick of the example's games, in milliseconds.
      */
-    public static final int TICK_MILLISECONDS = 50;
+    public static final int TICK_MILLIS = 50;
     /**
      * The tick rate of the example's games.
      */
-    public static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(TICK_MILLISECONDS);
+    public static final @NotNull TickRate TICK_RATE = TickRate.ofMillis(TICK_MILLIS);
 
     /**
      * The number of entries a producer's queue holds.
@@ -159,7 +160,7 @@ public final class ExampleRules {
         builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(MINIMUM_DAMAGE).build())
                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY).build())
                .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
-                       .setBuildOrder(this.content.getOrders().getStandardOrders().getBuild())
+                       .setBuildOrder(this.content.getOrders().getStandardOrders().getType(StandardOrder.BUILD))
                        .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
                        .build())
                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(REACH))

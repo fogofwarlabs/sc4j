@@ -12,9 +12,9 @@ import java.util.List;
  * Runs a client without a screen on {@link HeadlessHostWindow}s; events arrive only through {@link HeadlessHostWindow#post}.
  */
 public final class HeadlessClientHost implements ClientHost {
-    private static final double NANOSECONDS_PER_SECOND = 1.0e9;
+    private static final double NANOS_PER_SECOND = 1.0e9;
 
-    private final long startNanoseconds;
+    private final long startNanos;
 
     private final @NotNull List<HeadlessHostWindow> windows;
 
@@ -24,7 +24,7 @@ public final class HeadlessClientHost implements ClientHost {
      * Creates a {@link HeadlessClientHost} instance whose time starts now.
      */
     HeadlessClientHost() {
-        this.startNanoseconds = System.nanoTime();
+        this.startNanos = System.nanoTime();
 
         this.windows = new ArrayList<>();
 
@@ -36,7 +36,7 @@ public final class HeadlessClientHost implements ClientHost {
      */
     @Override
     public double getTime() {
-        return (System.nanoTime() - this.startNanoseconds) / NANOSECONDS_PER_SECOND;
+        return (System.nanoTime() - this.startNanos) / NANOS_PER_SECOND;
     }
 
 

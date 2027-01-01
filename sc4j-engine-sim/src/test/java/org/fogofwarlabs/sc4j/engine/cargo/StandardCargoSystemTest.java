@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovingEvent;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
@@ -61,13 +62,13 @@ final class StandardCargoSystemTest {
         Unit scout = spawn(game, 0, this.scenario.getScout(), CONTAINER_X, CONTAINER_Y);
         Unit keeper = spawn(game, 0, this.scenario.getKeeper(), NEARBY_X, CONTAINER_Y);
 
-        orders.assignOrder(keeper, standard.getMove(), OrderTarget.ofPoint(UNLOAD_X, CONTAINER_Y));
+        orders.assignOrder(keeper, standard.getType(StandardOrder.MOVE), OrderTarget.ofPoint(UNLOAD_X, CONTAINER_Y));
 
         Assertions.assertSame(ActionVerdict.ALLOWED, cargo.checkLoad(keeper, scout));
         Assertions.assertTrue(cargo.load(keeper, scout));
         Assertions.assertFalse(keeper.isInWorld());
         Assertions.assertSame(scout, keeper.findContainer());
-        Assertions.assertSame(standard.getIdle(), orders.getOrderType(keeper));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(keeper));
         Assertions.assertEquals(SkirmishScenario.SCOUT_CARGO_CAPACITY, cargo.getCapacity(scout));
         Assertions.assertEquals(SkirmishScenario.WORKER_CARGO_SIZE, cargo.getLoad(scout));
         Assertions.assertEquals(1, cargo.getPassengerCount(scout));
@@ -92,7 +93,7 @@ final class StandardCargoSystemTest {
         orders.assignOrder(keeper, this.scenario.getMove(), OrderTarget.ofPoint(UNLOAD_X, CONTAINER_Y));
 
         Assertions.assertTrue(cargo.load(keeper, scout));
-        Assertions.assertSame(this.scenario.getPatrol(), orders.getOrderType(keeper));
+        Assertions.assertSame(this.scenario.getPatrol(), orders.findOrderType(keeper));
         Assertions.assertEquals(List.of(keeper), cargo.getPassengers(scout));
     }
 
@@ -246,7 +247,7 @@ final class StandardCargoSystemTest {
     @Test
     void passenger_whose_removal_is_cancelled_with_its_container_frees_its_slot() {
         EventListenerFactory listeners = (context, events) -> events.addListener(UnitRemovingEvent.TYPE, event -> {
-            if (event.getUnit().getType() == this.scenario.getKeeper()) {
+            if (event.getUnit().findType() == this.scenario.getKeeper()) {
                 event.setCancelled(true);
             }
         });
@@ -269,7 +270,7 @@ final class StandardCargoSystemTest {
     @Test
     void loading_listener_refuses_a_load_the_standard_rules_allow() {
         EventListenerFactory listeners = (context, events) -> events.addListener(UnitLoadingEvent.TYPE, event -> {
-            if (event.getUnit().getType() == this.scenario.getKeeper()) {
+            if (event.getUnit().findType() == this.scenario.getKeeper()) {
                 event.setRefusal(ActionVerdict.BUSY);
             }
         });

@@ -489,7 +489,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
         }
 
         GlCanvas canvas = this.drawingCanvas;
-        GlRenderTarget target = canvas != null ? canvas.getDrawingTarget() : null;
+        GlRenderTarget target = canvas != null ? canvas.findDrawingTarget() : null;
 
         if (target != null) {
             target.bindFirst();

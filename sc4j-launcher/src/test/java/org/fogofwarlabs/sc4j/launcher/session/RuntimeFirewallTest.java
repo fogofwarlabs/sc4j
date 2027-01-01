@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkLane;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -70,7 +70,7 @@ final class RuntimeFirewallTest {
         RuntimeFirewall firewall = RuntimeFirewall.create(new StandInFirewall(FirewallState.NO_RULE), LAUNCHER, LAUNCHER, this.lane);
 
         Assertions.assertSame(RuntimeFirewall.UNCHECKED, firewall);
-        Assertions.assertNull(firewall.getProgram());
+        Assertions.assertNull(firewall.findProgram());
         Assertions.assertEquals(FirewallState.NOT_NEEDED, firewall.getState());
     }
 

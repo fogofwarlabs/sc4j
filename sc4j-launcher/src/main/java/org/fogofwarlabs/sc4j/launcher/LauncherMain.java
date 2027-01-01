@@ -4,10 +4,7 @@ import javafx.application.Application;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
-import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
-import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
-import org.fogofwarlabs.sc4j.launcher.catalog.ModIssue;
-import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
+import org.fogofwarlabs.sc4j.launcher.catalog.*;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettings;
 import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettingsFile;
@@ -143,7 +140,7 @@ public final class LauncherMain {
         ModCatalog catalog;
 
         try {
-            catalog = ModCatalog.scan(install, InstallationRecords.system(), findDisplayLocale(install));
+            catalog = readCatalog(install, InstallationRecords.system());
         } catch (IOException exception) {
             output.println("The mods folder cannot be listed: " + exception.getMessage());
 
@@ -153,7 +150,7 @@ public final class LauncherMain {
         output.println("Mods in " + catalog.getModsDirectory());
 
         for (ModEntry entry : catalog.getEntries()) {
-            ModManifest manifest = entry.getManifest();
+            ModManifest manifest = entry.findManifest();
 
             output.println(String.format(Locale.ROOT, LIST_FORMAT,
                                          entry.getStatus().name(), manifest == null ? "-" : manifest.getId(), entry.getJarName()));
@@ -164,6 +161,18 @@ public final class LauncherMain {
         }
 
         return catalog.countStatus(ModStatus.ERROR) == 0 ? SUCCESS_STATUS : FAILURE_STATUS;
+    }
+
+    /**
+     * Reads the installed mods and checks their code, so a command tells the same as the launcher window and the runtime.
+     *
+     * @param install the install
+     * @param records the computer's installation records, which fill an empty directory setting that declares {@code detect}
+     * @return the catalog of the checked mods
+     * @throws IOException if the mods folder cannot be listed
+     */
+    static @NotNull ModCatalog readCatalog(@NotNull InstallLayout install, @NotNull InstallationRecords records) throws IOException {
+        return ModCatalog.scan(install, records, findDisplayLocale(install)).checkCode(new ModCodeChecker(install));
     }
 
     /**
@@ -182,7 +191,7 @@ public final class LauncherMain {
             settings = LauncherSettings.DEFAULT;
         }
 
-        return UiLanguage.select(settings.getLanguage(), Locale.getDefault()).getLocale();
+        return UiLanguage.select(settings.findLanguage(), Locale.getDefault()).getLocale();
     }
 
     /**

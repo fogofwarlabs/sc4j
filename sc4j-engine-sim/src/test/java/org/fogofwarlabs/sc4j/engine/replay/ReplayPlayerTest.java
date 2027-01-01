@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.replay;
 
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
@@ -150,18 +151,18 @@ final class ReplayPlayerTest {
         EngineReplay replay = this.scenario.record(this.format, TICK_COUNT, new ArrayList<>());
         Game game = this.scenario.createGame(replay.getSetup());
         ReplayPlayer player = new ReplayPlayer(game, replay.createInputs(null), replay.getEndTick());
-        long tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
+        long tickMillis = game.getDefinition().getTickRate().getMillis();
 
-        Assertions.assertEquals(1, player.update(tickMilliseconds));
+        Assertions.assertEquals(1, player.update(tickMillis));
 
         player.setPaused(true);
 
-        Assertions.assertEquals(0, player.update(tickMilliseconds));
+        Assertions.assertEquals(0, player.update(tickMillis));
 
         player.setPaused(false);
         player.getPacer().setSpeed(4);
 
-        Assertions.assertEquals(4, player.update(tickMilliseconds));
+        Assertions.assertEquals(4, player.update(tickMillis));
         Assertions.assertEquals(5, player.getTick());
     }
 
@@ -226,7 +227,7 @@ final class ReplayPlayerTest {
         this.scenario.record(this.format, TICK_COUNT, uninterrupted);
         this.scenario.record(this.format, saved, SAVE_TICK, beforeSave);
 
-        EngineSave save = saveFormat.read(saveFormat.write(saveFormat.createSave(saved)));
+        EngineSave save = saveFormat.read(saveFormat.write(saveFormat.createSave(GameFileStart.of(saved))));
         Game loaded = this.scenario.createGame(save.getSetup());
 
         save.restore(loaded);
@@ -235,7 +236,7 @@ final class ReplayPlayerTest {
         Game replayed = this.scenario.createGame(replay.getSetup());
         ReplayInputs inputs = this.scenario.play(replay, replayed, null, played);
 
-        StateSnapshot start = replay.getStartSnapshot();
+        StateSnapshot start = replay.findStartSnapshot();
 
         Assertions.assertEquals(SAVE_TICK, replay.getStartTick());
         Assertions.assertNotNull(start);

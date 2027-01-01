@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.map.format.json;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
@@ -20,8 +21,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -73,7 +72,7 @@ import java.util.regex.Pattern;
  *     read.</li>
  *     <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}),
  *     {@code conditions} and {@code actions}. A condition or action names its {@code type} among the loader's {@link JsonTriggerTypes}
- *     (default {@link JsonTriggerTypes#STANDARD}) and the fields its reader reads ({@link JsonTriggerFields}). The triggers are read last, so
+ *     (default {@link JsonTriggerTypes#STANDARD}) and the fields its reader reads ({@link JsonTriggerFieldReader}). The triggers are read last, so
  *     that they can name what the mod sections hold.</li>
  * </ul>
  * Positions are world units and must lie in a cell of the map.
@@ -203,8 +202,8 @@ public final class JsonMapLoader implements MapLoader {
      * @throws IOException if the file cannot be read or is not a map of the format
      */
     @Override
-    public @NotNull MapModel load(@NotNull Path file) throws IOException {
-        return this.read(Files.readAllBytes(file), file.toString());
+    public @NotNull MapModel load(@NotNull LocalFile file) throws IOException {
+        return this.read(file.readAllBytes(), file.getLocation());
     }
 
     /**
@@ -615,7 +614,7 @@ public final class JsonMapLoader implements MapLoader {
             throw Exceptions.newIOException("{0}: unknown condition type {1}.", object.getLocation("type"), object.getText("type"));
         }
 
-        TriggerCondition condition = reader.read(new JsonTriggerFields(object, this::findType, this.triggerTypes, data));
+        TriggerCondition condition = reader.read(new JsonTriggerFieldReader(object, this::findType, this.triggerTypes, data));
 
         object.checkNoOtherFields();
 
@@ -629,7 +628,7 @@ public final class JsonMapLoader implements MapLoader {
             throw Exceptions.newIOException("{0}: unknown action type {1}.", object.getLocation("type"), object.getText("type"));
         }
 
-        TriggerAction action = reader.read(new JsonTriggerFields(object, this::findType, this.triggerTypes, data));
+        TriggerAction action = reader.read(new JsonTriggerFieldReader(object, this::findType, this.triggerTypes, data));
 
         object.checkNoOtherFields();
 

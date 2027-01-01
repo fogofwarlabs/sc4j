@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
  */
 final class StandardOrdersTest {
     private static final @NotNull String NAMESPACE = "test";
-    private static final @NotNull String MOVE_NAME = "move";
 
     @Test
     void find_should_return_the_order_types_of_the_namespace_of_the_move_order() {
@@ -28,13 +27,29 @@ final class StandardOrdersTest {
     }
 
     @Test
-    void find_should_return_null_when_the_content_lacks_a_standard_order_type() {
+    void find_should_return_null_when_the_content_lacks_the_move_order_type() {
         ContentRegistry content = new ContentRegistry();
 
         Assertions.assertNull(StandardOrders.find(content));
 
-        content.register(new OrderType(ContentId.of(NAMESPACE, MOVE_NAME)));
+        content.register(new OrderType(ContentId.of(NAMESPACE, StandardOrder.STOP.getName())));
 
         Assertions.assertNull(StandardOrders.find(content));
+    }
+
+    @Test
+    void an_order_the_content_does_not_declare_should_have_no_type() {
+        ContentRegistry content = new ContentRegistry();
+        OrderType move = new OrderType(ContentId.of(NAMESPACE, StandardOrder.MOVE.getName()));
+
+        content.register(move);
+
+        StandardOrders found = StandardOrders.find(content);
+
+        Assertions.assertNotNull(found);
+        Assertions.assertSame(move, found.getType(StandardOrder.MOVE));
+        Assertions.assertSame(move, found.findType(StandardOrder.MOVE));
+        Assertions.assertNull(found.findType(StandardOrder.PATROL));
+        Assertions.assertThrows(IllegalStateException.class, () -> found.getType(StandardOrder.PATROL));
     }
 }

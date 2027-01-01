@@ -77,7 +77,7 @@ public class StandardCombatView implements CombatView {
      */
     @Override
     public boolean isPresent() {
-        return this.unit.getType() != null;
+        return this.unit.findType() != null;
     }
 
     /**
@@ -147,8 +147,8 @@ public class StandardCombatView implements CombatView {
      */
     @Override
     public int getArmor() {
-        UnitType type = this.unit.getType();
-        Player owner = this.unit.getOwner();
+        UnitType type = this.unit.findType();
+        Player owner = this.unit.findOwner();
 
         if (type == null) {
             return 0;
@@ -183,13 +183,13 @@ public class StandardCombatView implements CombatView {
      */
     @Override
     public boolean isAttacking() {
-        Unit target = this.orders.getOrderTargetUnit(this.unit);
+        Unit target = this.orders.findOrderTargetUnit(this.unit);
 
-        return target != null && target.getType() != null && this.combat.canAttack(this.unit, target) && this.combat.isInRange(this.unit, target);
+        return target != null && target.findType() != null && this.combat.canAttack(this.unit, target) && this.combat.isInRange(this.unit, target);
     }
 
     private @NotNull List<@NotNull DamageLayer> getDamageLayers() {
-        UnitType type = this.unit.getType();
+        UnitType type = this.unit.findType();
 
         return type != null ? this.game.getContent().getDefinition().getRules().getDamageLayers(type) : List.of();
     }

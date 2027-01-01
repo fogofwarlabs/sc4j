@@ -56,7 +56,7 @@ public final class WeaponHittingEvent extends PreEvent {
     /**
      * @return the attacking unit, or {@code null} if it no longer lives
      */
-    public @Nullable Unit getAttackerUnit() {
+    public @Nullable Unit findAttackerUnit() {
         return this.attackerUnit;
     }
 

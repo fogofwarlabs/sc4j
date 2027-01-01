@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.install.runtime;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.jetbrains.annotations.NotNull;
 
@@ -8,6 +9,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -19,8 +21,8 @@ import java.time.Duration;
  * shares the standard streams of the starter instead.
  * <p>
  * The output task reads what the runtime has written and checks again every {@value #OUTPUT_POLL_MILLIS} ms, so that the close of the scope
- * ends it at once; the runtime keeps running then and the listener receives nothing more. The runtime's output is decoded with the platform's
- * native encoding. The JVM's temporary folder of the command is created before the process starts.
+ * ends it at once; the runtime keeps running then and the listener receives nothing more. The runtime writes its output in UTF-8 on
+ * Windows and in the platform's native encoding elsewhere. The JVM's temporary folder of the command is created before the process starts.
  */
 public final class RuntimeProcess {
     private static final @NotNull String WORK_SCOPE_NAME = "runtime";
@@ -87,7 +89,7 @@ public final class RuntimeProcess {
     private static @NotNull ProcessBuilder createBuilder(@NotNull RuntimeCommand command) throws IOException {
         ProcessBuilder builder = new ProcessBuilder(command.toArguments());
         Path temporaryDirectory = command.findTemporaryDirectory();
-        Path workingDirectory = command.getWorkingDirectory();
+        Path workingDirectory = command.findWorkingDirectory();
 
         if (temporaryDirectory != null) {
             Files.createDirectories(temporaryDirectory);
@@ -103,6 +105,10 @@ public final class RuntimeProcess {
     }
 
     private static @NotNull Charset getOutputCharset() {
+        if (OperatingSystemUtils.isCurrentSystemWindows()) {
+            return StandardCharsets.UTF_8;
+        }
+
         String name = System.getProperty(NATIVE_ENCODING_PROPERTY);
 
         return name == null ? Charset.defaultCharset() : Charset.forName(name, Charset.defaultCharset());

@@ -224,7 +224,7 @@ final class BuildBehaviorTest {
     void the_site_checking_event_adds_the_refusals_of_the_game() {
         List<Unit> builders = new ArrayList<>();
         Game game = this.createGame(StandardPlacementRules::new, (context, events) -> events.addListener(SiteCheckingEvent.TYPE, event -> {
-            builders.add(event.getBuilder());
+            builders.add(event.findBuilder());
 
             if (event.getX() < TILE_SIZE * 4) {
                 event.setRefusal(TOO_CLOSE);
@@ -337,7 +337,7 @@ final class BuildBehaviorTest {
         Game game = this.createGame(StandardPlacementRules::new, (context, bus) -> bus.addListener(OrderRefusedEvent.TYPE, event -> {
             OrderTarget target = event.getTarget();
 
-            refusals.add(event.getOrderType() + " " + target.getX() + " " + target.getOperand() + " " + event.getRefusal() + " " + event.isQueued());
+            refusals.add(event.getOrderType() + " " + target.getX() + " " + target.findOperand() + " " + event.getRefusal() + " " + event.isQueued());
         }));
         Player player = game.getPlayer(0);
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
@@ -431,7 +431,7 @@ final class BuildBehaviorTest {
         ActionRequest request = game.getPlayerActions().getRequest(player);
         Unit worker = this.createUnit(game, this.peasant, 60, 60);
 
-        Assertions.assertSame(this.gold, construction.orderConstruction(request, worker, this.farm, 160, 200).getResourceKind());
+        Assertions.assertSame(this.gold, construction.orderConstruction(request, worker, this.farm, 160, 200).findResourceKind());
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.gold, FARM_COST);
 
@@ -445,7 +445,7 @@ final class BuildBehaviorTest {
         for (int tick = 0; tick < FRAME_LIMIT && building == null; tick++) {
             simulation.tick();
 
-            building = construction.getConstructedBuilding(worker);
+            building = construction.findConstructedBuilding(worker);
         }
 
         Assertions.assertNotNull(building);
@@ -458,7 +458,7 @@ final class BuildBehaviorTest {
         Assertions.assertSame(ActionVerdict.NOT_COMPLETE,
                               game.getSystem(ProductionSystem.KEY).enqueue(request, building, this.peasant, OrderTarget.NONE));
         Assertions.assertEquals(FARM_TIME, construction.getConstructionTotalTime(building));
-        Assertions.assertSame(this.build, orders.getOrderType(worker));
+        Assertions.assertSame(this.build, orders.findOrderType(worker));
 
         int hitPoints = combat.getHitPoints(building);
 
@@ -468,7 +468,7 @@ final class BuildBehaviorTest {
         Assertions.assertTrue(combat.getHitPoints(building) > hitPoints);
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
         Assertions.assertEquals(FARM_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityProvided(player, this.supply, this.humans));
-        Assertions.assertSame(this.idle, orders.getOrderType(worker));
+        Assertions.assertSame(this.idle, orders.findOrderType(worker));
         Assertions.assertNull(construction.findConstructionType(worker));
     }
 
@@ -486,22 +486,22 @@ final class BuildBehaviorTest {
         game.getSystem(EconomySystem.KEY).setAmount(player, this.gold, FARM_COST);
 
         Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.build(request, worker, this.farm, 160, 200, this.idle, false), "no build order");
-        Assertions.assertSame(this.idle, orders.getOrderType(worker));
+        Assertions.assertSame(this.idle, orders.findOrderType(worker));
         Assertions.assertNull(construction.findConstructionType(worker));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, worker, this.farm, 160, 200, this.build, false));
-        Assertions.assertSame(this.build, orders.getOrderType(worker), "the build order of the settings may be asked for");
+        Assertions.assertSame(this.build, orders.findOrderType(worker), "the build order of the settings may be asked for");
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, worker, this.farm, 160, 200, this.warp, false));
-        Assertions.assertSame(this.warp, orders.getOrderType(worker));
+        Assertions.assertSame(this.warp, orders.findOrderType(worker));
         Assertions.assertSame(this.farm, orders.findOrderOperand(worker));
         Assertions.assertSame(this.farm, construction.findConstructionType(worker));
 
-        for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(worker) == this.warp; tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && orders.findOrderType(worker) == this.warp; tick++) {
             simulation.tick();
         }
 
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getAmount(player, this.gold));
-        Assertions.assertSame(this.idle, orders.getOrderType(worker), "the warp order leaves its building once it is placed");
+        Assertions.assertSame(this.idle, orders.findOrderType(worker), "the warp order leaves its building once it is placed");
         Assertions.assertNull(construction.findConstructionType(worker));
     }
 
@@ -568,7 +568,7 @@ final class BuildBehaviorTest {
 
         game.getUnitLifecycle().transfer(hallUnit, second);
 
-        Assertions.assertSame(second, hallUnit.getOwner());
+        Assertions.assertSame(second, hallUnit.findOwner());
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, first, this.hall));
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, second, this.hall));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityProvided(first, this.supply, this.humans));

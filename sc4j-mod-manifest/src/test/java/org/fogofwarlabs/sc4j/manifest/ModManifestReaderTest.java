@@ -14,8 +14,11 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -85,12 +88,13 @@ final class ModManifestReaderTest {
         return parseInvalid(createManifestWithNotices(notices)).getProblems().stream().map(ValidationProblem::getSubject).toList();
     }
 
-    private static @NotNull String createManifestWithTools(@NotNull String tools) {
-        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",", "\"website\": \"https://example.org\",\n  \"tools\": " + tools + ",");
+    private static @NotNull String createManifestWithTools(@NotNull String tools, @NotNull EngineVersion engine) {
+        return VALID_MANIFEST.replace("\"engine\": \"0.1\"", "\"engine\": \"" + engine + "\"")
+                             .replace("\"website\": \"https://example.org\",", "\"website\": \"https://example.org\",\n  \"tools\": " + tools + ",");
     }
 
     private static @NotNull List<@NotNull String> listToolSubjects(@NotNull String tools) {
-        return parseInvalid(createManifestWithTools(tools)).getProblems().stream().map(ValidationProblem::getSubject).toList();
+        return parseInvalid(createManifestWithTools(tools, EngineVersion.CURRENT)).getProblems().stream().map(ValidationProblem::getSubject).toList();
     }
 
     private static @NotNull String createManifestWithRequirements(@NotNull String requirements) {
@@ -139,10 +143,10 @@ final class ModManifestReaderTest {
         Assertions.assertEquals(EngineVersion.parse("0.1"), manifest.getEngine());
         Assertions.assertEquals("org.example.ExampleMod", manifest.getEntry());
         Assertions.assertEquals("예제", manifest.getName().get("ko"));
-        Assertions.assertEquals("An example.", manifest.getDescription() == null ? null : manifest.getDescription().get("ko"));
+        Assertions.assertEquals("An example.", manifest.findDescription() == null ? null : manifest.findDescription().get("ko"));
         Assertions.assertEquals(List.of("Fog of War Labs"), manifest.getAuthors());
-        Assertions.assertEquals("MIT", manifest.getLicense());
-        Assertions.assertEquals("https://example.org", manifest.getWebsite());
+        Assertions.assertEquals("MIT", manifest.findLicense());
+        Assertions.assertEquals("https://example.org", manifest.findWebsite());
         Assertions.assertEquals(List.of(ICON_ENTRY, SCREENSHOT_ENTRY), manifest.getImages().getEntries());
 
         List<SettingDefinition<?>> settings = manifest.getSettings().getDefinitions();
@@ -155,18 +159,18 @@ final class ModManifestReaderTest {
         Assertions.assertEquals("gameFolder", folder.getName());
         Assertions.assertTrue(folder.isRequired());
         Assertions.assertEquals(List.of("game.info", "bin/game.exe"), folder.getContainedPaths());
-        Assertions.assertEquals("게임 폴더를 선택하세요.", folder.getMessage() == null ? null : folder.getMessage().get("ko"));
+        Assertions.assertEquals("게임 폴더를 선택하세요.", folder.findMessage() == null ? null : folder.findMessage().get("ko"));
         Assertions.assertEquals(List.of("Example Game"), folder.getUninstallEntries());
         Assertions.assertEquals(List.of("Example Game"), folder.getProgramFolders());
-        Assertions.assertEquals("example-game", folder.getSharedName());
+        Assertions.assertEquals("example-game", folder.findSharedName());
         Assertions.assertFalse(data.isRequired());
         Assertions.assertEquals(List.of(), data.getUninstallEntries());
-        Assertions.assertNull(data.getSharedName());
+        Assertions.assertNull(data.findSharedName());
 
         ChoiceSetting locale = (ChoiceSetting) settings.get(2);
 
-        Assertions.assertNull(locale.getSharedName());
-        Assertions.assertEquals("ko-KR", locale.getDefaultValue());
+        Assertions.assertNull(locale.findSharedName());
+        Assertions.assertEquals("ko-KR", locale.findDefaultValue());
         Assertions.assertEquals(List.of("en-US", "ko-KR"), locale.getOptions());
         Assertions.assertTrue(manifest.checkEngine(EngineVersion.parse("0.1")).isValid());
     }
@@ -191,6 +195,7 @@ final class ModManifestReaderTest {
     @Test
     void parse_should_report_unknown_fields_of_every_object() {
         String manifest = VALID_MANIFEST.replace("\"format\": 1,", "\"format\": 1, \"main\": \"org.example.ExampleMod\",")
+                                        .replace("\"engine\": \"0.1\"", "\"engine\": \"" + EngineVersion.CURRENT + "\"")
                                         .replace("\"icon\": \"meta/icon.png\"", "\"icon\": \"meta/icon.png\", \"logo\": \"meta/logo.png\"")
                                         .replace("\"required\": true,", "\"required\": true, \"min\": 1,")
                                         .replace("\"contains\": [", "\"containz\": [], \"contains\": [")
@@ -200,7 +205,7 @@ final class ModManifestReaderTest {
                                               """
                                               "website": "https://example.org",
                                               "requires": [{"id": "base-mod", "version": "1.0.0", "optional": true}],
-                                              "tools": [{"id": "script", "main": "org.example.Script"}],
+                                              "tools": [{"id": "script", "entry": "org.example.Script", "main": "org.example.Script"}],
                                               "folders": [{"id": "maps", "path": "maps", "label": {"en": "Maps"}, "icon": "maps.png"}],
                                               """);
         ValidationResult result = parseInvalid(withObjects);
@@ -222,6 +227,25 @@ final class ModManifestReaderTest {
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"format\": 1", "\"format\": 2")).hasProblem(ProblemCode.FORMAT_UNSUPPORTED));
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"meta/icon.png\"", "\"../icon.png\"")).hasProblem(ProblemCode.FIELD_VALUE));
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"ko\": \"예제\"", "\"Korean\": \"예제\"")).hasProblem(ProblemCode.FIELD_VALUE));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"file:///C:/Windows/System32/calc.exe", "ms-settings:", "C:/a.exe", "example.org", "https://example.com@other.net"})
+    void parse_should_reject_a_website_that_is_no_web_address(@NotNull String website) {
+        ValidationResult result = parseInvalid(VALID_MANIFEST.replace("https://example.org", website));
+
+        Assertions.assertEquals(List.of("website"), result.getProblems().stream().map(ValidationProblem::getSubject).toList());
+        Assertions.assertTrue(result.hasProblem(ProblemCode.FIELD_VALUE), result.describe());
+    }
+
+    @Test
+    void parse_should_reject_a_website_that_is_no_web_address() {
+        for (String website : List.of("example.org", "file:///C:/secret.txt", "ftp://example.org", "https://example.org@other.net", "https://", "a b")) {
+            ValidationResult result = parseInvalid(VALID_MANIFEST.replace("https://example.org", website));
+
+            Assertions.assertEquals(List.of("website"), result.getProblems().stream().map(ValidationProblem::getSubject).toList(), website);
+            Assertions.assertTrue(result.hasProblem(ProblemCode.FIELD_VALUE), website);
+        }
     }
 
     @Test
@@ -253,18 +277,21 @@ final class ModManifestReaderTest {
     @Test
     void parse_should_read_the_tools_in_listed_order() throws ManifestException {
         ModManifest manifest = ModManifestReader.parse(createManifestWithTools("""
-                                                                               [{"id": "script", "description": {"en": "Runs a script."}},
-                                                                                {"id": "map-check"}]
-                                                                               """).getBytes(StandardCharsets.UTF_8));
+                                                                               [{"id": "script", "entry": "org.example.Script",
+                                                                                 "description": {"en": "Runs a script."}},
+                                                                                {"id": "map-check", "entry": "org.example.MapCheck"}]
+                                                                               """, EngineVersion.CURRENT).getBytes(StandardCharsets.UTF_8));
         ModToolEntry script = manifest.findTool("script");
         ModToolEntry mapCheck = manifest.findTool("map-check");
 
         Assertions.assertEquals(List.of("script", "map-check"), manifest.getTools().stream().map(ModToolEntry::getId).toList());
         Assertions.assertNotNull(script);
-        Assertions.assertNotNull(script.getDescription());
-        Assertions.assertEquals("Runs a script.", script.getDescription().get("en"));
+        Assertions.assertEquals("org.example.Script", script.getEntry());
+        Assertions.assertNotNull(script.findDescription());
+        Assertions.assertEquals("Runs a script.", script.findDescription().get("en"));
         Assertions.assertNotNull(mapCheck);
-        Assertions.assertNull(mapCheck.getDescription());
+        Assertions.assertEquals("org.example.MapCheck", mapCheck.getEntry());
+        Assertions.assertNull(mapCheck.findDescription());
         Assertions.assertNull(manifest.findTool("missing"));
         Assertions.assertEquals(List.of(), ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8)).getTools());
     }
@@ -273,9 +300,24 @@ final class ModManifestReaderTest {
     void parse_should_reject_invalid_tools() {
         Assertions.assertEquals(List.of("tools"), listToolSubjects("{\"id\": \"script\"}"));
         Assertions.assertEquals(List.of("tools[0]"), listToolSubjects("[\"script\"]"));
-        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"description\": {\"en\": \"Runs a script.\"}}]"));
-        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"id\": \"Script Tool\"}]"));
-        Assertions.assertEquals(List.of("tools[1].id"), listToolSubjects("[{\"id\": \"script\"}, {\"id\": \"script\"}]"));
+        Assertions.assertEquals(List.of("tools[0].id", "tools[0].entry"), listToolSubjects("[{\"description\": {\"en\": \"Runs a script.\"}}]"));
+        Assertions.assertEquals(List.of("tools[0].entry"), listToolSubjects("[{\"id\": \"script\"}]"));
+        Assertions.assertEquals(List.of("tools[0].entry"), listToolSubjects("[{\"id\": \"script\", \"entry\": \"org/example/Script\"}]"));
+        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"id\": \"Script Tool\", \"entry\": \"org.example.Script\"}]"));
+        Assertions.assertEquals(List.of("tools[1].id"),
+                                listToolSubjects("[{\"id\": \"script\", \"entry\": \"org.example.A\"}, {\"id\": \"script\", \"entry\": \"org.example.B\"}]"));
+    }
+
+    @Test
+    void parse_should_not_read_the_tools_of_a_mod_for_an_unsupported_engine_version() throws ManifestException {
+        EngineVersion unsupported = EngineVersion.parse("0.1");
+
+        for (String tools : List.of("[{\"id\": \"script\"}]", "[{\"id\": \"script\", \"main\": \"org.example.Script\"}]", "5")) {
+            ModManifest manifest = ModManifestReader.parse(createManifestWithTools(tools, unsupported).getBytes(StandardCharsets.UTF_8));
+
+            Assertions.assertEquals(List.of(), manifest.getTools(), tools);
+            Assertions.assertTrue(manifest.checkEngine(EngineVersion.CURRENT).hasProblem(ProblemCode.ENGINE_UNSUPPORTED), tools);
+        }
     }
 
     @Test
@@ -370,7 +412,7 @@ final class ModManifestReaderTest {
         Assertions.assertEquals(EngineSettings.SCHEMA.getDefinitions().stream().map(SettingDefinition::getName).toList(),
                                 manifest.getEngineSettings().getDefinitions().stream().map(SettingDefinition::getName).toList());
         Assertions.assertNotNull(runLimit);
-        Assertions.assertEquals(300, runLimit.getDefaultValue(), "the launcher's form and the runtime read the mod's default");
+        Assertions.assertEquals(300, runLimit.findDefaultValue(), "the launcher's form and the runtime read the mod's default");
         Assertions.assertEquals(Map.of(), values.toSavedValues(), "a value equal to its default is not saved");
 
         values.set(EngineSettings.GAME_FRAME_LIMIT, 0);
@@ -402,7 +444,7 @@ final class ModManifestReaderTest {
         Assertions.assertEquals(List.of("gameFolder", "dataDirectory", "locale", "musicVolume", "uiScale"),
                                 listNames(manifest.getLauncherSettings()));
         Assertions.assertNotNull(music);
-        Assertions.assertEquals(70, music.getDefaultValue(), "a shown engine setting has the mod's default");
+        Assertions.assertEquals(70, music.findDefaultValue(), "a shown engine setting has the mod's default");
         Assertions.assertEquals(listNames(manifest.getSettings().merge(EngineSettings.SCHEMA)), listNames(manifest.getRunSettings()),
                                 "the runtime still has every engine setting");
         Assertions.assertEquals(List.of(), listNames(plain.getShownEngineSettings()), "a manifest shows no engine setting by default");
@@ -441,9 +483,27 @@ final class ModManifestReaderTest {
         ModArchive archive = ModManifestReader.read(jar);
 
         Assertions.assertEquals("example-mod", archive.getManifest().getId());
-        Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, archive.getImage(ICON_ENTRY));
-        Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, archive.getImage(SCREENSHOT_ENTRY));
-        Assertions.assertNull(archive.getImage("meta/banner.png"));
+        Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, archive.findImage(ICON_ENTRY));
+        Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, archive.findImage(SCREENSHOT_ENTRY));
+        Assertions.assertNull(archive.findImage("meta/banner.png"));
+    }
+
+    @Test
+    void read_should_leave_an_opened_jar_open(@TempDir @NotNull Path directory) throws IOException, ManifestException {
+        Path path = directory.resolve("example.jar");
+
+        TestJarUtils.write(path, createEntries(true, true));
+
+        try (ModJar jar = ModJar.open(path)) {
+            ModArchive archive = ModManifestReader.read(jar);
+
+            Assertions.assertEquals(path, archive.getPath());
+            Assertions.assertEquals("example-mod", archive.getManifest().getId());
+
+            try (InputStream icon = jar.openEntry(ICON_ENTRY)) {
+                Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, icon.readAllBytes());
+            }
+        }
     }
 
     @Test

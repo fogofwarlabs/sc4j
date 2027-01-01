@@ -17,9 +17,9 @@ import java.util.function.Consumer;
  * commands ({@link ChatCommand}) into log entries ({@link ChatEntry}), orders a channel's members for the member list, lists the known channels
  * and manages friends and blocked players. The blocked players are the community session's ignore list, shared by the account's sessions:
  * their lines and whispers are hidden and their rooms are not listed. The input says lines in the current channel or whispers to a player
- * ({@link #getWhisperTarget}).
+ * ({@link #findWhisperTarget}).
  * <p>
- * An entry names its channel ({@link ChatEntry#getChannel()}): lines, member notices and the enter and leave notices name their channel,
+ * An entry names its channel ({@link ChatEntry#findChannel()}): lines, member notices and the enter and leave notices name their channel,
  * whispers name none, and the other entries, the notices after a sent whisper included, name the current channel.
  * <p>
  * A client keeps one chat per session. The chat keeps listening while the player is in a room or a game and keeps the last {@value #HISTORY}
@@ -191,8 +191,8 @@ public final class ChannelChat implements CommunityListener {
     /**
      * @return the current channel: the one the input says lines in, or {@code null} after {@code /leave} left the last channel
      */
-    public @Nullable ChatChannel getChannel() {
-        return this.channels.getCurrent();
+    public @Nullable ChatChannel findChannel() {
+        return this.channels.findCurrent();
     }
 
     /**
@@ -208,7 +208,7 @@ public final class ChannelChat implements CommunityListener {
      * @return the members, empty without a channel
      */
     public @NotNull List<@NotNull PlayerPresence> getMembers() {
-        ChatChannel current = this.channels.getCurrent();
+        ChatChannel current = this.channels.findCurrent();
 
         return current == null ? List.of() : this.getMembers(current);
     }
@@ -258,8 +258,8 @@ public final class ChannelChat implements CommunityListener {
     /**
      * @return the player the input whispers to, or {@code null} while it says lines in the channel
      */
-    public @Nullable LinkPlayer getWhisperTarget() {
-        return this.whispers.getTarget();
+    public @Nullable LinkPlayer findWhisperTarget() {
+        return this.whispers.findTarget();
     }
 
     /**
@@ -277,8 +277,8 @@ public final class ChannelChat implements CommunityListener {
      * @return the prefix, empty without a channel
      */
     public @NotNull String getInputPrefix() {
-        LinkPlayer target = this.whispers.getTarget();
-        ChatChannel current = this.channels.getCurrent();
+        LinkPlayer target = this.whispers.findTarget();
+        ChatChannel current = this.channels.findCurrent();
 
         if (target != null) {
             return CommunityText.WHISPER_TO.format(this.getLocale(), this.players.getTaggedName(target));
@@ -346,7 +346,7 @@ public final class ChannelChat implements CommunityListener {
      */
     public @NotNull List<@NotNull ChannelSummary> listChannels() {
         List<ChannelSummary> summaries = new ArrayList<>(this.community.listChannels());
-        ChatChannel current = this.channels.getCurrent();
+        ChatChannel current = this.channels.findCurrent();
 
         if (current != null && findChannel(current.getName(), summaries) == null) {
             summaries.add(new ChannelSummary(current.getName(), current.getMembers().size()));
@@ -373,7 +373,7 @@ public final class ChannelChat implements CommunityListener {
      * @return the presence, or {@code null} if the player is offline or the session holds none
      */
     public @Nullable PlayerPresence findPresence(@NotNull LinkPlayer player) {
-        return this.community.getPresence(player);
+        return this.community.findPresence(player);
     }
 
     /**
@@ -503,7 +503,7 @@ public final class ChannelChat implements CommunityListener {
 
     /**
      * Takes a typed whisper start out of the input's text: a whisper command, the name of a player the chat finds ({@link #findPlayer}) and a
-     * space make that player the whisper target ({@link #getWhisperTarget}).
+     * space make that player the whisper target ({@link #findWhisperTarget}).
      *
      * @param typed the input's text
      * @return the text after the whisper start, or the text unchanged if it does not start with one
@@ -582,13 +582,13 @@ public final class ChannelChat implements CommunityListener {
 
     /**
      * Runs a typed line: a slash command ({@link ChatCommand}), or a line said in the channel or whispered to the whisper target
-     * ({@link #getWhisperTarget}).
+     * ({@link #findWhisperTarget}).
      *
      * @param typed the typed text
      */
     public void submit(@NotNull String typed) {
         String text = typed.strip();
-        LinkPlayer target = this.whispers.getTarget();
+        LinkPlayer target = this.whispers.findTarget();
 
         if (text.isEmpty()) {
             return;
@@ -631,7 +631,7 @@ public final class ChannelChat implements CommunityListener {
     }
 
     private void say(@NotNull String text, boolean emote) {
-        ChatChannel current = this.channels.getCurrent();
+        ChatChannel current = this.channels.findCurrent();
 
         if (text.isEmpty()) {
             // Only an emote can be empty: a typed line without a command is never empty.
@@ -679,7 +679,7 @@ public final class ChannelChat implements CommunityListener {
             return;
         }
 
-        ChatChannel previous = this.channels.getCurrent();
+        ChatChannel previous = this.channels.findCurrent();
         ChatChannel joined;
 
         try {
@@ -731,7 +731,7 @@ public final class ChannelChat implements CommunityListener {
      * Leaves the current channel ({@code /leave}); without a channel it logs an error.
      */
     public void leave() {
-        ChatChannel current = this.channels.getCurrent();
+        ChatChannel current = this.channels.findCurrent();
 
         if (current == null) {
             this.history.addError(CommunityText.NO_CHANNEL.get(this.getLocale()));
@@ -784,7 +784,7 @@ public final class ChannelChat implements CommunityListener {
      * @param announced   whether the players who came or left since the last call are logged; this player never is
      */
     private void takeMembers(@NotNull ChatChannel chatChannel, boolean announced) {
-        Map<LinkPlayer, String> known = this.channels.getMemberNames(chatChannel);
+        Map<LinkPlayer, String> known = this.channels.findMemberNames(chatChannel);
 
         if (known == null) {
             return;
@@ -821,7 +821,7 @@ public final class ChannelChat implements CommunityListener {
     }
 
     private void listMembers() {
-        ChatChannel current = this.channels.getCurrent();
+        ChatChannel current = this.channels.findCurrent();
 
         if (current == null) {
             this.history.addError(CommunityText.NO_CHANNEL.get(this.getLocale()));

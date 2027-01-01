@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -139,7 +140,7 @@ public class StandardCommandIssuer implements CommandIssuer {
      * @return the local player who issues the commands, or {@code null} for an observer
      */
     @Override
-    public @Nullable Player getPlayer() {
+    public @Nullable Player findPlayer() {
         return this.playerSupplier.get();
     }
 
@@ -170,7 +171,7 @@ public class StandardCommandIssuer implements CommandIssuer {
      * @return the action of a right press on the map, or {@code null} if a right press issues nothing
      */
     @Override
-    public @Nullable CommandAction getDefaultAction() {
+    public @Nullable CommandAction findDefaultAction() {
         return this.defaultAction;
     }
 
@@ -188,8 +189,8 @@ public class StandardCommandIssuer implements CommandIssuer {
      * @return the targeted action waiting for its target, or {@code null} if none
      */
     @Override
-    public @Nullable CommandAction getPendingAction() {
-        return this.targeting.getAction();
+    public @Nullable CommandAction findPendingAction() {
+        return this.targeting.findAction();
     }
 
 
@@ -224,7 +225,7 @@ public class StandardCommandIssuer implements CommandIssuer {
      */
     @Override
     public <C> void submit(@NotNull CommandType<C> type, @NotNull C command) {
-        Player current = this.getPlayer();
+        Player current = this.findPlayer();
         CommandSink currentSink = this.sink;
 
         if (current == null || currentSink == null) {
@@ -248,7 +249,7 @@ public class StandardCommandIssuer implements CommandIssuer {
      */
     @Override
     public boolean run(@NotNull CommandAction action, boolean queued) {
-        if (this.getPlayer() == null || this.selection.isEmpty()) {
+        if (this.findPlayer() == null || this.selection.isEmpty()) {
             return false;
         }
 
@@ -284,7 +285,7 @@ public class StandardCommandIssuer implements CommandIssuer {
      */
     @Override
     public boolean handleInput(@NotNull InputEvent event) {
-        if (this.getPlayer() == null) {
+        if (this.findPlayer() == null) {
             return false;
         }
 
@@ -304,14 +305,14 @@ public class StandardCommandIssuer implements CommandIssuer {
             return false;
         }
 
-        CommandAction pending = this.targeting.getAction();
+        CommandAction pending = this.targeting.findAction();
 
-        if (event.getButton() == PointerButton.RIGHT && pending != null) {
+        if (event.findButton() == PointerButton.RIGHT && pending != null) {
             return this.cancel();
         }
 
-        CommandAction action = event.getButton() == PointerButton.LEFT ? pending
-                                                                       : event.getButton() == PointerButton.RIGHT ? this.defaultAction : null;
+        CommandAction action = event.findButton() == PointerButton.LEFT ? pending
+                                                                        : event.findButton() == PointerButton.RIGHT ? this.defaultAction : null;
 
         if (action == null || pending == null && this.selection.isEmpty()) {
             return false;
@@ -330,11 +331,23 @@ public class StandardCommandIssuer implements CommandIssuer {
         }
 
         // The pending action stays pending while it is issued and keeps waiting if it refuses the target.
-        if (action.issue(this, target, queued) && this.targeting.getAction() == action) {
+        if (action.issue(this, target, queued) && this.targeting.findAction() == action) {
             this.targeting.cancel();
         }
 
         return true;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the pending action ({@link TargetingMode}).
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        return this.targeting.saveValues();
     }
 
     /**

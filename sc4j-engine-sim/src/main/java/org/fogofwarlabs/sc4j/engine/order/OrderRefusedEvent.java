@@ -168,8 +168,8 @@ public final class OrderRefusedEvent extends PostEvent {
         hash = combineHash(hash, this.target);
         hash = combineHash(hash, this.queued);
         hash = combineHash(hash, verdict != null ? verdict.getReason() : null);
-        hash = combineHash(hash, verdict != null ? verdict.getResourceKind() : null);
-        hash = combineHash(hash, verdict != null ? verdict.getCapacityKind() : null);
+        hash = combineHash(hash, verdict != null ? verdict.findResourceKind() : null);
+        hash = combineHash(hash, verdict != null ? verdict.findCapacityKind() : null);
 
         return hash;
     }

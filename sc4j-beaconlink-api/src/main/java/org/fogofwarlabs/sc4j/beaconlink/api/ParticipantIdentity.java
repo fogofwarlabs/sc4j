@@ -86,7 +86,7 @@ public final class ParticipantIdentity {
     /**
      * @return the session identity of the mod's run, which guests of its rooms must share, or {@code null} for the launcher
      */
-    public @Nullable SessionIdentity getSession() {
+    public @Nullable SessionIdentity findSession() {
         return this.session;
     }
 

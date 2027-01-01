@@ -173,7 +173,7 @@ public final class MotionState {
      * @param entity the entity of the pool
      * @return the motion profile that drives the entity's motion, or {@code null} for none
      */
-    public @Nullable MotionProfile getMotionProfile(@NotNull Entity entity) {
+    public @Nullable MotionProfile findMotionProfile(@NotNull Entity entity) {
         return this.motionProfiles.resolve(this.motionProfile.get(entity.getIndex()));
     }
 

@@ -55,7 +55,7 @@ final class SessionPresenter {
 
         this.conversations = new Conversations(session);
         this.alerts        = new ChatAlerts(session);
-        this.translations  = new ChatTranslations(translation, translation::getActivePresetId, Platform::runLater);
+        this.translations  = new ChatTranslations(translation, translation::findActivePresetId, Platform::runLater);
 
         this.accountMenu = this.createAccountMenu();
         this.chatScreen  = null;
@@ -81,7 +81,7 @@ final class SessionPresenter {
         boolean muted = this.controller.getSettings().isChatSoundMuted();
         long nowMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
 
-        if (this.alerts.decide(looking ? shownChat.getShownChannel() : null, looking ? shownChat.getShownPlayer() : null, muted, nowMillis)) {
+        if (this.alerts.decide(looking ? shownChat.findShownChannel() : null, looking ? shownChat.findShownPlayer() : null, muted, nowMillis)) {
             this.services.getPlayChatSound().run();
         }
 

@@ -29,11 +29,13 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol;
 import org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.udp.EndpointSettings;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.*;
@@ -197,7 +199,7 @@ final class LauncherNodeTest {
         private final @NotNull List<@NotNull LauncherNode> nodes;
 
         private final @NotNull DatagramEndpoint markEndpoint;
-        private final @NotNull InetSocketAddress markAddress;
+        private final @NotNull NetworkAddress markAddress;
         private final @NotNull ByteBuffer markBuffer;
         private long markNumber;
 
@@ -206,7 +208,7 @@ final class LauncherNodeTest {
 
             this.nodes = new ArrayList<>();
 
-            this.markEndpoint = UdpDatagramEndpoint.open(new InetSocketAddress(LOOPBACK, 0));
+            this.markEndpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT)).build());
             this.markAddress  = this.markEndpoint.getLocalAddress();
             this.markBuffer   = ByteBuffer.allocate(Long.BYTES);
             this.markNumber   = 0L;
@@ -273,7 +275,7 @@ final class LauncherNodeTest {
             long sentNanos = System.nanoTime();
 
             while (true) {
-                InetSocketAddress source = this.markEndpoint.receive(this.markBuffer.clear());
+                NetworkAddress source = this.markEndpoint.receive(this.markBuffer.clear());
 
                 // An earlier mark sent again arrives late; only the current one counts.
                 if (source != null && this.markBuffer.flip().getLong() == this.markNumber) {
@@ -410,7 +412,7 @@ final class LauncherNodeTest {
      * Checks whether a session learned every peer of the keys, from its nodes' PEERS answers or as full peers of its embedded peer.
      */
     private static boolean hasLearnedPeers(@NotNull BeaconLinkClient session, @NotNull List<@NotNull IdentityKey> keys) {
-        MeshPeer peer = session.getPeer();
+        MeshPeer peer = session.findPeer();
         List<IdentityKey> proved = peer == null ? List.of() : peer.getFullPeerEndpoints().stream().map(NodeEndpoint::getKey).toList();
 
         return hasKnownNodes(session, keys) || proved.containsAll(keys);
@@ -627,7 +629,7 @@ final class LauncherNodeTest {
                 Assertions.assertNotNull(node);
                 Assertions.assertTrue(gateway.awaitRequestedLifetimes(MappingProtocol.PCP, lifetimes -> !lifetimes.isEmpty(), WAIT_MILLIS),
                                       "the router maps the node's port: " + gateway.describeRequests());
-                Assertions.assertNull(node.getStatus().getNode().getPortMapping(), "the loopback address the peers observe chooses no mapping");
+                Assertions.assertNull(node.getStatus().getNode().findPortMapping(), "the loopback address the peers observe chooses no mapping");
             }
 
             Assertions.assertTrue(gateway.awaitRequestedLifetimes(MappingProtocol.PCP, lifetimes -> lifetimes.size() > 1, WAIT_MILLIS),
@@ -645,7 +647,7 @@ final class LauncherNodeTest {
                                                             createConfiguration(), clock, gateway.createConfiguration().build(),
                                                             this.service.getRoot())) {
                     Assertions.assertNotNull(node);
-                    Assertions.assertNull(node.getStatus().getNode().getPortMappingState(), "the node runs no port mapper");
+                    Assertions.assertNull(node.getStatus().getNode().findPortMappingState(), "the node runs no port mapper");
                 }
             }
 
@@ -705,7 +707,7 @@ final class LauncherNodeTest {
 
             Assertions.assertEquals(Reachability.NOT_VERIFIED, status.getReachability());
             Assertions.assertEquals(0, status.getLiveNodeCount());
-            Assertions.assertNull(status.getObservedAddress());
+            Assertions.assertNull(status.findObservedAddress());
         }
     }
 

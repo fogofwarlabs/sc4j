@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.base.log;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -19,5 +20,6 @@ public interface LogSink {
      * @param line  the formatted line without its terminator
      * @throws IOException if the line cannot be written; {@link Logging} then detaches the sink
      */
+    @OpenToMods("Writes a line into the log of the run.")
     void write(@NotNull LogLevel level, @NotNull String line) throws IOException;
 }

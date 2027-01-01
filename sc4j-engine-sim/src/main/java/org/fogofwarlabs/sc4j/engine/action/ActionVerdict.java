@@ -97,15 +97,15 @@ public final class ActionVerdict {
          */
         UNSUPPORTED,
         /**
-         * A requirement of the action is not met ({@link #getRequirement()}).
+         * A requirement of the action is not met ({@link #findRequirement()}).
          */
         MISSING_REQUIREMENT,
         /**
-         * The player lacks a resource of the action's cost ({@link #getResourceKind()}).
+         * The player lacks a resource of the action's cost ({@link #findResourceKind()}).
          */
         MISSING_RESOURCE,
         /**
-         * The player lacks a capacity the action's unit uses ({@link #getCapacityKind()}).
+         * The player lacks a capacity the action's unit uses ({@link #findCapacityKind()}).
          */
         MISSING_CAPACITY,
         /**
@@ -243,21 +243,21 @@ public final class ActionVerdict {
     /**
      * @return the result of the requirement that is not met, or {@code null} if the verdict is not about a requirement
      */
-    public @Nullable RequirementResult getRequirement() {
+    public @Nullable RequirementResult findRequirement() {
         return this.requirement;
     }
 
     /**
      * @return the resource kind the player lacks, or {@code null} if the verdict is not about a resource
      */
-    public @Nullable ResourceKind getResourceKind() {
+    public @Nullable ResourceKind findResourceKind() {
         return this.resourceKind;
     }
 
     /**
      * @return the capacity kind the player lacks, or {@code null} if the verdict is not about a capacity
      */
-    public @Nullable CapacityKind getCapacityKind() {
+    public @Nullable CapacityKind findCapacityKind() {
         return this.capacityKind;
     }
 

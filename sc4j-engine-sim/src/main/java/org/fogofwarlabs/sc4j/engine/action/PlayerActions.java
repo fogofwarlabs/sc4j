@@ -153,14 +153,14 @@ public final class PlayerActions {
      * @return the transformations in content order, unmodifiable, empty for a unit without type
      */
     public @NotNull List<@NotNull Transformation> getTransformationOffers(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
         List<Transformation> offers = type != null ? this.content.getDefinition(type).get(UnitProperties.TRANSFORMATIONS) : null;
 
         return offers != null ? offers : List.of();
     }
 
     private <T extends ContentType> @NotNull List<@NotNull T> getOffers(@NotNull Unit unit, @NotNull ReferenceListProperty<T> property) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
         List<T> offers = type != null ? this.content.getDefinition(type).get(property) : null;
 
         return offers != null ? offers : List.of();
@@ -180,8 +180,8 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict checkOrder(@NotNull ActionRequest request, @NotNull Unit unit,
                                              @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
-        return unit.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                      : this.orders.checkOrder(request.getPreview(), unit, orderType, target, queued);
+        return unit.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
+                                                       : this.orders.checkOrder(request.getPreview(), unit, orderType, target, queued);
     }
 
     /**
@@ -194,8 +194,8 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the entry would be accepted, else why not
      */
     public @NotNull ActionVerdict checkTraining(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                          : this.production.enqueue(request.getPreview(), producer, type, OrderTarget.NONE);
+        return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
+                                                           : this.production.enqueue(request.getPreview(), producer, type, OrderTarget.NONE);
     }
 
     /**
@@ -208,8 +208,8 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the research would start, else why not
      */
     public @NotNull ActionVerdict checkResearch(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull TechType tech) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                          : this.research.startResearch(request.getPreview(), producer, tech);
+        return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
+                                                           : this.research.startResearch(request.getPreview(), producer, tech);
     }
 
     /**
@@ -222,8 +222,8 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the upgrade would start, else why not
      */
     public @NotNull ActionVerdict checkUpgrade(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UpgradeType upgrade) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                          : this.research.startUpgrade(request.getPreview(), producer, upgrade);
+        return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
+                                                           : this.research.startUpgrade(request.getPreview(), producer, upgrade);
     }
 
     /**
@@ -236,7 +236,7 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the worker would get the order, else why not
      */
     public @NotNull ActionVerdict checkConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type) {
-        return worker.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.construction.checkConstruction(worker, type);
+        return worker.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.construction.checkConstruction(worker, type);
     }
 
     /**
@@ -251,7 +251,7 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the building could be placed there now, else why not
      */
     public @NotNull ActionVerdict checkConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y) {
-        return worker.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.construction.checkConstruction(worker, type, x, y);
+        return worker.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.construction.checkConstruction(worker, type, x, y);
     }
 
     /**
@@ -266,7 +266,7 @@ public final class PlayerActions {
     public @NotNull ActionVerdict checkTransformation(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull UnitType type) {
         TransformationSystem system = this.transformations;
 
-        if (unit.getOwner() != request.getPlayer()) {
+        if (unit.findOwner() != request.getPlayer()) {
             return ActionVerdict.NOT_OWNED;
         }
 
@@ -282,7 +282,7 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the rally point would be set, else why not
      */
     public @NotNull ActionVerdict checkRallyPoint(@NotNull ActionRequest request, @NotNull Unit producer) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.rallyPoints.checkRallyPoint(producer);
+        return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.rallyPoints.checkRallyPoint(producer);
     }
 
 
@@ -299,7 +299,7 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict issueOrder(@NotNull ActionRequest request, @NotNull Unit unit,
                                              @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
-        return unit.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.orders.issue(request, unit, orderType, target, queued);
+        return unit.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.orders.issue(request, unit, orderType, target, queued);
     }
 
     /**
@@ -371,7 +371,7 @@ public final class PlayerActions {
                 ActionVerdict verdict = ActionVerdict.UNSUPPORTED;
 
                 if (resolved != null) {
-                    verdict = unit.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.orders.issue(group, unit, resolved);
+                    verdict = unit.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.orders.issue(group, unit, resolved);
                 }
 
                 verdicts.add(unit, resolved, verdict);
@@ -420,7 +420,7 @@ public final class PlayerActions {
             return ActionVerdict.UNSUPPORTED;
         }
 
-        if (unit.getOwner() != request.getPlayer()) {
+        if (unit.findOwner() != request.getPlayer()) {
             return ActionVerdict.NOT_OWNED;
         }
 
@@ -441,8 +441,8 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the entry was queued or would be for a preview, else why not
      */
     public @NotNull ActionVerdict train(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                          : this.production.enqueue(request, producer, type, OrderTarget.NONE);
+        return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
+                                                           : this.production.enqueue(request, producer, type, OrderTarget.NONE);
     }
 
     /**
@@ -455,7 +455,7 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the research started or would start for a preview, else why not
      */
     public @NotNull ActionVerdict research(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull TechType tech) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.startResearch(request, producer, tech);
+        return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.startResearch(request, producer, tech);
     }
 
     /**
@@ -468,7 +468,7 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the upgrade started or would start for a preview, else why not
      */
     public @NotNull ActionVerdict upgrade(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UpgradeType upgrade) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.startUpgrade(request, producer, upgrade);
+        return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.startUpgrade(request, producer, upgrade);
     }
 
     /**
@@ -502,7 +502,7 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict build(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y,
                                         @Nullable OrderType orderType, boolean queued) {
-        if (worker.getOwner() != request.getPlayer()) {
+        if (worker.findOwner() != request.getPlayer()) {
             return ActionVerdict.NOT_OWNED;
         }
 
@@ -522,7 +522,7 @@ public final class PlayerActions {
     public @NotNull ActionVerdict transform(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull UnitType type) {
         TransformationSystem system = this.transformations;
 
-        if (unit.getOwner() != request.getPlayer()) {
+        if (unit.findOwner() != request.getPlayer()) {
             return ActionVerdict.NOT_OWNED;
         }
 
@@ -538,7 +538,7 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the entry was cancelled or would be, else why not
      */
     public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull QueueEntry entry) {
-        return entry.getProducer().getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.production.cancelTraining(request, entry);
+        return entry.getProducer().findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.production.cancelTraining(request, entry);
     }
 
     /**
@@ -550,7 +550,7 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the construction was cancelled or would be, else why not
      */
     public @NotNull ActionVerdict cancelConstruction(@NotNull ActionRequest request, @NotNull Unit building) {
-        return building.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.construction.cancelConstruction(request, building);
+        return building.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.construction.cancelConstruction(request, building);
     }
 
     /**
@@ -562,7 +562,7 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the research was cancelled or would be, else why not
      */
     public @NotNull ActionVerdict cancelResearch(@NotNull ActionRequest request, @NotNull Unit producer) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.cancelResearch(request, producer);
+        return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.cancelResearch(request, producer);
     }
 
     /**
@@ -576,7 +576,7 @@ public final class PlayerActions {
     public @NotNull ActionVerdict cancelTransformation(@NotNull ActionRequest request, @NotNull Unit unit) {
         TransformationSystem system = this.transformations;
 
-        if (unit.getOwner() != request.getPlayer()) {
+        if (unit.findOwner() != request.getPlayer()) {
             return ActionVerdict.NOT_OWNED;
         }
 
@@ -598,7 +598,7 @@ public final class PlayerActions {
             return this.checkRallyPoint(request, producer);
         }
 
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.rallyPoints.setRallyPoint(producer, x, y);
+        return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.rallyPoints.setRallyPoint(producer, x, y);
     }
 
     /**
@@ -615,7 +615,7 @@ public final class PlayerActions {
             return this.checkRallyPoint(request, producer);
         }
 
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.rallyPoints.setRallyTarget(producer, target);
+        return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.rallyPoints.setRallyTarget(producer, target);
     }
 
     /**

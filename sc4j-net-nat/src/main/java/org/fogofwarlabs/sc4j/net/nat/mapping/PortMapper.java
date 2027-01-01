@@ -195,7 +195,7 @@ public final class PortMapper implements Closeable {
         boolean samePort = first.getProtocol() == MappingProtocol.UPNP || second.getProtocol() == MappingProtocol.UPNP ||
                            firstGateway.getAddress().getPort() == secondGateway.getAddress().getPort();
 
-        return samePort && Objects.equals(firstGateway.getLocalAddress(), secondGateway.getLocalAddress()) &&
+        return samePort && Objects.equals(firstGateway.findLocalAddress(), secondGateway.findLocalAddress()) &&
                firstGateway.getAddress().getAddress().equals(secondGateway.getAddress().getAddress());
     }
 
@@ -268,7 +268,7 @@ public final class PortMapper implements Closeable {
      *
      * @return the mapping, or {@code null} until a peer observed its external address, when no router mapped, when the mappings were skipped or lost, and after the close
      */
-    public @Nullable PortMapping getMapping() {
+    public @Nullable PortMapping findMapping() {
         return this.mapping;
     }
 
@@ -282,7 +282,7 @@ public final class PortMapper implements Closeable {
     /**
      * @return why no router mapped, with the problem of each protocol, or why the kept mapping was lost; {@code null} otherwise
      */
-    public @Nullable String getProblem() {
+    public @Nullable String findProblem() {
         return this.problem;
     }
 
@@ -432,7 +432,7 @@ public final class PortMapper implements Closeable {
      */
     private @NotNull List<@NotNull HeldMapping> establish(@NotNull List<@NotNull MappingClient> clients) {
         List<GatewayRoute> gateways = new ArrayList<>();
-        List<InetSocketAddress> configured = this.configuration.getGateways();
+        List<InetSocketAddress> configured = this.configuration.findGateways();
         Map<MappingProtocol, Set<String>> problems = new EnumMap<>(MappingProtocol.class);
         List<MappingClient> found = new ArrayList<>();
         List<HeldMapping> created = new ArrayList<>();
@@ -496,7 +496,7 @@ public final class PortMapper implements Closeable {
             }
 
             for (MappingClient client : router) {
-                InetAddress external = client.getExternalAddress();
+                InetAddress external = client.findExternalAddress();
 
                 if (external != null && !isPublicAddress(external)) {
                     this.logNotPublic(client, external);

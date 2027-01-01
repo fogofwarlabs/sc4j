@@ -24,13 +24,13 @@ public final class ExampleClientFactory implements ClientFactory {
      */
     @Override
     public @NotNull ClientScene createFirstScene(@NotNull SceneClient client) throws ModException {
-        if (client.getLaunchRequest().getJoin() != null) {
-            throw ModException.create("The example client cannot join {0}.", client.getLaunchRequest().getJoin());
+        if (client.getLaunchRequest().findJoin() != null) {
+            throw ModException.create("The example client cannot join {0}.", client.getLaunchRequest().findJoin());
         }
 
         StandardClient standard = new StandardClient(client, client.getRun().requireGames(), new ExampleLook());
         TitleScene title = new TitleScene(standard);
-        ReplayRequest replay = client.getLaunchRequest().getReplay();
+        ReplayRequest replay = client.getLaunchRequest().findReplay();
 
         standard.setMenu(title);
 

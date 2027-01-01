@@ -83,8 +83,8 @@ final class InputHistory {
         for (int index = 0; index < count; index++) {
             Participant participant = roster.getParticipant(index);
 
-            this.latestInputs[index]      = new CommandTurn(participant.getPeer(), participant.getPlayer());
-            this.predictionWriters[index] = participant.isObserver() ? null : new CommandTurnWriter(participant.getPlayer());
+            this.latestInputs[index]      = new CommandTurn(participant.getPeer(), participant.findPlayer());
+            this.predictionWriters[index] = participant.isObserver() ? null : new CommandTurnWriter(participant.findPlayer());
         }
 
         Arrays.fill(this.latestTicks, -1);

@@ -69,7 +69,7 @@ public class StandardMapPopulator implements MapPopulator {
 
             Player owner = game.getPlayer(preplaced.getOwnerSlotIndex());
             Unit unit = spawnUnit(game, owner, preplaced.getType(), preplaced.getX(), preplaced.getY(), placement);
-            ResourceKind resourceKind = preplaced.getResourceKind();
+            ResourceKind resourceKind = preplaced.findResourceKind();
 
             if (unit != null && resourceKind != null && harvest != null) {
                 harvest.setResources(unit, resourceKind, preplaced.getResourceAmount());
@@ -78,7 +78,7 @@ public class StandardMapPopulator implements MapPopulator {
 
         for (Player owner : game.getPlayers()) {
             PlayerSlot slot = game.findSlot(owner);
-            Faction faction = slot != null ? slot.getFaction() : null;
+            Faction faction = slot != null ? slot.findFaction() : null;
             StartLocation start = map.findStartLocation(owner.getIndex());
 
             if (faction == null || start == null) {

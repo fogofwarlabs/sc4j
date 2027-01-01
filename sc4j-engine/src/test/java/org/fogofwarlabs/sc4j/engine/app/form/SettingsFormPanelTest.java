@@ -52,7 +52,7 @@ final class SettingsFormPanelTest {
 
         return SettingsSchema.of(List.of(
                 new DirectorySetting("folder", label("Folder"), null, false, null, null, List.of(), List.of(), List.of(), List.of(), null),
-                new FileSetting("replay", label("Replay"), null, false, null, null, List.of("sc4r")),
+                new StringSetting("replay", label("Replay"), null, false, null, null, null),
                 new ChoiceSetting("locale", label("Language"), null, false, "en-US", null, List.of("en-US", "ko-KR"), false),
                 new BooleanSetting("sound", label("Sound"), null, false, true, null),
                 new IntegerSetting("frames", label("Frames"), null, false, 60, null, 30, 240),
@@ -178,14 +178,14 @@ final class SettingsFormPanelTest {
         layer.add(panel);
         type(layer, frames, "144");
 
-        Assertions.assertEquals(144L, form.getField(SettingKey.of("frames", Integer.class)).getValue(),
+        Assertions.assertEquals(144L, form.getField(SettingKey.of("frames", Integer.class)).findValue(),
                                 "the views work again in the panel hosted again");
 
         requireWidget(panel, SettingKey.of("locale", String.class), ComboBox.class).setSelection(1);
         frames.setText("500");
         panel.readValues();
 
-        Assertions.assertEquals("ko-KR", form.getField(SettingKey.of("locale", String.class)).getValue());
+        Assertions.assertEquals("ko-KR", form.getField(SettingKey.of("locale", String.class)).findValue());
         Assertions.assertTrue(panel.getProblemText().startsWith("Frames: "), panel.getProblemText());
 
         panel.resetToDefaults();
@@ -267,11 +267,11 @@ final class SettingsFormPanelTest {
 
         type(layer, input, "5");
 
-        Assertions.assertEquals(5L, form.getFields().getFirst().getValue());
+        Assertions.assertEquals(5L, form.getFields().getFirst().findValue());
 
         type(layer, input, "None");
 
-        Assertions.assertEquals(0L, form.getFields().getFirst().getValue());
+        Assertions.assertEquals(0L, form.getFields().getFirst().findValue());
         Assertions.assertEquals("", panel.getProblemText());
 
         form.getFields().getFirst().setInput("0");

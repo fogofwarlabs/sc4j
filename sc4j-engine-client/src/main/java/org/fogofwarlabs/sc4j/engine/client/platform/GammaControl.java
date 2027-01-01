@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.platform;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -23,5 +24,6 @@ public interface GammaControl {
      * @param ramp the {@link #RAMP_SIZE} red, then green, then blue values (unsigned 16-bit), or {@code null} for the original ramp
      * @throws IllegalArgumentException if the ramp does not hold {@link #RAMP_CHANNEL_COUNT} times {@link #RAMP_SIZE} values
      */
+    @OpenToMods("The window of the game itself.")
     void apply(short @Nullable [] ramp);
 }

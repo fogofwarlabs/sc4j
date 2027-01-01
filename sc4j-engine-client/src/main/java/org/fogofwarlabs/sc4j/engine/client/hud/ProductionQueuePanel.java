@@ -109,8 +109,8 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
         QueueEntry entry = findEntry(unit, slot);
 
         return switch (making) {
-            case CONSTRUCTION -> unit.getType();
-            case RESEARCH -> research != null ? research.getResearchedType() : null;
+            case CONSTRUCTION -> unit.findType();
+            case RESEARCH -> research != null ? research.findResearchedType() : null;
             case QUEUE -> entry != null ? entry.getType() : null;
         };
     }
@@ -202,7 +202,7 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
     /**
      * @return the action a press on a filled slot cancels it with, or {@code null} if slots cancel nothing
      */
-    public @Nullable CancelAction getCancelAction() {
+    public @Nullable CancelAction findCancelAction() {
         return this.cancelAction;
     }
 
@@ -247,9 +247,9 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
         }
 
         UnitView unit = this.view.getUnitView(units.getFirst());
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findLocalPlayer();
 
-        if (unit.getType() == null || player != null && unit.getOwner() != player) {
+        if (unit.findType() == null || player != null && unit.findOwner() != player) {
             return null;
         }
 
@@ -365,9 +365,9 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
         int filled = making == Making.QUEUE && production != null ? production.getQueueLength() : 1;
         int count = getSlotCount(unit, making);
         boolean waiting = isWaiting(unit, making);
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
         IconCatalog icons = this.getTheme().get(HudStyles.ICONS);
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
 
         this.layOut(getLayoutCount(unit));
 

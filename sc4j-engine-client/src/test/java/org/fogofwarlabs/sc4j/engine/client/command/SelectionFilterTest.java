@@ -68,7 +68,7 @@ final class SelectionFilterTest {
         GameView view = createView();
         StandardSelectionRules rules = new StandardSelectionRules(view);
         SelectionFilter<Unit> filter = new SelectionFilter<>(CAPACITY, rules);
-        Player player = view.getLocalPlayer();
+        Player player = view.findLocalPlayer();
         List<Unit> own = new ArrayList<>();
         List<Unit> others = new ArrayList<>();
 
@@ -77,7 +77,7 @@ final class SelectionFilterTest {
                 continue;
             }
 
-            if (view.getUnitView(unit).getOwner() == player) {
+            if (view.getUnitView(unit).findOwner() == player) {
                 own.add(unit);
             } else {
                 others.add(unit);

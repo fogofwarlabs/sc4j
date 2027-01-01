@@ -1,10 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.app;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.text.TextCatalog;
+import org.fogofwarlabs.sc4j.base.text.TextTable;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -24,22 +23,7 @@ public final class AppTexts {
 
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.app.app", AppTexts.class.getClassLoader());
 
-    private static @NotNull String @NotNull [] readTexts(@NotNull Locale locale) {
-        AppText[] keys = AppText.values();
-        String[] texts = new String[keys.length];
-
-        for (AppText key : keys) {
-            texts[key.ordinal()] = CATALOG.get(key, locale);
-        }
-
-        return texts;
-    }
-
-
-    private final @Nullable ModContext context;
-
-    private @NotNull Locale locale;
-    private @NotNull String @NotNull [] texts;
+    private final @NotNull TextTable<AppText> table;
 
     /**
      * Creates an {@link AppTexts} instance with the texts of a locale.
@@ -48,7 +32,7 @@ public final class AppTexts {
      * @throws MissingResourceException if the catalog lacks a text
      */
     public AppTexts(@NotNull Locale locale) {
-        this(null, locale);
+        this.table = new TextTable<>(CATALOG, AppText.class, locale);
     }
 
     /**
@@ -58,23 +42,14 @@ public final class AppTexts {
      * @throws MissingResourceException if the catalog lacks a text
      */
     public AppTexts(@NotNull ModContext context) {
-        this(context, context.getLocale());
-    }
-
-    private AppTexts(@Nullable ModContext context, @NotNull Locale locale) {
-        this.context = context;
-
-        this.locale = locale;
-        this.texts  = readTexts(locale);
+        this.table = new TextTable<>(CATALOG, AppText.class, context::getLocale);
     }
 
     /**
      * @return the locale of the texts: the context's current locale for texts of a run's context, else the locale they were created with
      */
     public @NotNull Locale getLocale() {
-        ModContext followed = this.context;
-
-        return followed != null ? followed.getLocale() : this.locale;
+        return this.table.getLocale();
     }
 
 
@@ -86,14 +61,7 @@ public final class AppTexts {
      * @throws MissingResourceException if the catalog lacks a text of a changed locale
      */
     public @NotNull String get(@NotNull AppText text) {
-        Locale current = this.getLocale();
-
-        if (current != this.locale) {
-            this.texts  = readTexts(current);
-            this.locale = current;
-        }
-
-        return this.texts[text.ordinal()];
+        return this.table.get(text);
     }
 
     /**
@@ -104,7 +72,7 @@ public final class AppTexts {
      * @return the formatted text
      */
     public @NotNull String format(@NotNull AppText text, @NotNull Object @NotNull ... values) {
-        return Exceptions.format(this.get(text), values);
+        return this.table.format(text, values);
     }
 
     /**

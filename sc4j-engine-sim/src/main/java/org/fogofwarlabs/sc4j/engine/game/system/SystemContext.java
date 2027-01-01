@@ -24,12 +24,13 @@ public interface SystemContext {
     @Nullable MapModel findMap();
 
     /**
-     * Returns a system the game created before: for a system factory one registered before its own key, for an event listener factory any system.
+     * Returns a system the game created before: for a system factory one registered before its own key, for an event listener factory any system,
+     * the default of a key without registration included ({@link SystemKey#hasDefault()}).
      *
      * @param <S> the system type
      * @param key the key
      * @return the created system, attached only for an event listener factory
-     * @throws IllegalStateException if the system of the key is not created yet or not registered
+     * @throws IllegalStateException if the system of the key is not created yet, or the key is not registered and has no default
      */
     <S extends GameSystem> @NotNull S require(@NotNull SystemKey<S> key);
 }

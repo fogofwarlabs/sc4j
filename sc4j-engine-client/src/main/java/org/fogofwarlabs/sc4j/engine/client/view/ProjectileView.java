@@ -25,12 +25,12 @@ public interface ProjectileView {
     /**
      * @return the motion profile of the projectile, or {@code null} if it has none
      */
-    @Nullable MotionProfile getMotionProfile();
+    @Nullable MotionProfile findMotionProfile();
 
     /**
      * @return the visual type the projectile shows, or {@code null} for none
      */
-    @Nullable VisualType getVisualType();
+    @Nullable VisualType findVisualType();
 
     /**
      * @return the frame the projectile's visual shows; the facing row comes from the heading

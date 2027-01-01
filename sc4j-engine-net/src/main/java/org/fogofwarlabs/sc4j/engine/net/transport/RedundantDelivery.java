@@ -104,7 +104,7 @@ public final class RedundantDelivery extends TurnDelivery implements PeerTiming 
      * @return the delivery itself, which measures the participants' timing with its inputs datagrams
      */
     @Override
-    @NotNull PeerTiming getPeerTiming() {
+    @NotNull PeerTiming findPeerTiming() {
         return this;
     }
 

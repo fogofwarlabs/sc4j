@@ -22,5 +22,5 @@ public interface LinkNode {
     /**
      * @return the source address the node last observed for the session, or {@code null} if it never answered
      */
-    @Nullable InetSocketAddress getObservedAddress();
+    @Nullable InetSocketAddress findObservedAddress();
 }

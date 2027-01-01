@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -11,7 +12,7 @@ import java.util.List;
  * A {@link Selection} that takes the local player's requests to change it. The engine default {@link OrderedSelection} changes at once; a
  * selection kept in the shared simulation state submits selection commands and shows the result once the game has run them.
  */
-public interface EditableSelection extends Selection {
+public interface EditableSelection extends Selection, StatePart {
     /**
      * Selects one unit alone.
      *
@@ -62,5 +63,17 @@ public interface EditableSelection extends Selection {
      */
     default void clear() {
         this.select(List.of());
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     *
+     * @return the saved values
+     * @implSpec Saves nothing, for a selection that is kept in the simulation state. A selection beside the simulation saves its units.
+     */
+    @Override
+    default StatePart.@NotNull SavedValues saveValues() {
+        return () -> {
+        };
     }
 }

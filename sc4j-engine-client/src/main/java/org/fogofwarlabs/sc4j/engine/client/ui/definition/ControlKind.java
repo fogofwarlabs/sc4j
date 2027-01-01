@@ -88,7 +88,7 @@ public final class ControlKind {
     /**
      * @return the factory of its widgets, or {@code null} if the kind declares none
      */
-    public @Nullable WidgetFactory getFactory() {
+    public @Nullable WidgetFactory findFactory() {
         return this.factory;
     }
 

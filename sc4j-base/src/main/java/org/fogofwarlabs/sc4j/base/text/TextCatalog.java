@@ -44,6 +44,19 @@ public final class TextCatalog {
     }
 
     /**
+     * Finds the text of a key in a locale, for texts that only some keys have.
+     *
+     * @param key    the key of the text
+     * @param locale the locale of the text
+     * @return the text of the locale's language, the English text for a language the catalog does not have, or {@code null} if the catalog lacks it
+     */
+    public @Nullable String find(@NotNull String key, @NotNull Locale locale) {
+        ResourceBundle bundle = ResourceBundle.getBundle(this.bundleName, locale, this.classLoader, NO_FALLBACK);
+
+        return bundle.containsKey(key) ? bundle.getString(key) : null;
+    }
+
+    /**
      * Returns the text of a translated text in a locale.
      *
      * @param text   the text

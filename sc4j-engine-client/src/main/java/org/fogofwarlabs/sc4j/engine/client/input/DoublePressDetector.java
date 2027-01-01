@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.input;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
+import java.util.function.LongSupplier;
 
 /**
  * Pairs presses of the left, right and middle buttons close to each other within an interval into double presses. The three buttons share the
@@ -141,5 +143,29 @@ public final class DoublePressDetector {
         this.lastTimes[index] = doubled ? time - this.timeLimit : time;
 
         return doubled;
+    }
+
+    /**
+     * Saves the last presses with the time since them. The restore sets them the same time before the time of the clock.
+     *
+     * @param clock the clock of the press times in milliseconds
+     * @return the saved values
+     */
+    public StatePart.@NotNull SavedValues savePresses(@NotNull LongSupplier clock) {
+        long savedTime = clock.getAsLong();
+        long[] savedTimes = this.lastTimes.clone();
+        int savedX = this.lastX;
+        int savedY = this.lastY;
+
+        return () -> {
+            long elapsed = clock.getAsLong() - savedTime;
+
+            for (int index = 0; index < savedTimes.length; index++) {
+                this.lastTimes[index] = savedTimes[index] + elapsed;
+            }
+
+            this.lastX = savedX;
+            this.lastY = savedY;
+        };
     }
 }

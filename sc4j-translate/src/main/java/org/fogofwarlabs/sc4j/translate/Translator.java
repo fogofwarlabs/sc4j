@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.translate;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.CompletableFuture;
@@ -25,5 +26,6 @@ public interface Translator {
      * @param request the request
      * @return the future of the translation, completed on a worker thread or at once
      */
+    @OpenToMods("The launcher translates.")
     @NotNull CompletableFuture<@NotNull Translation> translate(@NotNull TranslationRequest request);
 }

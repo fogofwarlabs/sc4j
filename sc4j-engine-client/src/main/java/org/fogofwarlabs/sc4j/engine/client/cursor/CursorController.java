@@ -38,7 +38,7 @@ public final class CursorController implements CursorPresenter {
     /**
      * @return the cursor set, or {@code null} for the platform's own arrow everywhere
      */
-    public @Nullable CursorSet getCursors() {
+    public @Nullable CursorSet findCursors() {
         return this.cursors;
     }
 
@@ -61,7 +61,7 @@ public final class CursorController implements CursorPresenter {
     /**
      * @return the shown picture with its detail pictures, or {@code null} while the platform's own arrow is shown
      */
-    public @Nullable DetailSet<Picture> getShown() {
+    public @Nullable DetailSet<Picture> findShown() {
         return this.shown;
     }
 

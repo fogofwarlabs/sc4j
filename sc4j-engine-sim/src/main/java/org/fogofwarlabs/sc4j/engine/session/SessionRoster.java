@@ -174,10 +174,10 @@ public final class SessionRoster {
      * @param peer the peer
      * @return the player of this machine's game the peer plays, or {@code null} for an observer or a peer that takes no part
      */
-    public @Nullable Player getPlayer(@NotNull LockstepPeer peer) {
+    public @Nullable Player findPlayer(@NotNull LockstepPeer peer) {
         Participant participant = this.find(peer);
 
-        return participant == null ? null : participant.getPlayer();
+        return participant == null ? null : participant.findPlayer();
     }
 
 

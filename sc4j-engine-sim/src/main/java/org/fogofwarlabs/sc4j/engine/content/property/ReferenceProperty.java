@@ -63,7 +63,7 @@ public final class ReferenceProperty<R extends ContentType> extends TypeProperty
      * @return the type of a type whose definition does not set the property, or {@code null} for none
      */
     @Override
-    public @Nullable R getDefaultValue() {
+    public @Nullable R findDefaultValue() {
         return this.defaultValue;
     }
 

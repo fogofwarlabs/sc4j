@@ -75,7 +75,7 @@ final class RuntimeCommandLineTest {
                                         "--seeds", root.resolve("launcher").resolve("seeds.json").toString(),
                                         "--peers", userData.resolve("beaconlink").resolve("peers.json").toString()),
                                 commandLine.getCommand().toArguments());
-        Assertions.assertEquals(root, commandLine.getCommand().getWorkingDirectory());
+        Assertions.assertEquals(root, commandLine.getCommand().findWorkingDirectory());
         Assertions.assertEquals(userData.resolve("mods").resolve("my-mod").resolve("settings.json"), commandLine.getSettingsFile());
         Assertions.assertEquals(userData.resolve("logs").resolve("my-mod"), commandLine.getLogDirectory());
         Assertions.assertNull(commandLine.getCommand().getProgram().findMissingFile());

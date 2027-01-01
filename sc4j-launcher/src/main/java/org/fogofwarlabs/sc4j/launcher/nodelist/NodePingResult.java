@@ -76,14 +76,14 @@ public final class NodePingResult {
     /**
      * @return the address the node observed for the ping, or {@code null} without an answer
      */
-    public @Nullable InetSocketAddress getObservedAddress() {
+    public @Nullable InetSocketAddress findObservedAddress() {
         return this.observedAddress;
     }
 
     /**
      * @return the node's software version, or {@code null} without an answer
      */
-    public @Nullable String getSoftware() {
+    public @Nullable String findSoftware() {
         return this.software;
     }
 }

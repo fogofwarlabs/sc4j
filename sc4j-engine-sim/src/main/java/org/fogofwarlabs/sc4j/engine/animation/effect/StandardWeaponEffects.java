@@ -60,7 +60,7 @@ public class StandardWeaponEffects implements WeaponEffects {
             return;
         }
 
-        Unit target = attachedOrders.getOrderTargetUnit(unit);
+        Unit target = attachedOrders.findOrderTargetUnit(unit);
         List<WeaponMount> mounts = attachedCombat.getMounts(unit);
 
         if (target != null && mountIndex < mounts.size()) {

@@ -1,5 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.resource.pack;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
+import org.fogofwarlabs.sc4j.base.permission.PermissionPrompt;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceInput;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -21,7 +27,8 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * Tests that every pack source opens a file for reads from any offset with the bytes of the whole-file read, from a folder, stored and
- * compressed zip entries and class loader resources, and that a zip entry input fails with {@link IOException} after its archive closes.
+ * compressed zip entries and class loader resources, that a zip entry input fails with {@link IOException} after its archive closes, and that a mod
+ * reads a pack with its own permissions.
  */
 final class PackSourceTest {
     private static final @NotNull String ROOT = "pack";
@@ -69,6 +76,21 @@ final class PackSourceTest {
         }
     }
 
+    /**
+     * Links a folder: with a junction on Windows, which needs no privilege, else with a symbolic link.
+     */
+    private static void createFolderLink(@NotNull Path link, @NotNull Path target) throws IOException, InterruptedException {
+        if (OperatingSystemUtils.isCurrentSystemWindows()) {
+            new ProcessBuilder("cmd", "/c", "mklink", "/J", link.toString(), target.toString()).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                                                                                               .start()
+                                                                                               .waitFor();
+        } else {
+            Files.createSymbolicLink(link, target);
+        }
+
+        Assertions.assertTrue(Files.exists(link), "the link is created");
+    }
+
     private static byte @NotNull [] readAll(@NotNull ReadableByteChannel channel) throws IOException {
         try (InputStream input = Channels.newInputStream(channel)) {
             return input.readAllBytes();
@@ -96,10 +118,34 @@ final class PackSourceTest {
 
         writeFolder(folder, contents);
 
-        try (PackSource source = PackSource.open(folder)) {
+        try (PackSource source = PackSource.open(LocalFolder.of(folder))) {
             assertRanges(source, contents);
 
             Assertions.assertThrows(IOException.class, () -> source.open("blocks"));
+        }
+    }
+
+    @Test
+    void a_pack_of_a_mod_should_read_only_what_the_mod_may_read(@TempDir @NotNull Path directory) throws IOException, InterruptedException {
+        Path storage = Files.createDirectories(directory.resolve("storage"));
+        Path outside = Files.createDirectories(directory.resolve("outside"));
+        PermissionStore permissions = new PermissionStore(storage, PermissionPrompt.unavailable(), Runnable::run);
+        Path link = storage.resolve(ROOT).resolve("link");
+        byte[] contents = createContents();
+
+        writeFolder(storage.resolve(ROOT), contents);
+        writeFolder(outside, contents);
+        createFolderLink(link, outside);
+
+        try (PackSource pack = PackSource.open(LocalFolder.of(storage.resolve(ROOT), permissions));
+             PackSource foreign = PackSource.open(LocalFolder.of(outside, permissions))) {
+            Assertions.assertArrayEquals(contents, pack.read(STORED_PATH));
+            Assertions.assertThrows(PermissionDeniedException.class, () -> pack.read("link/" + STORED_PATH));
+            Assertions.assertThrows(PermissionDeniedException.class, () -> foreign.read(STORED_PATH));
+            Assertions.assertThrows(PermissionDeniedException.class, () -> foreign.open(STORED_PATH));
+        } finally {
+            // The removal of the test folder leaves a junction whose folder is gone.
+            Files.delete(link);
         }
     }
 
@@ -112,7 +158,7 @@ final class PackSourceTest {
 
         ResourceInput input;
 
-        try (PackSource source = PackSource.open(archive)) {
+        try (PackSource source = PackSource.open(LocalFile.of(archive))) {
             assertRanges(source, contents);
 
             Assertions.assertThrows(IOException.class, () -> source.open("blocks"));

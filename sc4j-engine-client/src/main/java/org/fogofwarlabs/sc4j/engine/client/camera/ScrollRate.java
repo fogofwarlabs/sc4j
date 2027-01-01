@@ -24,20 +24,20 @@ public interface ScrollRate {
     /**
      * Reads the distance of an update of key scrolling.
      *
-     * @param step         the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
-     * @param milliseconds the time of the update in milliseconds
-     * @param zoom         the camera's screen pixels per projected pixel
+     * @param step   the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
+     * @param millis the time of the update in milliseconds
+     * @param zoom   the camera's screen pixels per projected pixel
      * @return the distance on each moving axis in projected pixels
      */
-    float getKeyDistance(int step, long milliseconds, float zoom);
+    float getKeyDistance(int step, long millis, float zoom);
 
     /**
      * Reads the distance of an update of edge scrolling.
      *
-     * @param step         the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
-     * @param milliseconds the time of the update in milliseconds
-     * @param zoom         the camera's screen pixels per projected pixel
+     * @param step   the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
+     * @param millis the time of the update in milliseconds
+     * @param zoom   the camera's screen pixels per projected pixel
      * @return the distance on each moving axis in projected pixels
      */
-    float getEdgeDistance(int step, long milliseconds, float zoom);
+    float getEdgeDistance(int step, long millis, float zoom);
 }

@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the default playback of a replay format that supplies only its setup, end tick and inputs.
+ * Tests the default playback of a replay format that supplies only its setup, end tick and inputs, and when it closes its games.
  */
 final class GamePlaybackTest {
     private static final int END_TICK = 9;
@@ -32,13 +32,15 @@ final class GamePlaybackTest {
     private static final @NotNull SystemKey<TotalSystem> KEY = SystemKey.of("total", TotalSystem.class);
 
     /**
-     * Adds up the commands of its game; a state hash contributor without snapshot support.
+     * Adds up the commands of its game and counts its closes; a state hash contributor without snapshot support.
      */
-    private static final class TotalSystem implements GameSystem, StateHashContributor {
+    private static final class TotalSystem implements GameSystem, StateHashContributor, AutoCloseable {
         private int total;
+        private int closeCount;
 
         private TotalSystem() {
-            this.total = 0;
+            this.total      = 0;
+            this.closeCount = 0;
         }
 
         @Override
@@ -49,6 +51,11 @@ final class GamePlaybackTest {
         @Override
         public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.total);
+        }
+
+        @Override
+        public void close() {
+            this.closeCount++;
         }
     }
 
@@ -101,7 +108,7 @@ final class GamePlaybackTest {
     /**
      * Supplies its setup, end tick and inputs only, with a new setup for every game.
      */
-    private static final class AddingPlayback implements GamePlayback {
+    private static class AddingPlayback implements GamePlayback {
         private final @NotNull List<@NotNull GameSetup> createdSetups;
 
         private AddingPlayback() {
@@ -218,6 +225,8 @@ final class GamePlaybackTest {
 
         Assertions.assertEquals(List.of(firstGame), recorder.previousGames);
         Assertions.assertNotSame(firstGame, restartedGame);
+        Assertions.assertEquals(1, firstGame.getSystem(KEY).closeCount, "the player closes the game it leaves");
+        Assertions.assertEquals(0, restartedGame.getSystem(KEY).closeCount);
         Assertions.assertEquals(List.of("0>1/3", "0>2/3", "0>3/3"), recorder.progress, "the restarted game runs from the replay's start");
         Assertions.assertEquals(BACK_TICK, player.getTick());
         Assertions.assertEquals(BACK_TICK * (BACK_TICK + 1) / 2, restartedGame.getSystem(KEY).total);
@@ -231,7 +240,45 @@ final class GamePlaybackTest {
         straight.seek(END_TICK);
 
         Assertions.assertTrue(player.isFinished());
+        Assertions.assertEquals(0, restartedGame.getSystem(KEY).closeCount);
+
+        player.close();
+
+        Assertions.assertEquals(1, restartedGame.getSystem(KEY).closeCount);
         Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(), restartedGame.computeStateHash());
+    }
+
+    @Test
+    void a_game_whose_start_or_state_cannot_be_restored_should_be_closed() {
+        List<Game> created = new ArrayList<>();
+        GameFactory games = setup -> {
+            Game game = createGames().createGame(setup);
+
+            created.add(game);
+
+            return game;
+        };
+        GamePlayback playback = new AddingPlayback() {
+            @Override
+            public void restoreStart(@NotNull Game game) throws IOException {
+                throw new IOException("The start does not fit.");
+            }
+        };
+        SavedGame saved = new SavedGame() {
+            @Override
+            public @NotNull GameSetup getSetup() {
+                return playback.getSetup();
+            }
+
+            @Override
+            public void restore(@NotNull Game game) throws IOException {
+                throw new IOException("The state does not fit.");
+            }
+        };
+
+        Assertions.assertThrows(IOException.class, () -> playback.createStart(games));
+        Assertions.assertThrows(IOException.class, () -> saved.createGame(games));
+        Assertions.assertEquals(List.of(1, 1), created.stream().map(game -> game.getSystem(KEY).closeCount).toList());
     }
 
     @Test

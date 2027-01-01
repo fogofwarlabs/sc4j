@@ -135,7 +135,7 @@ final class NodeMainTest {
                     buffer.clear();
 
                     SocketAddress source = channel.receive(buffer);
-                    Envelope envelope = source == null ? null : Envelope.decode(buffer.array(), buffer.position()).getEnvelope();
+                    Envelope envelope = source == null ? null : Envelope.decode(buffer.array(), buffer.position()).findEnvelope();
 
                     if (envelope != null && envelope.isReply() && envelope.getRequestNumber() == request) {
                         return envelope;

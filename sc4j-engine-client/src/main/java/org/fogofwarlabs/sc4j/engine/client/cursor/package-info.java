@@ -5,4 +5,7 @@
  * {@link org.fogofwarlabs.sc4j.engine.client.cursor.CursorController}, and the
  * {@link org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface} that shows a picture as the platform cursor.
  */
+@OpenToMods("Shows the pointer only.")
 package org.fogofwarlabs.sc4j.engine.client.cursor;
+
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;

@@ -174,7 +174,7 @@ final class InspectorDebugger implements ScriptDebugListener {
 
                 debugger.release(result.getValue());
 
-                return !result.isThrown() && Boolean.TRUE.equals(result.getValue().getPrimitive());
+                return !result.isThrown() && Boolean.TRUE.equals(result.getValue().findPrimitive());
             });
 
             return Boolean.TRUE.equals(met);
@@ -521,6 +521,8 @@ final class InspectorDebugger implements ScriptDebugListener {
             return;
         }
 
+        current.getTarget().onPaused();
+
         int count = ++this.pauseCount;
         List<String> frameIds = new ArrayList<>();
 
@@ -535,7 +537,7 @@ final class InspectorDebugger implements ScriptDebugListener {
         try {
             current.getDefaultContext().getContext().run(debugger, true, scope -> {
                 for (InspectorSession session : this.inspector.getSessions()) {
-                    session.sendPaused(current, pause.getFrames(), frameIds, reason, pause.getException(), hits);
+                    session.sendPaused(current, pause.getFrames(), frameIds, reason, pause.findException(), hits);
                 }
 
                 return null;
@@ -548,7 +550,7 @@ final class InspectorDebugger implements ScriptDebugListener {
             return;
         }
 
-        this.inspector.runTasks(current);
+        this.inspector.runScriptTasks(current);
     }
 
     /**
@@ -556,7 +558,7 @@ final class InspectorDebugger implements ScriptDebugListener {
      * frame, or that have none.
      */
     private @NotNull List<String> findHits(@NotNull InspectedTarget current, @NotNull ScriptPause pause, @NotNull ScriptDebugFrame frame) {
-        ScriptBreakpoint fired = pause.getBreakpoint();
+        ScriptBreakpoint fired = pause.findBreakpoint();
         Map<String, Breakpoint> matched = new LinkedHashMap<>();
 
         if (fired == null) {

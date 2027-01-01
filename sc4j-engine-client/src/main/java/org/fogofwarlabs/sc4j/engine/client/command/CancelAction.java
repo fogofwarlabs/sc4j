@@ -68,7 +68,7 @@ public final class CancelAction implements CommandAction {
      * @return {@code true} if the unit belongs to the player and its construction, its queue's last entry or its research may be cancelled, {@code false} otherwise
      */
     public boolean canCancel(@NotNull Player player, @NotNull Unit unit) {
-        if (unit.getOwner() != player) {
+        if (unit.findOwner() != player) {
             return false;
         }
 

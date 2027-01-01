@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditModel;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
@@ -9,13 +11,19 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Draws the frames and lines of skins, which stay visible when a logical unit is less than a pixel, and the shared look of fields (text inputs,
  * drop-down lists, lists and tables) from the field style keys of {@link Widget}: the ground, the mark of a selected entry and the outline. It
- * also gives the row height and the text inset of fields.
+ * also gives the row height and the text inset of fields and draws an edited line with its selection and composition.
  * <p>
  * A frame or a line lies on whole pixels of the surface ({@link Canvas#getPixelScaleX}, {@link Canvas#getPixelScaleY}): the pixels whose centers
  * its rectangle covers, at least one across and one down. The pixel scale does not follow a transform of the canvas, so under one only the least
  * thickness of a pixel before the transform holds.
  */
 public final class FieldSkinUtils {
+    /**
+     * The width of the caret of an edited line in logical units.
+     */
+    public static final float CARET_WIDTH = 1;
+
+    private static final float UNDERLINE_HEIGHT = 1;
     private static final float DEFAULT_ROW_HEIGHT = 16;
     private static final float HALF = 2;
     /**
@@ -168,6 +176,47 @@ public final class FieldSkinUtils {
         } else if (theme.find(Widget.FIELD) == null) {
             drawFrame(canvas, x, y, width, height, theme.getSize(Widget.FRAME_THICKNESS), theme.getColor(Widget.FRAME_COLOR));
         }
+    }
+
+    /**
+     * Draws an edited line from one of its characters on: the ground of its selection, its text with the composition of the input method, and a
+     * line under the composition. Does not draw the caret; the caller draws it {@link #CARET_WIDTH} wide at the returned position.
+     *
+     * @param canvas         the canvas that draws
+     * @param font           the font of the line
+     * @param model          the edited line
+     * @param first          the first drawn character, a UTF-16 index of the shown text ({@link TextEditModel#getShownText}), at most its caret
+     * @param x              the left edge of the first drawn character
+     * @param y              the top of the line
+     * @param color          the packed colour of the text
+     * @param selectionColor the packed colour of the selection's ground, transparent for none
+     * @return the left edge of the caret
+     */
+    public static float drawEditedText(@NotNull Canvas canvas, @NotNull Font font, @NotNull TextEditModel model, int first, float x, float y,
+                                       int color, int selectionColor) {
+        String shown = model.getShownText();
+        int selectionStart = Math.max(first, model.getSelectionStart());
+        int selectionEnd = model.getSelectionEnd();
+        TextComposition composition = model.findComposition();
+
+        if (selectionStart < selectionEnd) {
+            float left = font.measure(shown.substring(first, selectionStart));
+            float right = font.measure(shown.substring(first, selectionEnd));
+
+            canvas.fillRectangle(x + left, y, right - left, font.getLineHeight(), selectionColor);
+        }
+
+        font.draw(canvas, shown.substring(first), x, y, color);
+
+        if (composition != null) {
+            int start = Math.max(first, model.getCaret());
+            float left = font.measure(shown.substring(first, start));
+            float right = font.measure(shown.substring(first, model.getCaret() + composition.getText().length()));
+
+            canvas.fillRectangle(x + left, y + font.getLineHeight() - UNDERLINE_HEIGHT, right - left, UNDERLINE_HEIGHT, color);
+        }
+
+        return x + font.measure(shown.substring(first, model.getShownCaret()));
     }
 
     /**

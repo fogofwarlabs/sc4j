@@ -17,11 +17,11 @@ public enum TransferState {
      */
     COMPLETE,
     /**
-     * The download failed ({@link TransferDownload#getFailure()}).
+     * The download failed ({@link TransferDownload#findFailure()}).
      */
     FAILED,
     /**
      * The requesting side cancelled the download.
      */
-    CANCELED
+    CANCELLED
 }

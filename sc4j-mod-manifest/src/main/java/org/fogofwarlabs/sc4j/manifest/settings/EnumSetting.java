@@ -151,7 +151,7 @@ public final class EnumSetting<E extends Enum<E>> extends SettingDefinition<E> {
      * @throws IllegalArgumentException if a label belongs to no option
      */
     public @NotNull EnumSetting<E> withOptionLabels(@NotNull Map<@NotNull E, @NotNull LocalizedText> optionLabels) {
-        return new EnumSetting<>(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), this.getDefaultValue(), this.getMessage(),
+        return new EnumSetting<>(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), this.findDefaultValue(), this.findMessage(),
                                  this.getKey().getValueType(), this.options, optionLabels);
     }
 
@@ -163,7 +163,7 @@ public final class EnumSetting<E extends Enum<E>> extends SettingDefinition<E> {
      */
     @Override
     @NotNull EnumSetting<E> withDefaultValue(@Nullable E defaultValue) {
-        return new EnumSetting<>(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+        return new EnumSetting<>(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage(),
                                  this.getKey().getValueType(), this.options, this.optionLabels);
     }
 
@@ -221,12 +221,12 @@ public final class EnumSetting<E extends Enum<E>> extends SettingDefinition<E> {
      * Runs the type's declarative checks on a value.
      *
      * @param value    the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @Override
     public void check(@NotNull E value, @NotNull ValidationResult.Builder problems) {
         if (!this.options.contains(value)) {
-            problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.findMessage(),
                                      "{0} is not one of {1}.", getOptionName(value), this.optionNames);
         }
     }

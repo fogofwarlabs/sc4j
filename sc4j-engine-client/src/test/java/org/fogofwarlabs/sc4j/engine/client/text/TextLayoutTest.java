@@ -137,10 +137,10 @@ final class TextLayoutTest {
     @Test
     void wrap_should_break_a_styled_text_like_a_plain_text_and_keep_the_colours_of_its_spans() {
         TextLayout layout = new TextLayout(new UnitFont(), WIDTH);
-        StyledText text = StyledText.builder().append("one ").append("two three", SPAN_COLOR).append(" four\nfive").build();
+        StyledText text = new StyledText.Builder().append("one ").append("two three", SPAN_COLOR).append(" four\nfive").build();
 
-        Assertions.assertEquals(List.of(StyledText.builder().append("one ").append("two", SPAN_COLOR).build(),
-                                        StyledText.builder().append("three", SPAN_COLOR).append(" four").build(),
+        Assertions.assertEquals(List.of(new StyledText.Builder().append("one ").append("two", SPAN_COLOR).build(),
+                                        new StyledText.Builder().append("three", SPAN_COLOR).append(" four").build(),
                                         StyledText.of("five")),
                                 layout.wrap(text));
         Assertions.assertEquals(layout.wrap(text.getText()), layout.wrap(text).stream().map(StyledText::getText).toList());
@@ -164,7 +164,7 @@ final class TextLayoutTest {
     @Test
     void draw_should_measure_and_step_lines_in_the_style_scale() {
         UnitFont font = new UnitFont();
-        TextStyle style = TextStyle.builder().setScale(SCALE).build();
+        TextStyle style = new TextStyle.Builder().setScale(SCALE).build();
         TextLayout layout = new TextLayout(font, style, WIDTH * SCALE);
 
         Canvas canvas = (Canvas) Proxy.newProxyInstance(Canvas.class.getClassLoader(), new Class<?>[]{Canvas.class},
@@ -179,7 +179,7 @@ final class TextLayoutTest {
     @Test
     void draw_should_step_each_line_by_the_line_height_of_its_text() {
         UnitFont font = new UnitFont();
-        TextStyle style = TextStyle.builder().setScale(SCALE).build();
+        TextStyle style = new TextStyle.Builder().setScale(SCALE).build();
         TextLayout layout = new TextLayout(font, style, WIDTH * SCALE);
 
         Canvas canvas = (Canvas) Proxy.newProxyInstance(Canvas.class.getClassLoader(), new Class<?>[]{Canvas.class},

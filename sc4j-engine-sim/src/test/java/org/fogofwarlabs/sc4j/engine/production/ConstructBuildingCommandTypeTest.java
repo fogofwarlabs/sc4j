@@ -94,7 +94,7 @@ final class ConstructBuildingCommandTypeTest {
         this.construct.execute(game, game.getPlayer(1), this.construct.create(game, worker, this.barracks, 100, 100, false));
 
         Assertions.assertSame(this.barracks, construction.findConstructionType(worker));
-        Assertions.assertSame(this.build, game.getSystem(OrderSystem.KEY).getOrderType(worker));
+        Assertions.assertSame(this.build, game.getSystem(OrderSystem.KEY).findOrderType(worker));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int playerIndex, @NotNull UnitType type) {

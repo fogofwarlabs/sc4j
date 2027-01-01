@@ -91,8 +91,8 @@ public final class ModListPanel {
      * Creates the list item of a mod: its icon, its name over its id, version and authors and its first issue, and its status badge.
      */
     private @NotNull ListItem createItem(@NotNull ModEntry entry) {
-        ModManifest manifest = entry.getManifest();
-        ListItem item = new ListItem(ModArt.getName(entry, this.texts)).setThumbnail(this.art.getIcon(entry, ListItem.THUMBNAIL_SIZE.getSize()));
+        ModManifest manifest = entry.findManifest();
+        ListItem item = new ListItem(ModArt.getName(entry, this.texts)).setThumbnail(this.art.findIcon(entry, ListItem.THUMBNAIL_SIZE.getSize()));
 
         if (manifest != null) {
             item.addCaption(manifest.getId() + SEPARATOR + manifest.getVersion() + SEPARATOR + String.join(", ", manifest.getAuthors()));

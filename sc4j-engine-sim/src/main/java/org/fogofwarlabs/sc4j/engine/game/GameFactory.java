@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 @FunctionalInterface
 public interface GameFactory {
     /**
-     * Creates a game of a setup in its start state, ready for its first tick.
+     * Creates a game of a setup in its start state, ready for its first tick. The caller closes the game ({@link Game#close()}).
      *
      * @param setup the setup
      * @return the created {@link Game} instance

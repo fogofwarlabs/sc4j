@@ -30,7 +30,7 @@ import java.util.function.BooleanSupplier;
  * {@link LobbyGuest} on any {@link GameNetwork}, such as a local network or a Beacon.Link session's network. The network game's parts come
  * from its {@link NetworkGameFactory}, by default a {@link StandardNetworkGameFactory} with the links, transport timing and snapshot interval
  * of the {@link NetworkGameSettings}; a factory that records the game in a replay format gives the recording of the confirmed ticks of the
- * started game ({@link #getRecording()}), the same on every machine.
+ * started game ({@link #findRecording()}), the same on every machine.
  * <p>
  * The first tick waits until every machine reported it is ready ({@link #reportReady()}, the stage {@value #READY_STAGE} of the game's
  * {@link StartBarrier}). A machine that leaves does not hold it, and a machine that has not reported within the settings' ready drop time
@@ -107,8 +107,8 @@ public final class RoomSession<A> implements Closeable {
     /**
      * @return the recording of the started game, or {@code null} before the game is created or if the network game's recorder is no recording
      */
-    public @Nullable GameRecording getRecording() {
-        return this.game.getRecorder() instanceof GameRecording recording ? recording : null;
+    public @Nullable GameRecording findRecording() {
+        return this.game.findRecorder() instanceof GameRecording recording ? recording : null;
     }
 
     /**
@@ -123,7 +123,7 @@ public final class RoomSession<A> implements Closeable {
      *         otherwise
      */
     public boolean isEveryoneReady() {
-        StartBarrier barrier = this.game.getStartBarrier();
+        StartBarrier barrier = this.game.findStartBarrier();
 
         return barrier != null && barrier.isPassed(READY_STAGE);
     }
@@ -156,7 +156,7 @@ public final class RoomSession<A> implements Closeable {
      * @throws IllegalStateException if the game has not started or this machine left it
      */
     public void reportReady() {
-        StartBarrier barrier = this.game.getStartBarrier();
+        StartBarrier barrier = this.game.findStartBarrier();
 
         if (barrier == null) {
             throw Exceptions.newIllegalStateException("The room's game has not started.");
@@ -172,8 +172,8 @@ public final class RoomSession<A> implements Closeable {
      * @throws IllegalStateException if the game has not started
      */
     public @NotNull GameChat createChat() {
-        PeerMessages<A> messages = this.game.getMessages();
-        NetworkGameStart<A> start = this.game.getStart();
+        PeerMessages<A> messages = this.game.findMessages();
+        NetworkGameStart<A> start = this.game.findStart();
 
         if (messages == null || start == null) {
             throw Exceptions.newIllegalStateException("The room's game has not started.");
@@ -203,16 +203,16 @@ public final class RoomSession<A> implements Closeable {
      * machine is ready, until the game is over. Before every machine is ready it only carries out the network's work and removes the machines
      * that have not reported they are ready the settings' ready drop time after this machine did.
      *
-     * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
+     * @param elapsedMillis the time since the last call in milliseconds, a negative time counts as none
      * @return the new ticks that ran
      * @throws UncheckedIOException if the network fails
      */
-    public int runDueTicks(long elapsedMilliseconds) {
+    public int runDueTicks(long elapsedMillis) {
         if (this.awaitReady()) {
             return 0;
         }
 
-        return this.game.runDueTicks(elapsedMilliseconds, this::runUndecidedTick);
+        return this.game.runDueTicks(elapsedMillis, this::runUndecidedTick);
     }
 
     /**
@@ -223,13 +223,13 @@ public final class RoomSession<A> implements Closeable {
      * @throws UncheckedIOException if the network fails
      */
     public boolean isDecided() {
-        Game current = this.game.getGame();
+        Game current = this.game.findGame();
 
         return current != null && current.getOutcome().isGameOver() && this.game.update() && current.getOutcome().isGameOver();
     }
 
     private boolean runUndecidedTick() {
-        Game current = this.game.getGame();
+        Game current = this.game.findGame();
 
         return current != null && !current.getOutcome().isGameOver() && this.game.runTick();
     }
@@ -256,8 +256,8 @@ public final class RoomSession<A> implements Closeable {
     }
 
     private void removeUnreadyPeers() {
-        StartBarrier barrier = this.game.getStartBarrier();
-        PeerMessages<A> messages = this.game.getMessages();
+        StartBarrier barrier = this.game.findStartBarrier();
+        PeerMessages<A> messages = this.game.findMessages();
 
         if (barrier == null || messages == null || messages.isLeft() || barrier.getWaitingMillis(READY_STAGE) < this.settings.getReadyDropMillis()) {
             return;

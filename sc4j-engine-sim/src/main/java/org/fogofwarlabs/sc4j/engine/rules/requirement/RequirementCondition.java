@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.rules.requirement;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Represents one condition of a requirement: the built-in check of an action ({@link RequirementAction#getBaseCondition}) or a condition
+ * Represents one condition of a requirement: the built-in check of an action ({@link RequirementAction#findBaseCondition}) or a condition
  * declared for a type.
  * <p>
  * Determinism contract: a condition is immutable and shared by every game; a test reads only the simulation state its context names, changes nothing,

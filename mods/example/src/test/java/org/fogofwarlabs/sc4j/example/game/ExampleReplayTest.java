@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.example.game;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.session.DepartureCommand;
 import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -74,7 +75,8 @@ final class ExampleReplayTest {
             IssueOrderCommandType command = this.orders.getStandardCommands().getOrderCommand();
             OrderTarget target = OrderTarget.ofPoint(TARGETS[this.next * 2], TARGETS[this.next * 2 + 1]);
 
-            sink.submit(player, command, command.create(game, worker, this.orders.getStandardOrders().getMove(), target, this.next == 1));
+            sink.submit(player, command,
+                        command.create(game, worker, this.orders.getStandardOrders().getType(StandardOrder.MOVE), target, this.next == 1));
 
             this.next++;
         }
@@ -106,7 +108,7 @@ final class ExampleReplayTest {
             EngineReplayFormat format = new EngineReplayFormat(ExampleGameScenario.createIdentity(), orders.getCommands(),
                                                                scenario.getContent().createSetupCodec());
             Game game = scenario.getGames().createGame(scenario.createSetup(SEED));
-            GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
+            GameRecording recording = format.createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
             ExampleGameScenario.Outcome live = scenario.play(game, List.of(new WorkerOrders(orders)), recording);
             byte[] contents = recording.write();
             EngineReplay replay = format.read(contents);
@@ -127,7 +129,7 @@ final class ExampleReplayTest {
                                                                scenario.getContent().createSetupCodec());
             Game game = scenario.getGames().createGame(scenario.createSetup(SEED));
             Player leaver = game.getPlayers().getFirst();
-            GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
+            GameRecording recording = format.createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
             Simulation simulation = new Simulation(game, new FirstPlayerDeparture());
             List<Long> tickHashes = new ArrayList<>();
             int decidedTick = NOT_DECIDED;

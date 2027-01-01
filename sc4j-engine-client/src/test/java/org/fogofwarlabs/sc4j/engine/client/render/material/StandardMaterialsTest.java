@@ -15,7 +15,7 @@ import java.util.List;
  */
 final class StandardMaterialsTest {
     private static @NotNull SpriteSheet createSheet(boolean masked, boolean shadowed) {
-        SpriteLayout layout = SpriteLayout.builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).build();
+        SpriteLayout layout = new SpriteLayout.Builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).build();
         List<SheetLayer> layers = new ArrayList<>();
 
         layers.add(SheetLayer.of(LayerRoles.COLOR, PixelStorage.ofRgba(1, 1, new int[1])));
@@ -39,7 +39,7 @@ final class StandardMaterialsTest {
 
         Assertions.assertEquals(DrawStage.SHADOW, shadowed.getPasses().getFirst().getStage());
         Assertions.assertEquals(DrawStage.BODY, shadowed.getPasses().getLast().getStage());
-        Assertions.assertSame(body, shadowed.getFallback());
+        Assertions.assertSame(body, shadowed.findFallback());
         Assertions.assertTrue(shadowed.getRoles().contains(LayerRoles.SHADOW));
         Assertions.assertEquals(StandardPass.silhouette(), silhouette.getPasses().getFirst());
         Assertions.assertFalse(silhouette.getRoles().contains(LayerRoles.SHADOW), "a silhouette needs no shadow layer");

@@ -185,7 +185,7 @@ public final class NodePinger {
                         @Nullable InetSocketAddress @NotNull [] addresses, @Nullable NodePingResult @NotNull [] results,
                         @NotNull Map<@NotNull Long, @NotNull SentPing> sentPings, @NotNull ReplayGuard<@NotNull ConfiguredNode> replayGuard) {
         long receivedNanos = System.nanoTime();
-        Envelope envelope = Envelope.decode(packet.getData(), packet.getLength()).getEnvelope();
+        Envelope envelope = Envelope.decode(packet.getData(), packet.getLength()).findEnvelope();
 
         if (envelope == null || !envelope.isReply() || !(envelope.getBody() instanceof PongMessage pong)) {
             return;

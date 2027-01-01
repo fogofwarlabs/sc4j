@@ -75,13 +75,13 @@ final class RoomAdvertisementTest {
         Assertions.assertEquals("Crossing", read.getDescription().getMapName());
         Assertions.assertEquals(CAPACITY, read.getDescription().getCapacity());
         Assertions.assertArrayEquals(MOD_DATA, read.getDescription().getModData());
-        Assertions.assertEquals(coordinate, read.getCoordinate());
+        Assertions.assertEquals(coordinate, read.findCoordinate());
 
         RoomAdvertisement withdrawal = RoomAdvertisement.signWithdrawal(host, CONNECTION, TOPIC, ROOM_NUMBER, SEQUENCE + 1, EXPIRY_MILLIS,
                                                                         description, List.of());
 
         Assertions.assertTrue(read(write(withdrawal)).isWithdrawn());
-        Assertions.assertNull(read(write(withdrawal)).getCoordinate());
+        Assertions.assertNull(read(write(withdrawal)).findCoordinate());
         Assertions.assertTrue(read(write(withdrawal)).isSignatureValid());
         Assertions.assertEquals(advertisement.getRecordId(), read.getRecordId());
         Assertions.assertNotEquals(advertisement.getRecordId(), withdrawal.getRecordId());
@@ -107,13 +107,13 @@ final class RoomAdvertisementTest {
         Assertions.assertEquals("Rowan#1a2b3c", read.getHostName());
         Assertions.assertTrue(read.isPrivate());
         Assertions.assertTrue(read.isStarted());
-        Assertions.assertArrayEquals(joinKey, read.getJoinKey());
+        Assertions.assertArrayEquals(joinKey, read.findJoinKey());
         Assertions.assertArrayEquals(MOD_DATA, read.getModData());
         Assertions.assertEquals(bytes.length, read(bytes).getEncodedLength());
         Assertions.assertEquals("", open.getHostName());
         Assertions.assertFalse(open.isPrivate());
         Assertions.assertFalse(open.isStarted());
-        Assertions.assertNull(open.getJoinKey());
+        Assertions.assertNull(open.findJoinKey());
     }
 
     @Test

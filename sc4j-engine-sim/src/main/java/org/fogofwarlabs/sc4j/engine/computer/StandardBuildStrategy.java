@@ -73,7 +73,7 @@ public class StandardBuildStrategy implements BuildStrategy {
      */
     @Override
     public void decide(@NotNull ComputerContext context) {
-        Unit base = context.getBase();
+        Unit base = context.findBase();
 
         if (base == null) {
             return;
@@ -135,8 +135,8 @@ public class StandardBuildStrategy implements BuildStrategy {
         ComputerSettings settings = context.getSettings();
         long clearance = settings.getResourceClearance();
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            UnitType unitType = unit.getType();
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            UnitType unitType = unit.findType();
 
             if (unitType == null || !unit.isInWorld()) {
                 continue;
@@ -173,12 +173,12 @@ public class StandardBuildStrategy implements BuildStrategy {
         EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
         TransformationSystem transformations = context.getGame().findSystem(TransformationSystem.KEY);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() != context.getPlayer() || !unit.isInWorld()) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findOwner() != context.getPlayer() || !unit.isInWorld()) {
                 continue;
             }
 
-            if (unit.getType() == type && unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION ||
+            if (unit.findType() == type && unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION ||
                 context.getConstruction().findConstructionType(unit) == type) {
                 return true;
             }
@@ -194,7 +194,7 @@ public class StandardBuildStrategy implements BuildStrategy {
     }
 
     private void buildCapacityProvider(@NotNull ComputerContext context, @NotNull Unit base) {
-        UnitType provider = context.getCapacityProviderType();
+        UnitType provider = context.findCapacityProviderType();
         Player player = context.getPlayer();
 
         if (provider == null || isPlanned(context, provider)) {
@@ -202,11 +202,11 @@ public class StandardBuildStrategy implements BuildStrategy {
         }
 
         for (CapacityKind kind : context.getCapacityKinds()) {
-            int provided = context.getEconomy().getCapacityProvided(player, kind, context.getFaction());
-            int free = provided - context.getEconomy().getCapacityUsed(player, kind, context.getFaction());
+            int provided = context.getEconomy().getCapacityProvided(player, kind, context.findFaction());
+            int free = provided - context.getEconomy().getCapacityUsed(player, kind, context.findFaction());
 
             if (context.getUnitTypes().get(UnitProperties.CAPACITY_PROVIDED, provider, kind) > 0 &&
-                provided < context.getEconomy().getCapacityLimit(player, kind, context.getFaction()) &&
+                provided < context.getEconomy().getCapacityLimit(player, kind, context.findFaction()) &&
                 free < context.getSettings().getCapacityMargin()) {
                 this.build(context, provider, base);
 
@@ -246,8 +246,8 @@ public class StandardBuildStrategy implements BuildStrategy {
         Player player = context.getPlayer();
         MutablePoint buildSite = this.site;
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() != player || !unit.isInWorld() || !actions.getConstructionOffers(unit).contains(type) ||
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findOwner() != player || !unit.isInWorld() || !actions.getConstructionOffers(unit).contains(type) ||
                 context.getConstruction().findConstructionType(unit) != null ||
                 !actions.checkConstruction(context.getRequest(), unit, type).isAllowed()) {
                 continue;
@@ -280,8 +280,8 @@ public class StandardBuildStrategy implements BuildStrategy {
         PlayerActions actions = context.getActions();
         Player player = context.getPlayer();
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() != player || unit == base || !unit.isInWorld() ||
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findOwner() != player || unit == base || !unit.isInWorld() ||
                 !isTransformationOffered(actions.getTransformationOffers(unit), type)) {
                 continue;
             }

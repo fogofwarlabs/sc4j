@@ -59,7 +59,7 @@ public final class AnimationClip {
     /**
      * @return the resource key of the sprite sheet the frames are drawn from, or {@code null} for the sheet of the visual
      */
-    public @Nullable ResourceKey getSheet() {
+    public @Nullable ResourceKey findSheet() {
         return this.sheet;
     }
 

@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.net.test;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,9 +24,9 @@ public final class LossyDatagramEndpoint implements DatagramEndpoint {
      */
     private static final class HeldDatagram {
         private final byte @NotNull [] bytes;
-        private final @NotNull InetSocketAddress target;
+        private final @NotNull NetworkAddress target;
 
-        private HeldDatagram(byte @NotNull [] bytes, @NotNull InetSocketAddress target) {
+        private HeldDatagram(byte @NotNull [] bytes, @NotNull NetworkAddress target) {
             this.bytes  = bytes;
             this.target = target;
         }
@@ -42,8 +42,8 @@ public final class LossyDatagramEndpoint implements DatagramEndpoint {
 
     private final @NotNull List<@NotNull HeldDatagram> held;
 
-    private final @NotNull List<@NotNull InetSocketAddress> blocked;
-    private @Nullable BiPredicate<byte @NotNull [], @NotNull InetSocketAddress> lossRule;
+    private final @NotNull List<@NotNull NetworkAddress> blocked;
+    private @Nullable BiPredicate<byte @NotNull [], @NotNull NetworkAddress> lossRule;
 
     private int lostCount;
 
@@ -77,7 +77,7 @@ public final class LossyDatagramEndpoint implements DatagramEndpoint {
      * @throws IOException if the endpoint is closed
      */
     @Override
-    public @NotNull InetSocketAddress getLocalAddress() throws IOException {
+    public @NotNull NetworkAddress getLocalAddress() throws IOException {
         return this.endpoint.getLocalAddress();
     }
 
@@ -102,7 +102,7 @@ public final class LossyDatagramEndpoint implements DatagramEndpoint {
      * @param target  the target
      * @param blocked {@code true} to lose every datagram to the target, {@code false} to send them again
      */
-    public void setBlocked(@NotNull InetSocketAddress target, boolean blocked) {
+    public void setBlocked(@NotNull NetworkAddress target, boolean blocked) {
         this.blocked.remove(target);
 
         if (blocked) {
@@ -115,7 +115,7 @@ public final class LossyDatagramEndpoint implements DatagramEndpoint {
      *
      * @param lossRule the rule over the datagram's bytes and its target, or {@code null} for none
      */
-    public void setLossRule(@Nullable BiPredicate<byte @NotNull [], @NotNull InetSocketAddress> lossRule) {
+    public void setLossRule(@Nullable BiPredicate<byte @NotNull [], @NotNull NetworkAddress> lossRule) {
         this.lossRule = lossRule;
     }
 
@@ -128,13 +128,13 @@ public final class LossyDatagramEndpoint implements DatagramEndpoint {
      * @throws IOException if the endpoint is closed or the datagram cannot be sent
      */
     @Override
-    public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
+    public void send(@NotNull ByteBuffer datagram, @NotNull NetworkAddress target) throws IOException {
         byte[] bytes = new byte[datagram.remaining()];
         int choice = this.random.nextInt(PERCENT);
 
         datagram.get(bytes);
 
-        BiPredicate<byte[], InetSocketAddress> rule = this.lossRule;
+        BiPredicate<byte[], NetworkAddress> rule = this.lossRule;
 
         if (this.blocked.contains(target) || rule != null && rule.test(bytes, target) || choice < this.dropPercent) {
             this.lostCount++;
@@ -160,7 +160,7 @@ public final class LossyDatagramEndpoint implements DatagramEndpoint {
      * @throws IOException if the endpoint is closed
      */
     @Override
-    public @Nullable InetSocketAddress receive(@NotNull ByteBuffer buffer) throws IOException {
+    public @Nullable NetworkAddress receive(@NotNull ByteBuffer buffer) throws IOException {
         if (!this.held.isEmpty()) {
             this.releaseHeld();
         }
@@ -178,7 +178,7 @@ public final class LossyDatagramEndpoint implements DatagramEndpoint {
         }
     }
 
-    private void forward(byte @NotNull [] bytes, @NotNull InetSocketAddress target) throws IOException {
+    private void forward(byte @NotNull [] bytes, @NotNull NetworkAddress target) throws IOException {
         this.endpoint.send(ByteBuffer.wrap(bytes), target);
     }
 

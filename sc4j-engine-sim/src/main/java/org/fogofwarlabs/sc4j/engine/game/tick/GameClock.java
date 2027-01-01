@@ -29,6 +29,8 @@ import java.io.IOException;
  * <p>
  * A driver may hold one tick paused from outside the game ({@link #holdTick()}): the held tick runs as a paused tick and the game's own paused flag
  * stays as it is. The hold lasts until the end of the tick and is neither hashed nor snapshotted.
+ * <p>
+ * {@link #getBoundaryCount()} tells a running tick from the pause before or after it, for a system that keeps an answer for the length of a tick.
  */
 public final class GameClock implements StateHashContributor, SnapshotContributor {
     private int tick;
@@ -37,6 +39,8 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     private @NotNull TickRate tickRate;
 
     private boolean held;
+
+    private long boundaryCount;
 
     /**
      * Creates a {@link GameClock} instance before the first tick, not paused.
@@ -51,6 +55,8 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
         this.tickRate = tickRate;
 
         this.held = false;
+
+        this.boundaryCount = 0L;
     }
 
     /**
@@ -114,6 +120,16 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     }
 
     /**
+     * Returns how many starts and ends of ticks and setup ticks the clock passed in this process. Two equal answers were given in the same tick or
+     * in the same pause between two ticks. The number is part of neither the state hash nor the snapshot, so only its equality has a meaning.
+     *
+     * @return the number of passed tick boundaries
+     */
+    public long getBoundaryCount() {
+        return this.boundaryCount;
+    }
+
+    /**
      * Holds the next tick paused from outside the game: its inputs still hand over their commands, only the phases that run while paused run and
      * the game time does not advance; the game's own paused flag is not changed. Called between ticks, before the tick runs (in
      * {@link org.fogofwarlabs.sc4j.engine.simulation.TickInputs#prepare}); the hold ends with the tick.
@@ -122,6 +138,13 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
         this.held = true;
     }
 
+
+    /**
+     * Counts the start or the end of a tick or of a setup tick.
+     */
+    void passBoundary() {
+        this.boundaryCount++;
+    }
 
     /**
      * Advances the game time at the start of a tick that advances the game.

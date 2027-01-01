@@ -37,7 +37,7 @@ final class LayerControllerTest {
      * @return the created {@link UiLayer} instance
      */
     private static @NotNull UiLayer createLayer() {
-        UiLayer layer = new UiLayer("test", Theme.builder().set(Widget.ROW_HEIGHT, ROW_HEIGHT).build(), false);
+        UiLayer layer = new UiLayer("test", new Theme.Builder().set(Widget.ROW_HEIGHT, ROW_HEIGHT).build(), false);
 
         layer.setBounds(0, 0, 100, 200);
 
@@ -161,6 +161,6 @@ final class LayerControllerTest {
         click(layer, 5, 5);
 
         Assertions.assertEquals(List.of("id OK", "new widget", "id OK"), calls, "the replacement keeps the id and the text; widget bindings end");
-        Assertions.assertEquals(OK_NAME, replacement.getName());
+        Assertions.assertEquals(OK_NAME, replacement.findName());
     }
 }

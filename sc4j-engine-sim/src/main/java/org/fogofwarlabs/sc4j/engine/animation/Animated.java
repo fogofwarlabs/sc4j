@@ -18,7 +18,7 @@ public interface Animated {
     /**
      * @return the visual type the entity shows, or {@code null} for none
      */
-    @Nullable VisualType getVisualType();
+    @Nullable VisualType findVisualType();
 
     /**
      * @return the frame the entity's visual shows

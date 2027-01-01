@@ -13,7 +13,11 @@ enum LaneKind {
     /**
      * A bounded pool of platform threads below normal priority: decode, parse and prepare work. A closing scope never interrupts its tasks.
      */
-    BACKGROUND("background", false);
+    BACKGROUND("background", false),
+    /**
+     * The thread that runs a {@link WorkQueue}. A closing scope never interrupts it.
+     */
+    QUEUE("queue", false);
 
 
     private final @NotNull String title;

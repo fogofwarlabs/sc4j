@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.map.format.json;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
@@ -18,7 +18,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -265,7 +264,7 @@ public final class JsonMapWriter implements MapWriter {
 
             element.put("type", unit.getType().getId().toString());
 
-            if (unit.getResourceKind() == null) {
+            if (unit.findResourceKind() == null) {
                 element.put("slot", unit.getOwnerSlotIndex());
                 element.put("x", unit.getX());
                 element.put("y", unit.getY());
@@ -280,7 +279,7 @@ public final class JsonMapWriter implements MapWriter {
                                                 resources.size());
             }
 
-            element.put("kind", unit.getResourceKind().getId().toString());
+            element.put("kind", unit.findResourceKind().getId().toString());
             element.put("amount", unit.getResourceAmount());
             element.put("x", unit.getX());
             element.put("y", unit.getY());
@@ -353,8 +352,8 @@ public final class JsonMapWriter implements MapWriter {
      * @throws IOException if the file cannot be written or the format cannot hold the map
      */
     @Override
-    public void write(@NotNull MapModel map, @NotNull Path file) throws IOException {
-        AtomicFileUtils.write(file, this.write(map));
+    public void write(@NotNull MapModel map, @NotNull LocalFile file) throws IOException {
+        file.write(this.write(map));
     }
 
     /**

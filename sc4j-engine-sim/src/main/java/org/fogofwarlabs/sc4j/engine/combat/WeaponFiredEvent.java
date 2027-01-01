@@ -27,7 +27,7 @@ public final class WeaponFiredEvent extends PostEvent {
      * Copies the values of a published event into a copy ({@link EventCopier}).
      */
     private static void copy(@NotNull WeaponFiredEvent source, @NotNull WeaponFiredEvent target) {
-        target.set(source.getAttackerUnit(), source.getMount(), source.getTargetUnit(), source.getProjectile());
+        target.set(source.getAttackerUnit(), source.getMount(), source.getTargetUnit(), source.findProjectile());
     }
 
 
@@ -91,7 +91,7 @@ public final class WeaponFiredEvent extends PostEvent {
     /**
      * @return the launched projectile, or {@code null} if the weapon hits at once
      */
-    public @Nullable Projectile getProjectile() {
+    public @Nullable Projectile findProjectile() {
         return this.projectile;
     }
 

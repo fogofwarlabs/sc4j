@@ -235,6 +235,24 @@ public class GameFileSummary {
     }
 
     /**
+     * Finds the name of the member that played a slot.
+     *
+     * @param slotIndex the index of the slot ({@link PlayerSlot#getSlotIndex()})
+     * @return the name, or {@code null} if no member played the slot, such as that of a computer player
+     */
+    public @Nullable String findMemberName(int slotIndex) {
+        for (Member member : this.members) {
+            PlayerSlot slot = member.findSlot();
+
+            if (slot != null && slot.getSlotIndex() == slotIndex) {
+                return member.getName();
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @return the time the game was recorded in milliseconds since the epoch, or {@link #NO_RECORDING_TIME} if the file holds none
      */
     public long getRecordingMillis() {

@@ -69,7 +69,7 @@ public final class FriendView {
     /**
      * @return the id of the mod the shown state comes from, or {@code null} for none (offline, in the launcher)
      */
-    public @Nullable String getModId() {
+    public @Nullable String findModId() {
         return this.modId;
     }
 

@@ -98,8 +98,8 @@ final class OrderActionTest {
         moveAction.issue(issuer, CommandTarget.at(TARGET_X, TARGET_Y), false);
 
         Assertions.assertEquals(2, sink.count);
-        Assertions.assertSame(this.move, game.getSystem(OrderSystem.KEY).getOrderType(first));
-        Assertions.assertSame(this.move, game.getSystem(OrderSystem.KEY).getOrderType(second));
+        Assertions.assertSame(this.move, game.getSystem(OrderSystem.KEY).findOrderType(first));
+        Assertions.assertSame(this.move, game.getSystem(OrderSystem.KEY).findOrderType(second));
         Assertions.assertEquals(TARGET_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(second));
         Assertions.assertEquals(TARGET_Y, game.getSystem(OrderSystem.KEY).getOrderTargetY(second));
         Assertions.assertTrue(moveAction.isTargeted());
@@ -133,7 +133,7 @@ final class OrderActionTest {
 
         Assertions.assertNotNull(submitted[0]);
         Assertions.assertEquals(game.getPool(Unit.KIND).createRef(unit), submitted[0].getUnit());
-        Assertions.assertEquals(game.getPool(Unit.KIND).createRef(target), submitted[0].getTargetUnit());
+        Assertions.assertEquals(game.getPool(Unit.KIND).createRef(target), submitted[0].findTargetUnit());
         Assertions.assertEquals(target.getPositionX(), submitted[0].getTargetX());
         Assertions.assertTrue(submitted[0].isQueued());
     }
@@ -151,14 +151,14 @@ final class OrderActionTest {
         selection.select(unit);
         attackAction.issue(issuer, CommandTarget.at(TARGET_X, TARGET_Y), false);
 
-        Assertions.assertSame(this.attackMove, game.getSystem(OrderSystem.KEY).getOrderType(unit), "an attack on the ground is an attack-move");
+        Assertions.assertSame(this.attackMove, game.getSystem(OrderSystem.KEY).findOrderType(unit), "an attack on the ground is an attack-move");
         Assertions.assertEquals(TARGET_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(unit));
 
         attackAction.issue(issuer, CommandTarget.of(target), false);
 
-        Assertions.assertSame(this.attack, game.getSystem(OrderSystem.KEY).getOrderType(unit), "an attack on a unit attacks it");
-        Assertions.assertSame(target, game.getSystem(OrderSystem.KEY).getOrderTargetUnit(unit));
-        Assertions.assertSame(this.attackMove, attackAction.getPointOrderType());
+        Assertions.assertSame(this.attack, game.getSystem(OrderSystem.KEY).findOrderType(unit), "an attack on a unit attacks it");
+        Assertions.assertSame(target, game.getSystem(OrderSystem.KEY).findOrderTargetUnit(unit));
+        Assertions.assertSame(this.attackMove, attackAction.findPointOrderType());
     }
 
     @Test

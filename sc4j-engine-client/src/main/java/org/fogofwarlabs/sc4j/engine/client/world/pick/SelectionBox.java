@@ -73,7 +73,7 @@ public final class SelectionBox implements SelectionDrag {
          */
         @Override
         public boolean release(@NotNull InputEvent event) {
-            if (event.getButton() != PointerButton.LEFT) {
+            if (event.findButton() != PointerButton.LEFT) {
                 return false;
             }
 
@@ -175,7 +175,7 @@ public final class SelectionBox implements SelectionDrag {
      * @return {@code true} if a left press holds the pointer capture, as a box or not yet, {@code false} otherwise
      */
     public boolean isPressed() {
-        return this.capture.getDrag() == this.drag;
+        return this.capture.findDrag() == this.drag;
     }
 
     /**
@@ -227,7 +227,7 @@ public final class SelectionBox implements SelectionDrag {
      * @return {@code true} if the event is a left press in the world view, {@code false} otherwise
      */
     public boolean handleInput(@NotNull InputEvent event) {
-        if (event.getType() != InputEvent.Type.BUTTON_PRESSED || event.getButton() != PointerButton.LEFT ||
+        if (event.getType() != InputEvent.Type.BUTTON_PRESSED || event.findButton() != PointerButton.LEFT ||
             !this.picker.contains(event.getX(), event.getY())) {
             return false;
         }

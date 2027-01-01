@@ -78,7 +78,7 @@ final class ComposedMaterial implements SpriteMaterial {
      * @return the material drawn instead when this one cannot be drawn, or {@code null} for none
      */
     @Override
-    public @Nullable SpriteMaterial getFallback() {
+    public @Nullable SpriteMaterial findFallback() {
         return this.fallback;
     }
 

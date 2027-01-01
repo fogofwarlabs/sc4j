@@ -50,7 +50,7 @@ final class GameSetupCodecTest {
         Assertions.assertEquals(MAP_SIZE, read.getMap().getSize());
         Assertions.assertArrayEquals(new byte[]{1, 2, 3}, read.getMap().getDigest());
         Assertions.assertEquals(setup.getPlayers(), read.getPlayers());
-        Assertions.assertSame(scenario.getRaiders(), read.getPlayers().getFirst().getFaction());
+        Assertions.assertSame(scenario.getRaiders(), read.getPlayers().getFirst().findFaction());
         Assertions.assertSame(Team.NONE, read.getPlayers().getLast().getTeam());
         Assertions.assertEquals(PLAYER_COUNT, read.getPlayerCount());
         Assertions.assertEquals(SEED, read.getSeed());

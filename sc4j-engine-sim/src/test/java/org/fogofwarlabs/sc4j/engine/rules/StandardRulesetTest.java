@@ -46,7 +46,7 @@ final class StandardRulesetTest {
     private static final int UNIT_X = 200;
     private static final int UNIT_Y = 200;
     private static final int TICKS = 3;
-    private static final int MOD_COMMAND_ID = 12;
+    private static final int MOD_COMMAND_ID = StandardCommands.FIRST_MOD_ID;
 
     private final @NotNull SkirmishScenario scenario;
 
@@ -163,7 +163,10 @@ final class StandardRulesetTest {
         Assertions.assertSame(commands.getOrderCommand(), commands.getRegistry().get(StandardCommands.ORDER_ID));
         Assertions.assertSame(commands.getSurrenderCommand(), commands.getRegistry().get(StandardCommands.SURRENDER_ID));
         Assertions.assertSame(commands.getResearchTechCommand(), commands.getRegistry().get(StandardCommands.RESEARCH_TECH_ID));
+        Assertions.assertSame(commands.getTransformCommand(), commands.getRegistry().get(StandardCommands.TRANSFORM_ID));
+        Assertions.assertSame(commands.getCancelTransformationCommand(), commands.getRegistry().get(StandardCommands.CANCEL_TRANSFORMATION_ID));
         Assertions.assertSame(own, commands.getRegistry().get(MOD_COMMAND_ID));
+        Assertions.assertNull(commands.getRegistry().find(StandardCommands.FIRST_MOD_ID - 1), "the ids after the engine commands stay free");
         Assertions.assertTrue(commands.getRegistry().isFrozen());
         Assertions.assertThrows(IllegalArgumentException.class, () -> new StandardCommands.Builder().addCommand(commands.getTrainCommand()));
     }

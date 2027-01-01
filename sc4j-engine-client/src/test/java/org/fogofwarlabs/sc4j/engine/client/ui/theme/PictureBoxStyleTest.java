@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.theme;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.render.SliceFill;
@@ -31,16 +32,16 @@ final class PictureBoxStyleTest {
 
         ImageCanvas canvas = new ImageCanvas(1, 1);
 
-        try (PackAssets pack = PackAssets.open(folder);
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder));
              CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
              PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool(), TextureSampling.PICTURE)) {
             PictureBoxStyle stretched = new PictureBoxStyle(renderer, picture);
             PictureBoxStyle tiled = new PictureBoxStyle(renderer, fill, picture, SliceFill.TILE, PictureRenderer.OPAQUE_WHITE);
 
-            Assertions.assertNull(stretched.getFill());
+            Assertions.assertNull(stretched.findFill());
             Assertions.assertSame(picture, stretched.getPicture());
             Assertions.assertEquals(SliceFill.STRETCH, stretched.getSliceFill());
-            Assertions.assertSame(fill, tiled.getFill());
+            Assertions.assertSame(fill, tiled.findFill());
             Assertions.assertEquals(SliceFill.TILE, tiled.getSliceFill());
         }
     }

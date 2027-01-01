@@ -78,14 +78,14 @@ public final class DecimalSetting extends SettingDefinition<Double> {
     /**
      * @return the smallest allowed value, or {@code null} for no lower bound
      */
-    public @Nullable Double getMinimum() {
+    public @Nullable Double findMinimum() {
         return this.minimum;
     }
 
     /**
      * @return the largest allowed value, or {@code null} for no upper bound
      */
-    public @Nullable Double getMaximum() {
+    public @Nullable Double findMaximum() {
         return this.maximum;
     }
 
@@ -97,7 +97,7 @@ public final class DecimalSetting extends SettingDefinition<Double> {
      */
     @Override
     @NotNull DecimalSetting withDefaultValue(@Nullable Double defaultValue) {
-        return new DecimalSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+        return new DecimalSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage(),
                                   this.minimum, this.maximum);
     }
 
@@ -153,19 +153,19 @@ public final class DecimalSetting extends SettingDefinition<Double> {
      * Runs the type's declarative checks on a value.
      *
      * @param value    the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @Override
     public void check(@NotNull Double value, @NotNull ValidationResult.Builder problems) {
         double number = value;
 
         if (!Double.isFinite(number)) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(), "{0} is not a finite number.", number);
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.findMessage(), "{0} is not a finite number.", number);
         } else if (this.minimum != null && number < this.minimum) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.findMessage(),
                                      "{0} is below the minimum {1}.", number, this.minimum);
         } else if (this.maximum != null && number > this.maximum) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.findMessage(),
                                      "{0} is above the maximum {1}.", number, this.maximum);
         }
     }

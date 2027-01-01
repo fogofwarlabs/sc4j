@@ -11,7 +11,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.AudioBus {
   public float getGain();
   public float mix(float);
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioBus createChild();
-  public org.fogofwarlabs.sc4j.engine.client.audio.AudioBus getParent();
+  public org.fogofwarlabs.sc4j.engine.client.audio.AudioBus findParent();
   public void fadeTo(float, long);
   public void setGain(float);
 }
@@ -33,7 +33,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer implemen
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice getDevice();
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer(org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice);
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioStream createStream(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
-  public org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel createMusicChannel(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
+  public org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel createMusicChannel(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, java.util.concurrent.Executor);
   public org.fogofwarlabs.sc4j.engine.client.audio.SoundChannels createChannels(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, int, org.fogofwarlabs.sc4j.engine.client.audio.ChannelPolicy);
   public org.fogofwarlabs.sc4j.engine.client.audio.StreamingSound createStreamingSound(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream, java.util.concurrent.Executor);
   public void close();
@@ -66,7 +66,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.audio.ChannelPolicy {
 public final class org.fogofwarlabs.sc4j.engine.client.audio.MasterFade {
   public float update(long, boolean, boolean);
   public org.fogofwarlabs.sc4j.engine.client.audio.MasterFade();
-  public static final long FADE_MILLISECONDS = 300l;
+  public static final long FADE_MILLIS = 300l;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel implements org.fogofwarlabs.sc4j.engine.client.audio.AudioBus$Member {
@@ -74,6 +74,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel implem
   public float getGain();
   public void close();
   public void play(org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer, boolean);
+  public void play(org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream, boolean);
   public void refreshGain();
   public void setGain(float);
   public void stop();
@@ -87,15 +88,16 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer impleme
   public float getVolume();
   public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer(org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel, org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
   public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer(org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel, org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, float, float, float, long);
-  public org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource getVolumeSource();
+  public org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource findVolumeSource();
   public static final float DEFAULT_DUCKED_LEVEL = 0.75f;
   public static final float DEFAULT_FADE_IN_STEP = 0.05f;
   public static final float DEFAULT_FADE_OUT_STEP = 0.1f;
-  public static final long DEFAULT_FADE_PERIOD_MILLISECONDS = 20l;
+  public static final long DEFAULT_FADE_PERIOD_MILLIS = 20l;
   public void clearDucking();
   public void close();
   public void fadeOut();
   public void play(org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer, boolean);
+  public void play(org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream, boolean);
   public void setDucked(boolean);
   public void setVolume(float, boolean);
   public void setVolumeSource(org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource);
@@ -108,15 +110,15 @@ public class org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist implements 
   protected int selectNextTrack(int);
   public float getVolume();
   public java.util.List<org.fogofwarlabs.sc4j.engine.resource.ResourceKey> getTracks();
-  public long getFadeMilliseconds();
+  public long getFadeMillis();
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioBus getBus();
   public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist(org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer, org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs, java.util.concurrent.Executor);
-  public org.fogofwarlabs.sc4j.engine.client.audio.StreamingSound getSound();
-  public org.fogofwarlabs.sc4j.engine.resource.ResourceKey getTrack();
-  public static final long DEFAULT_FADE_MILLISECONDS = 1000l;
+  public org.fogofwarlabs.sc4j.engine.client.audio.StreamingSound findSound();
+  public org.fogofwarlabs.sc4j.engine.resource.ResourceKey findTrack();
+  public static final long DEFAULT_FADE_MILLIS = 1000l;
   public void close();
   public void play(org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, java.util.List<org.fogofwarlabs.sc4j.engine.resource.ResourceKey>);
-  public void setFadeMilliseconds(long);
+  public void setFadeMillis(long);
   public void setVolume(float);
   public void stop();
   public void update(long);
@@ -172,7 +174,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.SoundChannels imple
   public long getStartSequence(int);
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioBus getBus();
   public org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound play(org.fogofwarlabs.sc4j.engine.client.audio.SoundCue, org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer, boolean, float, float);
-  public org.fogofwarlabs.sc4j.engine.client.audio.SoundCue getCue(int);
+  public org.fogofwarlabs.sc4j.engine.client.audio.SoundCue findCue(int);
   public void clear();
   public void close();
   public void refreshGain();
@@ -214,7 +216,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.StreamingSound impl
   public float getPan();
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioBus getBus();
   public static final int QUEUED_CHUNKS = 4;
-  public static final long CHUNK_MILLISECONDS = 250l;
+  public static final long CHUNK_MILLIS = 250l;
   public void close();
   public void fadeTo(float, long);
   public void refreshGain();
@@ -287,7 +289,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.camera.Camera implements 
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.camera.CameraCommands {
-  public org.fogofwarlabs.sc4j.engine.client.camera.CameraCommands(org.fogofwarlabs.sc4j.engine.client.camera.Camera, org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll);
+  public org.fogofwarlabs.sc4j.engine.client.camera.CameraCommands(org.fogofwarlabs.sc4j.engine.client.camera.Camera, org.fogofwarlabs.sc4j.engine.client.camera.CameraControl, org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll);
   public void register(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
 }
 
@@ -304,13 +306,14 @@ public interface org.fogofwarlabs.sc4j.engine.client.camera.CameraControl {
   public abstract void moveTo(float, float);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver {
+public interface org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver extends org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public abstract boolean handleKey(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public abstract int getScrollEdgeX();
   public abstract int getScrollEdgeY();
   public abstract org.fogofwarlabs.sc4j.engine.client.camera.Camera getCamera();
   public abstract void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
   public abstract void update(long, float, float, boolean);
+  public default org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public default void updateTick(float, float, boolean);
 }
 
@@ -321,7 +324,7 @@ public class org.fogofwarlabs.sc4j.engine.client.camera.CameraFollow {
   public void update();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll {
+public final class org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll implements org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public boolean isEdgeScrolling();
   public boolean isKeyScrolling();
   public int getEdgeDirection();
@@ -330,6 +333,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll {
   public int getEdgeY();
   public org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll(int, org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate);
   public org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate getRate();
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public static final int DEFAULT_EDGE_WIDTH = 4;
   public static final int NO_DIRECTION = -1;
   public static float move(float, int, float, float, float);
@@ -395,6 +399,7 @@ public class org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver imp
   public org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate getScrollRate();
   public org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver(org.fogofwarlabs.sc4j.engine.client.camera.Camera, org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate, org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.camera.ScrollDirection>);
   public org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.camera.ScrollDirection> getBindings();
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public static org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.camera.ScrollDirection> createDefaultBindings();
   public void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
   public void setScrollRate(org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate);
@@ -402,10 +407,11 @@ public class org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver imp
   public void updateTick(float, float, boolean);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps {
+public final class org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps implements org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public int getSlotCount();
   public org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps(org.fogofwarlabs.sc4j.engine.client.camera.CameraControl, int, int);
   public org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps(org.fogofwarlabs.sc4j.engine.client.camera.CameraControl, org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps$AlertPosition, int, int);
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public void centerOn(int, int);
   public void jumpToAlert();
   public void jumpToSlot(int);
@@ -442,10 +448,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform {
   public void set(int, int, float, float, float);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll {
+public final class org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll implements org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public boolean isActive();
   public boolean tick(org.fogofwarlabs.sc4j.engine.client.camera.CameraControl);
   public org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll(int, int, org.fogofwarlabs.sc4j.engine.client.camera.scripted.ScrollStepTable);
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public void finish();
   public void reset();
   public void start(int, int, java.lang.Runnable);
@@ -502,17 +509,17 @@ public interface org.fogofwarlabs.sc4j.engine.client.command.CommandAction {
   public default org.fogofwarlabs.sc4j.engine.entity.Unit findPlacementBuilder(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer {
+public interface org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer extends org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public abstract <C> void submit(org.fogofwarlabs.sc4j.engine.command.CommandType<C>, C);
   public abstract boolean cancel();
   public abstract boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public abstract boolean removeListener(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer$Listener);
   public abstract boolean run(org.fogofwarlabs.sc4j.engine.client.command.CommandAction, boolean);
-  public abstract org.fogofwarlabs.sc4j.engine.client.command.CommandAction getDefaultAction();
-  public abstract org.fogofwarlabs.sc4j.engine.client.command.CommandAction getPendingAction();
+  public abstract org.fogofwarlabs.sc4j.engine.client.command.CommandAction findDefaultAction();
+  public abstract org.fogofwarlabs.sc4j.engine.client.command.CommandAction findPendingAction();
   public abstract org.fogofwarlabs.sc4j.engine.client.command.Selection getSelection();
   public abstract org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.command.CommandAction> getBindings();
-  public abstract org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
+  public abstract org.fogofwarlabs.sc4j.engine.player.Player findPlayer();
   public abstract void addListener(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer$Listener);
   public abstract void setDefaultAction(org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
   public default org.fogofwarlabs.sc4j.engine.player.Player requirePlayer();
@@ -526,7 +533,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer$Liste
 public final class org.fogofwarlabs.sc4j.engine.client.command.CommandTarget {
   public int getX();
   public int getY();
-  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findUnit();
   public static org.fogofwarlabs.sc4j.engine.client.command.CommandTarget at(int, int);
   public static org.fogofwarlabs.sc4j.engine.client.command.CommandTarget at(int, int, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public static org.fogofwarlabs.sc4j.engine.client.command.CommandTarget of(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -544,21 +551,23 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.ConstructAction i
   public org.fogofwarlabs.sc4j.engine.entity.Unit findPlacementBuilder(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.command.ControlGroups {
+public final class org.fogofwarlabs.sc4j.engine.client.command.ControlGroups implements org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public boolean recall(int, org.fogofwarlabs.sc4j.engine.client.command.EditableSelection);
   public int getCount();
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnits(int);
   public org.fogofwarlabs.sc4j.engine.client.command.ControlGroups(int);
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public void add(int, java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public void assign(int, java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public void retain(java.util.function.Predicate<? super org.fogofwarlabs.sc4j.engine.entity.Unit>);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.command.EditableSelection extends org.fogofwarlabs.sc4j.engine.client.command.Selection {
+public interface org.fogofwarlabs.sc4j.engine.client.command.EditableSelection extends org.fogofwarlabs.sc4j.engine.client.command.Selection,org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public abstract boolean remove(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract void select(java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public abstract void select(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public default boolean add(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public default org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public default void clear();
 }
 
@@ -570,8 +579,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.OrderAction imple
   public org.fogofwarlabs.sc4j.engine.client.command.OrderAction(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType, org.fogofwarlabs.sc4j.engine.content.type.OrderType, boolean);
   public org.fogofwarlabs.sc4j.engine.client.command.OrderAction(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.content.type.OrderType, boolean);
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType findOrderType();
+  public org.fogofwarlabs.sc4j.engine.content.type.OrderType findPointOrderType();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType();
-  public org.fogofwarlabs.sc4j.engine.content.type.OrderType getPointOrderType();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection implements org.fogofwarlabs.sc4j.engine.client.command.EditableSelection {
@@ -588,6 +597,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection 
   public int getSize();
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnits();
   public org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection(int);
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public static final int UNBOUNDED_CAPACITY = 2147483647;
   public void addAll(java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public void addListener(org.fogofwarlabs.sc4j.engine.client.command.Selection$Listener);
@@ -659,14 +669,15 @@ public class org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer i
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean removeListener(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer$Listener);
   public boolean run(org.fogofwarlabs.sc4j.engine.client.command.CommandAction, boolean);
-  public org.fogofwarlabs.sc4j.engine.client.command.CommandAction getDefaultAction();
-  public org.fogofwarlabs.sc4j.engine.client.command.CommandAction getPendingAction();
+  public org.fogofwarlabs.sc4j.engine.client.command.CommandAction findDefaultAction();
+  public org.fogofwarlabs.sc4j.engine.client.command.CommandAction findPendingAction();
   public org.fogofwarlabs.sc4j.engine.client.command.Selection getSelection();
   public org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink, org.fogofwarlabs.sc4j.engine.client.command.Selection, org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.command.CommandAction>, org.fogofwarlabs.sc4j.engine.client.command.TargetPicker);
   public org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink, org.fogofwarlabs.sc4j.engine.client.command.Selection, org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.command.CommandAction>, org.fogofwarlabs.sc4j.engine.client.command.TargetPicker, org.fogofwarlabs.sc4j.engine.client.command.TargetingMode);
   public org.fogofwarlabs.sc4j.engine.client.command.TargetingMode getTargeting();
   public org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.command.CommandAction> getBindings();
-  public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
+  public org.fogofwarlabs.sc4j.engine.player.Player findPlayer();
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public static final int COMPARED_MODIFIERS;
   public static org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer ofPlayerSupplier(java.util.function.Supplier<org.fogofwarlabs.sc4j.engine.player.Player>, org.fogofwarlabs.sc4j.engine.command.CommandSink, org.fogofwarlabs.sc4j.engine.client.command.Selection, org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.command.CommandAction>, org.fogofwarlabs.sc4j.engine.client.command.TargetPicker, org.fogofwarlabs.sc4j.engine.client.command.TargetingMode);
   public void addListener(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer$Listener);
@@ -686,11 +697,12 @@ public interface org.fogofwarlabs.sc4j.engine.client.command.TargetPicker {
   public abstract org.fogofwarlabs.sc4j.engine.client.command.CommandTarget pick(float, float);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.command.TargetingMode {
+public final class org.fogofwarlabs.sc4j.engine.client.command.TargetingMode implements org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public boolean cancel();
   public boolean isActive();
-  public org.fogofwarlabs.sc4j.engine.client.command.CommandAction getAction();
+  public org.fogofwarlabs.sc4j.engine.client.command.CommandAction findAction();
   public org.fogofwarlabs.sc4j.engine.client.command.TargetingMode();
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public void start(org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
 }
 
@@ -708,9 +720,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.TrainAction imple
 public class org.fogofwarlabs.sc4j.engine.client.console.CommandLine {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isOpen();
-  public java.lang.String getComposition();
-  public java.lang.String getText();
-  public org.fogofwarlabs.sc4j.engine.client.console.CommandLine(java.util.function.Consumer<java.lang.String>);
+  public org.fogofwarlabs.sc4j.engine.client.console.CommandLine(java.util.function.Consumer<java.lang.String>, int, org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard);
+  public org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditModel getEditor();
   public void close();
   public void open();
   public void submit();
@@ -719,16 +730,16 @@ public class org.fogofwarlabs.sc4j.engine.client.console.CommandLine {
 public class org.fogofwarlabs.sc4j.engine.client.console.Console {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isOpen();
-  public java.lang.String getComposition();
   public java.lang.String getInput();
-  public java.util.List<java.lang.String> getLines();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.text.StyledText> getLines();
   public org.fogofwarlabs.sc4j.engine.client.console.CommandLine getCommandLine();
-  public org.fogofwarlabs.sc4j.engine.client.console.Console(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry, java.util.function.Consumer<java.lang.String>, int);
-  public org.fogofwarlabs.sc4j.engine.client.console.Console(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry, java.util.function.Consumer<java.lang.String>, org.fogofwarlabs.sc4j.engine.client.console.MessageLog);
+  public org.fogofwarlabs.sc4j.engine.client.console.Console(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry, java.util.function.Consumer<java.lang.String>, int, org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard);
+  public org.fogofwarlabs.sc4j.engine.client.console.Console(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry, java.util.function.Consumer<java.lang.String>, org.fogofwarlabs.sc4j.engine.client.console.MessageLog, int, org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard);
   public org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry getRegistry();
   public org.fogofwarlabs.sc4j.engine.client.console.MessageLog getMessages();
   public static final java.lang.String PROMPT = "> ";
   public void addLine(java.lang.String);
+  public void addLine(org.fogofwarlabs.sc4j.engine.client.text.StyledText);
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.text.Font, float, float, int);
   public void open();
@@ -782,11 +793,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandReg
 public class org.fogofwarlabs.sc4j.engine.client.console.MessageLog {
   public int getLineCount();
   public int getMaximumLines();
-  public java.lang.String getLine(int);
-  public java.util.List<java.lang.String> getLines();
+  public java.util.List<java.lang.String> getTexts();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.text.StyledText> getLines();
   public long getAge(int);
   public org.fogofwarlabs.sc4j.engine.client.console.MessageLog(int);
+  public org.fogofwarlabs.sc4j.engine.client.text.StyledText getLine(int);
   public void addLine(java.lang.String);
+  public void addLine(org.fogofwarlabs.sc4j.engine.client.text.StyledText);
   public void update(long);
 }
 
@@ -798,7 +811,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands {
 public final class org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext {
   public java.lang.String getName();
   public java.lang.String toString();
-  public org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext getFallback();
+  public org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext findFallback();
   public static final org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext HOVER_ENEMY;
   public static final org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext HOVER_FRIEND;
   public static final org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext HOVER_NEUTRAL;
@@ -821,8 +834,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext {
 public final class org.fogofwarlabs.sc4j.engine.client.cursor.CursorController implements org.fogofwarlabs.sc4j.engine.client.cursor.CursorPresenter {
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext getContext();
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorController(org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface);
-  public org.fogofwarlabs.sc4j.engine.client.cursor.CursorSet getCursors();
-  public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.Picture> getShown();
+  public org.fogofwarlabs.sc4j.engine.client.cursor.CursorSet findCursors();
+  public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.Picture> findShown();
   public void setCursors(org.fogofwarlabs.sc4j.engine.client.cursor.CursorSet);
   public void show(org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
 }
@@ -851,7 +864,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurf
   public boolean isAvailable();
   public int getScale();
   public org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface();
-  public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.Picture> getShown();
+  public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.Picture> findShown();
   public void close();
   public void hide();
   public void setScale(int);
@@ -954,11 +967,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public org.fogofwarlabs.sc4j.engine.client.game.StandardCursorResolver getStandardCursorResolver();
   public org.fogofwarlabs.sc4j.engine.client.hud.HudLayer getHud();
   public org.fogofwarlabs.sc4j.engine.client.hud.HudTexts getTexts();
-  public org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog getWaitingDialog();
+  public org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog findWaitingDialog();
   public org.fogofwarlabs.sc4j.engine.client.render.Canvas getCanvas();
   public org.fogofwarlabs.sc4j.engine.client.text.Font getFont();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack getLayers();
-  public org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle getBackdrop();
+  public org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle findBackdrop();
   public org.fogofwarlabs.sc4j.engine.client.view.ContentNames getNames();
   public org.fogofwarlabs.sc4j.engine.client.view.GameView getView();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime getFrameTime();
@@ -1015,6 +1028,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder {
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setTerrainLayer(org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setUnitLayer(org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setWaitingDialog(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog>);
+  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setWaitingDialogShown(boolean);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setWorldView(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, org.fogofwarlabs.sc4j.engine.client.view.ContentNames, java.util.Locale);
 }
@@ -1151,6 +1165,14 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.ClientHost extends jav
   public static final java.lang.String PACE_SECTION = "pace";
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.host.ClientUserPrompt implements org.fogofwarlabs.sc4j.base.prompt.UserPrompt {
+  public java.util.concurrent.CompletableFuture<java.lang.Boolean> openWebsite(java.lang.String);
+  public java.util.concurrent.CompletableFuture<java.util.List<org.fogofwarlabs.sc4j.base.permission.Permission>> ask(java.util.List<org.fogofwarlabs.sc4j.base.permission.Permission>);
+  public java.util.concurrent.CompletableFuture<java.util.List<org.fogofwarlabs.sc4j.base.permission.Permission>> choose(org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind, org.fogofwarlabs.sc4j.base.prompt.FileChoice);
+  public org.fogofwarlabs.sc4j.engine.client.host.ClientUserPrompt(org.fogofwarlabs.sc4j.base.prompt.UserPrompt, java.util.concurrent.Executor);
+  public void update(org.fogofwarlabs.sc4j.engine.client.host.HostWindow);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.client.host.FileDropListener {
   public abstract void onFilesDropped(java.util.List<java.nio.file.Path>);
 }
@@ -1173,6 +1195,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.HostApplication {
   public abstract int getFrameRateLimit();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.FrameResult runFrame() throws java.io.IOException;
   public abstract org.fogofwarlabs.sc4j.engine.client.host.HostProfile getProfile();
+  public default boolean handleCloseRequest();
   public default void beginFrame();
 }
 
@@ -1187,6 +1210,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.HostProfile {
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.HostTickClock {
   public abstract int readTicks();
+  public default int readElapsedTicks();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.HostWindow extends java.lang.AutoCloseable {
@@ -1202,15 +1226,16 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.HostWindow extends jav
   public abstract int getFramebufferWidth();
   public abstract int getHeight();
   public abstract int getWidth();
-  public abstract java.lang.String getClipboardText();
+  public abstract java.lang.String findClipboardText();
   public abstract org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface createCursorSurface();
-  public abstract org.fogofwarlabs.sc4j.engine.client.host.PointerClip getPointerClip();
+  public abstract org.fogofwarlabs.sc4j.engine.client.host.PointerClip findPointerClip();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod getTextInputMethod();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener);
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener, org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector, java.util.function.LongSupplier);
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowSettings getSettings();
   public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getGraphicsDevice();
-  public abstract org.fogofwarlabs.sc4j.manifest.settings.DisplayMode getDisplayMode();
+  public abstract org.fogofwarlabs.sc4j.manifest.settings.DisplayMode findDisplayMode();
+  public abstract void cancelCloseRequest();
   public abstract void center();
   public abstract void close();
   public abstract void present();
@@ -1223,6 +1248,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.HostWindow extends jav
   public abstract void setPointerPosition(double, double);
   public abstract void setVsync(org.fogofwarlabs.sc4j.manifest.settings.VsyncMode);
   public abstract void setWindowedSize(int, int);
+  public abstract void setYielding(boolean);
   public abstract void show();
 }
 
@@ -1233,7 +1259,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClo
 
 public final class org.fogofwarlabs.sc4j.engine.client.host.NoTextInputMethod implements org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod {
   public boolean isEnabled();
-  public java.util.Locale getCompositionLocale();
+  public java.util.Locale findCompositionLocale();
   public org.fogofwarlabs.sc4j.engine.client.host.NoTextInputMethod();
   public void cancelComposition();
   public void setEnabled(boolean);
@@ -1268,9 +1294,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.PointerMode extends 
 public final class org.fogofwarlabs.sc4j.engine.client.host.PresentThrottle {
   public boolean isActive();
   public boolean takePresentDue(long);
-  public int getDrawIntervalMilliseconds();
+  public int getDrawIntervalMillis();
   public int getFrameRateLimit();
-  public int getPresentIntervalMilliseconds();
+  public int getPresentIntervalMillis();
   public org.fogofwarlabs.sc4j.engine.client.host.PresentThrottle(int);
   public void setActive(boolean, long);
   public void setFrameRateLimit(int);
@@ -1293,14 +1319,14 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.TextComposition {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener {
-  public abstract void onCompositionCanceled();
+  public abstract void onCompositionCancelled();
   public abstract void onCompositionChanged(org.fogofwarlabs.sc4j.engine.client.host.TextComposition);
   public abstract void onCompositionCommitted(java.lang.String);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod {
   public abstract boolean isEnabled();
-  public abstract java.util.Locale getCompositionLocale();
+  public abstract java.util.Locale findCompositionLocale();
   public abstract void cancelComposition();
   public abstract void setEnabled(boolean);
   public abstract void setListener(org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener);
@@ -1316,6 +1342,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.WindowInput {
 
 public final class org.fogofwarlabs.sc4j.engine.client.host.WindowSettings {
   public boolean isDecorated();
+  public boolean isHidden();
   public boolean isScaledToMonitor();
   public int getHeight();
   public int getMinimumHeight();
@@ -1323,14 +1350,15 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.WindowSettings {
   public int getWidth();
   public java.lang.String getTitle();
   public static final int NO_SIZE_LIMIT = 0;
-  public static org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder builder(java.lang.String, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder {
   public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings build();
   public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder setDecorated(boolean);
+  public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder setHidden(boolean);
   public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder setMinimumSize(int, int);
   public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder setScaledToMonitor(boolean);
+  public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder(java.lang.String, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandButton {
@@ -1342,11 +1370,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandButton {
   public org.fogofwarlabs.sc4j.engine.client.command.CommandAction getAction();
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton(java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Key, org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton(java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Key, org.fogofwarlabs.sc4j.engine.client.command.CommandAction, org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$IconLookup);
-  public org.fogofwarlabs.sc4j.engine.client.input.Hotkey getHotkey();
-  public org.fogofwarlabs.sc4j.engine.client.text.StyledText getDescription();
+  public org.fogofwarlabs.sc4j.engine.client.input.Hotkey findHotkey();
+  public org.fogofwarlabs.sc4j.engine.client.text.StyledText findDescription();
   public org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon findIcon(org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog);
   public static final int NO_CELL = -1;
-  public static org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder builder(java.lang.String, org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder {
@@ -1356,6 +1383,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder setEnabled(boolean);
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder setHotkey(org.fogofwarlabs.sc4j.engine.client.input.Hotkey);
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder setIcon(org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$IconLookup);
+  public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder(java.lang.String, org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$IconLookup {
@@ -1398,9 +1426,9 @@ public interface org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay extends 
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys {
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys();
+  public org.fogofwarlabs.sc4j.engine.client.input.Hotkey findCancelHotkey();
   public org.fogofwarlabs.sc4j.engine.client.input.Hotkey findHotkey(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
-  public org.fogofwarlabs.sc4j.engine.client.input.Hotkey getCancelHotkey();
-  public org.fogofwarlabs.sc4j.engine.client.input.Hotkey getRallyHotkey();
+  public org.fogofwarlabs.sc4j.engine.client.input.Hotkey findRallyHotkey();
   public void setCancelHotkey(org.fogofwarlabs.sc4j.engine.client.input.Hotkey);
   public void setHotkey(org.fogofwarlabs.sc4j.engine.content.type.ContentType, org.fogofwarlabs.sc4j.engine.client.input.Hotkey);
   public void setRallyHotkey(org.fogofwarlabs.sc4j.engine.client.input.Hotkey);
@@ -1423,7 +1451,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.HudArea extends org.f
   protected boolean onReleased(float, float, boolean);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void onDragged(float, float);
-  protected void onPressCanceled();
+  protected void onPressCancelled();
   public boolean contains(float, float);
   public boolean isPressable();
   public boolean isSolid();
@@ -1432,7 +1460,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.HudArea extends org.f
   public org.fogofwarlabs.sc4j.engine.client.hud.HudArea(org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape, org.fogofwarlabs.sc4j.engine.client.hud.HudPressHandler);
   public org.fogofwarlabs.sc4j.engine.client.hud.HudArea(org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape, org.fogofwarlabs.sc4j.engine.client.hud.HudPressHandler, boolean);
   public org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape getHitShape();
-  public org.fogofwarlabs.sc4j.engine.client.hud.HudPressHandler getPressHandler();
+  public org.fogofwarlabs.sc4j.engine.client.hud.HudPressHandler findPressHandler();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape {
@@ -1459,16 +1487,16 @@ public class org.fogofwarlabs.sc4j.engine.client.hud.HudLayer extends org.fogofw
   public final float getViewInsetLeft();
   public final float getViewInsetRight();
   public final float getViewInsetTop();
-  public final org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay getCommandDisplay();
+  public final org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay findCommandDisplay();
   public final org.fogofwarlabs.sc4j.engine.client.hud.HudLayout getHudLayout();
-  public final org.fogofwarlabs.sc4j.engine.client.hud.HudPart getConsolePlate();
+  public final org.fogofwarlabs.sc4j.engine.client.hud.HudPart findConsolePlate();
   public final org.fogofwarlabs.sc4j.engine.client.hud.HudTexts getTexts();
-  public final org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay getMessageDisplay();
-  public final org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay getMinimapDisplay();
-  public final org.fogofwarlabs.sc4j.engine.client.hud.QueueDisplay getQueueDisplay();
-  public final org.fogofwarlabs.sc4j.engine.client.hud.ReplayControls getReplayControls();
-  public final org.fogofwarlabs.sc4j.engine.client.hud.ResourceDisplay getResourceDisplay();
-  public final org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay getSelectionDisplay();
+  public final org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay findMessageDisplay();
+  public final org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay findMinimapDisplay();
+  public final org.fogofwarlabs.sc4j.engine.client.hud.QueueDisplay findQueueDisplay();
+  public final org.fogofwarlabs.sc4j.engine.client.hud.ReplayControls findReplayControls();
+  public final org.fogofwarlabs.sc4j.engine.client.hud.ResourceDisplay findResourceDisplay();
+  public final org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay findSelectionDisplay();
   public final org.fogofwarlabs.sc4j.engine.client.ui.Panel getQueueRegion();
   public final void setCommandDisplay(org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay);
   public final void setCommanding(boolean);
@@ -1508,7 +1536,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.hud.HudPressHandler {
   public default boolean onPressed(org.fogofwarlabs.sc4j.engine.client.hud.HudArea, float, float);
   public default boolean onReleased(org.fogofwarlabs.sc4j.engine.client.hud.HudArea, float, float, boolean);
   public default void onDragged(org.fogofwarlabs.sc4j.engine.client.hud.HudArea, float, float);
-  public default void onPressCanceled(org.fogofwarlabs.sc4j.engine.client.hud.HudArea);
+  public default void onPressCancelled(org.fogofwarlabs.sc4j.engine.client.hud.HudArea);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.HudStyles {
@@ -1588,9 +1616,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.HudTexts {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay extends org.fogofwarlabs.sc4j.engine.client.hud.HudPart {
-  public abstract void addMessage(java.lang.String);
+  public abstract void addMessage(org.fogofwarlabs.sc4j.engine.client.text.StyledText);
   public abstract void setStatus(java.lang.String);
   public abstract void update(long);
+  public default void addMessage(java.lang.String);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.MessagePanel extends org.fogofwarlabs.sc4j.engine.client.ui.Widget implements org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay {
@@ -1599,7 +1628,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.MessagePanel extends 
   public org.fogofwarlabs.sc4j.engine.client.console.Console getConsole();
   public org.fogofwarlabs.sc4j.engine.client.hud.MessagePanel(org.fogofwarlabs.sc4j.engine.client.console.Console, org.fogofwarlabs.sc4j.engine.client.text.Font);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
-  public void addMessage(java.lang.String);
+  public void addMessage(org.fogofwarlabs.sc4j.engine.client.text.StyledText);
   public void setStatus(java.lang.String);
   public void update(long);
 }
@@ -1698,11 +1727,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.OrderButton {
   public org.fogofwarlabs.sc4j.engine.client.hud.OrderButton(org.fogofwarlabs.sc4j.engine.content.type.OrderType, java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Hotkey, boolean);
   public org.fogofwarlabs.sc4j.engine.client.hud.OrderButton(org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.content.type.OrderType, java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Hotkey, boolean, org.fogofwarlabs.sc4j.engine.content.type.UnitTag, org.fogofwarlabs.sc4j.engine.content.type.UnitTag);
   public org.fogofwarlabs.sc4j.engine.client.hud.OrderButton(org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.content.type.OrderType, java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Hotkey, boolean, org.fogofwarlabs.sc4j.engine.content.type.UnitTag, org.fogofwarlabs.sc4j.engine.content.type.UnitTag, org.fogofwarlabs.sc4j.engine.spatial.UnitFilter);
-  public org.fogofwarlabs.sc4j.engine.client.input.Hotkey getHotkey();
+  public org.fogofwarlabs.sc4j.engine.client.input.Hotkey findHotkey();
+  public org.fogofwarlabs.sc4j.engine.content.type.OrderType findPointOrderType();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType();
-  public org.fogofwarlabs.sc4j.engine.content.type.OrderType getPointOrderType();
-  public org.fogofwarlabs.sc4j.engine.content.type.UnitTag getExcludedTag();
-  public org.fogofwarlabs.sc4j.engine.content.type.UnitTag getRequiredTag();
+  public org.fogofwarlabs.sc4j.engine.content.type.UnitTag findExcludedTag();
+  public org.fogofwarlabs.sc4j.engine.content.type.UnitTag findRequiredTag();
   public org.fogofwarlabs.sc4j.engine.spatial.UnitFilter getFilter();
 }
 
@@ -1720,7 +1749,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel 
   public boolean isSolid();
   public boolean isVisible();
   public int findSlotAt(float, float);
-  public org.fogofwarlabs.sc4j.engine.client.command.CancelAction getCancelAction();
+  public org.fogofwarlabs.sc4j.engine.client.command.CancelAction findCancelAction();
   public org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.command.Selection, org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.view.ContentNames, org.fogofwarlabs.sc4j.engine.client.hud.HudTexts);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public org.fogofwarlabs.sc4j.engine.client.view.UnitView findShownUnit();
@@ -1775,7 +1804,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar extends o
   public org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.view.ContentNames);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public org.fogofwarlabs.sc4j.engine.client.view.GameView getView();
-  public org.fogofwarlabs.sc4j.engine.player.Player getViewedPlayer();
+  public org.fogofwarlabs.sc4j.engine.player.Player findViewedPlayer();
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> ENTRY_GAP;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> ICON_GAP;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> ICON_INSET;
@@ -1785,13 +1814,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar extends o
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.hud.ResourceDisplay extends org.fogofwarlabs.sc4j.engine.client.hud.HudPart {
-  public abstract org.fogofwarlabs.sc4j.engine.player.Player getViewedPlayer();
+  public abstract org.fogofwarlabs.sc4j.engine.player.Player findViewedPlayer();
   public abstract void setViewedPlayer(org.fogofwarlabs.sc4j.engine.player.Player, java.lang.String);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay extends org.fogofwarlabs.sc4j.engine.client.hud.HudPart {
-  public abstract org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts getOrderTexts();
-  public abstract org.fogofwarlabs.sc4j.engine.player.Player getOverviewPlayer();
+  public abstract org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts findOrderTexts();
+  public abstract org.fogofwarlabs.sc4j.engine.player.Player findOverviewPlayer();
   public abstract void setOrderTexts(org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts);
   public abstract void setOverviewPlayer(org.fogofwarlabs.sc4j.engine.player.Player);
 }
@@ -1804,12 +1833,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel extend
   public boolean isPressable();
   public boolean isSolid();
   public org.fogofwarlabs.sc4j.engine.client.command.EditableSelection getSelection();
-  public org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts getOrderTexts();
+  public org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts findOrderTexts();
   public org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.command.EditableSelection, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.view.ContentNames, org.fogofwarlabs.sc4j.engine.client.hud.HudTexts);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public org.fogofwarlabs.sc4j.engine.client.view.GameView getView();
   public org.fogofwarlabs.sc4j.engine.entity.Unit findUnitAt(float, float);
-  public org.fogofwarlabs.sc4j.engine.player.Player getOverviewPlayer();
+  public org.fogofwarlabs.sc4j.engine.player.Player findOverviewPlayer();
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> CELL_GAP;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel>> SKIN;
   public void setOrderTexts(org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts);
@@ -1819,20 +1848,21 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel extend
 public class org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource implements org.fogofwarlabs.sc4j.engine.client.hud.CommandCardSource {
   protected org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource(org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource$Builder);
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.CommandButton> createButtons(org.fogofwarlabs.sc4j.engine.player.Player, java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit>, int);
-  public org.fogofwarlabs.sc4j.engine.client.command.CancelAction getCancelAction();
-  public org.fogofwarlabs.sc4j.engine.client.command.RallyAction getRallyAction();
+  public org.fogofwarlabs.sc4j.engine.client.command.CancelAction findCancelAction();
+  public org.fogofwarlabs.sc4j.engine.client.command.RallyAction findRallyAction();
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys getHotkeys();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource$Builder {
   public org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource build();
+  public org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource$Builder setCancellation(org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType);
   public org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource$Builder setHotkeys(org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys);
   public org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource$Builder setLocale(java.util.Locale);
   public org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource$Builder setOrderButtons(java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.OrderButton>);
   public org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource$Builder setProduction(org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType, org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType);
   public org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource$Builder setRallying(org.fogofwarlabs.sc4j.engine.production.SetRallyPointCommandType);
   public org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource$Builder setResearch(org.fogofwarlabs.sc4j.engine.production.ResearchTechCommandType, org.fogofwarlabs.sc4j.engine.production.ResearchUpgradeCommandType, org.fogofwarlabs.sc4j.engine.production.CancelResearchCommandType);
-  public org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource$Builder(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType, org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType, org.fogofwarlabs.sc4j.engine.client.view.ContentNames);
+  public org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource$Builder(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType, org.fogofwarlabs.sc4j.engine.client.view.ContentNames);
 }
 
 public class org.fogofwarlabs.sc4j.engine.client.hud.StandardHudLayout implements org.fogofwarlabs.sc4j.engine.client.hud.HudLayout {
@@ -1884,6 +1914,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector
   public long getTimeLimit();
   public org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector();
   public org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector(long, int);
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues savePresses(java.util.function.LongSupplier);
   public static final int DEFAULT_DISTANCE_LIMIT = 4;
   public static final long DEFAULT_TIME_LIMIT = 500l;
   public void setDistanceLimit(int);
@@ -1923,19 +1954,20 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.InputEvent {
   public int getKeyCharacter();
   public int getModifiers();
   public java.lang.String getText();
-  public java.util.List<java.nio.file.Path> getFiles();
-  public org.fogofwarlabs.sc4j.engine.client.host.TextComposition getComposition();
+  public java.util.List<org.fogofwarlabs.sc4j.base.file.LocalFile> getFiles();
+  public java.util.List<org.fogofwarlabs.sc4j.base.file.LocalFolder> getFolders();
+  public org.fogofwarlabs.sc4j.engine.client.host.TextComposition findComposition();
   public org.fogofwarlabs.sc4j.engine.client.input.InputEvent createAt(float, float);
   public org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type getType();
   public org.fogofwarlabs.sc4j.engine.client.input.Key getKey();
-  public org.fogofwarlabs.sc4j.engine.client.input.PointerButton getButton();
+  public org.fogofwarlabs.sc4j.engine.client.input.PointerButton findButton();
   public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createButtonPressed(org.fogofwarlabs.sc4j.engine.client.input.PointerButton, int, float, float, boolean);
   public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createButtonReleased(org.fogofwarlabs.sc4j.engine.client.input.PointerButton, int, float, float);
   public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createCharacterTyped(int);
-  public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createCompositionCanceled();
+  public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createCompositionCancelled();
   public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createCompositionChanged(org.fogofwarlabs.sc4j.engine.client.host.TextComposition);
   public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createCompositionCommitted(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createFilesDropped(java.util.List<java.nio.file.Path>, float, float);
+  public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createFilesDropped(java.util.List<org.fogofwarlabs.sc4j.base.file.LocalFile>, java.util.List<org.fogofwarlabs.sc4j.base.file.LocalFolder>, float, float);
   public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createKey(org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type, org.fogofwarlabs.sc4j.engine.client.input.Key, int);
   public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createKey(org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type, org.fogofwarlabs.sc4j.engine.client.input.Key, int, int);
   public static org.fogofwarlabs.sc4j.engine.client.input.InputEvent createPointerMoved(float, float);
@@ -1946,7 +1978,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type ext
   public static final org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type BUTTON_PRESSED;
   public static final org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type BUTTON_RELEASED;
   public static final org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type CHARACTER_TYPED;
-  public static final org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type COMPOSITION_CANCELED;
+  public static final org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type COMPOSITION_CANCELLED;
   public static final org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type COMPOSITION_CHANGED;
   public static final org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type COMPOSITION_COMMITTED;
   public static final org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type FILES_DROPPED;
@@ -1977,7 +2009,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.InputScript {
 public interface org.fogofwarlabs.sc4j.engine.client.input.InputScript$Sink {
   public abstract int getFramebufferHeight();
   public abstract int getFramebufferWidth();
-  public abstract void captureNext(java.nio.file.Path);
+  public abstract void captureNext(java.lang.String);
   public abstract void exit();
   public abstract void onCharacterTyped(int);
   public abstract void onKeyEvent(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
@@ -1988,11 +2020,13 @@ public interface org.fogofwarlabs.sc4j.engine.client.input.InputScript$Sink {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.input.Key extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.input.Key> {
+  public int findTypedCharacter(int);
   public int getDefaultCharacter();
   public int getDigit();
   public int getFunctionNumber();
   public int getKeypadDigit();
   public int getLetterIndex();
+  public java.lang.String getCode();
   public static final int DIGIT_COUNT = 10;
   public static final org.fogofwarlabs.sc4j.engine.client.input.Key A;
   public static final org.fogofwarlabs.sc4j.engine.client.input.Key APOSTROPHE;
@@ -2116,6 +2150,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.Key extends java.la
   public static final org.fogofwarlabs.sc4j.engine.client.input.Key Y;
   public static final org.fogofwarlabs.sc4j.engine.client.input.Key Z;
   public static org.fogofwarlabs.sc4j.engine.client.input.Key findOfCharacter(int);
+  public static org.fogofwarlabs.sc4j.engine.client.input.Key findOfCode(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.input.Key findOfName(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.client.input.Key ofDigit(int);
   public static org.fogofwarlabs.sc4j.engine.client.input.Key ofLetter(char);
   public static org.fogofwarlabs.sc4j.engine.client.input.Key valueOf(java.lang.String);
@@ -2155,6 +2191,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.KeyModifier extends
   public static final org.fogofwarlabs.sc4j.engine.client.input.KeyModifier NUM_LOCK;
   public static final org.fogofwarlabs.sc4j.engine.client.input.KeyModifier SHIFT;
   public static final org.fogofwarlabs.sc4j.engine.client.input.KeyModifier SUPER;
+  public static org.fogofwarlabs.sc4j.engine.client.input.KeyModifier findOfName(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.client.input.KeyModifier valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.client.input.KeyModifier[] values();
 }
@@ -2177,7 +2214,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.PointerCapture {
   public boolean isCaptured();
   public org.fogofwarlabs.sc4j.engine.client.host.PointerClip findClip();
   public org.fogofwarlabs.sc4j.engine.client.input.PointerCapture();
-  public org.fogofwarlabs.sc4j.engine.client.input.PointerDrag getDrag();
+  public org.fogofwarlabs.sc4j.engine.client.input.PointerDrag findDrag();
   public void begin(org.fogofwarlabs.sc4j.engine.client.input.PointerDrag);
   public void cancel();
 }
@@ -2221,6 +2258,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWind
   public boolean isMinimized();
   public boolean isPointerInside();
   public boolean isShown();
+  public boolean isYielding();
   public double getPointerX();
   public double getPointerY();
   public float getContentScale();
@@ -2231,9 +2269,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWind
   public int getWidth();
   public int getWindowedHeight();
   public int getWindowedWidth();
-  public java.lang.String getClipboardText();
+  public java.lang.String findClipboardText();
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface createCursorSurface();
-  public org.fogofwarlabs.sc4j.engine.client.host.PointerClip getPointerClip();
+  public org.fogofwarlabs.sc4j.engine.client.host.PointerClip findPointerClip();
   public org.fogofwarlabs.sc4j.engine.client.host.PointerMode getPointerMode();
   public org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod getTextInputMethod();
   public org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener);
@@ -2242,8 +2280,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWind
   public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod getTextInputMethod();
   public org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getGraphicsDevice();
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice getGraphicsDevice();
-  public org.fogofwarlabs.sc4j.manifest.settings.DisplayMode getDisplayMode();
-  public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode getVsync();
+  public org.fogofwarlabs.sc4j.manifest.settings.DisplayMode findDisplayMode();
+  public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode findVsync();
+  public void cancelCloseRequest();
   public void center();
   public void close();
   public void dropFiles(java.util.List<java.nio.file.Path>);
@@ -2258,6 +2297,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWind
   public void setPointerPosition(double, double);
   public void setVsync(org.fogofwarlabs.sc4j.manifest.settings.VsyncMode);
   public void setWindowedSize(int, int);
+  public void setYielding(boolean);
   public void show();
 }
 
@@ -2280,7 +2320,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInpu
   public boolean compose(org.fogofwarlabs.sc4j.engine.client.host.TextComposition);
   public boolean isEnabled();
   public int getCancelCount();
-  public java.util.Locale getCompositionLocale();
+  public java.util.Locale findCompositionLocale();
   public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod();
   public void cancelComposition();
   public void setCompositionLocale(java.util.Locale);
@@ -2443,14 +2483,14 @@ public class org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture impleme
   public int getRowCount();
   public int getSmoothingPasses();
   public int getTexelsPerCell();
-  public long getFadeMilliseconds();
+  public long getFadeMillis();
   public org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture(org.fogofwarlabs.sc4j.engine.client.render.Canvas, int, int, int, org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture$TexelPainter);
   public org.fogofwarlabs.sc4j.engine.client.render.TextureSampling getSampling();
   public void close();
   public void draw(float, float, float, float);
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Affine2);
   public void invalidate();
-  public void setFadeMilliseconds(long);
+  public void setFadeMillis(long);
   public void setSampling(org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
   public void setSmoothingPasses(int);
   public void setTarget(int, int, float);
@@ -2611,7 +2651,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.RenderTarget extends
   public abstract boolean isWindow();
   public abstract int getHeight();
   public abstract int getWidth();
-  public abstract org.fogofwarlabs.sc4j.engine.client.render.Texture getColorTarget(int);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.Texture findColorTarget(int);
   public abstract void close();
   public abstract void readPixels(int, int, int, int, int, java.nio.ByteBuffer);
   public abstract void setColorTarget(int, org.fogofwarlabs.sc4j.engine.client.render.Texture);
@@ -2891,7 +2931,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMater
   public abstract java.lang.String getName();
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.client.render.material.MaterialPass> getPasses();
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSlot> getSlots();
-  public abstract org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial getFallback();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial findFallback();
   public abstract org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet getRoles();
   public default org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSlot findSlot(org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole);
 }
@@ -3242,7 +3282,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSetti
   public static final java.time.Duration DEFAULT_FRAME_COMMIT_BUDGET;
   public static final long DEFAULT_STAGED_BYTE_LIMIT = 536870912l;
   public static org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings createDefault();
-  public static org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder builder();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder {
@@ -3251,6 +3290,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSetti
   public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder setPrepareParallelism(int);
   public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder setSharedContextUsed(boolean);
   public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder setStagedByteLimit(long);
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState> {
@@ -3270,10 +3310,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadStati
   public int getPreparingCount();
   public int getQueuedCount();
   public java.lang.String toString();
-  public long getCommitNanoseconds();
+  public long getCommitNanos();
   public long getCommittedCount();
   public long getFailedCount();
-  public long getFrameCommitNanoseconds();
+  public long getFrameCommitNanos();
   public long getStagedBytes();
   public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadStatistics(int, int, int, long, long, long, long, long);
 }
@@ -3297,7 +3337,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.scene.LoadingService {
   public boolean isLoading();
   public float getProgress();
   public float getQueueProgress();
-  public java.lang.String getTitle();
+  public java.lang.String findTitle();
   public org.fogofwarlabs.sc4j.engine.client.scene.LoadingService();
   public void advance(long);
   public void cancel();
@@ -3322,9 +3362,9 @@ public interface org.fogofwarlabs.sc4j.engine.client.scene.Scene<C, S> {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher<C, S, T extends org.fogofwarlabs.sc4j.engine.client.scene.Scene<C, S>> {
-  public T getCoveredScene();
-  public T getPendingScene();
-  public T getScene();
+  public T findCoveredScene();
+  public T findPendingScene();
+  public T findScene();
   public T requireScene();
   public boolean cover(T);
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
@@ -3346,6 +3386,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher$Listene
   public abstract void onOpenFailed(T, java.lang.Exception);
   public abstract void onSwitched(T, T);
   public default void onCoveredSwitched(T, T);
+  public default void onOpening(T);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.scene.SceneTransition<S> {
@@ -3445,13 +3486,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.text.StyledText {
   public org.fogofwarlabs.sc4j.engine.client.text.StyledText substring(int, int);
   public static final org.fogofwarlabs.sc4j.engine.client.text.StyledText EMPTY;
   public static org.fogofwarlabs.sc4j.engine.client.text.StyledText of(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.text.StyledText$Builder builder();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.text.StyledText$Builder {
   public org.fogofwarlabs.sc4j.engine.client.text.StyledText build();
   public org.fogofwarlabs.sc4j.engine.client.text.StyledText$Builder append(java.lang.CharSequence);
   public org.fogofwarlabs.sc4j.engine.client.text.StyledText$Builder append(java.lang.CharSequence, int);
+  public org.fogofwarlabs.sc4j.engine.client.text.StyledText$Builder();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.text.TextColorHook {
@@ -3463,7 +3504,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.text.TextColorHook {
 public final class org.fogofwarlabs.sc4j.engine.client.text.TextColorTable implements org.fogofwarlabs.sc4j.engine.client.text.TextColorHook {
   public boolean isColorCode(int);
   public int getColor(int, int, int, int);
-  public static org.fogofwarlabs.sc4j.engine.client.text.TextColorTable$Builder builder();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.text.TextColorTable$Builder {
@@ -3471,6 +3511,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.text.TextColorTable$Build
   public org.fogofwarlabs.sc4j.engine.client.text.TextColorTable$Builder setColor(int, int);
   public org.fogofwarlabs.sc4j.engine.client.text.TextColorTable$Builder setLineColorCode(int);
   public org.fogofwarlabs.sc4j.engine.client.text.TextColorTable$Builder setRestoreCode(int);
+  public org.fogofwarlabs.sc4j.engine.client.text.TextColorTable$Builder();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.text.TextCutUtils {
@@ -3496,8 +3537,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.text.TextStyle {
   public org.fogofwarlabs.sc4j.engine.client.text.TextColorHook getColors();
   public static final float UNIT_SCALE = 1.0f;
   public static final org.fogofwarlabs.sc4j.engine.client.text.TextStyle DEFAULT;
-  public static org.fogofwarlabs.sc4j.engine.client.text.TextStyle$Builder builder();
-  public static org.fogofwarlabs.sc4j.engine.client.text.TextStyle$Builder builder(org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.text.TextStyle$Builder {
@@ -3506,6 +3545,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.text.TextStyle$Builder {
   public org.fogofwarlabs.sc4j.engine.client.text.TextStyle$Builder setKerning(boolean);
   public org.fogofwarlabs.sc4j.engine.client.text.TextStyle$Builder setPixelSnapped(boolean);
   public org.fogofwarlabs.sc4j.engine.client.text.TextStyle$Builder setScale(float);
+  public org.fogofwarlabs.sc4j.engine.client.text.TextStyle$Builder();
+  public org.fogofwarlabs.sc4j.engine.client.text.TextStyle$Builder(org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.text.TextSubstitutionHook {
@@ -3526,7 +3567,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.Button extends org.fogofwarl
   public final boolean isPressActivated();
   public final boolean isSelected();
   public final int getIconTeamColor();
-  public final org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon getIcon();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon findIcon();
   public final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.ButtonStyle> getStyleKey();
   public final void setAvailable(boolean);
   public final void setIcon(org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon);
@@ -3557,6 +3598,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.ChatLogBox extends org
   public org.fogofwarlabs.sc4j.engine.client.ui.ChatLogBox(int);
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
   public void addLine(java.lang.String, int);
+  public void addLine(org.fogofwarlabs.sc4j.engine.client.text.StyledText, int);
   public void clear();
 }
 
@@ -3567,7 +3609,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.CheckBox extends org.fogofwa
   public boolean isPressable();
   public final boolean isChecked();
   public final boolean isOption();
-  public final java.lang.String getGroup();
+  public final java.lang.String findGroup();
   public final void setChecked(boolean);
   public final void setGroup(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.client.ui.CheckBox(java.lang.String, boolean);
@@ -3582,7 +3624,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.ComboBox extends org.fogofwa
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void onFocusLost();
   protected void onPointerMoved(float, float);
-  protected void onPressCanceled();
+  protected void onPressCancelled();
   public boolean activate();
   public boolean contains(float, float);
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
@@ -3608,7 +3650,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.Container extends org.fogofw
   protected void onBoundsChanged();
   public final boolean remove(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
   public final java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.Widget> getChildren();
-  public final org.fogofwarlabs.sc4j.engine.client.ui.Layout getLayout();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.Layout findLayout();
   public final void add(int, org.fogofwarlabs.sc4j.engine.client.ui.Widget);
   public final void add(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
   public final void arrange();
@@ -3618,6 +3660,8 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.Container extends org.fogofw
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.FieldSkinUtils {
+  public static final float CARET_WIDTH = 1.0f;
+  public static float drawEditedText(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditModel, int, float, float, int, int);
   public static float getInset(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float);
   public static float getRowHeight(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
   public static void drawBackground(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float, float, float);
@@ -3646,7 +3690,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.KeyCaptureField extends org.
   public boolean isFocusable();
   public boolean isPressable();
   public final boolean isWaiting();
-  public final org.fogofwarlabs.sc4j.engine.client.input.Hotkey getCapturedKey();
+  public final org.fogofwarlabs.sc4j.engine.client.input.Hotkey findCapturedKey();
   public final void setCapturedKey(org.fogofwarlabs.sc4j.engine.client.input.Hotkey);
   public org.fogofwarlabs.sc4j.engine.client.ui.KeyCaptureField();
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
@@ -3729,7 +3773,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.client.ui.ListWidget<T> exten
 
 public class org.fogofwarlabs.sc4j.engine.client.ui.Panel extends org.fogofwarlabs.sc4j.engine.client.ui.Container {
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
-  public final org.fogofwarlabs.sc4j.engine.client.render.Texture getImage();
+  public final org.fogofwarlabs.sc4j.engine.client.render.Texture findImage();
   public final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle> getStyleKey();
   public final void setImage(org.fogofwarlabs.sc4j.engine.client.render.Texture);
   public final void setStyleKey(org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle>);
@@ -3756,7 +3800,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar extends org.fogofw
   protected boolean onReleased(float, float, boolean);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void onDragged(float, float);
-  protected void onPressCanceled();
+  protected void onPressCancelled();
   public boolean activate();
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
   public boolean handleWheel(int);
@@ -3797,7 +3841,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.Slider extends org.fogofwarl
   protected boolean onReleased(float, float, boolean);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void onDragged(float, float);
-  protected void onPressCanceled();
+  protected void onPressCancelled();
   public boolean activate();
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
   public boolean handleWheel(int);
@@ -3869,7 +3913,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.TableRow {
   public java.lang.String toString();
   public java.util.List<java.lang.String> getCells();
   public org.fogofwarlabs.sc4j.engine.client.ui.TableRow(java.util.List<java.lang.String>, int, org.fogofwarlabs.sc4j.net.LatencyClass);
-  public org.fogofwarlabs.sc4j.net.LatencyClass getLatency();
+  public org.fogofwarlabs.sc4j.net.LatencyClass findLatency();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment> {
@@ -3881,19 +3925,25 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment extends 
 }
 
 public class org.fogofwarlabs.sc4j.engine.client.ui.TextInput extends org.fogofwarlabs.sc4j.engine.client.ui.TextWidget {
+  protected boolean onPressed(float, float);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  protected void onDragged(float, float);
   protected void onFocusLost();
   public boolean activate();
   public boolean handleCharacter(int);
-  public boolean handleCompositionCanceled();
+  public boolean handleCompositionCancelled();
   public boolean handleCompositionChanged(org.fogofwarlabs.sc4j.engine.client.host.TextComposition);
   public boolean handleCompositionCommitted(java.lang.String);
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
+  public boolean handleKeyPressed(org.fogofwarlabs.sc4j.engine.client.input.Key, int);
   public boolean isFocusable();
   public boolean isPressable();
   public boolean isTextInput();
   public final int getCursor();
-  public final org.fogofwarlabs.sc4j.engine.client.host.TextComposition getComposition();
+  public final int getScroll();
+  public final int getSelectionEnd();
+  public final int getSelectionStart();
+  public final org.fogofwarlabs.sc4j.engine.client.host.TextComposition findComposition();
   public org.fogofwarlabs.sc4j.engine.client.ui.TextInput(int);
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.TextInput>> SKIN;
@@ -3906,7 +3956,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.client.ui.TextWidget extends 
   public final boolean isDefault();
   public final int getTextColor(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
   public final java.lang.String getText();
-  public final org.fogofwarlabs.sc4j.engine.client.input.Key getHotkey();
+  public final org.fogofwarlabs.sc4j.engine.client.input.Key findHotkey();
   public final org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment getTextAlignment();
   public final void drawText(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, java.lang.String, float, float, float, float, int);
   public final void setCancel(boolean);
@@ -3981,13 +4031,15 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public final org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$MoveRouting getMoveRouting();
   public final org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$Placement getPlacement();
   public final org.fogofwarlabs.sc4j.engine.client.ui.UiSpace findSpace();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.Widget findFocused();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.Widget findHovered();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.Widget findPressed();
   public final org.fogofwarlabs.sc4j.engine.client.ui.Widget findSolidAt(float, float);
-  public final org.fogofwarlabs.sc4j.engine.client.ui.Widget getFocused();
-  public final org.fogofwarlabs.sc4j.engine.client.ui.Widget getHovered();
-  public final org.fogofwarlabs.sc4j.engine.client.ui.Widget getPressed();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard getClipboard();
   public final org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme getTheme();
   public final void cancelPress();
   public final void place(float, float);
+  public final void setClipboard(org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard);
   public final void setFocused(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
   public final void setHovered(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
   public final void setHoveringWhilePressed(boolean);
@@ -4031,9 +4083,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack {
   public int getMinimumWidth();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.UiLayer> getLayers();
   public org.fogofwarlabs.sc4j.engine.client.input.PointerCapture getPointerCapture();
-  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getModal();
-  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getTop();
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer findModal();
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer findTop();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack();
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack(org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard);
+  public org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard getClipboard();
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.UiSpace);
@@ -4061,15 +4115,15 @@ public abstract class org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected void onDragged(float, float);
   protected void onFocusLost();
   protected void onPointerMoved(float, float);
-  protected void onPressCanceled();
+  protected void onPressCancelled();
   protected void onReplacing(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
   public boolean activate();
   public boolean contains(float, float);
   public boolean handleCharacter(int);
-  public boolean handleCompositionCanceled();
+  public boolean handleCompositionCancelled();
   public boolean handleCompositionChanged(org.fogofwarlabs.sc4j.engine.client.host.TextComposition);
   public boolean handleCompositionCommitted(java.lang.String);
-  public boolean handleFilesDropped(java.util.List<java.nio.file.Path>);
+  public boolean handleFilesDropped(java.util.List<org.fogofwarlabs.sc4j.base.file.LocalFile>, java.util.List<org.fogofwarlabs.sc4j.base.file.LocalFolder>);
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
   public boolean handleKeyPressed(org.fogofwarlabs.sc4j.engine.client.input.Key, int);
   public boolean handleWheel(int);
@@ -4095,16 +4149,16 @@ public abstract class org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   public final float getX();
   public final float getY();
   public final int getId();
-  public final java.lang.String getName();
-  public final org.fogofwarlabs.sc4j.engine.client.ui.Container getParent();
-  public final org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
+  public final java.lang.String findName();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.Container findParent();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.UiLayer findLayer();
   public final void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   public final void setBounds(float, float, float, float);
   public final void setEnabled(boolean);
   public final void setId(int);
   public final void setName(java.lang.String);
   public final void setVisible(boolean);
-  public org.fogofwarlabs.sc4j.engine.client.input.Key getHotkey();
+  public org.fogofwarlabs.sc4j.engine.client.input.Key findHotkey();
   public org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme getTheme();
   public static final int NO_ID = -1;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> FIELD_PADDING;
@@ -4136,14 +4190,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefi
   public int getWidth();
   public int getX();
   public int getY();
-  public java.lang.String getName();
-  public java.lang.String getText();
+  public java.lang.String findName();
+  public java.lang.String findText();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition> getChildren();
   public java.util.Set<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?>> getProperties();
   public org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment getTextAlignment();
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder toBuilder();
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind getKind();
-  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder builder(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder {
@@ -4155,6 +4208,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefi
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder setName(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder setText(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder setTextAlignment(org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind {
@@ -4165,7 +4219,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind(java.lang.String, java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?>>);
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind(java.lang.String, java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?>>, org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory);
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?> findProperty(java.lang.String);
-  public org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory getFactory();
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory findFactory();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry {
@@ -4384,6 +4438,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey exte
   public static final org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey HOME;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey LEFT;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey RIGHT;
+  public static org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey ofKey(org.fogofwarlabs.sc4j.engine.client.input.Key);
   public static org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey[] values();
 }
@@ -4400,8 +4455,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditModel {
   public int getMaximumLength();
   public int getSelectionEnd();
   public int getSelectionStart();
+  public int getShownCaret();
+  public java.lang.String getShownText();
   public java.lang.String getText();
-  public org.fogofwarlabs.sc4j.engine.client.host.TextComposition getComposition();
+  public org.fogofwarlabs.sc4j.engine.client.host.TextComposition findComposition();
   public org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditModel(java.lang.String, int, java.lang.String);
   public static final int MAXIMUM_UNDO_STEPS = 64;
   public static final int UNLIMITED = 2147483647;
@@ -4493,13 +4550,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.theme.PictureBoxStyle 
   public org.fogofwarlabs.sc4j.engine.client.ui.theme.PictureBoxStyle(org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer, org.fogofwarlabs.sc4j.engine.resource.graphics.Picture);
   public org.fogofwarlabs.sc4j.engine.client.ui.theme.PictureBoxStyle(org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer, org.fogofwarlabs.sc4j.engine.resource.graphics.Picture, int);
   public org.fogofwarlabs.sc4j.engine.client.ui.theme.PictureBoxStyle(org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer, org.fogofwarlabs.sc4j.engine.resource.graphics.Picture, org.fogofwarlabs.sc4j.engine.resource.graphics.Picture, org.fogofwarlabs.sc4j.engine.client.render.SliceFill, int);
-  public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture getFill();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findFill();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture getPicture();
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, float, float, float, float);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<T> {
-  public T getDefaultValue();
+  public T findDefaultValue();
   public java.lang.String getName();
   public java.lang.String toString();
   public static <T> org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<T> of(java.lang.String, T);
@@ -4512,13 +4569,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme {
   public int getColor(org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer>);
   public org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme$Builder toBuilder();
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme EMPTY;
-  public static org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme$Builder builder();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme$Builder {
   public <T> org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme$Builder set(org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<T>, T);
   public org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme build();
   public org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme$Builder clear(org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<?>);
+  public org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme$Builder();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.theme.ThemeTable {
@@ -4556,7 +4613,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder {
 
 public interface org.fogofwarlabs.sc4j.engine.client.video.VideoStream extends java.lang.AutoCloseable {
   public abstract boolean isFinished();
-  public abstract byte[] readAudio(long);
   public abstract byte[] readFrameAt(long);
   public abstract byte[] readNextFrame();
   public abstract byte[] readNextLoopedFrame();
@@ -4564,8 +4620,9 @@ public interface org.fogofwarlabs.sc4j.engine.client.video.VideoStream extends j
   public abstract int getAudioSampleRate();
   public abstract int getHeight();
   public abstract int getWidth();
-  public abstract long getFrameMilliseconds();
-  public abstract long getLastFrameMilliseconds();
+  public abstract long getFrameMillis();
+  public abstract long getLastFrameMillis();
+  public abstract org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip readAudio(long);
   public abstract void close();
 }
 
@@ -4615,7 +4672,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.GameView {
   public abstract org.fogofwarlabs.sc4j.engine.client.view.UnitView getUnitView(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findUnitAt(int, int);
   public abstract org.fogofwarlabs.sc4j.engine.game.PlayerRelations getRelations();
-  public abstract org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
+  public abstract org.fogofwarlabs.sc4j.engine.player.Player findLocalPlayer();
   public abstract org.fogofwarlabs.sc4j.engine.terrain.GameTerrain getTerrain();
   public abstract void findUnits(int, int, int, int, java.util.Collection<org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public default int getMapHeight();
@@ -4630,7 +4687,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.PlayerView {
   public int getColorIndex();
   public java.lang.String toString();
   public org.fogofwarlabs.sc4j.engine.client.view.PlayerView(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.Faction, org.fogofwarlabs.sc4j.engine.game.Team, org.fogofwarlabs.sc4j.engine.game.ControllerKind, int, int);
-  public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction();
+  public org.fogofwarlabs.sc4j.engine.content.type.Faction findFaction();
   public org.fogofwarlabs.sc4j.engine.game.ControllerKind getControllerKind();
   public org.fogofwarlabs.sc4j.engine.game.Team getTeam();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
@@ -4649,8 +4706,8 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.ProjectileView {
   public abstract int getVisualFrame();
   public abstract int getX();
   public abstract int getY();
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.MotionProfile getMotionProfile();
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.VisualType getVisualType();
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.MotionProfile findMotionProfile();
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.VisualType findVisualType();
   public abstract org.fogofwarlabs.sc4j.engine.entity.Projectile getProjectile();
   public abstract org.fogofwarlabs.sc4j.engine.movement.Direction getHeading();
 }
@@ -4662,14 +4719,14 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.RallyPointView extends
 
 public interface org.fogofwarlabs.sc4j.engine.client.view.ResearchView extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet {
   public abstract float getProgress();
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.ContentType getResearchedType();
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.ContentType findResearchedType();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.view.ResourceView extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet {
   public abstract int getCarriedAmount();
   public abstract int getHeldAmount();
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getCarriedKind();
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getHeldKind();
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.ResourceKind findCarriedKind();
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.ResourceKind findHeldKind();
 }
 
 public class org.fogofwarlabs.sc4j.engine.client.view.StandardCargoView implements org.fogofwarlabs.sc4j.engine.client.view.CargoView {
@@ -4723,8 +4780,8 @@ public class org.fogofwarlabs.sc4j.engine.client.view.StandardGameView implement
   public org.fogofwarlabs.sc4j.engine.client.view.UnitView getUnitView(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.entity.Unit findUnitAt(int, int);
   public org.fogofwarlabs.sc4j.engine.game.PlayerRelations getRelations();
+  public org.fogofwarlabs.sc4j.engine.player.Player findLocalPlayer();
   public org.fogofwarlabs.sc4j.engine.player.Player findViewedPlayer();
-  public org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
   public org.fogofwarlabs.sc4j.engine.production.PlacementRules findPlacementRules();
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain getTerrain();
   public static final java.util.List<java.lang.Integer> DEFAULT_TEAM_COLORS;
@@ -4764,7 +4821,7 @@ public class org.fogofwarlabs.sc4j.engine.client.view.StandardResearchView imple
   protected org.fogofwarlabs.sc4j.engine.client.view.StandardResearchView(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.production.ResearchSystem);
   public boolean isPresent();
   public float getProgress();
-  public org.fogofwarlabs.sc4j.engine.content.type.ContentType getResearchedType();
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentType findResearchedType();
   public static org.fogofwarlabs.sc4j.engine.client.view.ResearchView create(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
@@ -4773,8 +4830,8 @@ public class org.fogofwarlabs.sc4j.engine.client.view.StandardResourceView imple
   public boolean isPresent();
   public int getCarriedAmount();
   public int getHeldAmount();
-  public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getCarriedKind();
-  public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getHeldKind();
+  public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind findCarriedKind();
+  public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind findHeldKind();
   public static org.fogofwarlabs.sc4j.engine.client.view.ResourceView create(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
@@ -4806,17 +4863,17 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.UnitView {
   public abstract int getVisualFrame();
   public abstract int getX();
   public abstract int getY();
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType();
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.UnitType getType();
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.VisualType getVisualType();
-  public abstract org.fogofwarlabs.sc4j.engine.entity.Unit getOrderTarget();
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.OrderType findOrderType();
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.UnitType findType();
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.VisualType findVisualType();
+  public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findOrderTarget();
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public abstract org.fogofwarlabs.sc4j.engine.movement.Direction getHeading();
-  public abstract org.fogofwarlabs.sc4j.engine.player.Player getOwner();
+  public abstract org.fogofwarlabs.sc4j.engine.player.Player findOwner();
   public default <T extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet> T find(org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<T>);
   public default boolean hasTag(org.fogofwarlabs.sc4j.engine.content.type.UnitTag);
   public default java.util.List<org.fogofwarlabs.sc4j.engine.order.QueuedOrder> getQueuedOrders();
-  public default org.fogofwarlabs.sc4j.engine.content.type.AnimationKind getAnimationKind();
+  public default org.fogofwarlabs.sc4j.engine.content.type.AnimationKind findAnimationKind();
   public default org.fogofwarlabs.sc4j.engine.content.type.MovementLayer findMovementLayer();
 }
 
@@ -4830,7 +4887,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<T extends 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
   public int getSmoothingPasses();
   public int getTexelsPerCell();
-  public long getFadeMilliseconds();
+  public long getFadeMillis();
   public org.fogofwarlabs.sc4j.engine.client.render.TextureSampling getSampling();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView);
   public org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, int, int);
@@ -4843,7 +4900,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer impl
   public static void writeSight(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture, boolean);
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
-  public void setFadeMilliseconds(long);
+  public void setFadeMillis(long);
   public void setSampling(org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
   public void setSmoothingPasses(int);
   public void setTexelsPerCell(int);
@@ -4855,13 +4912,19 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime {
   public boolean isPaused();
   public int getGameTicks();
   public int getInterfaceTicks();
-  public long getMilliseconds();
+  public long getMillis();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime();
   public void setGameTicks(int);
   public void setInterfaceTicks(int);
   public void setJumped(boolean);
-  public void setMilliseconds(long);
+  public void setMillis(long);
   public void setPaused(boolean);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.world.layer.GroundLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.GroundLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors);
+  public void close();
+  public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost {
@@ -4874,10 +4937,10 @@ public class org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer impl
   public int getCenterX();
   public int getCenterY();
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkSite();
-  public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost getGhost();
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost findGhost();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker);
   public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker, org.fogofwarlabs.sc4j.engine.client.command.Selection);
-  public org.fogofwarlabs.sc4j.engine.content.type.UnitType getType();
+  public org.fogofwarlabs.sc4j.engine.content.type.UnitType findType();
   public org.fogofwarlabs.sc4j.engine.entity.Unit findBuilder();
   public static final int BLOCKED_GHOST_COLOR = -8355680;
   public static final int GHOST_COLOR = -96;
@@ -4948,12 +5011,6 @@ public class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors {
   public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors(int[], int);
   public static int[] findPixelTiles(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, int, int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
-  public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors);
-  public void close();
-  public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainTileCache implements org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener,java.lang.AutoCloseable {
@@ -5310,21 +5367,21 @@ public class org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticle
   public int getBudget();
   public int getEmitterCount();
   public int getParticleCount();
-  public long getHoldMilliseconds();
+  public long getHoldMillis();
   public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter createEmitter(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, long);
   public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter play(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, float, float, float);
   public org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleEmitter createEmitter(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, long);
   public org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleEmitter play(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, float, float, float);
   public org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleSystem(int, long);
-  public static final long DEFAULT_HOLD_MILLISECONDS = 150l;
-  public static final long LONGEST_FRAME_MILLISECONDS = 250l;
-  public static final long LONGEST_STEP_MILLISECONDS = 50l;
+  public static final long DEFAULT_HOLD_MILLIS = 150l;
+  public static final long LONGEST_FRAME_MILLIS = 250l;
+  public static final long LONGEST_STEP_MILLIS = 50l;
   public void advance(long);
   public void clear();
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
   public void removeEmitter(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter);
-  public void setHoldMilliseconds(long);
+  public void setHoldMillis(long);
   public void setWind(float, float);
   public void update(org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime);
 }

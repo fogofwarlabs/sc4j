@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.api;
 
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.jetbrains.annotations.NotNull;
 
 /**

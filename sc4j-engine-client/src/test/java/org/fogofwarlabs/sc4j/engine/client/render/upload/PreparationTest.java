@@ -72,7 +72,7 @@ final class PreparationTest {
         SheetPreparation preparation = new SheetPreparation(sheet, RoleSet.of(LayerRoles.COLOR, LayerRoles.TEAM_MASK, LayerRoles.SHADOW),
                                                             SheetTextureOptions.of(TextureSampling.NEAREST));
         long colorBytes = picture.getColor().getLevel(0).getByteSize();
-        long maskBytes = Objects.requireNonNull(picture.getTeamMask()).getLevel(0).getByteSize();
+        long maskBytes = Objects.requireNonNull(picture.findTeamMask()).getLevel(0).getByteSize();
 
         Assertions.assertEquals(colorBytes + maskBytes, preparation.getEstimatedBytes());
 

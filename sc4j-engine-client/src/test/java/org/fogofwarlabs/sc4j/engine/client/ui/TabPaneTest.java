@@ -17,7 +17,7 @@ final class TabPaneTest {
 
     @Test
     void the_pane_shows_the_page_of_the_selected_tab_only() {
-        UiLayer layer = new UiLayer("tabs", Theme.builder().set(TabPane.BAR_HEIGHT, BAR_HEIGHT).build(), false);
+        UiLayer layer = new UiLayer("tabs", new Theme.Builder().set(TabPane.BAR_HEIGHT, BAR_HEIGHT).build(), false);
         TabPane pane = new TabPane();
         Panel sound = new Panel();
         Panel display = new Panel();

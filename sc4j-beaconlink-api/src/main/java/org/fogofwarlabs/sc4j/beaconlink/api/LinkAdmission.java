@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  * rules a game keeps beyond the join check of the session identity and the password, such as a member cap or data the
  * game assigns each member, for example its address in the game. An admitted participant joins the network's overlay; a refused
  * participant's channel is closed with the refusal ({@link ParticipantChannel#refuse}), which its join reports as
- * {@link ChannelFailure#JOIN_REFUSED} with the refusal ({@link LinkRoomJoin#getRefusal()}). The channel of an admitted participant the overlay
+ * {@link ChannelFailure#JOIN_REFUSED} with the refusal ({@link LinkRoomJoin#findRefusal()}). The channel of an admitted participant the overlay
  * cannot take is closed ({@link #onAdmissionFailed}).
  */
 @FunctionalInterface

@@ -48,15 +48,15 @@ final class StandardSoundEffectsTest {
 
         Assertions.assertEquals(0, sounds.getTick());
         Assertions.assertEquals(4, sounds.getCount());
-        Assertions.assertSame(first, sounds.getSource(0));
+        Assertions.assertSame(first, sounds.findSource(0));
         Assertions.assertSame(CLICK, sounds.getSound(0));
         Assertions.assertEquals(FIRST_X, sounds.getX(0));
         Assertions.assertEquals(FIRST_Y, sounds.getY(0));
         Assertions.assertSame(BELL, sounds.getSound(1));
-        Assertions.assertSame(second, sounds.getSource(2));
+        Assertions.assertSame(second, sounds.findSource(2));
         Assertions.assertEquals(SECOND_X, sounds.getX(3));
         Assertions.assertEquals(SECOND_Y, sounds.getY(3));
-        Assertions.assertNull(sounds.getValues(0), "the sounds of the default effects carry no values");
+        Assertions.assertNull(sounds.findValues(0), "the sounds of the default effects carry no values");
 
         simulation.tick();
 
@@ -66,7 +66,7 @@ final class StandardSoundEffectsTest {
         sounds.clear();
 
         Assertions.assertEquals(0, sounds.getCount());
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> sounds.getSource(0));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> sounds.findSource(0));
     }
 
     @Test
@@ -79,15 +79,15 @@ final class StandardSoundEffectsTest {
         simulation.tick();
 
         Assertions.assertEquals(2, sounds.getCount());
-        Assertions.assertNull(sounds.getValues(0));
-        Assertions.assertEquals(0, sounds.getValues(1), "the value taker reads the game in the tick that raises the sound");
+        Assertions.assertNull(sounds.findValues(0));
+        Assertions.assertEquals(0, sounds.findValues(1), "the value taker reads the game in the tick that raises the sound");
 
         simulation.tick();
 
-        Assertions.assertEquals(1, sounds.getValues(1));
+        Assertions.assertEquals(1, sounds.findValues(1));
 
         sounds.clear();
 
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> sounds.getValues(0));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> sounds.findValues(0));
     }
 }

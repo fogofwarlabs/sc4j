@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.net.transport;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.udp.EndpointSettings;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -19,7 +20,7 @@ import java.util.concurrent.TimeUnit;
  * {@value #DELIVERY_WAIT_MILLIS} ms counts as lost; a later step still takes it in if it arrives.
  */
 public final class SteppedUdpNetwork {
-    private static final @NotNull InetSocketAddress LOOPBACK = new InetSocketAddress("127.0.0.1", 0);
+    private static final @NotNull NetworkAddress LOOPBACK = NetworkAddress.parse("127.0.0.1", 0);
     private static final long DELIVERY_WAIT_MILLIS = 2000L;
     private static final int MAXIMUM_DATAGRAM_LENGTH = 65_535;
 
@@ -28,9 +29,9 @@ public final class SteppedUdpNetwork {
      */
     private static final class Arrival {
         private final byte @NotNull [] bytes;
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
 
-        private Arrival(byte @NotNull [] bytes, @NotNull InetSocketAddress source) {
+        private Arrival(byte @NotNull [] bytes, @NotNull NetworkAddress source) {
             this.bytes  = bytes;
             this.source = source;
         }
@@ -41,15 +42,16 @@ public final class SteppedUdpNetwork {
      */
     private static final class SteppedEndpoint implements DatagramEndpoint {
         private final @NotNull DatagramEndpoint endpoint;
-        private final @NotNull InetSocketAddress localAddress;
-        private final @NotNull Map<@NotNull InetSocketAddress, @NotNull Integer> sentCounts;
+        private final @NotNull NetworkAddress localAddress;
+        private final @NotNull Map<@NotNull NetworkAddress, @NotNull Integer> sentCounts;
 
         private final @NotNull ByteBuffer takeInBuffer;
 
         private final @NotNull Deque<@NotNull Arrival> arrivals;
         private int accountedCount;
 
-        private SteppedEndpoint(@NotNull DatagramEndpoint endpoint, @NotNull Map<@NotNull InetSocketAddress, @NotNull Integer> sentCounts) throws IOException {
+        private SteppedEndpoint(@NotNull DatagramEndpoint endpoint,
+                                @NotNull Map<@NotNull NetworkAddress, @NotNull Integer> sentCounts) throws IOException {
             this.endpoint     = endpoint;
             this.localAddress = endpoint.getLocalAddress();
             this.sentCounts   = sentCounts;
@@ -65,7 +67,7 @@ public final class SteppedUdpNetwork {
          * @throws IOException if the endpoint is closed
          */
         @Override
-        public @NotNull InetSocketAddress getLocalAddress() throws IOException {
+        public @NotNull NetworkAddress getLocalAddress() throws IOException {
             return this.endpoint.getLocalAddress();
         }
 
@@ -86,7 +88,7 @@ public final class SteppedUdpNetwork {
          * @throws IOException if the link is closed or the datagram cannot be sent
          */
         @Override
-        public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
+        public void send(@NotNull ByteBuffer datagram, @NotNull NetworkAddress target) throws IOException {
             this.endpoint.send(datagram, target);
             this.sentCounts.merge(target, 1, Integer::sum);
         }
@@ -100,7 +102,7 @@ public final class SteppedUdpNetwork {
          * @throws IOException if the endpoint is closed
          */
         @Override
-        public @Nullable InetSocketAddress receive(@NotNull ByteBuffer buffer) throws IOException {
+        public @Nullable NetworkAddress receive(@NotNull ByteBuffer buffer) throws IOException {
             Arrival arrival = this.arrivals.poll();
 
             if (arrival == null) {
@@ -120,7 +122,7 @@ public final class SteppedUdpNetwork {
          */
         private boolean takeIn() throws IOException {
             while (true) {
-                InetSocketAddress source = this.endpoint.receive(this.takeInBuffer.clear());
+                NetworkAddress source = this.endpoint.receive(this.takeInBuffer.clear());
 
                 if (source == null) {
                     return this.accountedCount >= this.sentCounts.getOrDefault(this.localAddress, 0);
@@ -153,7 +155,7 @@ public final class SteppedUdpNetwork {
     }
 
 
-    private final @NotNull Map<@NotNull InetSocketAddress, @NotNull Integer> sentCounts;
+    private final @NotNull Map<@NotNull NetworkAddress, @NotNull Integer> sentCounts;
     private final @NotNull List<@NotNull SteppedEndpoint> endpoints;
 
     /**
@@ -171,7 +173,7 @@ public final class SteppedUdpNetwork {
      * @throws IOException if no port can be bound
      */
     public @NotNull DatagramEndpoint open() throws IOException {
-        DatagramEndpoint endpoint = UdpDatagramEndpoint.open(LOOPBACK);
+        DatagramEndpoint endpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(LOOPBACK).build());
         SteppedEndpoint stepped;
 
         try {

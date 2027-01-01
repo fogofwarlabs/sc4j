@@ -1,15 +1,15 @@
 package org.fogofwarlabs.sc4j.testmod;
 
-import org.fogofwarlabs.sc4j.engine.mod.HeadlessTask;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.mod.ModTask;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A headless task of a test mod, named {@value #NAME}, that runs the mod's code.
+ * A task of a test mod, named {@value #NAME}, that runs the mod's code.
  */
-public final class TestTask implements HeadlessTask {
+public final class TestTask implements ModTask {
     /**
      * The name of every test mod's task.
      */

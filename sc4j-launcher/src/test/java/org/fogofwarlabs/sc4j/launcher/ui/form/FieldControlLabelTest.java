@@ -59,7 +59,7 @@ final class FieldControlLabelTest {
         });
 
         Assertions.assertEquals(List.of(List.of("slow", "fast"), "slow", "Fast"), shown);
-        Assertions.assertEquals("fast", field.getValue());
+        Assertions.assertEquals("fast", field.findValue());
     }
 
     @Test
@@ -80,7 +80,7 @@ final class FieldControlLabelTest {
         });
 
         Assertions.assertEquals("None", shown);
-        Assertions.assertEquals(0L, field.getValue());
+        Assertions.assertEquals(0L, field.findValue());
         Assertions.assertTrue(field.isValid());
     }
 }

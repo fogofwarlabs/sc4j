@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.api;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.net.discovery.PublishedRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
@@ -24,7 +25,7 @@ public interface HostedRoom extends PublishedRoom {
     /**
      * @return why the room is not published, or {@code null} unless the state is {@link HostedRoomState#FAILED}
      */
-    @Nullable LinkFailure getFailure();
+    @Nullable LinkFailure findFailure();
 
     /**
      * Tells that the session checks the password of a private room: a guest proves it with the room's join key before its channel opens.
@@ -45,6 +46,7 @@ public interface HostedRoom extends PublishedRoom {
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      * @throws IllegalStateException    if the room was withdrawn
      */
+    @OpenToMods("Reaches only players of the link.")
     @Override
     void update(@NotNull RoomDescription description);
 

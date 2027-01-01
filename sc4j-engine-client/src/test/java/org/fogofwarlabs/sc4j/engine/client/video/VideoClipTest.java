@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.video;
 
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -54,7 +55,7 @@ final class VideoClipTest {
          * @return the frame period in milliseconds from the stream frame rate
          */
         @Override
-        public long getFrameMilliseconds() {
+        public long getFrameMillis() {
             return FRAME_PERIOD;
         }
 
@@ -62,7 +63,7 @@ final class VideoClipTest {
          * @return the presentation time in milliseconds of the frame last read by {@link #readNextFrame} or {@link #readNextLoopedFrame}, {@code -1} if none
          */
         @Override
-        public long getLastFrameMilliseconds() {
+        public long getLastFrameMillis() {
             return this.lastTime;
         }
 
@@ -91,24 +92,25 @@ final class VideoClipTest {
         }
 
         /**
-         * Reads ahead until the audio is decoded up to a time and returns the PCM decoded since the last call.
+         * Reads ahead until the audio is decoded up to a time and returns the samples decoded since the last call, in the format of
+         * {@link #getAudioSampleRate} and {@link #getAudioChannels}.
          *
-         * @param untilMilliseconds the time the audio should reach
-         * @return little-endian signed {@code 16}-bit interleaved samples, possibly empty
+         * @param untilMillis the time the audio should reach
+         * @return the samples, or {@code null} if none were decoded
          */
         @Override
-        public byte @NotNull [] readAudio(long untilMilliseconds) {
-            return new byte[0];
+        public @Nullable SoundClip readAudio(long untilMillis) {
+            return null;
         }
 
         /**
          * Decodes the frame that is due at a time: the last frame whose presentation time is not later.
          *
-         * @param milliseconds the playback time
+         * @param millis the playback time
          * @return the RGBA pixels of a new frame, or {@code null} if the shown frame stays
          */
         @Override
-        public byte @Nullable [] readFrameAt(long milliseconds) {
+        public byte @Nullable [] readFrameAt(long millis) {
             return this.readNextFrame();
         }
 

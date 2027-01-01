@@ -106,7 +106,7 @@ public final class ScanningSpatialIndex implements SpatialIndex {
 
         result.clear();
 
-        for (Unit unit = pool.getFirstUsed(); unit != null && !result.isFull(); unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null && !result.isFull(); unit = pool.findNextUsed(unit)) {
             if ((unit.isInWorld() || !unit.isInGame()) && attachedBounds.getLeft(unit) <= right && attachedBounds.getRight(unit) >= left &&
                 attachedBounds.getTop(unit) <= bottom && attachedBounds.getBottom(unit) >= top && filter.accepts(unit)) {
                 result.add(unit);
@@ -133,7 +133,7 @@ public final class ScanningSpatialIndex implements SpatialIndex {
         Unit nearest = null;
         long nearestDistance = (long) maximumDistance * maximumDistance;
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             long distanceX = Math.max(0L, Math.max((long) attachedBounds.getLeft(unit) - x, (long) x - attachedBounds.getRight(unit)));
             long distanceY = Math.max(0L, Math.max((long) attachedBounds.getTop(unit) - y, (long) y - attachedBounds.getBottom(unit)));
             long distance = distanceX * distanceX + distanceY * distanceY;

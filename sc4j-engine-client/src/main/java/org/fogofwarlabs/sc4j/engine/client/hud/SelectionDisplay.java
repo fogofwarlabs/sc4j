@@ -11,7 +11,7 @@ public interface SelectionDisplay extends HudPart {
     /**
      * @return the texts of the current orders, or {@code null} if the display shows no order text of the engine
      */
-    @Nullable OrderTexts getOrderTexts();
+    @Nullable OrderTexts findOrderTexts();
 
     /**
      * Sets the texts of the current orders of the selected units; a display with texts of its own may ignore them.
@@ -23,7 +23,7 @@ public interface SelectionDisplay extends HudPart {
     /**
      * @return the player whose forces the display shows while nothing is selected, or {@code null} for the local player
      */
-    @Nullable Player getOverviewPlayer();
+    @Nullable Player findOverviewPlayer();
 
     /**
      * Sets the player whose forces the display shows while nothing is selected, for example the viewed player of a replay.

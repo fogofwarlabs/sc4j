@@ -8,25 +8,25 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.jetbrains.annotations.NotNull;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Reads a picture of a pack into a {@link Picture}: either a PNG file, a plain picture without team colour mask with its anchor at the
- * top-left corner and without borders, or a JSON picture definition that names its PNG pictures relative to its own folder, with an optional
+ * Reads a picture of a pack into a {@link Picture}: either a PNG or JPEG file, a plain picture without team colour mask with its anchor at the
+ * top-left corner and without borders, or a JSON picture definition that names its pictures relative to its own folder, with an optional
  * team mask, anchor and borders.
  * <p>
- * The colour picture becomes an RGBA layer; the team mask is the red channel of its picture (grey for a greyscale PNG), as a scalar layer of
+ * The colour picture becomes an RGBA layer; the team mask is the red channel of its picture (grey for a greyscale picture), as a scalar layer of
  * a sprite sheet reads by default.
  * <p>
  * A loader of a mod's own resource type ({@link PackAssets#addType}) reads the pictures its definitions name with it.
  */
 public final class PackPictureUtils {
     /**
-     * The file name ending of a PNG picture.
+     * The file name endings of a PNG or JPEG picture.
      */
-    private static final @NotNull String PNG_ENDING = ".png";
+    private static final @NotNull List<@NotNull String> PICTURE_ENDINGS = List.of(".png", ".jpg", ".jpeg");
     /**
      * The file name ending of a picture definition.
      */
@@ -54,32 +54,31 @@ public final class PackPictureUtils {
     private static final @NotNull String BORDER_BOTTOM_FIELD = "bottom";
 
     /**
-     * Reads a picture. The picture is invalid if the path is neither a PNG picture nor a JSON definition, a picture is not a PNG, the team
+     * Reads a picture. The picture is invalid if the path is neither a picture file nor a JSON definition, a file is no readable picture, the team
      * mask has another size than the picture, or a field is invalid.
      *
      * @param source the pack files
-     * @param path   the pack path of the PNG picture or of the picture definition
+     * @param path   the pack path of the picture file or of the picture definition
      * @return the picture
      * @throws IOException if a file cannot be read or the picture is invalid
      */
     public static @NotNull Picture read(@NotNull ResourceFiles source, @NotNull String path) throws IOException {
         String name = path.toLowerCase(Locale.ROOT);
 
-        if (name.endsWith(PNG_ENDING)) {
-            BufferedImage image = PackSpriteSheetUtils.readImage(source, path, path);
-
-            return new Picture(PixelStorage.ofRgba(image.getWidth(), image.getHeight(), PackSpriteSheetUtils.readArgbPixels(image)));
+        if (PICTURE_ENDINGS.stream().anyMatch(name::endsWith)) {
+            return new Picture(PackSpriteSheetUtils.readImage(source, path, path));
         }
 
         if (!name.endsWith(DEFINITION_ENDING)) {
-            throw Exceptions.newIOException("{0}: a picture is a {1} picture or a {2} picture definition.", path, PNG_ENDING, DEFINITION_ENDING);
+            throw Exceptions.newIOException("{0}: a picture is a picture file ({1}) or a {2} picture definition.", path,
+                                            String.join(", ", PICTURE_ENDINGS), DEFINITION_ENDING);
         }
 
         JsonObjectReader definition = JsonObjectReader.parse(source.read(path), path);
-        BufferedImage image = PackSpriteSheetUtils.readImage(source, path,
-                                                             PackSource.resolveSibling(path, definition.getText(PackSpriteSheetUtils.IMAGE_FIELD)));
+        PixelStorage color = PackSpriteSheetUtils.readImage(source, path,
+                                                            PackSource.resolveSibling(path, definition.getText(PackSpriteSheetUtils.IMAGE_FIELD)));
         String teamMaskName = definition.findText(PackSpriteSheetUtils.TEAM_MASK_FIELD);
-        PixelStorage teamMask = teamMaskName != null ? readTeamMask(source, path, PackSource.resolveSibling(path, teamMaskName), image) : null;
+        PixelStorage teamMask = teamMaskName != null ? readTeamMask(source, path, PackSource.resolveSibling(path, teamMaskName), color) : null;
 
         int anchorX = 0;
         int anchorY = 0;
@@ -104,8 +103,6 @@ public final class PackPictureUtils {
             borderBottom = borders.getInt(BORDER_BOTTOM_FIELD, 0);
         }
 
-        PixelStorage color = PixelStorage.ofRgba(image.getWidth(), image.getHeight(), PackSpriteSheetUtils.readArgbPixels(image));
-
         try {
             return new Picture(color, teamMask,
                                anchorX, anchorY,
@@ -116,8 +113,8 @@ public final class PackPictureUtils {
     }
 
     private static @NotNull PixelStorage readTeamMask(@NotNull ResourceFiles source, @NotNull String definitionPath,
-                                                      @NotNull String path, @NotNull BufferedImage color) throws IOException {
-        BufferedImage mask = PackSpriteSheetUtils.readImage(source, definitionPath, path);
+                                                      @NotNull String path, @NotNull PixelStorage color) throws IOException {
+        PixelStorage mask = PackSpriteSheetUtils.readImage(source, definitionPath, path);
 
         if (mask.getWidth() != color.getWidth() || mask.getHeight() != color.getHeight()) {
             throw Exceptions.newIOException("{0}: the team mask {1} is {2}x{3}, the picture {4}x{5}.",

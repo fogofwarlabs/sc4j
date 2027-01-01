@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.Envelope;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -78,13 +79,13 @@ public final class PeerNetworkScenario implements AutoCloseable {
             for (int count = 0; count < DATAGRAMS_PER_POLL; count++) {
                 this.buffer.clear();
 
-                InetSocketAddress source = this.endpoint.receive(this.buffer);
+                NetworkAddress source = this.endpoint.receive(this.buffer);
 
                 if (source == null) {
                     break;
                 }
 
-                this.peer.receive(this.buffer.array(), this.buffer.position(), source);
+                this.peer.receive(this.buffer.array(), this.buffer.position(), source.toSocketAddress());
             }
 
             this.peer.maintain();
@@ -149,7 +150,7 @@ public final class PeerNetworkScenario implements AutoCloseable {
         MeshPeer peer = new MeshPeer(configuration, IdentityKeyPair.generate(new SecureRandom()), this.clock, this.random.split(),
                                      (datagram, target) -> {
                                          try {
-                                             endpoint.send(ByteBuffer.wrap(datagram), target);
+                                             endpoint.send(ByteBuffer.wrap(datagram), NetworkAddress.of(target));
                                          } catch (IOException exception) {
                                              // A failed send is a lost datagram, as on a real network.
                                          }

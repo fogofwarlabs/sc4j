@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
@@ -16,6 +17,7 @@ import java.util.function.LongSupplier;
  * Holds one window of a {@link ClientHost} with its {@link GraphicsDevice}, input, pointer and window services.
  * A window is created hidden ({@link ClientHost#createWindow}); {@link #show} shows it.
  */
+@OpenToMods("The window of the game itself.")
 public interface HostWindow extends AutoCloseable {
     /**
      * @return the settings the window was created with
@@ -33,12 +35,13 @@ public interface HostWindow extends AutoCloseable {
     /**
      * @return the display mode last applied with {@link #setDisplayMode}, or {@code null} before the first
      */
-    @Nullable DisplayMode getDisplayMode();
+    @Nullable DisplayMode findDisplayMode();
 
     /**
      * Applies a display mode when it differs from the applied one. Leaving windowed mode remembers the window bounds;
      * returning to it restores them, or the given size centered on the primary monitor when none were remembered. Without a
-     * primary monitor video mode a fullscreen or borderless request is recorded but changes nothing.
+     * primary monitor video mode a fullscreen or borderless request is recorded but changes nothing. A window that stays hidden
+     * ({@link WindowSettings#isHidden}) takes every mode as windowed mode.
      *
      * @param mode          the display mode
      * @param defaultWidth  the windowed width when no bounds were remembered, in the units of the window's size
@@ -132,7 +135,7 @@ public interface HostWindow extends AutoCloseable {
     /**
      * @return the text of the system clipboard, or {@code null} if it holds no text
      */
-    @Nullable String getClipboardText();
+    @Nullable String findClipboardText();
 
     /**
      * Sets the text of the system clipboard.
@@ -151,7 +154,7 @@ public interface HostWindow extends AutoCloseable {
     /**
      * @return the pointer clip last set, applied or not, or {@code null} for none
      */
-    @Nullable PointerClip getPointerClip();
+    @Nullable PointerClip findPointerClip();
 
     /**
      * Sets the rectangle of the content area the pointer stays in.
@@ -163,6 +166,14 @@ public interface HostWindow extends AutoCloseable {
      * @param clip the rectangle in framebuffer pixels, or {@code null} for none: a {@link PointerMode#CAPTURED} pointer stays in the whole content area
      */
     void setPointerClip(@Nullable PointerClip clip);
+
+    /**
+     * Sets whether the window lets a window of the launcher come in front of it. A yielding window stays visible without the focus, also in
+     * full screen, leaves the pointer to the user and lets the launcher take the focus.
+     *
+     * @param yielding {@code true} to yield, {@code false} to end it
+     */
+    void setYielding(boolean yielding);
 
     /**
      * Moves the pointer to a point of the content area; nothing moves while the window is not focused or where the platform does not allow it.
@@ -181,9 +192,15 @@ public interface HostWindow extends AutoCloseable {
 
 
     /**
-     * Asks the window to close; the host's frame loop ends before its next frame.
+     * Asks the window to close, as its close button does; the host's frame loop ends before its next frame unless the application keeps the
+     * window open ({@link HostApplication#handleCloseRequest}).
      */
     void requestClose();
+
+    /**
+     * Takes the request to close the window back, and restores the window if it is minimized.
+     */
+    void cancelCloseRequest();
 
     /**
      * Centers the window, frame included, in the primary monitor's work area, first shrinking a window larger than the work area.
@@ -192,7 +209,7 @@ public interface HostWindow extends AutoCloseable {
     void center();
 
     /**
-     * Shows the window.
+     * Shows the window, unless it stays hidden ({@link WindowSettings#isHidden}).
      */
     void show();
 

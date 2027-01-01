@@ -8,14 +8,18 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 
 /**
  * Tests the tick rate of a {@link GameClock}: it starts at the game definition's, is part of the state hash, changes at the tick whose commands
- * set it, and comes back with a restored snapshot, so the restored game changes it again at the same tick.
+ * set it, and comes back with a restored snapshot, so the restored game changes it again at the same tick. Tests that the boundary count tells
+ * ticks and pauses apart.
  */
 final class GameClockTest {
-    private static final @NotNull TickRate NOMINAL_RATE = TickRate.ofMilliseconds(42);
-    private static final @NotNull TickRate SLOW_RATE = TickRate.ofMilliseconds(84);
+    private static final @NotNull TickRate NOMINAL_RATE = TickRate.ofMillis(42);
+    private static final @NotNull TickRate SLOW_RATE = TickRate.ofMillis(84);
 
     private static final int CHANGE_TICK = 3;
     private static final int LATER_TICK = 6;
@@ -79,6 +83,47 @@ final class GameClockTest {
         Assertions.assertEquals(SLOW_RATE, game.getClock().getTickRate());
     }
 
+    @Test
+    void the_boundary_count_is_the_same_through_a_tick_and_through_the_pause_after_it() {
+        List<Long> seen = new ArrayList<>();
+        TickPhase phase = new TickPhase() {
+            @Override
+            public @NotNull PhaseSchedule getSchedule() {
+                return PhaseSchedule.EVERY_TICK;
+            }
+
+            @Override
+            public void run(@NotNull Game game) {
+                seen.add(game.getClock().getBoundaryCount());
+            }
+        };
+        Game game = createGame(new GameDefinition.Builder().addTickPhase(phase).addTickPhase(phase));
+        GameClock clock = game.getClock();
+        Simulation simulation = new Simulation(game);
+        List<Long> boundaries = new ArrayList<>(List.of(clock.getBoundaryCount()));
+
+        simulation.setupTick();
+        boundaries.add(clock.getBoundaryCount());
+        simulation.tick();
+        boundaries.add(clock.getBoundaryCount());
+
+        Assertions.assertEquals(boundaries.getLast(), clock.getBoundaryCount(), "nothing passes a boundary between two ticks");
+
+        clock.setPaused(true);
+        simulation.tick();
+        boundaries.add(clock.getBoundaryCount());
+
+        Assertions.assertEquals(6, seen.size());
+
+        for (int position = 0; position < seen.size(); position += 2) {
+            Assertions.assertEquals(seen.get(position), seen.get(position + 1), "the phases of a tick are between the same boundaries");
+
+            boundaries.add(seen.get(position));
+        }
+
+        Assertions.assertEquals(boundaries.size(), new HashSet<>(boundaries).size(), "each tick and each pause has a count of its own");
+    }
+
 
     private static void runTo(@NotNull Simulation simulation, int tick) {
         while (simulation.getTick() < tick) {
@@ -87,8 +132,10 @@ final class GameClockTest {
     }
 
     private static @NotNull Game createGame() {
-        GameDefinition definition = new GameDefinition.Builder().setTickRate(NOMINAL_RATE).build();
+        return createGame(new GameDefinition.Builder().setTickRate(NOMINAL_RATE));
+    }
 
-        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build());
+    private static @NotNull Game createGame(GameDefinition.@NotNull Builder definition) {
+        return Game.create(definition.build(), new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build());
     }
 }

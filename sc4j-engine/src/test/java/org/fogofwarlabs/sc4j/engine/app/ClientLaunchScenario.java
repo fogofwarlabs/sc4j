@@ -16,6 +16,8 @@ import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.ModLayout;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
@@ -60,7 +62,8 @@ public final class ClientLaunchScenario {
     private static final char FIRST_GLYPH = '!';
     private static final char LAST_GLYPH = '~';
 
-    private static final @NotNull String MANIFEST_FIELDS = "\"format\": 1, \"id\": \"scenes\", \"name\": {\"en\": \"Scenes\"}," +
+    private static final @NotNull String MOD_ID = "scenes";
+    private static final @NotNull String MANIFEST_FIELDS = "\"format\": 1, \"id\": \"" + MOD_ID + "\", \"name\": {\"en\": \"Scenes\"}," +
                                                            " \"version\": \"1.0.0\", \"engine\": \"" + EngineVersion.CURRENT +
                                                            "\", \"entry\": \"org.example.ScenesMod\"";
     private static final @NotNull String MANIFEST = "{" + MANIFEST_FIELDS + "}";
@@ -108,6 +111,16 @@ public final class ClientLaunchScenario {
         public void close() {
             // The test mod opened nothing.
         }
+    }
+
+    /**
+     * Returns the places of the small test mod in its test install.
+     *
+     * @param folder the folder of the test install
+     * @return the places of the mod
+     */
+    public static @NotNull ModLayout getModLayout(@NotNull Path folder) {
+        return InstallLayout.of(folder.toAbsolutePath()).getModLayout(MOD_ID);
     }
 
     /**
@@ -227,7 +240,19 @@ public final class ClientLaunchScenario {
      * @return the created {@link SceneClient} instance
      */
     public static @NotNull SceneClient createClient(@NotNull ModHost host, @NotNull ImageCanvas canvas) {
-        return new SceneClient(host.getRun(), LaunchRequest.CLIENT, canvas, new AudioMixer(new SilentAudioDevice(System::currentTimeMillis)));
+        return createClient(host, LaunchRequest.CLIENT, canvas);
+    }
+
+    /**
+     * Creates a {@link SceneClient} instance of a launch request on an image canvas of {@link #WIDTH} by {@link #HEIGHT} with a silent audio mixer.
+     *
+     * @param host    the host of the mod
+     * @param request the launch request
+     * @param canvas  the canvas
+     * @return the created {@link SceneClient} instance
+     */
+    public static @NotNull SceneClient createClient(@NotNull ModHost host, @NotNull LaunchRequest request, @NotNull ImageCanvas canvas) {
+        return new SceneClient(host.getRun(), request, canvas, new AudioMixer(new SilentAudioDevice(System::currentTimeMillis)));
     }
 
     /**

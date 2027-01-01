@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
 import org.jetbrains.annotations.NotNull;
@@ -119,7 +120,7 @@ public final class InMemoryLockstepNetwork {
          * @return the transport itself: the participants' ticks as they set them, without delay
          */
         @Override
-        public @NotNull PeerTiming getPeerTiming() {
+        public @NotNull PeerTiming findPeerTiming() {
             return this;
         }
 
@@ -176,7 +177,7 @@ public final class InMemoryLockstepNetwork {
          * @return the waiting state of the all-turns barrier
          */
         @Override
-        public @NotNull WaitingPeers getWaitingState() {
+        public @NotNull WaitingPeers findWaitingState() {
             return this.barrier.getWaitingState();
         }
 
@@ -184,8 +185,8 @@ public final class InMemoryLockstepNetwork {
          * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
          */
         @Override
-        public @Nullable PeerDeparture getLocalDeparture() {
-            return this.barrier.getLocalDeparture();
+        public @Nullable PeerDeparture findLocalDeparture() {
+            return this.barrier.findLocalDeparture();
         }
 
 
@@ -274,6 +275,7 @@ public final class InMemoryLockstepNetwork {
          * @param dropped  the index of the dropped participant
          * @param report   the report, valid only during the call
          */
+        @OpenToMods("Stays inside this process.")
         @Override
         public void sendDropReport(int receiver, int dropped, @NotNull DropReport report) {
             Transport target = InMemoryLockstepNetwork.this.transports.get(receiver);
@@ -296,6 +298,7 @@ public final class InMemoryLockstepNetwork {
          * @param sequence the sequence number of the turn
          * @param turn     the turn bytes, valid only during the call
          */
+        @OpenToMods("Stays inside this process.")
         @Override
         public void relayTurn(int receiver, int owner, int sequence, byte @NotNull [] turn) {
             Transport target = InMemoryLockstepNetwork.this.transports.get(receiver);

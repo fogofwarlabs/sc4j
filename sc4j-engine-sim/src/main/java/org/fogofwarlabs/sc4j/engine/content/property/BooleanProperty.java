@@ -48,7 +48,7 @@ public final class BooleanProperty extends TypeProperty<Boolean> {
      * @return the value of a type whose definition does not set the property
      */
     @Override
-    public @NotNull Boolean getDefaultValue() {
+    public @NotNull Boolean findDefaultValue() {
         return this.defaultValue;
     }
 

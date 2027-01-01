@@ -24,7 +24,7 @@ public interface PlayerSelector {
     /**
      * Selects the player whose triggers run.
      */
-    @NotNull PlayerSelector CURRENT = (context, player) -> player == context.getCurrentPlayer();
+    @NotNull PlayerSelector CURRENT = (context, player) -> player == context.findCurrentPlayer();
     /**
      * Selects every participant of the game ({@link GameOutcome#getParticipants()}).
      */
@@ -34,7 +34,7 @@ public interface PlayerSelector {
      * triggers of a player.
      */
     @NotNull PlayerSelector ALLIES = (context, player) -> {
-        Player current = context.getCurrentPlayer();
+        Player current = context.findCurrentPlayer();
 
         return current != null && player != current && ALL.selects(context, player) && context.getGame().getRelations().isAlly(current, player);
     };
@@ -43,7 +43,7 @@ public interface PlayerSelector {
      * triggers of a player.
      */
     @NotNull PlayerSelector ENEMIES = (context, player) -> {
-        Player current = context.getCurrentPlayer();
+        Player current = context.findCurrentPlayer();
 
         return current != null && ALL.selects(context, player) && context.getGame().getRelations().isEnemy(current, player);
     };

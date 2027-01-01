@@ -36,14 +36,14 @@ public final class ModImages {
     /**
      * @return the jar entry of the icon, or {@code null} when the mod has none
      */
-    public @Nullable String getIcon() {
+    public @Nullable String findIcon() {
         return this.icon;
     }
 
     /**
      * @return the jar entry of the banner, or {@code null} when the mod has none
      */
-    public @Nullable String getBanner() {
+    public @Nullable String findBanner() {
         return this.banner;
     }
 

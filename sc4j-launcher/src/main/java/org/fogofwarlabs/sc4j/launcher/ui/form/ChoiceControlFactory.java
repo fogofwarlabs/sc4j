@@ -125,7 +125,7 @@ public final class ChoiceControlFactory implements FieldControlFactory {
          */
         @Override
         public void showValue() {
-            Object value = this.field.getValue();
+            Object value = this.field.findValue();
 
             this.comboBox.setValue(value == null ? null : String.valueOf(value));
         }

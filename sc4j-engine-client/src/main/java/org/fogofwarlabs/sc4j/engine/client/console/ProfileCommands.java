@@ -11,7 +11,7 @@ public final class ProfileCommands {
     private static final @NotNull String NO_REPORT = "No report yet.";
 
     private static @NotNull String describeReport(@NotNull Profile profile) {
-        ProfileReport report = profile.getLastReport();
+        ProfileReport report = profile.findLastReport();
 
         return report == null ? NO_REPORT : String.join(ConsoleReplyPager.LINE_FEED, report.formatLines());
     }

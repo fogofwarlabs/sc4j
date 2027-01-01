@@ -66,7 +66,7 @@ final class ForceOverview {
         canvas.setClip(0, 0, -1, -1);
 
         Unit hovered = shown.isHovered() ? this.grid.findCellAt(types, shown.getPointerX(), shown.getPointerY()) : null;
-        UnitType type = hovered != null ? shown.getView().getUnitView(hovered).getType() : null;
+        UnitType type = hovered != null ? shown.getView().getUnitView(hovered).findType() : null;
 
         if (type == null || !this.grid.isSquare()) {
             return;
@@ -110,7 +110,7 @@ final class ForceOverview {
      */
     private @NotNull List<@NotNull Unit> collect() {
         GameView view = this.panel.getView();
-        Player player = this.panel.findOverviewPlayer();
+        Player player = this.panel.findShownPlayer();
         List<Unit> types = this.firstUnits;
 
         types.clear();
@@ -124,9 +124,9 @@ final class ForceOverview {
         for (int index = 0; index < units.size(); index++) {
             Unit unit = units.get(index);
             UnitView unitView = view.getUnitView(unit);
-            UnitType type = unitView.getType();
+            UnitType type = unitView.findType();
 
-            if (unitView.getOwner() != player || type == null) {
+            if (unitView.findOwner() != player || type == null) {
                 continue;
             }
 
@@ -151,7 +151,7 @@ final class ForceOverview {
         GameView view = this.panel.getView();
 
         for (int index = 0; index < this.firstUnits.size(); index++) {
-            if (view.getUnitView(this.firstUnits.get(index)).getType() == type) {
+            if (view.getUnitView(this.firstUnits.get(index)).findType() == type) {
                 return index;
             }
         }
@@ -175,7 +175,7 @@ final class ForceOverview {
         for (int index = 0; index < units.size(); index++) {
             UnitView unitView = view.getUnitView(units.get(index));
 
-            if (unitView.getOwner() == firstView.getOwner() && unitView.getType() == firstView.getType()) {
+            if (unitView.findOwner() == firstView.findOwner() && unitView.findType() == firstView.findType()) {
                 chosen.add(units.get(index));
             }
         }

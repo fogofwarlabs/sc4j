@@ -32,14 +32,14 @@ final class WidgetTest {
 
         @Override
         protected void onAttached(@NotNull UiLayer layer) {
-            this.events.add(this.label + " attached to " + layer.getName());
+            this.events.add(this.label + " attached to " + layer.findName());
 
             layer.getController().bind(this).onActivated(button -> this.events.add(this.label + " activated"));
         }
 
         @Override
         protected void onDetached(@NotNull UiLayer layer) {
-            this.events.add(this.label + " detached from " + layer.getName());
+            this.events.add(this.label + " detached from " + layer.findName());
         }
     }
 
@@ -57,12 +57,12 @@ final class WidgetTest {
 
         @Override
         protected void onAttached(@NotNull UiLayer layer) {
-            this.events.add(this.label + " attached to " + layer.getName());
+            this.events.add(this.label + " attached to " + layer.findName());
         }
 
         @Override
         protected void onDetached(@NotNull UiLayer layer) {
-            this.events.add(this.label + " detached from " + layer.getName());
+            this.events.add(this.label + " detached from " + layer.findName());
         }
     }
 
@@ -149,7 +149,7 @@ final class WidgetTest {
         layer.replaceWidget(replaced, replacement);
         click(layer);
 
-        Assertions.assertSame(replacement, button.getParent());
+        Assertions.assertSame(replacement, button.findParent());
         Assertions.assertEquals(List.of("button detached from layer", "replaced detached from layer",
                                         "replacement attached to layer", "button attached to layer", "button activated"), events,
                                 "the moved child binds itself once again, and the bindings of the replaced tree end");

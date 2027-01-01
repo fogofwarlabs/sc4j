@@ -8,27 +8,24 @@ import org.fogofwarlabs.sc4j.translate.TranslationRequest;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * A test mod without a client. When its {@value RecordingMod#HEADLESS_SETTING} setting is on, it registers a headless task that writes
+ * A test mod without a client. When its {@value RecordingMod#HEADLESS_SETTING} setting is on, it registers a task that writes
  * {@value #RUN_FILE} into its storage (the launch's headless flag, the identity's mod id, whether the run offers Beacon.Link and the value of
  * its {@value #GAME_FOLDER_SETTING} setting) and {@value #TRANSLATION_FILE} (the status of the translator's answer to
  * {@value #TRANSLATED_TEXT}). It registers no first scene.
  */
 public final class HeadlessMod implements Mod {
     /**
-     * The storage file the headless task writes.
+     * The storage file the task writes.
      */
     public static final @NotNull String RUN_FILE = "headless-run.txt";
     /**
-     * The directory setting whose value the headless task writes; {@code null} is written when the setting is missing or has no value.
+     * The directory setting whose value the task writes; {@code null} is written when the setting is missing or has no value.
      */
     public static final @NotNull String GAME_FOLDER_SETTING = "gameFolder";
 
@@ -37,7 +34,7 @@ public final class HeadlessMod implements Mod {
      */
     public static final @NotNull String TRANSLATION_FILE = "headless-translation.txt";
     /**
-     * The text the headless task translates into Korean.
+     * The text the task translates into Korean.
      */
     public static final @NotNull String TRANSLATED_TEXT = "Hello";
 
@@ -60,15 +57,15 @@ public final class HeadlessMod implements Mod {
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
         if (context.getSettings().get(SettingKey.of(RecordingMod.HEADLESS_SETTING, Boolean.class))) {
-            registration.registerHeadlessTask(new TestTask(HeadlessMod::writeRun));
+            registration.registerTask(new TestTask(HeadlessMod::writeRun));
         }
     }
 
     private static void writeRun(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
         ModContext context = run.getContext();
         SettingValues settings = context.getSettings();
-        SettingKey<Path> gameFolder = SettingKey.of(GAME_FOLDER_SETTING, Path.class);
-        Path game = settings.getSchema().findDefinition(gameFolder) == null ? null : settings.find(gameFolder);
+        SettingKey<String> gameFolder = SettingKey.of(GAME_FOLDER_SETTING, String.class);
+        String game = settings.getSchema().findDefinition(gameFolder) == null ? null : settings.find(gameFolder);
         String text = "headless=" + request.isHeadless() + " identity=" + run.getIdentity().getModId() +
                       " beaconLink=" + (run.getServices().findBeaconLink() != null) + " game=" + game;
 
@@ -83,8 +80,8 @@ public final class HeadlessMod implements Mod {
         }
 
         try {
-            Files.writeString(context.getFiles().resolve(RUN_FILE), text, StandardCharsets.UTF_8);
-            Files.writeString(context.getFiles().resolve(TRANSLATION_FILE), translation.getStatus().name(), StandardCharsets.UTF_8);
+            context.getFiles().getFile(RUN_FILE).writeText(text);
+            context.getFiles().getFile(TRANSLATION_FILE).writeText(translation.getStatus().name());
         } catch (IOException exception) {
             throw ModException.create(exception, "The test run cannot be written: {0}", exception.getMessage());
         }

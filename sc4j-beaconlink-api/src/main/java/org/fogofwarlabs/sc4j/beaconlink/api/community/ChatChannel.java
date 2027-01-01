@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.api.community;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -53,6 +54,7 @@ public interface ChatChannel {
      * @throws IllegalArgumentException if the text is empty or too long
      * @throws IllegalStateException    if the session left the channel
      */
+    @OpenToMods("Reaches only players of the link.")
     boolean say(@NotNull String text);
 
     /**
@@ -63,11 +65,13 @@ public interface ChatChannel {
      * @throws IllegalArgumentException if the text is empty or too long
      * @throws IllegalStateException    if the session left the channel
      */
+    @OpenToMods("Reaches only players of the link.")
     boolean emote(@NotNull String text);
 
     /**
      * Leaves the channel: the session's presence there lapses and its home nodes stop pushing the channel's lines. Calling it again does
      * nothing.
      */
+    @OpenToMods("Reaches only players of the link.")
     void leave();
 }

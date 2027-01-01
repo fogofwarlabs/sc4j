@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -54,14 +55,14 @@ final class UnloadBehaviorTest {
             Assertions.assertTrue(cargo.load(passenger, scout));
         }
 
-        orders.assignOrder(scout, standard.getUnload(), OrderTarget.ofPoint(UNLOAD_X, ROW_Y));
+        orders.assignOrder(scout, standard.getType(StandardOrder.UNLOAD), OrderTarget.ofPoint(UNLOAD_X, ROW_Y));
 
         for (int tick = 0; tick < TICK_LIMIT && cargo.getPassengerCount(scout) > 0; tick++) {
             simulation.tick();
         }
 
         Assertions.assertEquals(0, cargo.getPassengerCount(scout));
-        Assertions.assertSame(standard.getIdle(), orders.getOrderType(scout));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(scout));
         Assertions.assertTrue(Math.abs(scout.getPositionX() - UNLOAD_X) <= StandardRulesetSettings.DEFAULT_ARRIVAL_DISTANCE);
 
         for (Unit passenger : passengers) {
@@ -77,10 +78,10 @@ final class UnloadBehaviorTest {
         StandardOrders standard = StandardOrders.find(game.getContent().getDefinition(), "test");
         Unit scout = spawn(game, this.scenario.getScout(), CONTAINER_X, ROW_Y);
 
-        orders.assignOrder(scout, standard.getUnload(), OrderTarget.ofPoint(UNLOAD_X, ROW_Y));
+        orders.assignOrder(scout, standard.getType(StandardOrder.UNLOAD), OrderTarget.ofPoint(UNLOAD_X, ROW_Y));
         new Simulation(game).tick();
 
-        Assertions.assertSame(standard.getIdle(), orders.getOrderType(scout));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(scout));
         Assertions.assertEquals(CONTAINER_X, scout.getPositionX());
     }
 

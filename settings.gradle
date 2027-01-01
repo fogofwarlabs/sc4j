@@ -10,6 +10,8 @@ include 'sc4j-base'
 // The folders of an install (programs, mods, user data and the files of each owner) and the computer's installation records.
 include 'sc4j-install'
 include 'sc4j-mod-manifest'
+// The check of mod jars: the part of the JDK and of the engine that mods may use (no engine).
+include 'sc4j-mod-check'
 // The network layer below the game, without the simulation: datagram links and ports, the local network, the room key tag, the reliable
 // stream, the transfer of payloads and the room directory.
 include 'sc4j-net'
@@ -61,6 +63,8 @@ include ':mods:example-client'
 
 // The API tools of the engine (apiDump, apiCheck; docs/api-policy.md).
 include ':tools:api-check'
+// The layer check of the packages of sc4j-engine-sim.
+include ':tools:layer-check'
 // The UTF-8 code page of the Windows programs of the user package.
 include ':tools:windows-manifest'
 // The determinism check of a mod jar across runtime JVMs (the root build's determinismCheck).

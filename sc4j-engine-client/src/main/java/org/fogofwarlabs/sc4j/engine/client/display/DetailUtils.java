@@ -201,7 +201,7 @@ public final class DetailUtils {
             return "borders";
         }
 
-        return (detail.getTeamMask() == null) != (picture.getTeamMask() == null) ? "team colour mask" : null;
+        return (detail.findTeamMask() == null) != (picture.findTeamMask() == null) ? "team colour mask" : null;
     }
 
     /**

@@ -15,7 +15,7 @@ public enum HostedRoomState {
     PUBLISHED,
     /**
      * No node holds the room and none can: the session cannot reach Beacon.Link or every registered node refused the room
-     * ({@link HostedRoom#getFailure()}).
+     * ({@link HostedRoom#findFailure()}).
      */
     FAILED,
     /**

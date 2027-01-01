@@ -11,7 +11,7 @@ public interface ResearchView extends UnitFacet {
     /**
      * @return the tech or upgrade type the unit researches, or {@code null} if it researches nothing
      */
-    @Nullable ContentType getResearchedType();
+    @Nullable ContentType findResearchedType();
 
     /**
      * @return how far the research is, from {@code 0} (just started) to {@code 1} (done)

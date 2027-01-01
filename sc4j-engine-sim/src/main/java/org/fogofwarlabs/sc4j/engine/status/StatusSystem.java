@@ -20,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
  * A unit that is not in the game ({@code Unit.isInGame()}) keeps its statuses as they are: their time stops, they do not end, and {@link #apply},
  * {@link #remove}, {@link #setStrength} and {@link #setRemainingTime} change nothing and publish nothing.
  * <p>
- * The game gives a status its effects. A stat modifier reads the status of the unit of its query ({@code StatQuery.getUnit()},
+ * The game gives a status its effects. A stat modifier reads the status of the unit of its query ({@code StatQuery.findUnit()},
  * {@link #getStrength}); a listener of the status events calls {@code MovementSystem.recalculateSpeed} for a modified speed. An implementation may
  * also run per-kind behaviors, as {@link StandardStatusSystem} runs {@link StatusBehavior}s.
  * <p>

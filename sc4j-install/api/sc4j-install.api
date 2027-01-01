@@ -26,9 +26,10 @@ public final class org.fogofwarlabs.sc4j.install.InstallLayout {
   public java.nio.file.Path getRuntimeScript(java.lang.String);
   public java.nio.file.Path getSharedSettingsFile();
   public java.nio.file.Path getUserDataDirectory();
+  public org.fogofwarlabs.sc4j.base.permission.ProtectedPlaces createProtectedPlaces();
   public org.fogofwarlabs.sc4j.install.BeaconLinkFiles getBeaconLinkFiles();
   public org.fogofwarlabs.sc4j.install.LauncherFiles getLauncherFiles();
-  public org.fogofwarlabs.sc4j.install.ModFiles getModFiles(java.lang.String);
+  public org.fogofwarlabs.sc4j.install.ModLayout getModLayout(java.lang.String);
   public org.fogofwarlabs.sc4j.install.TranslationFiles getTranslationFiles();
   public static final java.lang.String JAVA_FOLDER = "java";
   public static final java.lang.String LAUNCHER_FOLDER = "launcher";
@@ -42,12 +43,13 @@ public final class org.fogofwarlabs.sc4j.install.InstallLayout {
 
 public final class org.fogofwarlabs.sc4j.install.LauncherFiles {
   public java.nio.file.Path getModSourcesFile();
+  public java.nio.file.Path getPermissionsFile();
   public java.nio.file.Path getRunDirectory();
   public java.nio.file.Path getSettingsFile();
   public java.nio.file.Path getUpdateDirectory();
 }
 
-public final class org.fogofwarlabs.sc4j.install.ModFiles {
+public final class org.fogofwarlabs.sc4j.install.ModLayout {
   public java.lang.String getModId();
   public java.nio.file.Path getCacheDirectory();
   public java.nio.file.Path getLogDirectory();
@@ -59,15 +61,21 @@ public final class org.fogofwarlabs.sc4j.install.ModFiles {
   public java.nio.file.Path getStorageDirectory();
   public java.nio.file.Path resolve(java.lang.String);
   public java.nio.file.Path resolveFolder(java.lang.String);
-  public org.fogofwarlabs.sc4j.install.ModFiles withLogDirectory(java.nio.file.Path);
-  public org.fogofwarlabs.sc4j.install.ModFiles withSettingsFile(java.nio.file.Path);
-  public org.fogofwarlabs.sc4j.install.ModFiles withStorageDirectory(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.install.ModLayout withLogDirectory(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.install.ModLayout withSettingsFile(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.install.ModLayout withStorageDirectory(java.nio.file.Path);
   public static final java.lang.String CACHE_FOLDER = "cache";
   public static final java.lang.String MAPS_FOLDER = "maps";
   public static final java.lang.String OPTIONS_FILE = "options.json";
   public static final java.lang.String REPLAYS_FOLDER = "replays";
   public static final java.lang.String SAVES_FOLDER = "saves";
   public static final java.lang.String SETTINGS_FILE = "settings.json";
+}
+
+public final class org.fogofwarlabs.sc4j.install.ModPermission {
+  public java.lang.String getModId();
+  public org.fogofwarlabs.sc4j.base.permission.Permission getPermission();
+  public org.fogofwarlabs.sc4j.install.ModPermission(java.lang.String, org.fogofwarlabs.sc4j.base.permission.Permission);
 }
 
 public final class org.fogofwarlabs.sc4j.install.PackagePlatform extends java.lang.Enum<org.fogofwarlabs.sc4j.install.PackagePlatform> {
@@ -82,6 +90,15 @@ public final class org.fogofwarlabs.sc4j.install.PackagePlatform extends java.la
   public static org.fogofwarlabs.sc4j.install.PackagePlatform findCurrent();
   public static org.fogofwarlabs.sc4j.install.PackagePlatform valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.install.PackagePlatform[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.install.PermissionsFile {
+  public java.util.List<org.fogofwarlabs.sc4j.base.permission.Permission> read(java.lang.String) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.install.PermissionsFile(java.nio.file.Path);
+  public static final int FORMAT = 1;
+  public synchronized void add(java.lang.String, java.util.List<org.fogofwarlabs.sc4j.base.permission.Permission>) throws java.io.IOException;
+  public synchronized void remove(java.lang.String, org.fogofwarlabs.sc4j.base.permission.Permission) throws java.io.IOException;
+  public synchronized void removeMod(java.lang.String) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.install.TranslationFiles {
@@ -112,7 +129,7 @@ public class org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram exten
   protected org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram(org.fogofwarlabs.sc4j.install.InstallLayout, java.nio.file.Path, java.util.List<java.lang.String>);
   public java.nio.file.Path findMissingFile();
   public java.util.List<java.lang.String> createArguments(java.util.List<java.lang.String>);
-  public java.util.List<java.lang.String> getLaunchArguments();
+  public java.util.List<java.lang.String> findLaunchArguments();
   public org.fogofwarlabs.sc4j.install.InstallLayout getInstall();
   public static final java.lang.String APPLICATION_HOME_TOKEN = "${APP_HOME}";
   public static final java.lang.String LAUNCH_FILE = "sc4j-runtime.launch";
@@ -122,7 +139,7 @@ public class org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram exten
 public final class org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand {
   public java.lang.String describe();
   public java.nio.file.Path findTemporaryDirectory();
-  public java.nio.file.Path getWorkingDirectory();
+  public java.nio.file.Path findWorkingDirectory();
   public java.util.List<java.lang.String> getArguments();
   public java.util.List<java.lang.String> getJvmOptions();
   public java.util.List<java.lang.String> toArguments();

@@ -23,15 +23,15 @@ import java.util.List;
  * session rules and from a room's published mod data, the copies with other link conditions, and the ready drop time.
  */
 final class NetworkGameSettingsTest {
-    private static final int NORMAL_MILLISECONDS = 50;
-    private static final int SLOW_MILLISECONDS = 250;
+    private static final int NORMAL_MILLIS = 50;
+    private static final int SLOW_MILLIS = 250;
     private static final int SLOW_TICKS_PER_SECOND = 4;
     private static final int UNOFFERED_RATE = 7;
     private static final long READY_DROP_MILLIS = 4000L;
 
     @Test
     void a_tick_rate_offers_the_turn_rates_it_reaches_with_their_schedules() {
-        NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMilliseconds(NORMAL_MILLISECONDS));
+        NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMillis(NORMAL_MILLIS));
         TurnSchedule schedule = settings.createSchedule(NetworkGameSettings.DEFAULT_TURN_RATE);
 
         Assertions.assertEquals(20, settings.getTicksPerSecond());
@@ -46,7 +46,7 @@ final class NetworkGameSettingsTest {
 
     @Test
     void a_slow_tick_rate_offers_one_turn_per_tick() {
-        NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMilliseconds(SLOW_MILLISECONDS));
+        NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMillis(SLOW_MILLIS));
 
         Assertions.assertEquals(List.of(SLOW_TICKS_PER_SECOND), settings.getTurnRates());
         Assertions.assertEquals(SLOW_TICKS_PER_SECOND, settings.getDefaultTurnRate());
@@ -55,7 +55,7 @@ final class NetworkGameSettingsTest {
 
     @Test
     void the_turn_rate_reads_back_from_the_rules_and_from_the_published_mod_data() {
-        NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMilliseconds(NORMAL_MILLISECONDS));
+        NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMillis(NORMAL_MILLIS));
         RoomState room = RoomState.create(MapReference.create("duel", new byte[]{1}), List.of(RoomSlot.open(0, Team.NONE, 0)), 1,
                                           GameOptions.DEFAULTS, settings.createTurnBasedRules(20));
         byte[] modData = settings.createTurnRateData().create(room);
@@ -74,7 +74,7 @@ final class NetworkGameSettingsTest {
 
     @Test
     void a_copy_with_other_link_conditions_keeps_the_rest() {
-        NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMilliseconds(NORMAL_MILLISECONDS));
+        NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMillis(NORMAL_MILLIS));
         LinkConditions conditions = new LinkConditions(15L, 30L, 5);
         NetworkGameSettings changed = settings.withLinkConditions(conditions);
 
@@ -87,7 +87,7 @@ final class NetworkGameSettingsTest {
 
     @Test
     void the_ready_drop_time_follows_the_transport_until_it_is_set() {
-        NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMilliseconds(NORMAL_MILLISECONDS));
+        NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMillis(NORMAL_MILLIS));
         TransportTimeouts timeouts = new TransportTimeouts(20L, new WaitingTimes(200L, 0L, 1000L));
         NetworkGameSettings timed = settings.withTimeouts(timeouts);
         NetworkGameSettings set = timed.withReadyDropMillis(READY_DROP_MILLIS);

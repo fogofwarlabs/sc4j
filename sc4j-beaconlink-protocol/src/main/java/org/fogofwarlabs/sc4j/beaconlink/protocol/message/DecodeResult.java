@@ -39,14 +39,14 @@ public final class DecodeResult {
     /**
      * @return the decoded envelope, or {@code null} if the datagram was rejected
      */
-    public @Nullable Envelope getEnvelope() {
+    public @Nullable Envelope findEnvelope() {
         return this.envelope;
     }
 
     /**
      * @return why the datagram was rejected, or {@code null} if it was decoded
      */
-    public @Nullable DecodeFailure getFailure() {
+    public @Nullable DecodeFailure findFailure() {
         return this.failure;
     }
 }
